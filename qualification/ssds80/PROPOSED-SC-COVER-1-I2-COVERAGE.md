@@ -180,3 +180,30 @@ and the frozen /1, /2 and /3 controls. Log `done/84-codex-a22-final-focused.log`
 `262e6cbfad2be81988f2251034d58ebe51ce2c35674957604ad6f98e5a3a5ec2`. The dedicated offline
 worker began the full suite at 20:57 CST on December 14. It binds the same commit in
 `scratch-l9-2026-11-20/l9g4/full-a22-93dc9204/summary.txt`. The result is pending.
+
+## Full-suite result and repaired module rerun
+
+The offline full suite on frozen candidate `93dc9204b532e1142d0861593bb483f987e390ec` finished
+on December 15, 2026. It ran 5,503 tests in 297 modules, with 11 skips, three expected failures
+and one error. The sole error was the inherited `RecordedAuthor` dispatch failure in
+`tests.ssds.test_gate_slice2b_repair`, also reproduced on the exact SD-323 baseline
+`1b25604c9d9b4a7d4b3303af9895ea2077cc279a`. The original runs and their failure logs are retained.
+
+Each frozen candidate was exported to a separate temporary checkout. The only substituted file
+was the final reviewed and verified SD-323 test fixture from `df2c8c723b4f275928e71f3c004d9189c5bd2530`.
+The old and replacement file blobs are `4d73a3716cc3bdd79e6fef89947e02101609b53f` and
+`a166fecad3fc593b72539b2ef750bc68a7e92a1c`. All 16 tests in the affected module passed on each
+production tree. The A22 rerun took 502.290 seconds. The SD-323 rerun took 501.067 seconds.
+
+| Retained evidence under the scratch directory | SHA-256 |
+|---|---|
+| `l9g4/full-a22-93dc9204/summary.txt` | `d1007bbd4f4cdef0889504c1c4b84319ca039d6e92dc494c9dc2a6642b358353` |
+| `l9g4/full-a22-93dc9204/tests.ssds.test_gate_slice2b_repair.log` | `a73a03f2b9c44edf79e975dbf4c14168f593c855c1e2c8e3bed8a35a5b93d3b1` |
+| `manual-contain/done/98-codex-a22-sd323-full-module-overlay.log` | `d73f1df38c85ca838b31a45e8029e65bda59a08a045c435b4a1e000e5c6b5c7e` |
+| `manual-contain/done/100-codex-a22-suite-handoff.log` | `f0f2495504fdc7017a34f40c630723c26b0152ad10ed8947a1aaadc95f6e6c2a` |
+
+The verification compared the module inventory and raw result logs on both frozen trees and
+matched the complete 16-test inventory in the repaired reruns to the original failing runs.
+Each rerun is paired with the corresponding original full-suite evidence. The test fixture
+remains on a separate scratch branch. The handoff reserves integration of L9g.4, SD-323 and A22
+as separate stakeholder decisions, in that order. L10 follows integration under the accepted plan.
