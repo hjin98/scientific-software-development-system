@@ -1,4 +1,4 @@
-"""L10 production pin (2b-13e, S-24/SD-221, governing SSDP 7.2.1)."""
+"""S-24 signed scratch evidence for Q12 2b-13e (SD-221, SSDP 7.2.1)."""
 
 import json
 import os

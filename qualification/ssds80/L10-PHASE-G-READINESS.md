@@ -80,6 +80,16 @@ The test-only follow-up `fa9d5e33a68de1071620258644e91e04edc97fc4`, tree `74e9b2
 
 The accepted S-24 register asks for a production pin. Q12 2b-13e's account names the real shadow system/production composition. F1 and R109 keep production Admission publisher-free, so the accepted integration is written by the explicit scratch publisher and read through the normal CLI. I recommend crediting the exercised producer and consumer paths at that scope in formal Review, with deployment qualification still outside the claim. [S-24 tests](../../orchestrator/tests/ssds/test_gate_lift_l10_intake.py), [Q12 account](../../workplans/active/SSDS-8.0-G2-L9G-2-ACCOUNT-TABLES/Q12-SECTION18.md).
 
+**Cross-family recheck.** Claude Opus 5.5 reviewed `fa9d5e33` and reported no material finding or new contradiction. The recheck credits the nonempty projection, the guarded observation, the unchanged retry result and the separately exercised publisher-free and F1 controls within their test regimes. It used only packet reads, with shared fixtures and the same product derivation, and did not execute the tests. It leaves Q12 2b-13e's live scope and the formal SD-132 Review pending. The test module's docstring now identifies the scratch-only evidence. No test body or product source changed in that relabeling.
+
+| CLI review custody | SHA-256 |
+|---|---|
+| Initial packet, `e0cb7dc0` | `8384622ec49922a3aa828bce590249202e5a48157b5580a67ce158aae31cfc2a` |
+| Recheck packet, `fa9d5e33` | `49ee1c177b609589422c7fe64c357cdd512fa030376ab480d3baea33e850619d` |
+| `opus-controls-receipt.json` | `caa2676eb2ce5a95a76c569a90d8c1934fbf89810208da3dea0d3b6a7dd8f91d` |
+
+Both receipts identify only `claude-opus-5-5`, with no web searches or permission denials. The second receipt has 19 turns.
+
 ### Phase G step 10 Case B preflight
 
 SD-139 binds the A1–A11 Manual at commit `1da5381a7aecf04f2b7ae0fe311557a977711828`, blob `38f75696a94a3eb8565fccb3f09f2eba6bbc09c9`. The current local integrated A22 Manual at `f418bba36` has blob `2a68b0b2a96ce116101913c7e6e974ed117dfbf4`. The repository's declared `ssds8.manual` covers the entire Manual file. Those Git blob identities bind document bytes, while Admission judges the ledger's subject, scope and revision triple.
