@@ -252,6 +252,29 @@ The canonical in-memory trial of the exact prospective entry derived one acting 
 
 The local evidence is retained in `scratch-l9-2026-11-20/l10-f418bba3/case-b-manual-replacement-signature-2026-12-16/`. SHA-256 of `result.json` is `c12d840e10ed8f9a6d5771b8e028b9c8577373c2d97fd5237eb5db2887539ac1`. SHA-256 of `verify_and_check.py` is `df5831a70c6bb7d37b5c53d260a1e29432528622ac1fd3c75cf3233207c2e360`.
 
+## Case B A22 Manual import admitted and verified, December 16, 2026
+
+**PASS for the SD-142 Manual window.** The stakeholder authorized the exact signed replacement. From 01:55 to 01:56 CST the guard rechecked the active signer, signed request bytes, observed ref, qualified prefix and prospective decision against the retained read-only check. Publisher-free production Admission appended one records-only `ACCEPT`. A separate offline read-only process authenticated all eight ledger entries, verified the new qualified head and derived one acting legacy acceptance for the exact A22 Manual triple.
+
+| Binding or effect | Independently verified result |
+|---|---|
+| Qualified entry | Position `7`, entry commit `6767d083bab6585ec5e4632fd3ac474451c12097`, digest `sha256:0b34b4f5ea2e48af2fb957f4a9fe7f044c9d239b9c76155d5bf82aac3cdc7e6a`, witness quorum and high-water at 7, no provisional entry |
+| Prior ledger state | The prior seven entry digests match the read-only check. The new entry's only Git parent is position 6, commit `97eab432aedae706b76bcc029d41a19dd99cce2b`. |
+| Request and record | `sha256:fbc44387f0b717b34d98a3a65819f99dea9701c99f6e2e2aee72269101e1fa8a` accepted exactly one `LEGACY_ACCEPTANCE`, outcome `IMPORTED`, record `sha256:b009eeb5b807ab2b6c10213aed70ee5fcd464370a7093542ab428af1bebc4db1` |
+| Acting applicability | `ssds8.manual` at scope `sha256:1247b8bb6513d49a723d7427ed18924b39e5d219cfcd6048240ef77b850bffa6`, revision `sha256:1d59aa60a9e3e95d9b003248a1c31e71ff0b62a582d85d4cbfb8ec45e27259d9`, held A22 blob `2a68b0b2a96ce116101913c7e6e974ed117dfbf4` |
+| Product boundary | Held and observed product stayed at `f418bba369911e0d8b82509aaacf75226e70d987`. The recorded ref binding, product refs, reflogs, objects and worktree status all matched across the write and readback. |
+| Other Case B checks | Manual mode remains `LEGACY(7.2.1)`. All subject modes match the pre-admission set. The same four per-commit `INTAKE` obligations remain open. The current derivation still has zero `ssdp.protocol` acceptances. |
+
+The append window used one call to the production Admission owner with the exact in-memory signed request. Its guarded held-head callback required the already-qualified position 6 and excluded provisional recovery. An exclusive scratch attempt marker and the production ledger compare-and-swap bounded the append. The network-disabled namespace allowed persistent writes only to this ledger's repository, operator state and witness directory. The request directories and product repository were read-only. The separate readback mounted all persistent paths read-only and independently verified the acting acceptance. [Phase G step 10 and GR6](../../workplans/active/SSDS-8.0-G2-PHASE-G-PLAN.md), [SD-139 and SD-142](STAKEHOLDER-DECISION-2026-10-13-SSDS-8.0-WORKFLOW-LAYER.md).
+
+| Local evidence in `scratch-l9-2026-11-20/l10-f418bba3/case-b-manual-replacement-admission-2026-12-16/` | SHA-256 |
+|---|---|
+| `result.json` | `6df93bbba471d1ed91c168226913ce6854b84a03adfbc322f931d81b5b3cc54a` |
+| `readback.json` | `1a875eb1a3a5fcaaff427fc969a8fe67c85134467fcd4f6f342959e98b45b077` |
+| `append-attempt.json` | `e0d39ea352dc7c392a3d4e844974018d45d7eda4c1b2a169f1f93662a33037f3` |
+
+The remaining step 10 decision is the separate `ssdp.protocol` window. The local Git check found that the held commit and both the SSDP 7.2.1 public-source and recovery refs named by root `PROTOCOL-RELEASE-STATE.yaml` share the `source/` tree `fac223837d8e113e6698d9839225bf7fea6b3b87`. A read-only preflight for that import would need to bind the held ledger subject, scope and revision to the release, Review and ratification evidence.
+
 ## Owner decisions still needed
 
-Retain Phase G's exit requirements while the remaining pilot work and installed-product check are outstanding. The Case B absorption is complete. The first Manual request hit a false positive before append. The replacement signature and read-only Admission check passed. One admission of the exact signed replacement remains a stakeholder decision under SD-142. The external pilot starts only once the stakeholder chooses the repository and the owner's written permission is recorded. The existing [Q-G3 permission draft](PHASE-G-Q-G3-PERMISSION-REQUEST-DRAFT.md) is the document for that decision. Any decision to carry the pilots forward requires the stakeholder to revise the phase scope. After the remaining owner checks, SD-132 governs the single frozen-candidate Review for both exits. F-L9G4-3, F-L9G4-4, Q-F6(ii) and the open challenge dispositions remain at the owners named above.
+Retain Phase G's exit requirements while the remaining pilot work and installed-product check are outstanding. The Case B absorption and A22 Manual import are complete under SD-142. The separate `ssdp.protocol` import is the remaining step 10 decision. The external pilot starts only once the stakeholder chooses the repository and the owner's written permission is recorded. The existing [Q-G3 permission draft](PHASE-G-Q-G3-PERMISSION-REQUEST-DRAFT.md) is the document for that decision. Any decision to carry the pilots forward requires the stakeholder to revise the phase scope. After the remaining owner checks, SD-132 governs the single frozen-candidate Review for both exits. F-L9G4-3, F-L9G4-4, Q-F6(ii) and the open challenge dispositions remain at the owners named above.
