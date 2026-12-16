@@ -2,6 +2,8 @@
 
 from ssds.derivation.workflow import INVESTIGATOR
 
+from ._fixtures import git
+from .test_gate_lift_l7d import INTEGRATION_REF
 from .test_gate_lift_l7e import Lifted
 from .test_lint import item_block
 
@@ -32,18 +34,27 @@ class IntakeOrigin(Lifted):
         self.assertNotEqual(self.head(), before)
         workflow = self.workflow()
         self.assertIn(self.PATH, workflow.s.view.unclassified_owned)
+        self.assertTrue(workflow.s.view.governed(self.PATH))
         self.assertEqual(workflow.s.foreign_changes, ())
         self.assertFalse(workflow.of_kind("INTAKE"))
 
     def test_the_same_file_from_a_foreign_push_is_intake(self):
         """S-24 absorbed_unowned_file_is_a_flagged_foreign_change."""
-        self.move_head(self.PATH, self.TEXT)
+        admission = self.composed()
+        count = len(self.entries())
+        request = self.human_request()
+        git(self.product, "update-ref", INTEGRATION_REF, self.cand, self.head())
+        decision = admission.admit(request)
 
-        entry = self.last()
-        self.assertEqual(entry.entry["entry_kind"], "ABSORPTION")
+        self.assertEqual((decision.decision, decision.reasons), ("ACCEPT", ()))
+        absorbed, recorded = self.entries()[count:]
+        self.assertEqual((absorbed.entry["entry_kind"], recorded.entry["entry_kind"]), ("ABSORPTION", "ADMISSION"))
+        self.assertIsNone(recorded.entry["admission"]["integrates"])
+        self.assertEqual((self.head(), self.ref()), (self.cand, self.cand))
         workflow = self.workflow()
         (change,) = workflow.s.foreign_changes
+        self.assertEqual((change.absorption, change.paths, change.removed), (absorbed.digest, (self.PATH,), ()))
         self.assertEqual(workflow.s.uncovered(change), (self.PATH,))
         (obligation,) = workflow.of_kind("INTAKE")
         self.assertEqual((obligation.target, obligation.holder, obligation.params),
-                         ({"change": entry.digest}, INVESTIGATOR, {}))
+                         ({"change": absorbed.digest}, INVESTIGATOR, {}))
