@@ -294,6 +294,32 @@ The in-memory `LEGACY_ACCEPTANCE`/`IMPORTED` form passed the canonical request a
 
 The local evidence is in `scratch-l9-2026-11-20/l10-f418bba3/case-b-protocol-preflight-2026-12-16/`. SHA-256 of `result.json` is `b08678c509fc3e9479378b9c0e622e45d67fb66622d214f99da1e7b56bcd3de0`. SHA-256 of `protocol_preflight.py` is `244a370985639a4555564619e568df5f6e710f3d10fa7f1506167c2bbaace24b`.
 
+## Case B unsigned `ssdp.protocol` import prepared, December 16, 2026
+
+**PASS for unsigned preparation only.** Under the stakeholder's separate authorization ("Yes, prepare it"), Claude Opus 5.5 ran one preparation window from 08:24 to 08:26 CST. The window had three offline steps, in order: a read-only check, one production `Composition.prepare` call, and a read-only verification. The check rebound every preflight binding before anything was written and found no drift: qualified head, held and observed product, subject scope, mode and triple, source-file count, release-state validator, source trees, the three evidence proofs, stakeholder key, basis, citations and references. Only the ledger's requests directory was writable, during `prepare` alone. The two earlier request workspaces stayed read-only. Product refs, reflogs, objects and status matched across all three steps. So did the ledger repository, witnesses and the operator state outside the requests directory. The only change was the one new workspace with three private files. No signature exists.
+
+| Binding | Verified value |
+|---|---|
+| Ledger head and base | `ssdp-shadow-3`, position `7`, entry commit `6767d083bab6585ec5e4632fd3ac474451c12097`, digest `sha256:0b34b4f5ea2e48af2fb957f4a9fe7f044c9d239b9c76155d5bf82aac3cdc7e6a`, product `f418bba369911e0d8b82509aaacf75226e70d987` |
+| Unsigned request | `sha256:45c9553158dde9b03f69cc58ae066cbc576001e2a6b4204df10c56bc3efd959f` |
+| Record | `LEGACY_ACCEPTANCE`, outcome `IMPORTED`, governs `LEGACY(7.2.1)`, id `sha256:6b8dac936920b53a9e94f9468753b709a05bccbed88da8bfc6ddc4c10910fb4c`, recorded at `2026-12-16T14:24:31Z` |
+| Target | `ssdp.protocol`, scope `sha256:f574d3c0eb64e35e59681a235a93e85e45a8e617cd8eef30296e0e44c296027b`, revision `sha256:0597630d37adb088c58a2c24e0b1402e6853c14e5c9cfbfc73d7f36e73aa27fa` |
+| Basis, citations and references | Exactly the preflight's: `EXACT` content of the target revision and `EXACT` identity of `ssds.unclassified` at `sha256:7e2c253d275518403f4effacb9866a83f77b9d5daeb880db5e558dbdf0ed527c`. Release state, Review PASS and ratification are each cited by label, commit and blob, plus `SSDP-7.2.1` and `accepted-with-conditions`. There are three `REPO` digests. |
+| Signer | `human:SHA256:gLJS5DKMqU8agEomGoVXOxmBj98ZZCyOsbIDGuOMxxI`. This matches the registered `ssds-genesis-3` public key. |
+| Signing message SHA-256 | `bcc94de817316fdf1b08711364f725e228c30f9911b89478b20f218ca930c01c` |
+| Request workspace | `/home/samjin/.ssds/state/ssdp-shadow-3/requests/45c9553158dde9b03f69cc58ae066cbc576001e2a6b4204df10c56bc3efd959f/` |
+
+The ratification is accepted with conditions, and the import cites it as such. The historical statistical no-go stays part of that decision. The next step is the stakeholder's signature over the saved `request-message.txt` with the registered `ssds-genesis-3` key, in namespace `ssds`. After that come signature verification and the read-only production Admission check. Real admission is a separate SD-142 decision.
+
+| Local evidence in `scratch-l9-2026-11-20/l10-f418bba3/case-b-protocol-prepare-2026-12-16/` | SHA-256 |
+|---|---|
+| `check.json` | `7a213dd77e7c23e32ef14b5ca59d9df7e73f9fab1171145b701fc998a227c5c1` |
+| `result.json` | `8a10e156fecf209bc177bc00d8f32805c81bc5ecee4dadc8e613948ed56bdb43` |
+| `verify.json` | `c6974321f6580a5d37ebed83160914ecd3e247fd280e9ee8367fa9a09640ac69` |
+| `prepare_protocol.py` | `aa1ca8c75962ce30295641898e346e368414f7518be2e865b80bab2f3d3b474b` |
+
+The script reuses Codex's Manual preparer and protocol preflight. Their copies in the folder are byte-identical to the retained ones. It pins evidence checkpoint `96c9d4d8fc7d54182878d33d3cd76bd7606d86dc` with source tree `9f265f20bf3e2bd5253b0d9dcdbed75ae949721e`, and binds the preflight result by its SHA-256. Each run happened once and passed the first time. [Phase G step 10 and GR6](../../workplans/active/SSDS-8.0-G2-PHASE-G-PLAN.md), [SD-142](STAKEHOLDER-DECISION-2026-10-13-SSDS-8.0-WORKFLOW-LAYER.md).
+
 ## Owner decisions still needed
 
-Retain Phase G's exit requirements while the remaining pilot work and installed-product check are outstanding. The Case B absorption and A22 Manual import are complete under SD-142. The separate `ssdp.protocol` preflight passed. Preparing one unsigned protocol import at the verified target requires stakeholder authorization. The external pilot starts only once the stakeholder chooses the repository and the owner's written permission is recorded. The existing [Q-G3 permission draft](PHASE-G-Q-G3-PERMISSION-REQUEST-DRAFT.md) is the document for that decision. Any decision to carry the pilots forward requires the stakeholder to revise the phase scope. After the remaining owner checks, SD-132 governs the single frozen-candidate Review for both exits. F-L9G4-3, F-L9G4-4, Q-F6(ii) and the open challenge dispositions remain at the owners named above.
+Retain Phase G's exit requirements while the remaining pilot work and installed-product check are outstanding. The Case B absorption and A22 Manual import are complete under SD-142. The separate `ssdp.protocol` preflight passed. The unsigned protocol import is prepared and verified. It awaits the stakeholder signature, then a read-only Admission check, then a separate admission decision. The external pilot starts only once the stakeholder chooses the repository and the owner's written permission is recorded. The existing [Q-G3 permission draft](PHASE-G-Q-G3-PERMISSION-REQUEST-DRAFT.md) is the document for that decision. Any decision to carry the pilots forward requires the stakeholder to revise the phase scope. After the remaining owner checks, SD-132 governs the single frozen-candidate Review for both exits. F-L9G4-3, F-L9G4-4, Q-F6(ii) and the open challenge dispositions remain at the owners named above.
