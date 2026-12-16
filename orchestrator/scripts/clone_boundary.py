@@ -9,15 +9,17 @@ compares after it:
     <the SSDS command>
     python orchestrator/scripts/clone_boundary.py compare --repository <bare clone> --before <file>
 
-A snapshot records every entry of the Git directory, read without Git: its path, type, mode, size and SHA-256.
-That covers refs, packed refs, objects, config, hooks, ``info/`` and ``HEAD``. Symlinks are recorded as links,
-never followed. Two listings are added, read through SSDS's hardened Git environment (GR41): every ref with its
+A snapshot records the clone's resolved path, the mode of its top directory, and every entry below it, read
+without Git: its path, type, mode, size, modification time and SHA-256. That covers refs, packed refs, objects,
+config, hooks, ``info/`` and ``HEAD``, and also a write that keeps a file's bytes. Two listings are added, read through SSDS's hardened Git environment (GR41): every ref with its
 target, and every object identity. A hostile repository configuration therefore cannot change what is read.
 
-Refused with exit 2, before any snapshot: a repository that is not bare, and a clone whose reads could come from
+Refused with exit 2: a repository that is not bare (including the ``.git`` directory of a working tree), and a
+clone whose reads could come from
 outside it or whose history could be rewritten. That means an ``objects/info/alternates``,
 ``objects/info/http-alternates``, ``commondir``, ``info/grafts`` or ``shallow`` file, any symlink, or any special
-file. ``compare`` exits 1 on a difference and 0 when equal. A write reverted between snapshots cannot be seen by
+file. These are refused again at compare time. A missing, unreadable or malformed snapshot, or an unreadable
+entry, is also exit 2. ``compare`` exits 1 on a difference and 0 when equal. A write reverted between snapshots cannot be seen by
 this sensor. Access times are not compared. The operator's own replay ref move falls outside the brackets.
 """
 
@@ -67,6 +69,8 @@ def check_bare(repository: Path) -> None:
         raise Refused(f"{repository} is not a directory")
     if (repository / ".git").exists() or (repository / ".git").is_symlink():
         raise Refused(f"{repository} is not a bare repository (it has a .git entry)")
+    if os.path.lexists(repository / "index") or repository.name == ".git":
+        raise Refused(f"{repository} is a working tree's Git directory, not a bare repository")
     for name in ("HEAD", "objects", "refs"):
         if not (repository / name).exists():
             raise Refused(f"{repository} is not a bare repository (no {name})")
@@ -79,7 +83,7 @@ def fingerprint(root: Path) -> dict[str, dict]:
     """Every entry under ``root``, read without Git. Symlinks and special files are refused, since a link could
     lead a read outside the clone."""
 
-    entries: dict[str, dict] = {}
+    entries: dict[str, dict] = {".": {"type": "dir", "mode": stat.S_IMODE(root.lstat().st_mode)}}
     for directory, names, files in os.walk(root, followlinks=False):
         for name in sorted(names + files):
             path = Path(directory) / name
@@ -95,7 +99,7 @@ def fingerprint(root: Path) -> dict[str, dict]:
                     for block in iter(lambda: handle.read(1 << 20), b""):
                         digest.update(block)
                 entries[relative] = {"type": "file", "mode": stat.S_IMODE(info.st_mode), "size": info.st_size,
-                                     "sha256": digest.hexdigest()}
+                                     "mtime_ns": info.st_mtime_ns, "sha256": digest.hexdigest()}
             else:
                 raise Refused(f"special file in the clone: {relative}")
     return entries
@@ -107,14 +111,14 @@ def snapshot(repository: Path) -> dict:
     refs = git(repository, "for-each-ref", "--format=%(refname) %(objectname) %(symref)").decode("utf-8", "replace")
     objects = git(repository, "cat-file", "--batch-all-objects", "--batch-check=%(objectname)").decode("ascii")
     head = (repository / "HEAD").read_bytes().decode("utf-8", "replace")
-    return {"schema": "ssds-clone-boundary/1", "head": head, "refs": refs.splitlines(),
+    return {"schema": "ssds-clone-boundary/2", "repository": str(repository.resolve()), "head": head, "refs": refs.splitlines(),
             "objects": hashlib.sha256(objects.encode("ascii")).hexdigest(), "object_count": len(objects.split()),
             "files": files}
 
 
 def differences(before: dict, after: dict) -> list[str]:
     found = []
-    for key in ("schema", "head", "refs", "objects", "object_count"):
+    for key in ("schema", "repository", "head", "refs", "objects", "object_count"):
         if before.get(key) != after.get(key):
             found.append(f"{key} changed")
     old, new = before.get("files", {}), after.get("files", {})
@@ -144,13 +148,18 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "snapshot":
             outside(args.repository, args.out)
-            if args.out.exists():
-                raise Refused(f"{args.out} exists; a snapshot is never overwritten")
-            args.out.write_text(json.dumps(snapshot(args.repository), indent=1, sort_keys=True) + "\n")
+            text = json.dumps(snapshot(args.repository), indent=1, sort_keys=True) + "\n"
+            try:
+                with args.out.open("x") as handle:  # never overwrite, atomically
+                    handle.write(text)
+            except FileExistsError:
+                raise Refused(f"{args.out} exists; a snapshot is never overwritten") from None
             return 0
         before = json.loads(args.before.read_text())
+        if not isinstance(before, dict) or before.get("schema") != "ssds-clone-boundary/2":
+            raise Refused(f"{args.before} is not a clone-boundary snapshot of this schema")
         found = differences(before, snapshot(args.repository))
-    except Refused as why:
+    except (Refused, OSError, ValueError) as why:
         print(f"refused: {why}", file=sys.stderr)
         return 2
     for line in found:

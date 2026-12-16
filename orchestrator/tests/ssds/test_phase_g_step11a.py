@@ -292,9 +292,19 @@ class HistoryRewriting(GenesisFixture):
         self.assertIs(ancestry(self.clone)(self.baseline, self.later), True)
 
     def test_a_genuinely_shallow_clone_fails_closed(self) -> None:
+        """R-B2: with every branch present but cut to depth 1, the walk from ``later`` reaches a parent the clone
+        lacks. Git exits 1 with an error, which must read as unknown, not as "not an ancestor". An absent ancestor
+        (exit 128) is unknown too."""
+
         shallow = self.root / "shallow.git"
-        git(self.root, "clone", "--quiet", "--bare", "--depth", "1", "file://" + str(self.product), str(shallow))
-        self.assertIsNone(ancestry(shallow)(self.baseline, self.later), "unknown, never an answer")
+        git(self.root, "clone", "--quiet", "--bare", "--depth", "1", "--no-single-branch",
+            "file://" + str(self.product), str(shallow))
+        env = {**control_env(), "GIT_NO_REPLACE_OBJECTS": "1", "GIT_SHALLOW_FILE": content_git._ABSENT}
+        probe = run(shallow, "merge-base", "--is-ancestor", self.unrelated, self.later, env=env)
+        self.assertEqual(probe.returncode, 1, "control: the repaired branch is the one exercised")
+        self.assertTrue(probe.stderr.strip(), "control: Git reports the missing parent")
+        self.assertIsNone(ancestry(shallow)(self.unrelated, self.later), "unknown, never 'not an ancestor'")
+        self.assertIsNone(ancestry(shallow)(self.baseline, self.later), "an absent ancestor is unknown")
 
     def test_the_fetch_refuses_a_rewritten_history(self) -> None:
         """R-B1: ``upload-pack`` never receives the graft or shallow overrides, so ``import_commits`` refuses a
@@ -455,6 +465,8 @@ class CloneBoundary(GenesisFixture):
             "object": lambda: git(self.clone, "hash-object", "-w", "--stdin", data=b"new object\n"),
             "head": lambda: (self.clone / "HEAD").write_text("ref: refs/heads/other\n"),
             "mode": lambda: (self.clone / "config").chmod(0o600),
+            "top mode": lambda: self.clone.chmod(0o700),
+            "same bytes": lambda: os.utime(self.clone / "config", ns=(1, 1)),
         }
         for label, change in changes.items():
             with self.subTest(change=label):
@@ -485,12 +497,28 @@ class CloneBoundary(GenesisFixture):
                 self.assertFalse(self.before.exists())
         self.assertEqual(clone_boundary.main(["snapshot", "--repository", str(self.product),
                                               "--out", str(self.before)]), 2, "a non-bare repository is refused")
+        self.assertEqual(clone_boundary.main(["snapshot", "--repository", str(self.product / ".git"),
+                                              "--out", str(self.before)]), 2, "so is a working tree's .git")
+        self.assertFalse(self.before.exists())
+        missing = self.root / "missing.json"
+        self.assertEqual(clone_boundary.main(["compare", "--repository", str(self.product / ".git"),
+                                              "--before", str(missing)]), 2, "a missing snapshot is refused")
         shutil.rmtree(self.clone)
         git(self.root, "clone", "--quiet", "--bare", str(self.product), str(self.clone))
         self.assertEqual(clone_boundary.main(["snapshot", "--repository", str(self.clone),
                                               "--out", str(self.clone / "inside.json")]), 2)
         self.assertEqual(self.snap(), 0)
         self.assertEqual(self.snap(), 2, "a snapshot is never overwritten")
+        (self.clone / "linked").symlink_to(self.root)
+        self.assertEqual(self.compare(), 2, "a refusal at compare time is never 'unchanged'")
+        (self.clone / "linked").unlink()
+        self.assertEqual(self.compare(), 0)
+        other = self.root / "other.git"
+        git(self.root, "clone", "--quiet", "--bare", str(self.product), str(other))
+        self.assertEqual(clone_boundary.main(["compare", "--repository", str(other), "--before", str(self.before)]),
+                         1, "a snapshot of another clone is a difference")
+        self.before.write_text("[]\n")
+        self.assertEqual(self.compare(), 2, "a malformed snapshot is refused")
 
     def test_the_alternates_control_reads_from_elsewhere(self) -> None:
         """Positive control for the alternates refusal: an object only in the alternate is readable through the
