@@ -2752,6 +2752,31 @@ admission check and from the evaluated tree for the current check, including the
 This adjudicates the lineage rule exposed by SC-A. Qualification, freeze and integration retain their
 separate evidence and authorities.
 
+**170. Q-G3: the Phase G step 11 pilot repository (2026-12-16).** Claude Opus 5.5 asked who owns the candidate,
+whether it is public, and whether to start step 11's fixture-only work. The stakeholder wrote: "Ok. I think mdstats is
+a good candidate, and a first target that will be applied once SSDS is a stable release. I'll make a temporary copy so
+you can test and play with it without risk of damaging the original." The stakeholder then answered the three
+questions: "I own it"; "Private; IDs and paths OK"; "Yes, start now (Recommended)".
+
+- **SD-331, Q-G3:** the step 11 pilot repository is `mdstats`, owned by the stakeholder. The stakeholder supplies a
+  temporary copy, and the original is never touched. As owner, the stakeholder grants the Q-G3 permission in their
+  own words. Claude records those words verbatim in `PHASE-G-Q-G3-OWNER-PERMISSION-SSDS-8.0.md` before any access.
+  Q-G3 stays deferred until that record covers all five items, (i) to (v). The words so far cover (i) in part
+  (a temporary copy) and (iii) (identifiers and paths may be published). (ii) the ledger's copies of objects,
+  (iv) retention and deletion, and (v) findings are not yet stated. The stakeholder also names `mdstats` as SSDS's
+  first production target once SSDS is a stable release. That is context, and it decides nothing about G3 or later
+  gates.
+- **SD-332, SD-122 amended for this pilot:** `mdstats` is private, which replaces SD-122's "public" condition.
+  Qualification records committed to this repository may contain `mdstats` commit identities, paths, counts and
+  classifications, with no content excerpts unless the stakeholder later allows them. SD-122's other conditions are
+  not yet verified: small, scientific Python, some notebooks or binary data, a reachable owner. The first authorized
+  read checks them and reports any gap.
+- **SD-333, step 11 started (fixture-only):** step 11's detailing and its fixture-only parts may proceed now. These
+  are the dedicated clone reader (GR11), the hostile repository-local Git configuration check (GR5) and the genesis
+  and replay tooling on fixtures. Nothing reads, clones or opens the `mdstats` copy until the permission record is
+  complete and the stakeholder authorizes that window. Every later window that touches the copy or the pilot
+  ledger needs its own authorization, as in step 10.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
