@@ -64,6 +64,46 @@ The initial cross-family receipt identifies Claude Opus 5.5 as the sole model an
 
 The follow-up review at `2a24f387` is **PASS with limits**. Claude Opus 5.5 traced the real scratch publisher's ref observation through Admission reconciliation and replay into the exactly keyed investigator obligation. Both counterfactuals failed at their intended predicates. It raised no Serious Challenge. It distinguished the executed production code path from Q12's named production composition and left the row's satisfaction to formal Review. The unchanged receipt `opus-s24-final-receipt.json` has SHA-256 `286323c753f322ac5facd50f0a1559e009d01e605b8cf30737ea2970545b9c84` and reports 26 turns from `claude-opus-5-5`, zero web searches and zero permission denials. The packet digest is `365db8919c85c2b60fb85d8b29f935df782320451042b25f588688a62e17d891`. The reviewer executed no tests, and its view of the Python and Git identities was limited to the retained logs. The implementer verified the trees and the logs locally. Shared fixtures, source and expectations limit independence of the evidence.
 
+## Continuation at `e0cb7dc0`
+
+Test checkpoint `e0cb7dc064e3acd143a6859e6f98faceacbf264e`, tree `c5a7ac232fb4f0d3f6957f4b509938e2b24b2e0c`, retains source subtree `9f265f20bf3e2bd5253b0d9dcdbed75ae949721e`. The source checkout launcher ran from outside the code checkout, using each test's signed scratch SSDS home and the networkless namespace. The product src and release metadata are unchanged from the integration.
+
+### S-24 at the CLI boundary
+
+The first CLI checkpoint's independent Claude Opus 5.5 review supported the narrow result and recorded five SC-labelled evidence findings. The signed fixture integration does not reach F1's production request entry and observe-only serve uses the absorption path (SC-1). No two CLI rows alone prove that a publisher is absent (SC-2). The report also exposed an empty-projection alternative, an unobserved post-retry obligation result and a missing pre-existing-ref guard (SC-3 to SC-5). These are scope and test-evidence findings. The accepted S-24 rule was outside their challenge.
+
+- The explicit scratch publisher creates the accepted integration. The normal CLI `status` reports a current assertion at its entry position, `read` returns the file's exact text and `status` has no INTAKE. This exercises the production reader of a signed integration history.
+- The normal production `admission serve` observes the candidate commit placed on the scratch ref, appends exactly one ABSORPTION and publishes nothing. The qualified CLI status reports one investigator INTAKE for its digest. A repeat serve appends nothing, and the repository refs match the pre-serve snapshot.
+- All 69 selected tests passed, covering the four S-24 tests, Phase F's observe-only and prepared-human-request modules, Interface CLI commands, the Phase G reliance and Case D checks, and the boundary snapshot tool.
+
+The test-only follow-up `fa9d5e33a68de1071620258644e91e04edc97fc4`, tree `74e9b27e44f7a41ccfe7fbcbc36f1903754ce33d`, strengthens those claims on the same production tree. The accepted-integration case checks the complete nonempty obligation projection, the post-read position and the unchanged product refs. The obligation list comparison checks transport against the shared derivation owner. The S-24 outcomes come from the register. The observe-only case advances the existing scratch ref from its checked old value and asserts the appended commit, no fence, and the complete stable CLI status after retry. A disposable mutation that empties only the CLI's obligation projection fails the first case at the obligation-count comparison. The fresh 70-test run also directly asserts the composed Admission has no publisher via `CompositionRetainedTrees`. The separate Phase F boundary tests exercise actual request entry and candidate refusal.
+
+The accepted S-24 register asks for a production pin. Q12 2b-13e's account names the real shadow system/production composition. F1 and R109 keep production Admission publisher-free, so the accepted integration is written by the explicit scratch publisher and read through the normal CLI. I recommend crediting the exercised producer and consumer paths at that scope in formal Review, with deployment qualification still outside the claim. [S-24 tests](../../orchestrator/tests/ssds/test_gate_lift_l10_intake.py), [Q12 account](../../workplans/active/SSDS-8.0-G2-L9G-2-ACCOUNT-TABLES/Q12-SECTION18.md).
+
+### Phase G step 10 Case B preflight
+
+SD-139 binds the A1–A11 Manual at commit `1da5381a7aecf04f2b7ae0fe311557a977711828`, blob `38f75696a94a3eb8565fccb3f09f2eba6bbc09c9`. The current local integrated A22 Manual at `f418bba36` has blob `2a68b0b2a96ce116101913c7e6e974ed117dfbf4`. The repository's declared `ssds8.manual` covers the entire Manual file. Those Git blob identities bind document bytes, while Admission judges the ledger's subject, scope and revision triple.
+
+Two scratch rehearsals used those exact bytes with a fixture whole-file scope and disposable human signatures. The observe-only composition's prepared-request path accepted the SD-139 target while its text held at the qualified head. In the second rehearsal a normal observation absorbed the A22 bytes before the old target was prepared and signed at the new request head. Admission refused it with exactly `AUTH_TARGET_NOT_CURRENT`, admitted no record and derived no acceptance. Before/after snapshots of the scratch product's refs, reflogs, object inventory and worktree state matched for each tested operator window. This establishes the currency check on the out-of-date target even when the enclosing request is fresh. The fixture triples are specific to their fixture scope. The real observed ref, ledger head and target triple have not been read.
+
+**Recommendation for the real window.** First establish the qualified head, the observed-ref identity and the Manual target triple in an expressly authorized read-only preflight. Use the ledger and qualification readers as in the Phase G step 2a pre-check. The ordinary CLI status can advance the operator high-water mark. Record the repository snapshot comparison for each subsequent command. SD-142 orders a separately bounded absorption before the SD-139 import, followed by preparation and the stakeholder's signature one request at a time. Recheck the Manual's exact accepted bytes and scope after observation and again before admitting the prepared request. If the held Manual is the later A22 text, return the import basis to the stakeholder before preparing a request to sign. Keep the `ssdp.protocol` import outside the SD-142 window. The phase also owes the open per-commit INTAKE count and no-mode-change evidence in the actual window. [Phase G steps and GR6](../../workplans/active/SSDS-8.0-G2-PHASE-G-PLAN.md), [SD-139 and SD-142](STAKEHOLDER-DECISION-2026-10-13-SSDS-8.0-WORKFLOW-LAYER.md), [Phase F boundary evidence](PHASE-F-10D-SHADOW-3-EVIDENCE-SSDS-8.0.md).
+
+The scope is the named CLI and prepared-request behaviors on synthetic ledgers, with two exact accepted-text byte inputs and two deliberately chosen currency arms. It excludes deployed integration, real subject identities, pilot execution, installed entry points and phase acceptance. No production variants were selected. The historical and A22 inputs were fixed independently by their Git objects. The preliminary and retained runs used the same two rehearsal arms. Work stayed local except the authorized Claude review of the S-24 CLI packet.
+
+| Continuation evidence | SHA-256 |
+|---|---|
+| `cli-qualified.log` | `333088f332df0ca906ec94e1858326fb8a660aa08c63d4dc4a0394609e5c2c49` |
+| `cli-final.log` | `4e1dc54f49441a3118effa35038e126542625cdf30dbddd24fb40ff764f901f1` |
+| `cli-empty-projection.log` | `86640acdb6dd04b59a8bd79966756a2090e56fc401d84b9ebbb045acff2a8dda` |
+| `cli-empty-projection.diff` | `439c3b4a015429af4b87bf0ca7180db41f0fa7c951577c46ce883f46cd5d8c69` |
+| `l10-cli-controls.bundle` | `4aabecb072f2a153f043e76edf2152d2321c73ae13705609ca0fe3be02ab21bd` |
+| `opus-cli-receipt.json` | `6b4fc0178b63af49a53b72804e2284dfc48e52f26b90804307752d66e100c442` |
+| `case-b-qualified.log` | `e468c9a820c6530a38d2af08e5b838f708b652a1f438ca714022f34b9f84a214` |
+| `rehearse_case_b.py` | `d68f2da28f79f7c5b01b5e04de99e41ff07f16548577ed15c8ec13c9df60ad90` |
+| `l10-cli-tests.bundle` | `95bfa55f993d11702a540e8e05655c0d80fb58c623a7cd1d1e4b75c7ea590dfc` |
+
+The local evidence is under `scratch-l9-2026-11-20/l10-f418bba3/continuation-e0cb7dc0/`.
+
 ## Owner decisions still needed
 
 Retain Phase G's exit requirements while the pilots and installed-product check are outstanding. The Case B window belongs to the stakeholder under SD-142. The external pilot starts only once the stakeholder chooses the repository and the owner's written permission is recorded. The existing [Q-G3 permission draft](PHASE-G-Q-G3-PERMISSION-REQUEST-DRAFT.md) is the document for that decision. Any decision to carry the pilots forward requires the stakeholder to revise the phase scope. After the remaining owner checks, SD-132 governs the single frozen-candidate Review for both exits. F-L9G4-3, F-L9G4-4, Q-F6(ii) and the open challenge dispositions remain at the owners named above.
