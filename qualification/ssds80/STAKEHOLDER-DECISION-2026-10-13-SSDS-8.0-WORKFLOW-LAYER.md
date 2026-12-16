@@ -2752,30 +2752,37 @@ admission check and from the evaluated tree for the current check, including the
 This adjudicates the lineage rule exposed by SC-A. Qualification, freeze and integration retain their
 separate evidence and authorities.
 
-**170. Q-G3: the Phase G step 11 pilot repository (2026-12-16).** Claude Opus 5.5 asked who owns the candidate,
-whether it is public, and whether to start step 11's fixture-only work. The stakeholder wrote: "Ok. I think mdstats is
-a good candidate, and a first target that will be applied once SSDS is a stable release. I'll make a temporary copy so
-you can test and play with it without risk of damaging the original." The stakeholder then answered the three
-questions: "I own it"; "Private; IDs and paths OK"; "Yes, start now (Recommended)".
+**170. Q-G3: the Phase G step 11 pilot repository (2026-12-16).** The stakeholder wrote: "Ok. I think mdstats is a
+good candidate, and a first target that will be applied once SSDS is a stable release. I'll make a temporary copy
+so you can test and play with it without risk of damaging the original." Claude Opus 5.5 then asked three questions,
+and the stakeholder answered each:
+- "Who owns mdstats? The plan needs the owner's written permission recorded before the pilot reads the copy."
+  Answer: "I own it".
+- "SD-122 asked for a public repository. Is mdstats public, and may the pilot's records published in this
+  repository name its commit IDs, paths and counts?" Answer: "Private; IDs and paths OK".
+- "Shall I start step 11's fixture-only work now (detailing, the dedicated clone reader, the hostile Git config
+  test), without touching mdstats?" Answer: "Yes, start now (Recommended)".
 
 - **SD-331, Q-G3:** the step 11 pilot repository is `mdstats`, owned by the stakeholder. The stakeholder supplies a
-  temporary copy, and the original is never touched. As owner, the stakeholder grants the Q-G3 permission in their
-  own words. Claude records those words verbatim in `PHASE-G-Q-G3-OWNER-PERMISSION-SSDS-8.0.md` before any access.
-  Q-G3 stays deferred until that record covers all five items, (i) to (v). The words so far cover (i) in part
-  (a temporary copy) and (iii) (identifiers and paths may be published). (ii) the ledger's copies of objects,
-  (iv) retention and deletion, and (v) findings are not yet stated. The stakeholder also names `mdstats` as SSDS's
-  first production target once SSDS is a stable release. That is context, and it decides nothing about G3 or later
-  gates.
+  temporary copy, and the original is never touched.
+  - *Permission.* As owner, the stakeholder will give the Q-G3 permission in their own words, which Claude records
+    verbatim in `PHASE-G-Q-G3-OWNER-PERMISSION-SSDS-8.0.md` before any access. Q-G3 stays deferred until that
+    record covers items (i) to (v).
+  - *Covered so far.* Part of (i), a temporary copy for testing. Part of (iii): commit identities and paths may be
+    published.
+  - *Not yet stated.* The rest of (i), including whether anything may be written into or derived from the copy
+    (Q-G20). (ii), the ledger's copies of objects. In (iii), counts, classifications and content excerpts, which
+    stay unpublished until the stakeholder allows them. (iv), retention and deletion. (v), findings.
+  - *Context.* The stakeholder names `mdstats` as SSDS's first production target once SSDS is a stable release.
+    That decides nothing about G3 or later gates.
 - **SD-332, SD-122 amended for this pilot:** `mdstats` is private, which replaces SD-122's "public" condition.
-  Qualification records committed to this repository may contain `mdstats` commit identities, paths, counts and
-  classifications, with no content excerpts unless the stakeholder later allows them. SD-122's other conditions are
-  not yet verified: small, scientific Python, some notebooks or binary data, a reachable owner. The first authorized
-  read checks them and reports any gap.
-- **SD-333, step 11 started (fixture-only):** step 11's detailing and its fixture-only parts may proceed now. These
-  are the dedicated clone reader (GR11), the hostile repository-local Git configuration check (GR5) and the genesis
-  and replay tooling on fixtures. Nothing reads, clones or opens the `mdstats` copy until the permission record is
-  complete and the stakeholder authorizes that window. Every later window that touches the copy or the pilot
-  ledger needs its own authorization, as in step 10.
+  SD-122's other conditions are not yet verified: small, scientific Python, some notebooks or binary data, a
+  reachable owner. The first authorized read checks them and reports any gap.
+- **SD-333, step 11 started (fixture-only):** step 11's detailing, its dedicated clone reader (GR11) and its hostile
+  Git configuration test (GR5) may proceed now on fixtures. Nothing reads, clones or opens the `mdstats` copy
+  until the permission record is complete and the stakeholder authorizes that window. Every later window that
+  touches the copy or the pilot ledger needs its own authorization, as in step 10. Other fixture tooling (genesis
+  and replay) waits on Q-G20 and is not authorized by this answer.
 
 ## Not covered
 
