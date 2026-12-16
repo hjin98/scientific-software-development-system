@@ -2765,7 +2765,7 @@ and the stakeholder answered each:
 
 - **SD-331, Q-G3:** the step 11 pilot repository is `mdstats`, owned by the stakeholder. The stakeholder supplies a
   temporary copy, and the original is never touched.
-  - *Permission.* As owner, the stakeholder will give the Q-G3 permission in their own words, which Claude records
+  - *Permission.* As owner, the stakeholder must give the Q-G3 permission in their own words, which Claude records
     verbatim in `PHASE-G-Q-G3-OWNER-PERMISSION-SSDS-8.0.md` before any access. Q-G3 stays deferred until that
     record covers items (i) to (v).
   - *Covered so far.* Part of (i), a temporary copy for testing. Part of (iii): commit identities and paths may be
@@ -2775,7 +2775,8 @@ and the stakeholder answered each:
     stay unpublished until the stakeholder allows them. (iv), retention and deletion. (v), findings.
   - *Context.* The stakeholder names `mdstats` as SSDS's first production target once SSDS is a stable release.
     That decides nothing about G3 or later gates.
-- **SD-332, SD-122 amended for this pilot:** `mdstats` is private, which replaces SD-122's "public" condition.
+- **SD-332, SD-122 amended for this pilot:** `mdstats` is private. By choosing it, the stakeholder replaces
+  SD-122's "public" condition for this pilot.
   SD-122's other conditions are not yet verified: small, scientific Python, some notebooks or binary data, a
   reachable owner. The first authorized read checks them and reports any gap.
 - **SD-333, step 11 started (fixture-only):** step 11's detailing, its dedicated clone reader (GR11) and its hostile

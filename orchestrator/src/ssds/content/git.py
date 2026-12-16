@@ -26,17 +26,30 @@ class GitReadError(RuntimeError):
 
 
 def _environment() -> dict[str, str]:
-    """Every reader's environment. ``GIT_NO_REPLACE_OBJECTS`` keeps a ``refs/replace`` entry from changing what is
-    read: a tree, a commit's parents or the graph (gate-lift plan §4.6, R43; the integration design's D8)."""
+    """Every reader's environment (Phase G GR41). It carries no user or system configuration: ``HOME`` is dropped
+    and ``GIT_CONFIG_GLOBAL`` is the null device, so a hostile user-level configuration runs nothing.
+    ``GIT_NO_REPLACE_OBJECTS`` keeps a ``refs/replace`` entry from changing what is read: a tree, a commit's
+    parents or the graph (gate-lift plan §4.6, R43; the integration design's D8). ``GIT_GRAFT_FILE`` and
+    ``GIT_SHALLOW_FILE`` name a path that cannot exist, so a repository's ``info/grafts`` or ``shallow`` file
+    cannot rewrite the graph either (F-G11-2). A genuinely shallow repository then lacks parents its commits name:
+    Git reports the unreadable parent, and ``ancestry`` answers unknown (revision 61's re-check, R-B2)."""
 
-    keep = {name: value for name, value in os.environ.items() if name in ("PATH", "HOME", "SYSTEMROOT")}
+    keep = {name: value for name, value in os.environ.items() if name in ("PATH", "SYSTEMROOT")}
     return {**keep, "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1",
-            "GIT_NO_REPLACE_OBJECTS": "1"}
+            "GIT_CONFIG_GLOBAL": os.devnull, "GIT_NO_REPLACE_OBJECTS": "1", "GIT_GRAFT_FILE": _ABSENT,
+            "GIT_SHALLOW_FILE": _ABSENT}
 
 
-#: Before every subcommand: a repository-local ``core.useReplaceRefs=true`` re-enables replace objects over
-#: ``GIT_NO_REPLACE_OBJECTS`` on Git before 2.42; a command-line value wins over the repository's (L4a check B1).
-_NO_REPLACE = ["-c", "core.useReplaceRefs=false"]
+#: A path that cannot exist: the null device is not a directory, so nothing lies below it.
+_ABSENT = os.path.join(os.devnull, "absent")
+
+#: Before every subcommand (Phase G GR41). A repository-local ``core.useReplaceRefs=true`` re-enables replace
+#: objects over ``GIT_NO_REPLACE_OBJECTS`` on Git before 2.42, and a command-line value wins over the repository's
+#: (L4a check B1). No hook runs. ``core.fsmonitor`` is the empty value, never ``false``: Git before 2.36 reads that
+#: as the name of a program to run. A commit-graph file is not read, so a forged one cannot change an ancestry
+#: answer.
+_NO_REPLACE = ["-c", "core.useReplaceRefs=false", "-c", "core.hooksPath=" + os.devnull, "-c", "core.fsmonitor=",
+               "-c", "core.commitGraph=false"]
 
 
 def _git(repo: Path, args: list[str], data: bytes | None = None) -> bytes:
@@ -69,6 +82,8 @@ def ancestry(repo: Path):
         result = subprocess.run(  # noqa: S603 - fixed argv
             ["git", "-C", str(repo), *_NO_REPLACE, "merge-base", "--is-ancestor", a, b],
             capture_output=True, check=False, env=_environment())
+        if result.returncode == 1 and result.stderr.strip():
+            return None  # Git could not read part of the graph (a missing parent, a shallow boundary): unknown
         return {0: True, 1: False}.get(result.returncode)
 
     return is_ancestor

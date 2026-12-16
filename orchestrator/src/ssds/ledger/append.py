@@ -84,9 +84,56 @@ def create_ledger_repository(path: Path) -> Path:
 def import_commits(ledger_repo: Path, source_repo: Path, commits: Sequence[str]) -> None:
     """Copy referenced content commits into a dedicated ledger repository so entries can keep them reachable."""
 
-    missing = [c for c in commits if _git(ledger_repo, ["cat-file", "-e", c + "^{commit}"], check=False).returncode != 0]
+    # A commit counts as present only with its whole history: an earlier fetch that failed its completeness check
+    # may have left the commit object alone (revision 61's re-check, R-B1).
+    missing = [c for c in commits
+               if _git(ledger_repo, ["cat-file", "-e", c + "^{commit}"], check=False).returncode != 0
+               or _git(ledger_repo, ["rev-list", "--quiet", "--objects", c, "--not", "--all"], check=False).returncode != 0]
     if missing:
-        _git(ledger_repo, ["fetch", "--quiet", "--no-tags", str(source_repo), *missing])
+        _fetch_product(ledger_repo, source_repo, missing)
+
+
+def _fetch_product(ledger_repo: Path, source_repo: Path, commits: Sequence[str]) -> None:
+    """The one read of the product repository here (Phase G GR41, F-G11-1). A local-path fetch starts
+    ``upload-pack`` inside the product repository. Git strips command-line ``-c`` values and the graft, shallow and
+    replace overrides before starting it, so only ``HOME``, ``GIT_CONFIG_GLOBAL`` and ``GIT_CONFIG_NOSYSTEM`` reach
+    that side: no user or system configuration, and with it no user-level ``packObjectsHook``. A product carrying a
+    ``shallow`` or ``info/grafts`` file is refused before the fetch, since ``upload-pack`` would walk the history
+    those files rewrite. After the fetch, every fetched commit's history must be complete in the ledger, read under
+    the ledger's own hardened environment; otherwise the fetch fails (revision 61's re-check, R-B1). The product
+    path is absolute and follows ``--``, so it is never read as an option or a ``host:path`` transport. The ledger
+    side keeps the durable object writes."""
+
+    keep = {name: value for name, value in os.environ.items() if name in ("PATH", "SYSTEMROOT")}
+    absent = os.path.join(os.devnull, "absent")
+    env = {**keep, "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1",
+           "GIT_CONFIG_GLOBAL": os.devnull, "GIT_NO_REPLACE_OBJECTS": "1", "GIT_GRAFT_FILE": absent,
+           "GIT_SHALLOW_FILE": absent}
+    hardened = ["-c", "core.hooksPath=" + os.devnull, "-c", "core.fsmonitor=", "-c", "core.useReplaceRefs=false",
+                "-c", "core.commitGraph=false"]
+    source = Path(source_repo).absolute()
+
+    def git(repo: Path, args: list[str], durable: bool = False) -> subprocess.CompletedProcess[bytes]:
+        try:
+            return subprocess.run(["git", *(_DURABLE if durable else []), *hardened, "-C", str(repo), *args],  # noqa: S603
+                                  capture_output=True, check=False, env=env)
+        except OSError as exc:  # Git could not be started: operational, never an answer
+            raise AppendUnavailable(f"git could not run: {exc}") from None
+
+    found = git(source, ["rev-parse", "--path-format=absolute", "--git-common-dir"])
+    if found.returncode != 0:
+        raise AppendFailed(found.stderr.decode("utf-8", "replace").strip())
+    common = Path(found.stdout.decode("utf-8", "replace").strip())
+    for name in ("shallow", "info/grafts"):
+        if os.path.lexists(common / name):
+            raise AppendFailed(f"the product repository carries {name}, which rewrites its history")
+    result = git(ledger_repo, ["fetch", "--quiet", "--no-tags", "--", str(source), *commits], durable=True)
+    if result.returncode != 0:
+        raise AppendFailed(result.stderr.decode("utf-8", "replace").strip())
+    complete = git(ledger_repo, ["rev-list", "--quiet", "--objects", *commits, "--not", "--all"])
+    if complete.returncode != 0:
+        raise AppendFailed("a fetched commit's history is incomplete in the ledger: "
+                           + complete.stderr.decode("utf-8", "replace").strip())
 
 
 def _blob(repo: Path, data: bytes) -> str:

@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-PHASE-G-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: draft (revision 61, revision 60 check NO-PASS (B1-B5) repaired, F-G11-1 and F-G11-2 found; revision 60, step 11 started under SD-333 - 11a detailed, SERIOUS CHALLENGE SC-G3 raised and put as Q-G20, 11b onward wait on it; revision 59, SD-139 - step 10 imports the A1-A11 Manual text, blob 38f75696; revision 58, 8d built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, a pre-existing reader defect), repaired; step 8 complete; revision 57, 8c-ii built and checked (tests repaired); revision 56, 8c-i built and checked (tests repaired); revision 55, 8b built and checked PASS; a pre-existing Admission crash on a malformed recorded execution term repaired at its owner; revision 54, 8a built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, R-B3), repaired, second re-check NO-PASS on GR35's wording, repaired; complete; revision 53, step 8's detailing repaired after its check (B1-B6), 8c split; re-checked NO-PASS on N-B1, N-B2, both repaired in place, confirmed with 8a's check; revision 52, step 8 detailed (8a-8d, GR35-GR40), checked NO-PASS; revision 51, SD-124 to SD-129 recorded; step 9 re-detailed under SD-129 and built (9i-9iii), checked NO-PASS (B1), repaired, re-checked PASS; revision 50, step 9 checked NO-PASS, to be re-detailed (Q-G19); revision 49, step 9 detailed (9a-9c, GR31-GR34); revision 48, step 8 surveyed, waiting on Q-G17, Q-G18 and step 9's binding; revision 47, step 6d built and checked, step 6 complete but SC-G2 and Q-G16; revision 46, step 6c built and checked; revision 45, step 6b built and checked; revision 44, step 6a built and checked; revision 43, step 6's detailing re-checked and repaired (B1-B2); revision 42, step 6's detailing repaired after its check (B1-B3); revision 41, step 6 detailed (6a-6d), SERIOUS CHALLENGE SC-G2 raised; revision 40, step 5 detailed and built as the refusal only (5a, GR27, Q-G14), checked PASS; revision 39, step 4c built and checked, step 4 complete but B3 (ii); revision 38, step 4b built and checked; revision 37, the stakeholder's answers to the batched questions recorded, SD-113 to SD-123; revision 36, step 4a built and checked; revision 35 repaired its check (B1-B3); revision 34 built 4a; revision 33, GR25 narrowed after the re-check; revision 32, step 4's detailing repaired after its check (B1-B3; SC-G1 confirmed); revision 31 detailed step 4; revision 30 completed steps 2 and 3; revision 29 repaired step 3 (B1-B4); revision 28 built step 3; revision 27, step 3's detailing repaired after its re-check; revision 26 rewrote it after its check (B1-B7); revision 25 detailed step 3; revision 24 repaired 2d (B1-B4); revision 23 built 2d; revision 22 built 2d-i; revision 21, step 2d's detailing repaired after its check and its re-check; revision 20 repaired GR18 and GR19; revision 19 detailed 2d and repaired 2c's tests; revision 18 built 2c; revision 17 repaired 2b (B1-B3); revision 16 built 2b; revision 15, step 2a built and checked (NO-PASS on status wording, repaired); revision 14 built step 2a; revision 13, step 2a's pre-check of ssdp-shadow-3 recorded - clean; revision 12 re-check PASS; step 2's detailing checked; revision 12 repaired two points of revision 11's re-check; revision 11 repaired R1-R3 of revision 10's re-check; revision 10 repaired B1-B5 of the check of revisions 8-9; revision 9 detailed step 2 in parts (§3.1, GR14-GR16); revision 8 recorded SD-112 (Q-G8 (a)) and a re-read under a new model; revision 7 repaired R1 of revision 6's re-check; revision 6 repaired the NO-PASS of revision 5's check (B1-B3); proposed, not accepted; revision 5 records step 1's survey (§10) and corrects the plan where the code differs; revision 4 recorded the stakeholder's answers to Q-G1 to Q-G7, SD-105 to SD-111; revision 3 passed its narrow same-family re-check after revision 1 NO-PASS (B1-B6) and revision 2 NO-PASS (RB1, RB2), both repaired; Q-G3 deferred, so step 11 stays blocked)
+status: draft (revision 62, 11a built (fixtures only), revision 61 re-check NO-PASS (R-B1, R-B2) repaired; revision 61, revision 60 check NO-PASS (B1-B5) repaired, F-G11-1 and F-G11-2 found; revision 60, step 11 started under SD-333 - 11a detailed, SERIOUS CHALLENGE SC-G3 raised and put as Q-G20, 11b onward wait on it; revision 59, SD-139 - step 10 imports the A1-A11 Manual text, blob 38f75696; revision 58, 8d built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, a pre-existing reader defect), repaired; step 8 complete; revision 57, 8c-ii built and checked (tests repaired); revision 56, 8c-i built and checked (tests repaired); revision 55, 8b built and checked PASS; a pre-existing Admission crash on a malformed recorded execution term repaired at its owner; revision 54, 8a built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, R-B3), repaired, second re-check NO-PASS on GR35's wording, repaired; complete; revision 53, step 8's detailing repaired after its check (B1-B6), 8c split; re-checked NO-PASS on N-B1, N-B2, both repaired in place, confirmed with 8a's check; revision 52, step 8 detailed (8a-8d, GR35-GR40), checked NO-PASS; revision 51, SD-124 to SD-129 recorded; step 9 re-detailed under SD-129 and built (9i-9iii), checked NO-PASS (B1), repaired, re-checked PASS; revision 50, step 9 checked NO-PASS, to be re-detailed (Q-G19); revision 49, step 9 detailed (9a-9c, GR31-GR34); revision 48, step 8 surveyed, waiting on Q-G17, Q-G18 and step 9's binding; revision 47, step 6d built and checked, step 6 complete but SC-G2 and Q-G16; revision 46, step 6c built and checked; revision 45, step 6b built and checked; revision 44, step 6a built and checked; revision 43, step 6's detailing re-checked and repaired (B1-B2); revision 42, step 6's detailing repaired after its check (B1-B3); revision 41, step 6 detailed (6a-6d), SERIOUS CHALLENGE SC-G2 raised; revision 40, step 5 detailed and built as the refusal only (5a, GR27, Q-G14), checked PASS; revision 39, step 4c built and checked, step 4 complete but B3 (ii); revision 38, step 4b built and checked; revision 37, the stakeholder's answers to the batched questions recorded, SD-113 to SD-123; revision 36, step 4a built and checked; revision 35 repaired its check (B1-B3); revision 34 built 4a; revision 33, GR25 narrowed after the re-check; revision 32, step 4's detailing repaired after its check (B1-B3; SC-G1 confirmed); revision 31 detailed step 4; revision 30 completed steps 2 and 3; revision 29 repaired step 3 (B1-B4); revision 28 built step 3; revision 27, step 3's detailing repaired after its re-check; revision 26 rewrote it after its check (B1-B7); revision 25 detailed step 3; revision 24 repaired 2d (B1-B4); revision 23 built 2d; revision 22 built 2d-i; revision 21, step 2d's detailing repaired after its check and its re-check; revision 20 repaired GR18 and GR19; revision 19 detailed 2d and repaired 2c's tests; revision 18 built 2c; revision 17 repaired 2b (B1-B3); revision 16 built 2b; revision 15, step 2a built and checked (NO-PASS on status wording, repaired); revision 14 built step 2a; revision 13, step 2a's pre-check of ssdp-shadow-3 recorded - clean; revision 12 re-check PASS; step 2's detailing checked; revision 12 repaired two points of revision 11's re-check; revision 11 repaired R1-R3 of revision 10's re-check; revision 10 repaired B1-B5 of the check of revisions 8-9; revision 9 detailed step 2 in parts (§3.1, GR14-GR16); revision 8 recorded SD-112 (Q-G8 (a)) and a re-read under a new model; revision 7 repaired R1 of revision 6's re-check; revision 6 repaired the NO-PASS of revision 5's check (B1-B3); proposed, not accepted; revision 5 records step 1's survey (§10) and corrects the plan where the code differs; revision 4 recorded the stakeholder's answers to Q-G1 to Q-G7, SD-105 to SD-111; revision 3 passed its narrow same-family re-check after revision 1 NO-PASS (B1-B6) and revision 2 NO-PASS (RB1, RB2), both repaired; Q-G3 deferred, so step 11 stays blocked)
 created_date: 2026-11-02
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D, §5.1 rules, §5.2 Phase G row, §5.3 group 7)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11 accepted, SD-53, SD-55, SD-60, SD-62, SD-66, SD-138)
@@ -17,8 +17,8 @@ Governing SSDP version: 7.2.1.
 # SSDS 8.0 — Stage D Phase G plan: intake and migration pilot
 
 ```text
-STATUS: DRAFT, revision 61 (2026-12-16). The plan is proposed, not accepted.
-        Step 11 started (SD-333; §3.9): 11a detailed, fixtures only; 11b onward wait on Q-G20 (SC-G3).
+STATUS: DRAFT, revision 62 (2026-12-16). The plan is proposed, not accepted.
+        Step 11 started (SD-333; §3.9): 11a built (fixtures only), its check pending; 11b onward wait on Q-G20 (SC-G3).
         Built and checked, each step detailed and checked first (§3.1-§3.6):
         - step 2: 2a the `paths` grammar; 2b intake objects and `INTAKE` obligations; 2c classification
           admitted; 2d `INTAKE` routed as the investigator step, views, briefs;
@@ -316,7 +316,7 @@ Revision 49 detailed a periodic check (9a-9c, GR32-GR33), checked NO-PASS at rev
 
 Not in step 9 (SD-129), disclosed at the exit: SD-82's periodic binding-health check, unbuilt until a completed realization keeps a `RUNNER` artifact (the campaign plan); `REPO` and `HOME` checks (no producer); external-custody stores (no reader); the issue-key route (step 8 decides its own submitter); real-ledger use (§8). Latent points noted, not built: `report_availability` loads or mints its class key before Admission can refuse the report (uncalled in production); a human's `UNAVAILABLE` on a ledger-stored digest is still admitted and caps the realization until a human `AVAILABLE` (SD-129 (ii) names machinery only); a runner's `UNAVAILABLE` admitted on a digest before the ledger stored it still caps the realization afterwards, and only a human can then restore it, since derivation does not read §21.4's "always available" (review N1, to the Manual clarification batch with the `{digest}` point); human keys have no compromise position (`trust.py`), so 9i covers machinery keys only (N3); the new `identity` members make realizations recorded before step 9 not ext-equal to later ones (N4; no real ledger holds any). The `{digest}` target against catalogue §3.2's store-bearing reference, and catalogue §3.2's "kept reachable" `REPO` against §21.4's "not retained", go to the Manual clarification batch.
 
-### 3.9 Step 11 in detail (revision 61): the external clone's boundary first; SC-G3
+### 3.9 Step 11 in detail (revision 62): the external clone's boundary first; SC-G3
 
 Revision 60 started step 11 under SD-333 (record item 170). The pilot repository is `mdstats`, which the
 stakeholder owns, and it is used through a temporary copy (SD-331, SD-332). A read-only survey (fresh-context
@@ -335,7 +335,7 @@ check's Git findings, and found one more, F-G11-2, on this machine's Git 2.34.1.
   given, with no `--`. `admission/publish.py` and `dispatcher/effects.py` already use the hardened form: `HOME`
   dropped, `GIT_CONFIG_GLOBAL=/dev/null`, `-c core.hooksPath=/dev/null`.
 - No SSDS code writes the product repository. The only `update-ref` calls target the ledger or scratch
-  repositories. Absorption accepts only a fast-forward of the observed branch (`merge-base` at `cli.py:273`).
+  repositories. Absorption accepts only a fast-forward of the observed branch (`merge-base` at `cli.py:276`).
   Nothing moves that branch, so a replay is the operator's ref move, and the "clone unchanged" check brackets
   SSDS commands only.
 - `scripts/shadow_genesis.py` is specific to this repository: its project, legacy subjects and working-tree
@@ -354,7 +354,7 @@ check's Git findings, and found one more, F-G11-2, on this machine's Git 2.34.1.
   run.
 - **F-G11-2.** A repository-local `info/grafts` or `shallow` file changes `merge-base --is-ancestor` answers even
   under `GIT_NO_REPLACE_OBJECTS`. Reproduced: a true ancestor reads as not one. A graft can equally invent an
-  ancestor, so a rewritten history could pass the fast-forward check at `cli.py:273`. Pointing `GIT_GRAFT_FILE`
+  ancestor, so a rewritten history could pass the fast-forward check at `cli.py:276`. Pointing `GIT_GRAFT_FILE`
   and `GIT_SHALLOW_FILE` at an absent path restores the true answer. A forged commit-graph file is the same class
   of risk (`core.commitGraph`). On `ssdp-shadow-3` the product is this repository, so the exposure there is
   theoretical. This is the same class of defect that gate-lift R43 closed for replace objects.
@@ -368,7 +368,7 @@ code).**
 - **Why no history can be absorbed.** SSDS takes structure only from a manifest inside each observed tree
   (Manual §1.2). A repository that never adopted SSDS has no manifest at any commit, so genesis at a past commit
   is refused. An operator could add one adoption commit with a manifest, but the upstream history after it does
-  not descend from that commit. The fast-forward check (`cli.py:273`) therefore refuses the next pass, before any
+  not descend from that commit. The fast-forward check (`cli.py:276`) therefore refuses the next pass, before any
   quarantine arises.
 - **The real gap.** Under SD-108, every observed commit must both carry the manifest and fast-forward the
   previous observation. No upstream commit of a repository that never adopted SSDS satisfies both, and anything
@@ -384,21 +384,32 @@ code).**
 
 | Part | Owners and change | Owner text | Tests |
 |---|---|---|---|
-| **11a** the product repository's Git boundary, hardened and proven (fixtures only) | **(1)** `content/git.py`: the environment drops `HOME` and sets `GIT_CONFIG_GLOBAL=/dev/null`, `GIT_GRAFT_FILE` and `GIT_SHALLOW_FILE` to a path that does not exist; the command line adds `-c core.hooksPath=/dev/null -c core.fsmonitor= -c core.commitGraph=false` to the existing `core.useReplaceRefs=false` (GR41). **(2)** `ledger/append.py` `import_commits` only: the fetch runs with its own environment of the same form, since `extra` can only add variables; it passes the product path as an absolute path after `--`. Other `append.py` commands write the ledger and are unchanged (`_DURABLE`, the fixed identity). **(3)** New `scripts/clone_boundary.py` (GR42): a read-only snapshot of a bare clone, comparing equal or reporting the difference | Manual §25.4 (T2: content is never executed); §21.2 (referenced commits kept reachable, hence the fetch); plan GR5, GR11; F-G11-1, F-G11-2 | `test_phase_g_step11a.py` with the hostile fixtures of GR43, run through every `content/git.py` reader, `import_commits`, genesis prepare and admit, an absorption through `Composition.serve`, and `derive` from scratch: no marker is written; every ancestry, parent and tree answer equals the honest twin's; `clone_boundary` reports the clone unchanged after each command. Each executable vector has a positive control that fires it, or a stated reason it cannot fire. Mutants: each of `HOME`, `GIT_CONFIG_GLOBAL`, the graft and shallow variables, `core.commitGraph` and `core.hooksPath` removed in turn; `core.fsmonitor=false` with a `false` program on `PATH` (it runs on Git before 2.36); the fetch path without `--`; `clone_boundary` blind to config, hooks, alternates or symlinks. Existing product-reader and absorption modules rerun |
+| **11a** the product repository's Git boundary, hardened and proven (fixtures only) | **(1)** `content/git.py`: the environment drops `HOME` and sets `GIT_CONFIG_GLOBAL=/dev/null`, `GIT_GRAFT_FILE` and `GIT_SHALLOW_FILE` to a path that does not exist; the command line adds `-c core.hooksPath=/dev/null -c core.fsmonitor= -c core.commitGraph=false` to the existing `core.useReplaceRefs=false` (GR41). `ancestry` answers unknown when Git reports an unreadable part of the graph (exit 1 with an error), never "not an ancestor" (R-B2). **(2)** `ledger/append.py` `import_commits` only: the fetch runs with its own environment of the same form, since `extra` can only add variables; it passes the product path as an absolute path after `--`; it refuses a product carrying `shallow` or `info/grafts`; after the fetch, every fetched commit's history must be complete in the ledger (`rev-list --objects … --not --all`); and a commit counts as already present only with its whole history (R-B1). Other `append.py` commands write the ledger and are unchanged (`_DURABLE`, the fixed identity). **(3)** New `scripts/clone_boundary.py` (GR42): a read-only snapshot of a bare clone, comparing equal or reporting the difference | Manual §25.4 (T2: content is never executed); §21.2 (referenced commits kept reachable, hence the fetch); plan GR5, GR11; F-G11-1, F-G11-2 | `test_phase_g_step11a.py` with the hostile fixtures of GR43, run through every `content/git.py` reader, `import_commits`, genesis prepare and admit, an absorption through `Composition.serve`, and `derive` from scratch: no marker is written; every reader's ancestry, parent and tree answer equals the honest twin's; the fetch refuses a planted or genuine shallow file and a graft, and its completeness check catches what the refusal would; `clone_boundary` reports the clone unchanged after each command. Each executable vector has a positive control that fires it, or a stated reason it cannot fire. Mutants: the graft and shallow variables removed (behavioural); the old fetch environment, which keeps `HOME` (behavioural, F-G11-1); `HOME`, `GIT_CONFIG_GLOBAL`, `core.hooksPath`, `core.fsmonitor=` and `core.commitGraph` on the readers (structural, since no known key executes under the readers' commands and no forged commit-graph is built); `core.fsmonitor=false` with a `false` program on `PATH` (it runs on Git before 2.36); the fetch path without `--`; `clone_boundary` blind to config, hooks or alternates (a symlink is refused before any read, tested directly). Existing product-reader and absorption modules rerun |
 
 - **GR41** *One hardened environment for every product-repository Git command.* SSDS reads the product only
   through `content/git.py` and the `import_commits` fetch. Both run with no user or system configuration and no
-  hooks. Both keep `GIT_NO_REPLACE_OBJECTS` and also ignore grafts, shallow files and commit-graph files.
+  hooks. The readers keep `GIT_NO_REPLACE_OBJECTS` and also ignore grafts, shallow files and commit-graph files.
   `core.fsmonitor` is set to the empty value: the value `false` names a program on Git before 2.36, and this
   machine has 2.34.1. Repository-local configuration is still parsed, since Git has no switch for that. GR43
-  proves that none of its executable keys runs. The fetch's `upload-pack` side is protected by the environment
-  alone, because `-c` does not reach it.
+  proves that none of its executable keys runs.
+  - *The fetch.* Git strips command-line `-c` values and the graft, shallow and replace overrides before it starts
+    `upload-pack` in the product, so only `HOME`, `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_NOSYSTEM` reach that side.
+    That is enough against configuration (F-G11-1), not against a rewritten history. So the fetch refuses a
+    product carrying `shallow` or `info/grafts`. After the fetch, the ledger, under its own hardened environment,
+    must hold every fetched commit's complete history, or the fetch fails. A commit counts as already present only
+    with its whole history, so a failed fetch's leftover commit object cannot pass later. A product with replace
+    refs or a forged commit-graph can make `upload-pack` send too few objects, which the completeness check
+    refuses, or too many, which are harmless (R-B1).
+  - *Ancestry on an unreadable graph.* With the shallow override, a genuinely shallow repository lacks parents
+    its commits name. Git then exits 1 with an error, and `ancestry` answers unknown (`None`) rather than "not an
+    ancestor", as its own rule requires (R-B2).
   - *Failing closed.* Dropping the user configuration also drops the user's `safe.directory` entries. A copy owned
     by another user then fails with Git's ownership error. `_make_available` reads that failure as "commit
-    absent" (`engine.py:1831-1832`), and `_retain` refuses the commit as not one of the product repository's.
+    absent" (`engine.py:1834-1835`), and `_retain` halts Admission (`AdmissionHalted`, `engine.py:456`).
     Both fail closed, and a test shows it.
-  - *Values unchanged.* For an honest repository nothing derived changes, because the readers take raw objects
-    with `-z` and full identities, and the fetch changes transfer only. The reruns check this. `ssdp-shadow-3` is
+  - *Values unchanged.* For an honest, complete repository nothing derived changes, because the readers take raw
+    objects with `-z` and full identities, and the fetch changes transfer only. A shallow or grafted product now
+    gives unknown ancestry or a refused fetch where it gave an answer before. The reruns check this. `ssdp-shadow-3` is
     not touched (§8).
 - **GR42** *The clone check is a filesystem snapshot plus hardened listings.* It reads the whole Git directory
   without Git, so a hostile configuration cannot affect it. It records every entry's path, type, mode, size and
@@ -411,7 +422,7 @@ code).**
 - **GR43** *The hostile fixtures, each vector with a positive control or a stated reason.*
   - *Repository-local, fired by its positive control on a non-bare twin with the same configuration:*
     `core.fsmonitor` (`status`); `core.hooksPath` and the hooks directory (`pre-commit`,
-    `reference-transaction` and `post-checkout` by a commit and a checkout; `pre-auto-gc`); `filter.*` clean,
+    `reference-transaction` and `post-checkout` by a commit and a checkout); `filter.*` clean,
     smudge and process through `info/attributes` (`add`, `checkout`); `diff.*.textconv` (`log -p --textconv`);
     `core.pager` (`git -p log`); `core.editor` (`commit --amend` without `-m`); an `alias` under a non-built-in
     name (invoking the alias); `include.path` repeating the keys above.
@@ -646,8 +657,9 @@ options:
 
 Each option except (c) has the operator write a pilot repository derived from the copy. That needs two things from
 the stakeholder:
-1. as owner, the Q-G3 (i) and (ii) permission widened to cover derived pilot repositories. Q-G3 (i) as drafted
-   covers only one ref moved within the fetched history;
+1. as owner, the Q-G3 (i), (ii) and (iv) permission widened to cover derived pilot repositories: making them,
+   the ledger's copies of their objects, and their retention and deletion. Q-G3 (i) as drafted covers only one ref
+   moved within the fetched history;
 2. a reading of the G2 row's "read-only clone" as "the stakeholder's copy is read-only, and SSDS writes no
    repository it observes", where the observed repository is a derivation of that copy.
 
@@ -1019,7 +1031,34 @@ wording.
 **Revision 61 (2026-12-16): revision 60's check repaired.** §3.9 rewritten: the findings F-G11-1 and F-G11-2;
 SC-G3 restated (B1); 11a's owners, tests and mutants (B4, B5, N1, N3-N6); GR41-GR43 rewritten. Q-G20 rewritten
 with (a′) and the permission and G2-reading sub-questions (B2). Item 170 repaired (B3). `test_protocol_80` run
-after the front-matter edit (§9 note below).
+after the front-matter edit: 5 tests, OK.
+
+**Revision 61's re-check (same family, fresh context): NO-PASS on two points, both repaired in revision 62.**
+
+- **R-B1.** Git strips command-line `-c` values and the graft, shallow and replace overrides before it starts
+  `upload-pack`, so revision 61's fetch would still import a product's rewritten history. Repaired: the fetch
+  refuses a product carrying `shallow` or `info/grafts`, then requires every fetched commit's complete history
+  in the ledger (`rev-list --objects … --not --all`); a commit counts as already present only with its whole
+  history (GR41, *The fetch*).
+- **R-B2.** With the shallow override, a genuinely shallow repository makes `merge-base` exit 1 with an error,
+  which `ancestry` read as "not an ancestor". Repaired: that case answers unknown (`None`) (GR41, *Ancestry on
+  an unreadable graph*).
+
+The re-check's notes N1-N5 were taken up in §3.9's wording: `cli.py:276` for the fast-forward check, `_retain`
+halting Admission (`engine.py:456`), *Values unchanged* qualified for shallow or grafted products, `pre-auto-gc`
+dropped from GR43's list, and Q-G20's first sub-question widened to Q-G3 (i), (ii) and (iv).
+
+**Revision 62 (2026-12-16): 11a built (fixtures only).** `content/git.py` (the hardened environment and `-c`
+values; `ancestry`'s unknown answer), `ledger/append.py` (`_fetch_product` and the completeness test in
+`import_commits`), `orchestrator/scripts/clone_boundary.py` (GR42) and
+`orchestrator/tests/ssds/test_phase_g_step11a.py` (GR43, 21 tests). Two defects were found while building and
+fixed: a graft mutant's deprecation hint goes to stderr, so its check is `assertIsNot(…, True)`; and a failed
+shallow fetch left the commit object, which the old "present" test skipped, so "present" now requires the whole
+history. On Git 2.34.1 none of SSDS's five product commands fires a repository-local hostile key, the
+textconv and filter positive controls fire, and the hardened fetch runs without `HOME` while the user-level hook
+stays quiet. Full SSDS suite, module by module: 297 of 298 modules pass; `test_rereview_build` (about an hour
+alone) reached the run's per-module time limit with no failure printed, and is being rerun alone. Mdstats was
+not read, cloned or opened (SD-333).
 
 ## 10. Step 1 survey record (revision 5, read-only; code at `daff71b8`)
 

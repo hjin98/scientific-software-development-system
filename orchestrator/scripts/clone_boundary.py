@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""An external clone's side of the shadow boundary (Phase G step 11a; plan GR11, GR42).
+
+An external pilot repository is untrusted input (GR5). The operator makes it as a bare clone, and SSDS never
+writes it. Around every SSDS command of a pilot window, the operator takes a snapshot before the command and
+compares after it:
+
+    python orchestrator/scripts/clone_boundary.py snapshot --repository <bare clone> --out <file outside it>
+    <the SSDS command>
+    python orchestrator/scripts/clone_boundary.py compare --repository <bare clone> --before <file>
+
+A snapshot records every entry of the Git directory, read without Git: its path, type, mode, size and SHA-256.
+That covers refs, packed refs, objects, config, hooks, ``info/`` and ``HEAD``. Symlinks are recorded as links,
+never followed. Two listings are added, read through SSDS's hardened Git environment (GR41): every ref with its
+target, and every object identity. A hostile repository configuration therefore cannot change what is read.
+
+Refused with exit 2, before any snapshot: a repository that is not bare, and a clone whose reads could come from
+outside it or whose history could be rewritten. That means an ``objects/info/alternates``,
+``objects/info/http-alternates``, ``commondir``, ``info/grafts`` or ``shallow`` file, any symlink, or any special
+file. ``compare`` exits 1 on a difference and 0 when equal. A write reverted between snapshots cannot be seen by
+this sensor. Access times are not compared. The operator's own replay ref move falls outside the brackets.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import stat
+import subprocess
+import sys
+from pathlib import Path
+
+#: GR41's environment: no user or system configuration, no hooks, no replace objects, grafts or shallow file.
+_ABSENT = os.path.join(os.devnull, "absent")
+ENV = {
+    **{name: value for name, value in os.environ.items() if name in ("PATH", "SYSTEMROOT")},
+    "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
+    "GIT_NO_REPLACE_OBJECTS": "1", "GIT_GRAFT_FILE": _ABSENT, "GIT_SHALLOW_FILE": _ABSENT,
+    "GIT_OPTIONAL_LOCKS": "0",
+}
+HARDENED = ["-c", "core.useReplaceRefs=false", "-c", "core.hooksPath=" + os.devnull, "-c", "core.fsmonitor=",
+            "-c", "core.commitGraph=false"]
+
+#: Present in the clone, any of these makes a read come from elsewhere or rewrites the history it answers with.
+REFUSED_FILES = ("objects/info/alternates", "objects/info/http-alternates", "commondir", "info/grafts", "shallow")
+
+
+class Refused(Exception):
+    """The clone cannot be bracketed soundly."""
+
+
+def git(repository: Path, *args: str) -> bytes:
+    result = subprocess.run(["git", "-C", str(repository), *HARDENED, *args],  # noqa: S603 - fixed argv
+                            capture_output=True, check=False, env=ENV)
+    if result.returncode != 0:
+        raise Refused(f"git {args[0]} failed: {result.stderr.decode('utf-8', 'replace').strip()}")
+    return result.stdout
+
+
+def check_bare(repository: Path) -> None:
+    """A bare clone holds ``HEAD``, ``objects`` and ``refs`` at its top and has no ``.git`` entry. This is read
+    from the filesystem, not from the clone's own ``core.bare``, which the clone could falsify."""
+
+    if not repository.is_dir() or repository.is_symlink():
+        raise Refused(f"{repository} is not a directory")
+    if (repository / ".git").exists() or (repository / ".git").is_symlink():
+        raise Refused(f"{repository} is not a bare repository (it has a .git entry)")
+    for name in ("HEAD", "objects", "refs"):
+        if not (repository / name).exists():
+            raise Refused(f"{repository} is not a bare repository (no {name})")
+    for name in REFUSED_FILES:
+        if os.path.lexists(repository / name):
+            raise Refused(f"{name} present: reads could come from outside the clone or its history be rewritten")
+
+
+def fingerprint(root: Path) -> dict[str, dict]:
+    """Every entry under ``root``, read without Git. Symlinks and special files are refused, since a link could
+    lead a read outside the clone."""
+
+    entries: dict[str, dict] = {}
+    for directory, names, files in os.walk(root, followlinks=False):
+        for name in sorted(names + files):
+            path = Path(directory) / name
+            relative = path.relative_to(root).as_posix()
+            info = path.lstat()
+            if stat.S_ISLNK(info.st_mode):
+                raise Refused(f"symlink in the clone: {relative} -> {os.readlink(path)}")
+            if stat.S_ISDIR(info.st_mode):
+                entries[relative] = {"type": "dir", "mode": stat.S_IMODE(info.st_mode)}
+            elif stat.S_ISREG(info.st_mode):
+                digest = hashlib.sha256()
+                with path.open("rb") as handle:
+                    for block in iter(lambda: handle.read(1 << 20), b""):
+                        digest.update(block)
+                entries[relative] = {"type": "file", "mode": stat.S_IMODE(info.st_mode), "size": info.st_size,
+                                     "sha256": digest.hexdigest()}
+            else:
+                raise Refused(f"special file in the clone: {relative}")
+    return entries
+
+
+def snapshot(repository: Path) -> dict:
+    check_bare(repository)
+    files = fingerprint(repository)
+    refs = git(repository, "for-each-ref", "--format=%(refname) %(objectname) %(symref)").decode("utf-8", "replace")
+    objects = git(repository, "cat-file", "--batch-all-objects", "--batch-check=%(objectname)").decode("ascii")
+    head = (repository / "HEAD").read_bytes().decode("utf-8", "replace")
+    return {"schema": "ssds-clone-boundary/1", "head": head, "refs": refs.splitlines(),
+            "objects": hashlib.sha256(objects.encode("ascii")).hexdigest(), "object_count": len(objects.split()),
+            "files": files}
+
+
+def differences(before: dict, after: dict) -> list[str]:
+    found = []
+    for key in ("schema", "head", "refs", "objects", "object_count"):
+        if before.get(key) != after.get(key):
+            found.append(f"{key} changed")
+    old, new = before.get("files", {}), after.get("files", {})
+    for path in sorted(set(old) | set(new)):
+        if old.get(path) != new.get(path):
+            state = "added" if path not in old else "removed" if path not in new else "changed"
+            found.append(f"file {state}: {path}")
+    return found
+
+
+def outside(repository: Path, path: Path) -> None:
+    resolved, root = path.resolve(), repository.resolve()
+    if resolved == root or root in resolved.parents:
+        raise Refused(f"{path} lies inside the clone")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    take = sub.add_parser("snapshot")
+    take.add_argument("--repository", required=True, type=Path)
+    take.add_argument("--out", required=True, type=Path)
+    check = sub.add_parser("compare")
+    check.add_argument("--repository", required=True, type=Path)
+    check.add_argument("--before", required=True, type=Path)
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "snapshot":
+            outside(args.repository, args.out)
+            if args.out.exists():
+                raise Refused(f"{args.out} exists; a snapshot is never overwritten")
+            args.out.write_text(json.dumps(snapshot(args.repository), indent=1, sort_keys=True) + "\n")
+            return 0
+        before = json.loads(args.before.read_text())
+        found = differences(before, snapshot(args.repository))
+    except Refused as why:
+        print(f"refused: {why}", file=sys.stderr)
+        return 2
+    for line in found:
+        print(line)
+    print("unchanged" if not found else f"{len(found)} difference(s)")
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
