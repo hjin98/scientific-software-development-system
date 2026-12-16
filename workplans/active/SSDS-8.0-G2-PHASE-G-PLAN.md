@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-PHASE-G-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: draft (revision 63, 11a check NO-PASS (B1, a test) repaired, clone_boundary gaps closed; revision 62, 11a built (fixtures only), revision 61 re-check NO-PASS (R-B1, R-B2) repaired; revision 61, revision 60 check NO-PASS (B1-B5) repaired, F-G11-1 and F-G11-2 found; revision 60, step 11 started under SD-333 - 11a detailed, SERIOUS CHALLENGE SC-G3 raised and put as Q-G20, 11b onward wait on it; revision 59, SD-139 - step 10 imports the A1-A11 Manual text, blob 38f75696; revision 58, 8d built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, a pre-existing reader defect), repaired; step 8 complete; revision 57, 8c-ii built and checked (tests repaired); revision 56, 8c-i built and checked (tests repaired); revision 55, 8b built and checked PASS; a pre-existing Admission crash on a malformed recorded execution term repaired at its owner; revision 54, 8a built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, R-B3), repaired, second re-check NO-PASS on GR35's wording, repaired; complete; revision 53, step 8's detailing repaired after its check (B1-B6), 8c split; re-checked NO-PASS on N-B1, N-B2, both repaired in place, confirmed with 8a's check; revision 52, step 8 detailed (8a-8d, GR35-GR40), checked NO-PASS; revision 51, SD-124 to SD-129 recorded; step 9 re-detailed under SD-129 and built (9i-9iii), checked NO-PASS (B1), repaired, re-checked PASS; revision 50, step 9 checked NO-PASS, to be re-detailed (Q-G19); revision 49, step 9 detailed (9a-9c, GR31-GR34); revision 48, step 8 surveyed, waiting on Q-G17, Q-G18 and step 9's binding; revision 47, step 6d built and checked, step 6 complete but SC-G2 and Q-G16; revision 46, step 6c built and checked; revision 45, step 6b built and checked; revision 44, step 6a built and checked; revision 43, step 6's detailing re-checked and repaired (B1-B2); revision 42, step 6's detailing repaired after its check (B1-B3); revision 41, step 6 detailed (6a-6d), SERIOUS CHALLENGE SC-G2 raised; revision 40, step 5 detailed and built as the refusal only (5a, GR27, Q-G14), checked PASS; revision 39, step 4c built and checked, step 4 complete but B3 (ii); revision 38, step 4b built and checked; revision 37, the stakeholder's answers to the batched questions recorded, SD-113 to SD-123; revision 36, step 4a built and checked; revision 35 repaired its check (B1-B3); revision 34 built 4a; revision 33, GR25 narrowed after the re-check; revision 32, step 4's detailing repaired after its check (B1-B3; SC-G1 confirmed); revision 31 detailed step 4; revision 30 completed steps 2 and 3; revision 29 repaired step 3 (B1-B4); revision 28 built step 3; revision 27, step 3's detailing repaired after its re-check; revision 26 rewrote it after its check (B1-B7); revision 25 detailed step 3; revision 24 repaired 2d (B1-B4); revision 23 built 2d; revision 22 built 2d-i; revision 21, step 2d's detailing repaired after its check and its re-check; revision 20 repaired GR18 and GR19; revision 19 detailed 2d and repaired 2c's tests; revision 18 built 2c; revision 17 repaired 2b (B1-B3); revision 16 built 2b; revision 15, step 2a built and checked (NO-PASS on status wording, repaired); revision 14 built step 2a; revision 13, step 2a's pre-check of ssdp-shadow-3 recorded - clean; revision 12 re-check PASS; step 2's detailing checked; revision 12 repaired two points of revision 11's re-check; revision 11 repaired R1-R3 of revision 10's re-check; revision 10 repaired B1-B5 of the check of revisions 8-9; revision 9 detailed step 2 in parts (§3.1, GR14-GR16); revision 8 recorded SD-112 (Q-G8 (a)) and a re-read under a new model; revision 7 repaired R1 of revision 6's re-check; revision 6 repaired the NO-PASS of revision 5's check (B1-B3); proposed, not accepted; revision 5 records step 1's survey (§10) and corrects the plan where the code differs; revision 4 recorded the stakeholder's answers to Q-G1 to Q-G7, SD-105 to SD-111; revision 3 passed its narrow same-family re-check after revision 1 NO-PASS (B1-B6) and revision 2 NO-PASS (RB1, RB2), both repaired; Q-G3 deferred, so step 11 stays blocked)
+status: draft (revision 64, 11a complete - re-check PASS, notes applied, full suite 298 of 298 modules; revision 63, 11a check NO-PASS (B1, a test) repaired, clone_boundary gaps closed; revision 62, 11a built (fixtures only), revision 61 re-check NO-PASS (R-B1, R-B2) repaired; revision 61, revision 60 check NO-PASS (B1-B5) repaired, F-G11-1 and F-G11-2 found; revision 60, step 11 started under SD-333 - 11a detailed, SERIOUS CHALLENGE SC-G3 raised and put as Q-G20, 11b onward wait on it; revision 59, SD-139 - step 10 imports the A1-A11 Manual text, blob 38f75696; revision 58, 8d built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, a pre-existing reader defect), repaired; step 8 complete; revision 57, 8c-ii built and checked (tests repaired); revision 56, 8c-i built and checked (tests repaired); revision 55, 8b built and checked PASS; a pre-existing Admission crash on a malformed recorded execution term repaired at its owner; revision 54, 8a built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, R-B3), repaired, second re-check NO-PASS on GR35's wording, repaired; complete; revision 53, step 8's detailing repaired after its check (B1-B6), 8c split; re-checked NO-PASS on N-B1, N-B2, both repaired in place, confirmed with 8a's check; revision 52, step 8 detailed (8a-8d, GR35-GR40), checked NO-PASS; revision 51, SD-124 to SD-129 recorded; step 9 re-detailed under SD-129 and built (9i-9iii), checked NO-PASS (B1), repaired, re-checked PASS; revision 50, step 9 checked NO-PASS, to be re-detailed (Q-G19); revision 49, step 9 detailed (9a-9c, GR31-GR34); revision 48, step 8 surveyed, waiting on Q-G17, Q-G18 and step 9's binding; revision 47, step 6d built and checked, step 6 complete but SC-G2 and Q-G16; revision 46, step 6c built and checked; revision 45, step 6b built and checked; revision 44, step 6a built and checked; revision 43, step 6's detailing re-checked and repaired (B1-B2); revision 42, step 6's detailing repaired after its check (B1-B3); revision 41, step 6 detailed (6a-6d), SERIOUS CHALLENGE SC-G2 raised; revision 40, step 5 detailed and built as the refusal only (5a, GR27, Q-G14), checked PASS; revision 39, step 4c built and checked, step 4 complete but B3 (ii); revision 38, step 4b built and checked; revision 37, the stakeholder's answers to the batched questions recorded, SD-113 to SD-123; revision 36, step 4a built and checked; revision 35 repaired its check (B1-B3); revision 34 built 4a; revision 33, GR25 narrowed after the re-check; revision 32, step 4's detailing repaired after its check (B1-B3; SC-G1 confirmed); revision 31 detailed step 4; revision 30 completed steps 2 and 3; revision 29 repaired step 3 (B1-B4); revision 28 built step 3; revision 27, step 3's detailing repaired after its re-check; revision 26 rewrote it after its check (B1-B7); revision 25 detailed step 3; revision 24 repaired 2d (B1-B4); revision 23 built 2d; revision 22 built 2d-i; revision 21, step 2d's detailing repaired after its check and its re-check; revision 20 repaired GR18 and GR19; revision 19 detailed 2d and repaired 2c's tests; revision 18 built 2c; revision 17 repaired 2b (B1-B3); revision 16 built 2b; revision 15, step 2a built and checked (NO-PASS on status wording, repaired); revision 14 built step 2a; revision 13, step 2a's pre-check of ssdp-shadow-3 recorded - clean; revision 12 re-check PASS; step 2's detailing checked; revision 12 repaired two points of revision 11's re-check; revision 11 repaired R1-R3 of revision 10's re-check; revision 10 repaired B1-B5 of the check of revisions 8-9; revision 9 detailed step 2 in parts (§3.1, GR14-GR16); revision 8 recorded SD-112 (Q-G8 (a)) and a re-read under a new model; revision 7 repaired R1 of revision 6's re-check; revision 6 repaired the NO-PASS of revision 5's check (B1-B3); proposed, not accepted; revision 5 records step 1's survey (§10) and corrects the plan where the code differs; revision 4 recorded the stakeholder's answers to Q-G1 to Q-G7, SD-105 to SD-111; revision 3 passed its narrow same-family re-check after revision 1 NO-PASS (B1-B6) and revision 2 NO-PASS (RB1, RB2), both repaired; Q-G3 deferred, so step 11 stays blocked)
 created_date: 2026-11-02
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D, §5.1 rules, §5.2 Phase G row, §5.3 group 7)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11 accepted, SD-53, SD-55, SD-60, SD-62, SD-66, SD-138)
@@ -17,8 +17,8 @@ Governing SSDP version: 7.2.1.
 # SSDS 8.0 — Stage D Phase G plan: intake and migration pilot
 
 ```text
-STATUS: DRAFT, revision 63 (2026-12-16). The plan is proposed, not accepted.
-        Step 11 started (SD-333; §3.9): 11a built (fixtures only), checked NO-PASS (B1) and repaired, re-check pending; 11b onward wait on Q-G20 (SC-G3).
+STATUS: DRAFT, revision 64 (2026-12-16). The plan is proposed, not accepted.
+        Step 11 started (SD-333; §3.9): 11a built (fixtures only), checked, re-checked PASS, complete; 11b onward wait on Q-G20 (SC-G3).
         Built and checked, each step detailed and checked first (§3.1-§3.6):
         - step 2: 2a the `paths` grammar; 2b intake objects and `INTAKE` obligations; 2c classification
           admitted; 2d `INTAKE` routed as the investigator step, views, briefs;
@@ -316,7 +316,7 @@ Revision 49 detailed a periodic check (9a-9c, GR32-GR33), checked NO-PASS at rev
 
 Not in step 9 (SD-129), disclosed at the exit: SD-82's periodic binding-health check, unbuilt until a completed realization keeps a `RUNNER` artifact (the campaign plan); `REPO` and `HOME` checks (no producer); external-custody stores (no reader); the issue-key route (step 8 decides its own submitter); real-ledger use (§8). Latent points noted, not built: `report_availability` loads or mints its class key before Admission can refuse the report (uncalled in production); a human's `UNAVAILABLE` on a ledger-stored digest is still admitted and caps the realization until a human `AVAILABLE` (SD-129 (ii) names machinery only); a runner's `UNAVAILABLE` admitted on a digest before the ledger stored it still caps the realization afterwards, and only a human can then restore it, since derivation does not read §21.4's "always available" (review N1, to the Manual clarification batch with the `{digest}` point); human keys have no compromise position (`trust.py`), so 9i covers machinery keys only (N3); the new `identity` members make realizations recorded before step 9 not ext-equal to later ones (N4; no real ledger holds any). The `{digest}` target against catalogue §3.2's store-bearing reference, and catalogue §3.2's "kept reachable" `REPO` against §21.4's "not retained", go to the Manual clarification batch.
 
-### 3.9 Step 11 in detail (revision 63): the external clone's boundary first; SC-G3
+### 3.9 Step 11 in detail (revision 64): the external clone's boundary first; SC-G3
 
 Revision 60 started step 11 under SD-333 (record item 170). The pilot repository is `mdstats`, which the
 stakeholder owns, and it is used through a temporary copy (SD-331, SD-332). A read-only survey (fresh-context
@@ -388,7 +388,7 @@ code).**
 
 - **GR41** *One hardened environment for every product-repository Git command.* SSDS reads the product's
   history only through `content/git.py` and the `import_commits` fetch. (Two `rev-parse` location queries on the
-  fixture-collection path, `admission/publish.py:89-90` and `dispatcher/effects.py:61-62`, also run in the
+  fixture-collection path, `admission/publish.py:90-91` and `dispatcher/effects.py:61-62`, also run in the
   product; they execute nothing.) Both run with no user or system configuration and no
   hooks. The readers keep `GIT_NO_REPLACE_OBJECTS` and also ignore grafts, shallow files and commit-graph files.
   `core.fsmonitor` is set to the empty value: the value `false` names a program on Git before 2.36, and this
@@ -412,7 +412,8 @@ code).**
     a user-level `reference-transaction` hook fires on the ledger's `update-ref` under genesis admission and
     `Composition.serve`. That configuration is the operator's, not the clone's, so GR5's boundary is unaffected,
     and GR43's user-level vectors are scoped to product commands. A pilot window uses a dedicated `SSDS_HOME`
-    (SD-109), and the operator's user-level hooks are the operator's to keep out of it.
+    (SD-109), but that does not isolate Git's user configuration: the ledger's Git commands still read `HOME`'s
+    `~/.gitconfig`, so keeping hooks out of it is the operator's to do.
   - *Failing closed.* Dropping the user configuration also drops the user's `safe.directory` entries. A copy owned
     by another user then fails with Git's ownership error. `_make_available` reads that failure as "commit
     absent" (`engine.py:1834-1835`), and `_retain` halts Admission (`AdmissionHalted`, `engine.py:456`).
@@ -1088,8 +1089,9 @@ Notes: N1, the ledger's own commands keep the operator's user configuration and 
 (§3.9). N2, two `rev-parse` location queries also run in the product; stated. N3, the `--` and absolute-path
 mutants are each equivalent alone, and three fetch mutants survive with low consequence; the mutant list now says
 so. N4, `clone_boundary` gaps closed: the top directory's mode, modification times, the snapshot's repository,
-a working tree's `.git`, exclusive creation, a schema check, and exit 2 for a missing or malformed snapshot or a
-compare-time refusal, each with a test. N5, the fail-closed path is shown by a mock of `_fetch_product`, and Git's
+a working tree's `.git`, exclusive creation, a schema and shape check, and exit 2 for a missing or malformed
+snapshot or a compare-time refusal, each with a test except the recorded repository path (redundant: another
+clone already differs in modification times). N5, the fail-closed path is shown by a mock of `_fetch_product`, and Git's
 ownership error reaching it is by inspection; it is left so, and an other-owner copy is a pilot-window fact.
 N6, the presence and completeness checks walk a commit's whole history when no ledger ref reaches it, as at
 genesis; the cost is unmeasured for an `mdstats`-sized repository and is to be measured in 11b's first window.
@@ -1098,6 +1100,22 @@ completeness check still guards integrity.
 
 **Revision 63 (2026-12-16): revision 62's check repaired.** The B1 test and N1-N4 above;
 `test_phase_g_step11a` 21 tests, OK; the R-B2 mutant fails `test_a_genuinely_shallow_clone_fails_closed`.
+
+**Narrow re-check of revision 63 (2026-12-16, same checker, at `7f03ee8ae`): PASS.** B1 repaired: the R-B2
+mutant is killed and a no-op mutant survives. Six `clone_boundary` mutants killed (top mode, modification times,
+the `.git`/`index` refusal, the schema check, the caught errors, exclusive creation); dropping the stored
+repository path survives (redundant, now stated). The `NothingRuns` brackets pass with modification times
+recorded, so honest SSDS commands change no file in the clone (12 clean runs). Notes taken up in revision 64:
+a snapshot of the right schema but the wrong shape gave exit 1, now refused (exit 2) with a test; the citation
+`admission/publish.py:90-91`; GR41's ledger bullet now says plainly that `SSDS_HOME` does not isolate Git's user
+configuration. One `PositiveControls` failure under an unrelated mutant (two hook markers missing) did not recur in
+11 later runs; watched in the reruns.
+
+**Revision 64 (2026-12-16): the re-check's notes applied; step 11a complete.** `test_phase_g_step11a` 21 tests,
+OK. The full suite at `bbabb8d69` is complete: `test_rereview_build`, rerun alone without the per-module limit,
+ran 160 tests in 3,933 s, OK (1 skipped), so all 298 modules pass. Revisions 63 and 64 change only
+`clone_boundary.py`, the 11a test module and the plan, and that module was rerun at each. Logs in the repository's
+untracked scratch folder. Step 11a is complete; `mdstats` was not touched.
 
 ## 10. Step 1 survey record (revision 5, read-only; code at `daff71b8`)
 

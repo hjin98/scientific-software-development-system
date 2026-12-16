@@ -517,8 +517,11 @@ class CloneBoundary(GenesisFixture):
         git(self.root, "clone", "--quiet", "--bare", str(self.product), str(other))
         self.assertEqual(clone_boundary.main(["compare", "--repository", str(other), "--before", str(self.before)]),
                          1, "a snapshot of another clone is a difference")
-        self.before.write_text("[]\n")
-        self.assertEqual(self.compare(), 2, "a malformed snapshot is refused")
+        for malformed in ("[]", '{"schema": "ssds-clone-boundary/2", "files": []}',
+                          '{"schema": "ssds-clone-boundary/2", "files": {"config": "x"}}'):
+            with self.subTest(malformed=malformed):
+                self.before.write_text(malformed + "\n")
+                self.assertEqual(self.compare(), 2, "a malformed snapshot is refused")
 
     def test_the_alternates_control_reads_from_elsewhere(self) -> None:
         """Positive control for the alternates refusal: an object only in the alternate is readable through the

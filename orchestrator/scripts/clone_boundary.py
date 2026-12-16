@@ -156,7 +156,9 @@ def main(argv: list[str] | None = None) -> int:
                 raise Refused(f"{args.out} exists; a snapshot is never overwritten") from None
             return 0
         before = json.loads(args.before.read_text())
-        if not isinstance(before, dict) or before.get("schema") != "ssds-clone-boundary/2":
+        files = before.get("files") if isinstance(before, dict) else None
+        if (before.get("schema") if isinstance(before, dict) else None) != "ssds-clone-boundary/2" \
+                or not isinstance(files, dict) or not all(isinstance(entry, dict) for entry in files.values()):
             raise Refused(f"{args.before} is not a clone-boundary snapshot of this schema")
         found = differences(before, snapshot(args.repository))
     except (Refused, OSError, ValueError) as why:
