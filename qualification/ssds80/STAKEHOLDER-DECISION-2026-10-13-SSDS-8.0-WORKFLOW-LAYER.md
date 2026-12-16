@@ -2785,6 +2785,28 @@ and the stakeholder answered each:
   touches the copy or the pilot ledger needs its own authorization, as in step 10. Other fixture tooling (genesis
   and replay) waits on Q-G20 and is not authorized by this answer.
 
+**171. Q-G20: how the pilot gets a unit structure (2026-12-16).** After step 11a was complete, Claude Opus 5.5 put
+Q-G20 (plan §7; SERIOUS CHALLENGE SC-G3, §3.9) with options (a), (a′), (b), (c) and (d), recommending (a). It said
+that every option except (c) needs, from the stakeholder, the permission widened to cover the derived pilot
+repository, the ledger's copies of its objects and their retention and deletion, and agreement that the G2 row's
+"read-only clone" means the copy stays read-only and SSDS writes no repository it observes. It then asked: "How
+should the mdstats pilot get an SSDS structure (Q-G20)?" The stakeholder answered: "(a) Derived replay".
+
+- **SD-334, Q-G20 answered (a):** the pilot observes a derived pilot repository. An operator tool reads the
+  stakeholder's copy and writes a separate new bare repository in which each upstream commit from the chosen
+  baseline onward, along first parents, is re-created in order with the upstream tree plus one fixed `.ssds/`
+  directory, the upstream author, committer, dates and message, and the previous pilot commit as its only parent.
+  A mapping file pairs each pilot commit with its upstream commit. Genesis is at the first pilot commit, and the
+  operator advances one branch of the pilot repository one commit at a time (SD-108's replay, applied to the pilot
+  repository). SC-G3 is answered by this route, with no Manual change; its costs (pilot commit identities differ
+  from upstream's, merge side branches are folded, `.ssds/` is present throughout) are disclosed in every record of
+  the pilot.
+  - *Still open.* The answer chose the route. The permission widening and the G2-row reading that Q-G20 named are
+    not yet given, so they go into the stakeholder's own-words permission record (SD-331). Until that record is
+    complete and a window is authorized, nothing reads, clones or opens the copy (SD-333).
+  - *Tooling.* SD-333 held the replay tooling until Q-G20 was answered. Its detailing on fixtures proceeds under
+    SD-333; building it is asked separately.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
