@@ -234,6 +234,24 @@ The first read-only precheck rejected the preparation timestamp's local offset. 
 | `result.json` | `d55c629c46148e6f73ad44226f8316b02d2540f7a2a9c82dbf231b987cfaccde` |
 | `verify.json` | `5cc65f546bfdbfb64dd215bd218f0de900b97e14f3ce8dc83e40c6bc684ae05c` |
 
+## Case B signed replacement passed the read-only Admission check, December 16, 2026
+
+**PASS for signature verification and the pre-append decision.** At 01:51–01:52 CST the canonical prepared-request reader bound the replacement SSH signature in namespace `ssds`. The active registered stakeholder key verified the exact saved message. Production observe-only Admission evaluated that signed request and reached its append boundary with a prospective `ACCEPT` for exactly the replacement Manual record. The offline guard stopped before append. The ledger stayed qualified at position 6 with no provisional entry, and the observed branch and product, witness and operator snapshots matched.
+
+| Binding | Verified value |
+|---|---|
+| Signed replacement request | `sha256:fbc44387f0b717b34d98a3a65819f99dea9701c99f6e2e2aee72269101e1fa8a` |
+| Unsigned replacement request | `sha256:f383eb29d1e7bcf5f54333f8831ebeb3ed9f7e670ce33bcb468fccbec6bdcf87` |
+| Replacement Manual record | `sha256:b009eeb5b807ab2b6c10213aed70ee5fcd464370a7093542ab428af1bebc4db1` |
+| Registered signer | `human:SHA256:gLJS5DKMqU8agEomGoVXOxmBj98ZZCyOsbIDGuOMxxI` |
+| Canonical signature SHA-256 | `ed066ec3beeb42c8b1ccab9c5c0ff4d56314a18ce2a9c216abf9ba7cfe45c17b` |
+| Qualified ledger base | Position `6`, commit `97eab432aedae706b76bcc029d41a19dd99cce2b`, digest `sha256:23bda2f2321f9289b015315259531696415fea6d08f302cd7c8ad70a5b0cf39b` |
+| Held and observed product | `ssds-8.0-graph-native-architecture` at `f418bba369911e0d8b82509aaacf75226e70d987` |
+
+The canonical in-memory trial of the exact prospective entry derived one acting acceptance for the same whole-document Manual triple. It preserved the `LEGACY(7.2.1)` Manual mode, all subject modes, the same four open per-commit `INTAKE` obligations and zero `ssdp.protocol` acceptances. The actual ledger still has zero Manual acceptances. One real admission of the exact verified replacement requires separate stakeholder authorization under SD-142 and fresh checks of the ledger head, observed ref and signed request. [SD-142](STAKEHOLDER-DECISION-2026-10-13-SSDS-8.0-WORKFLOW-LAYER.md).
+
+The local evidence is retained in `scratch-l9-2026-11-20/l10-f418bba3/case-b-manual-replacement-signature-2026-12-16/`. SHA-256 of `result.json` is `c12d840e10ed8f9a6d5771b8e028b9c8577373c2d97fd5237eb5db2887539ac1`. SHA-256 of `verify_and_check.py` is `df5831a70c6bb7d37b5c53d260a1e29432528622ac1fd3c75cf3233207c2e360`.
+
 ## Owner decisions still needed
 
-Retain Phase G's exit requirements while the remaining pilot work and installed-product check are outstanding. The Case B absorption is complete. The first Manual request hit a false positive before append. Its verified unsigned replacement awaits the stakeholder's signature and the signed Admission check. The external pilot starts only once the stakeholder chooses the repository and the owner's written permission is recorded. The existing [Q-G3 permission draft](PHASE-G-Q-G3-PERMISSION-REQUEST-DRAFT.md) is the document for that decision. Any decision to carry the pilots forward requires the stakeholder to revise the phase scope. After the remaining owner checks, SD-132 governs the single frozen-candidate Review for both exits. F-L9G4-3, F-L9G4-4, Q-F6(ii) and the open challenge dispositions remain at the owners named above.
+Retain Phase G's exit requirements while the remaining pilot work and installed-product check are outstanding. The Case B absorption is complete. The first Manual request hit a false positive before append. The replacement signature and read-only Admission check passed. One admission of the exact signed replacement remains a stakeholder decision under SD-142. The external pilot starts only once the stakeholder chooses the repository and the owner's written permission is recorded. The existing [Q-G3 permission draft](PHASE-G-Q-G3-PERMISSION-REQUEST-DRAFT.md) is the document for that decision. Any decision to carry the pilots forward requires the stakeholder to revise the phase scope. After the remaining owner checks, SD-132 governs the single frozen-candidate Review for both exits. F-L9G4-3, F-L9G4-4, Q-F6(ii) and the open challenge dispositions remain at the owners named above.
