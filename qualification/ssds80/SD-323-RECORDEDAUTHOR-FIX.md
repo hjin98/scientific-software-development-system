@@ -64,3 +64,23 @@ that the false attestation has the same authenticated position as the verdict it
 
 This repair addresses the known SD-323 fixture failure. No complete new baseline suite,
 integration decision, or A22 full-suite result follows from the targeted checks.
+
+## Full affected-module reruns
+
+The exact SD-323 baseline `1b25604c9d9b4a7d4b3303af9895ea2077cc279a` ran 5,437 tests in
+296 modules, with 11 skips, three expected failures and one error in `RecordedAuthor`. Frozen
+A22 `93dc9204b532e1142d0861593bb483f987e390ec` finished with the same sole error. Both failing
+modules were rerun offline through separate exports with the final fixture from `df2c8c72`
+substituted as the only test-file change. All 16 tests passed on each export. The harness
+checked the two production subtree hashes and the exact prior and replacement fixture blobs.
+
+| Retained evidence under the scratch directory | SHA-256 |
+|---|---|
+| `l9g4/full-1b25604c/summary.txt` | `4b4a1f8981ab0ba4d53e2fdf9b1dc23263a2471cb64f1d5d4c58ee4c6dcbfd13` |
+| `l9g4/full-1b25604c/tests.ssds.test_gate_slice2b_repair.log` | `7942682786a59b481668d328f04003379ca5595006f300e69e72566f26c8234c` |
+| `manual-contain/done/99-codex-sd323-full-module-overlay.log` | `750458ebaa003d3328757529ef8f638d5ec43f90275bf6d40b88712301f9122c` |
+| `manual-contain/done/98-codex-a22-sd323-full-module-overlay.log` | `d73f1df38c85ca838b31a45e8029e65bda59a08a045c435b4a1e000e5c6b5c7e` |
+| `manual-contain/done/100-codex-a22-suite-handoff.log` | `f0f2495504fdc7017a34f40c630723c26b0152ad10ed8947a1aaadc95f6e6c2a` |
+
+The original full-suite logs and the repaired module reruns retain distinct tested identities.
+Integration of the SD-323 branch follows the separate L9g.4 integration decision.
