@@ -2798,9 +2798,10 @@ should the mdstats pilot get an SSDS structure (Q-G20)?" The stakeholder answere
   directory, the upstream author, committer, dates and message, and the previous pilot commit as its only parent.
   A mapping file pairs each pilot commit with its upstream commit. Genesis is at the first pilot commit, and the
   operator advances one branch of the pilot repository one commit at a time (SD-108's replay, applied to the pilot
-  repository). SC-G3 is answered by this route, with no Manual change; its costs (pilot commit identities differ
-  from upstream's, merge side branches are folded, `.ssds/` is present throughout) are disclosed in every record of
-  the pilot.
+  repository). This chooses SC-G3's route, with no Manual change. The option's costs as put: pilot commit
+  identities differ from upstream's and records name both through the mapping; merge side branches are folded;
+  `.ssds/` is present throughout. (The plan's rule that every pilot report names both identities is the plan's,
+  GR45, not part of this answer.)
   - *Still open.* The answer chose the route. The permission widening and the G2-row reading that Q-G20 named are
     not yet given, so they go into the stakeholder's own-words permission record (SD-331). Until that record is
     complete and a window is authorized, nothing reads, clones or opens the copy (SD-333).

@@ -3,13 +3,13 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-PHASE-G-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: draft (revision 65, SD-334 recorded - Q-G20 (a), SC-G3 answered; 11b detailed (GR44-GR47); revision 64, 11a complete - re-check PASS, notes applied, full suite 298 of 298 modules; revision 63, 11a check NO-PASS (B1, a test) repaired, clone_boundary gaps closed; revision 62, 11a built (fixtures only), revision 61 re-check NO-PASS (R-B1, R-B2) repaired; revision 61, revision 60 check NO-PASS (B1-B5) repaired, F-G11-1 and F-G11-2 found; revision 60, step 11 started under SD-333 - 11a detailed, SERIOUS CHALLENGE SC-G3 raised and put as Q-G20, 11b onward wait on it; revision 59, SD-139 - step 10 imports the A1-A11 Manual text, blob 38f75696; revision 58, 8d built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, a pre-existing reader defect), repaired; step 8 complete; revision 57, 8c-ii built and checked (tests repaired); revision 56, 8c-i built and checked (tests repaired); revision 55, 8b built and checked PASS; a pre-existing Admission crash on a malformed recorded execution term repaired at its owner; revision 54, 8a built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, R-B3), repaired, second re-check NO-PASS on GR35's wording, repaired; complete; revision 53, step 8's detailing repaired after its check (B1-B6), 8c split; re-checked NO-PASS on N-B1, N-B2, both repaired in place, confirmed with 8a's check; revision 52, step 8 detailed (8a-8d, GR35-GR40), checked NO-PASS; revision 51, SD-124 to SD-129 recorded; step 9 re-detailed under SD-129 and built (9i-9iii), checked NO-PASS (B1), repaired, re-checked PASS; revision 50, step 9 checked NO-PASS, to be re-detailed (Q-G19); revision 49, step 9 detailed (9a-9c, GR31-GR34); revision 48, step 8 surveyed, waiting on Q-G17, Q-G18 and step 9's binding; revision 47, step 6d built and checked, step 6 complete but SC-G2 and Q-G16; revision 46, step 6c built and checked; revision 45, step 6b built and checked; revision 44, step 6a built and checked; revision 43, step 6's detailing re-checked and repaired (B1-B2); revision 42, step 6's detailing repaired after its check (B1-B3); revision 41, step 6 detailed (6a-6d), SERIOUS CHALLENGE SC-G2 raised; revision 40, step 5 detailed and built as the refusal only (5a, GR27, Q-G14), checked PASS; revision 39, step 4c built and checked, step 4 complete but B3 (ii); revision 38, step 4b built and checked; revision 37, the stakeholder's answers to the batched questions recorded, SD-113 to SD-123; revision 36, step 4a built and checked; revision 35 repaired its check (B1-B3); revision 34 built 4a; revision 33, GR25 narrowed after the re-check; revision 32, step 4's detailing repaired after its check (B1-B3; SC-G1 confirmed); revision 31 detailed step 4; revision 30 completed steps 2 and 3; revision 29 repaired step 3 (B1-B4); revision 28 built step 3; revision 27, step 3's detailing repaired after its re-check; revision 26 rewrote it after its check (B1-B7); revision 25 detailed step 3; revision 24 repaired 2d (B1-B4); revision 23 built 2d; revision 22 built 2d-i; revision 21, step 2d's detailing repaired after its check and its re-check; revision 20 repaired GR18 and GR19; revision 19 detailed 2d and repaired 2c's tests; revision 18 built 2c; revision 17 repaired 2b (B1-B3); revision 16 built 2b; revision 15, step 2a built and checked (NO-PASS on status wording, repaired); revision 14 built step 2a; revision 13, step 2a's pre-check of ssdp-shadow-3 recorded - clean; revision 12 re-check PASS; step 2's detailing checked; revision 12 repaired two points of revision 11's re-check; revision 11 repaired R1-R3 of revision 10's re-check; revision 10 repaired B1-B5 of the check of revisions 8-9; revision 9 detailed step 2 in parts (§3.1, GR14-GR16); revision 8 recorded SD-112 (Q-G8 (a)) and a re-read under a new model; revision 7 repaired R1 of revision 6's re-check; revision 6 repaired the NO-PASS of revision 5's check (B1-B3); proposed, not accepted; revision 5 records step 1's survey (§10) and corrects the plan where the code differs; revision 4 recorded the stakeholder's answers to Q-G1 to Q-G7, SD-105 to SD-111; revision 3 passed its narrow same-family re-check after revision 1 NO-PASS (B1-B6) and revision 2 NO-PASS (RB1, RB2), both repaired; Q-G3 deferred, so step 11 stays blocked)
+status: draft (revision 66, 11b detailing check NO-PASS (B1-B5) repaired; revision 65, SD-334 recorded - Q-G20 (a), SC-G3 answered; 11b detailed (GR44-GR47); revision 64, 11a complete - re-check PASS, notes applied, full suite 298 of 298 modules; revision 63, 11a check NO-PASS (B1, a test) repaired, clone_boundary gaps closed; revision 62, 11a built (fixtures only), revision 61 re-check NO-PASS (R-B1, R-B2) repaired; revision 61, revision 60 check NO-PASS (B1-B5) repaired, F-G11-1 and F-G11-2 found; revision 60, step 11 started under SD-333 - 11a detailed, SERIOUS CHALLENGE SC-G3 raised and put as Q-G20, 11b onward wait on it; revision 59, SD-139 - step 10 imports the A1-A11 Manual text, blob 38f75696; revision 58, 8d built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, a pre-existing reader defect), repaired; step 8 complete; revision 57, 8c-ii built and checked (tests repaired); revision 56, 8c-i built and checked (tests repaired); revision 55, 8b built and checked PASS; a pre-existing Admission crash on a malformed recorded execution term repaired at its owner; revision 54, 8a built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, R-B3), repaired, second re-check NO-PASS on GR35's wording, repaired; complete; revision 53, step 8's detailing repaired after its check (B1-B6), 8c split; re-checked NO-PASS on N-B1, N-B2, both repaired in place, confirmed with 8a's check; revision 52, step 8 detailed (8a-8d, GR35-GR40), checked NO-PASS; revision 51, SD-124 to SD-129 recorded; step 9 re-detailed under SD-129 and built (9i-9iii), checked NO-PASS (B1), repaired, re-checked PASS; revision 50, step 9 checked NO-PASS, to be re-detailed (Q-G19); revision 49, step 9 detailed (9a-9c, GR31-GR34); revision 48, step 8 surveyed, waiting on Q-G17, Q-G18 and step 9's binding; revision 47, step 6d built and checked, step 6 complete but SC-G2 and Q-G16; revision 46, step 6c built and checked; revision 45, step 6b built and checked; revision 44, step 6a built and checked; revision 43, step 6's detailing re-checked and repaired (B1-B2); revision 42, step 6's detailing repaired after its check (B1-B3); revision 41, step 6 detailed (6a-6d), SERIOUS CHALLENGE SC-G2 raised; revision 40, step 5 detailed and built as the refusal only (5a, GR27, Q-G14), checked PASS; revision 39, step 4c built and checked, step 4 complete but B3 (ii); revision 38, step 4b built and checked; revision 37, the stakeholder's answers to the batched questions recorded, SD-113 to SD-123; revision 36, step 4a built and checked; revision 35 repaired its check (B1-B3); revision 34 built 4a; revision 33, GR25 narrowed after the re-check; revision 32, step 4's detailing repaired after its check (B1-B3; SC-G1 confirmed); revision 31 detailed step 4; revision 30 completed steps 2 and 3; revision 29 repaired step 3 (B1-B4); revision 28 built step 3; revision 27, step 3's detailing repaired after its re-check; revision 26 rewrote it after its check (B1-B7); revision 25 detailed step 3; revision 24 repaired 2d (B1-B4); revision 23 built 2d; revision 22 built 2d-i; revision 21, step 2d's detailing repaired after its check and its re-check; revision 20 repaired GR18 and GR19; revision 19 detailed 2d and repaired 2c's tests; revision 18 built 2c; revision 17 repaired 2b (B1-B3); revision 16 built 2b; revision 15, step 2a built and checked (NO-PASS on status wording, repaired); revision 14 built step 2a; revision 13, step 2a's pre-check of ssdp-shadow-3 recorded - clean; revision 12 re-check PASS; step 2's detailing checked; revision 12 repaired two points of revision 11's re-check; revision 11 repaired R1-R3 of revision 10's re-check; revision 10 repaired B1-B5 of the check of revisions 8-9; revision 9 detailed step 2 in parts (§3.1, GR14-GR16); revision 8 recorded SD-112 (Q-G8 (a)) and a re-read under a new model; revision 7 repaired R1 of revision 6's re-check; revision 6 repaired the NO-PASS of revision 5's check (B1-B3); proposed, not accepted; revision 5 records step 1's survey (§10) and corrects the plan where the code differs; revision 4 recorded the stakeholder's answers to Q-G1 to Q-G7, SD-105 to SD-111; revision 3 passed its narrow same-family re-check after revision 1 NO-PASS (B1-B6) and revision 2 NO-PASS (RB1, RB2), both repaired; Q-G3 deferred, so step 11 stays blocked)
 created_date: 2026-11-02
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D, §5.1 rules, §5.2 Phase G row, §5.3 group 7)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11 accepted, SD-53, SD-55, SD-60, SD-62, SD-66, SD-138)
 g2_authorization: SD-55 (shadow implementation only)
 previous_phase: workplans/active/SSDS-8.0-G2-PHASE-F-PLAN.md (completed; exit accepted at 36b0ab5f, SD-104)
-active_serious_challenge: SC-G3 (under row 11 and SD-108 every observed commit of an external clone must carry an in-tree manifest, Manual §1.2, and fast-forward the last, which no history of a repository that never adopted SSDS does; §3.9) was answered by SD-334 (Q-G20 (a), a derived pilot repository replayed along first parents); the permission widening it needs goes into the owner's permission record. SC-G1 (Manual §18.4's realignment obligation after an enacted ABSORB is met at once or undefined; §3.4) routed by SD-113 (its meaning to the Manual clarification batch, its obligation to the gate-lift plan's Stage S round); it left only 53669a5 B3's realignment half unexecuted, built since at gate-lift L8c (R141-R143). SC-G2 (Manual §19.2's provisional reliance without an import against §5.5's validity; §3.6) routed by SD-125 (option (b), a Manual amendment drafted at Phase G's exit); answered by amendment A21 (SD-313), built and accepted on activated schema-2 ssds-rules/4 (SD-319), so it blocks nothing here; F stays on /1-/3, schema-1 /4 and the real ledger. SC-U4 stays open at its owner (G2 workplan §5.7); it blocks no Phase G work
+active_serious_challenge: SC-G3 (under row 11 and SD-108 every observed commit of an external clone must carry an in-tree manifest, Manual §1.2, and fast-forward the last, which no history of a repository that never adopted SSDS does; §3.9) has its route chosen by SD-334 (Q-G20 (a), a derived pilot repository replayed along first parents); the permission widening and the G2 row's "read-only clone" reading it needs are pending in the owner's permission record (SD-331), and no window touches the copy until then. SC-G1 (Manual §18.4's realignment obligation after an enacted ABSORB is met at once or undefined; §3.4) routed by SD-113 (its meaning to the Manual clarification batch, its obligation to the gate-lift plan's Stage S round); it left only 53669a5 B3's realignment half unexecuted, built since at gate-lift L8c (R141-R143). SC-G2 (Manual §19.2's provisional reliance without an import against §5.5's validity; §3.6) routed by SD-125 (option (b), a Manual amendment drafted at Phase G's exit); answered by amendment A21 (SD-313), built and accepted on activated schema-2 ssds-rules/4 (SD-319), so it blocks nothing here; F stays on /1-/3, schema-1 /4 and the real ledger. SC-U4 stays open at its owner (G2 workplan §5.7); it blocks no Phase G work
 ---
 
 Governing SSDP version: 7.2.1.
@@ -17,8 +17,8 @@ Governing SSDP version: 7.2.1.
 # SSDS 8.0 — Stage D Phase G plan: intake and migration pilot
 
 ```text
-STATUS: DRAFT, revision 65 (2026-12-16). The plan is proposed, not accepted.
-        Step 11 started (SD-333; §3.9): 11a complete; SC-G3 answered (SD-334, Q-G20 (a)); 11b detailed, its check pending.
+STATUS: DRAFT, revision 66 (2026-12-16). The plan is proposed, not accepted.
+        Step 11 started (SD-333; §3.9): 11a complete; SC-G3's route chosen (SD-334, Q-G20 (a)); 11b detailed and repaired after its check.
         Built and checked, each step detailed and checked first (§3.1-§3.6):
         - step 2: 2a the `paths` grammar; 2b intake objects and `INTAKE` obligations; 2c classification
           admitted; 2d `INTAKE` routed as the investigator step, views, briefs;
@@ -43,9 +43,9 @@ START:  Phase F's exit accepted at 36b0ab5f (SD-104) lets Phase G's dependent wo
 SHADOW: no SSDS authority over any subject; every subject LEGACY(p) or UNGOVERNED on every real ledger; no
         cutover. The document-controlled 7.2.1 baseline governs. Cutover cases run on fixture and scratch
         ledgers only, and no subject of a real ledger changes mode (G2 row; reading GR1).
-SERIOUS CHALLENGE SC-G3 (§3.9) is OPEN, put as Q-G20: under row 11 and SD-108, every observed commit of the
-        clone must carry an in-tree manifest (Manual §1.2) and fast-forward the last, which no history of a
-        repository that never adopted SSDS does. It blocks 11b onward. 11a proceeds.
+SERIOUS CHALLENGE SC-G3 (§3.9): route chosen (SD-334, Q-G20 (a), a derived pilot repository replayed along
+        first parents). The permission widening and the G2 row's "read-only clone" reading it needs are pending in
+        the owner's permission record (SD-331); no window touches the copy until then (SD-333).
 SERIOUS CHALLENGE SC-G2 (§3.6) is routed (SD-125): option (b), reliance on a legacy subject without an import
         is provisional, `P`, as §19.2 says; §5.5 and catalogue §5.5 change by a Manual amendment, drafted at
         Phase G's exit, Reviewed and accepted before any code changes. Answered since: amendment A21 (SD-313),
@@ -316,7 +316,7 @@ Revision 49 detailed a periodic check (9a-9c, GR32-GR33), checked NO-PASS at rev
 
 Not in step 9 (SD-129), disclosed at the exit: SD-82's periodic binding-health check, unbuilt until a completed realization keeps a `RUNNER` artifact (the campaign plan); `REPO` and `HOME` checks (no producer); external-custody stores (no reader); the issue-key route (step 8 decides its own submitter); real-ledger use (§8). Latent points noted, not built: `report_availability` loads or mints its class key before Admission can refuse the report (uncalled in production); a human's `UNAVAILABLE` on a ledger-stored digest is still admitted and caps the realization until a human `AVAILABLE` (SD-129 (ii) names machinery only); a runner's `UNAVAILABLE` admitted on a digest before the ledger stored it still caps the realization afterwards, and only a human can then restore it, since derivation does not read §21.4's "always available" (review N1, to the Manual clarification batch with the `{digest}` point); human keys have no compromise position (`trust.py`), so 9i covers machinery keys only (N3); the new `identity` members make realizations recorded before step 9 not ext-equal to later ones (N4; no real ledger holds any). The `{digest}` target against catalogue §3.2's store-bearing reference, and catalogue §3.2's "kept reachable" `REPO` against §21.4's "not retained", go to the Manual clarification batch.
 
-### 3.9 Step 11 in detail (revision 65): the external clone's boundary first; SC-G3 and the derived pilot
+### 3.9 Step 11 in detail (revision 66): the external clone's boundary first; SC-G3 and the derived pilot
 
 Revision 60 started step 11 under SD-333 (record item 170). The pilot repository is `mdstats`, which the
 stakeholder owns, and it is used through a temporary copy (SD-331, SD-332). A read-only survey (fresh-context
@@ -455,37 +455,58 @@ code).**
     GR41's environment, since `update-ref` fires the `reference-transaction` hook. If the stakeholder's copy is
     not bare, making a bare clone of it reads the copy, so that is itself a window.
 
-**SC-G3 answered (SD-334, record item 171): option (a), a derived pilot repository replayed along first parents.**
-Revision 65 details 11b, the replay tool, on fixtures only (SD-333). 11c onward are outlined and detailed later.
+**SC-G3's route chosen (SD-334, record item 171): option (a), a derived pilot repository replayed along first
+parents.** The permission widening and the G2 row's "read-only clone" reading it needs are still to come in the
+owner's permission record (SD-331). Revision 65 details 11b, the replay tool, on fixtures only (SD-333); revision
+66 repairs it after its check. Building 11b is asked separately. 11c onward are outlined and detailed later.
 
 | Part | Owners and change | Owner text | Tests |
 |---|---|---|---|
-| **11b** the derived pilot repository: build, advance, verify (fixtures only) | New operator tool `orchestrator/scripts/pilot_replay.py` (GR44-GR46), no SSDS product code changed. **`build`** `--source <bare repository> --branch <name> --baseline <commit> --ssds <directory> --pilot <new bare repository> --map <new file>`: refuses as `clone_boundary` does (not bare, alternates, grafts, shallow, symlinks), refuses a `--pilot` or `--map` that exists or lies inside the source, then writes one pilot commit for the baseline and for each later commit on the branch's first-parent line, in order (GR44). **`advance`** `--pilot … --map … [--to <pilot commit>]`: moves the observed branch `refs/heads/pilot` one pilot commit forward (or to the named one, never backward, never off the line), with Git's old-value check (GR45). **`verify`** `--source … --pilot … --map …`: recomputes every pilot commit from the source and compares (GR46) | SD-334; SD-108's replay; GR5 (the source is only read); GR41 (hardened Git); Manual §1.2 (structure only from the in-tree manifest), §1.8 (reserved leaves) | `test_phase_g_step11b.py`: (1) fidelity, every pilot tree equals its upstream tree plus `.ssds/` exactly, and author, committer, dates and message equal upstream's; (2) determinism, two builds give identical commit identities and mapping files; (3) first-parent folding, a merge becomes one commit with the merge's tree, and side-branch commits are not in the map; (4) refusals, the source already carrying `.ssds` at any replayed commit, a baseline not on the first-parent line, a `--ssds` directory whose manifest fails SSDS's own manifest parser or `reserved_leaf_problems`, an existing output, an output inside the source, a source refused by `clone_boundary`'s checks; (5) the source is unchanged, `clone_boundary snapshot` before and `compare` after each subcommand, run on the Hostile fixture of 11a with no marker firing; (6) `advance` moves one step, refuses backward, sideways and a stale old value; (7) the real consumer, on fixtures: genesis prepared and admitted at the first pilot commit, then `advance` and `Composition.serve` absorb each later pilot commit through `cli.py:276`'s fast-forward check, a top-level region added upstream falls to `ssds.unclassified`, and derivation from scratch equals the incremental result; (8) `verify` passes on an honest pair and fails on a pilot commit with one changed blob, message or date; (9) a signed upstream commit is re-created unsigned and its count is reported; a gitlink is carried as an entry. Mutants: `.ssds` not overlaid; a merge's second parent followed; the committer date replaced by now; `advance` without the old-value check |
+| **11b** the derived pilot repository: build, advance, verify (fixtures only; building asked separately) | New operator tool `orchestrator/scripts/pilot_replay.py` (GR44-GR47), no SSDS product code changed. **`build`** `--source <bare repository> --head <commit> --baseline <commit> --ssds <directory> --pilot <new bare repository> --map <new file>`: refuses the source with `clone_boundary`'s own checks (GR47), refuses a `--pilot` or `--map` that exists or lies inside the source, fetches exactly `--head` once, and writes one pilot commit for the baseline and for each later commit on `--head`'s first-parent line, in order (GR44). The source branch is never read; the operator names the head commit, so the input is fixed (Q-G3 (i), "fetched once at a named commit"). **`advance`** `--pilot … --map … [--to <pilot commit>]`: moves the observed branch `refs/heads/pilot` one pilot commit forward (or to the named one), never backward and never off `refs/replay/line`'s first-parent line, with Git's old-value check (GR45). **`verify`** `--source … --pilot … --map …`: rebuilds from the head and baseline recorded in the map and compares identities (GR46) | SD-334; SD-108's replay; GR5 (the source is only read); GR41 and GR43's operator-tools clause (hardened Git in the copy and the pilot repository); Manual §1.2 (structure only from the in-tree manifest), §1.8 (reserved leaves) | `test_phase_g_step11b.py`: (1) fidelity at the byte level: each pilot commit's raw bytes equal `u`'s raw bytes with the `tree` line replaced, the `parent` lines replaced by the one pilot parent (none at the baseline), and `gpgsig`, `gpgsig-sha256` and `mergetag` headers with their continuation lines removed, on fixtures carrying an empty committer name, a `-0000` offset, an `encoding ISO-8859-1` header with a Latin-1 message, an unknown header with a continuation line, a message without a trailing newline, a signed commit and a merge with a `mergetag`; each pilot root tree lists exactly `u`'s root entries plus `.ssds` (subtrees reused by identity); (2) determinism: two builds give identical commit identities and mapping files; (3) first-parent folding: a merge becomes one commit with the merge's tree, side commits are not in the map, and a merge or root commit can be the baseline; (4) refusals: an entry named `.ssds` at the upstream root of any replayed commit, whether tree, blob, symlink or gitlink (a `.ssds` in a subdirectory is accepted and has no effect, since SSDS reads only the root manifest path); a baseline not on `--head`'s first-parent line; a `--ssds` directory whose tree fails GR47's checks; a symlink, special file or non-regular entry in `--ssds`; an existing output; an output inside the source; a source refused by `clone_boundary`'s checks; a source in the SHA-256 object format; (5) the source is unchanged: `clone_boundary snapshot` before and `compare` after each subcommand, on 11a's Hostile fixture, with no marker firing; (6) the pilot repository is hostile too: hooks, `core.fsmonitor`, `include.path` and a `reference-transaction` hook planted in it fire nothing under `advance`, `verify` and `build`'s own `update-ref`, `reflog expire` and `gc`; (7) `advance` moves one step, refuses backward, sideways, a stale old value, and a map edited to name a commit off `refs/replay/line`; (8) the pilot repository holds only the pilot history: no upstream commit object, no `FETCH_HEAD`, and only `refs/heads/pilot` and `refs/replay/line`; (9) the real consumer, on fixtures: genesis prepared and admitted at the first pilot commit, then `advance` and `Composition.serve` absorb each later pilot commit through `cli.py:276`'s fast-forward check, including an empty upstream commit; a top-level region added upstream falls to `ssds.unclassified`; derivation from scratch equals the incremental result; (10) `verify` passes on an honest pair, fails on a pilot commit with one changed blob, message byte or date, and is unaffected by the source branch moving after the build; (11) a gitlink is carried as an entry; the signed and `mergetag` counts are reported in the map header. Expected values: the raw bytes come from the fixture's own `cat-file`, transformed only as GR44 states; the refusals and counts from this row. Mutants: `.ssds` not overlaid; a merge's second parent followed; the `commit-tree` route in place of the raw route (killed by (1)); `advance` without the old-value check; the hardened environment dropped on pilot-side commands (killed by (6)); `FETCH_HEAD` kept (killed by (8)) |
 
-- **GR44** *What a pilot commit is.* For upstream commit `u` on the first-parent line from `--baseline` to the
-  branch head, the pilot commit has tree `tree(u)` with `.ssds` added as one subtree, the `--ssds` directory's
-  tree; author, committer, both dates with their offsets, the encoding header and the message byte for byte from
-  `u`; and one parent, the previous pilot commit (none for the baseline). Upstream signatures are not carried,
-  since they would not verify. The tool writes trees with `mktree` and commits with `commit-tree`, reading `u`'s
-  raw object with `cat-file` (no `log` formatting). It never checks out a tree, so no filter, attribute or hook
-  can run. The upstream blobs and trees reach the pilot repository by one hardened fetch of the branch into a
-  temporary ref, which is deleted after the build, followed by `reflog expire` and `gc --prune=now`, so the pilot
-  repository holds only the pilot history. `refs/heads/pilot` starts at the baseline's pilot commit; the whole
-  line is kept under `refs/replay/line`, which SSDS does not observe.
-- **GR45** *The mapping file.* JSON lines, one per pilot commit in order: index, pilot commit, upstream commit,
-  and the upstream commit's first parent. A header line names the tool version, the source's resolved path, the
-  branch, the baseline, the `.ssds` tree identity and the folded merge count. It is the record that names both
-  identities in every pilot report (SD-334's disclosure). `advance` reads it to find the next commit.
+- **GR44** *What a pilot commit is.* For upstream commit `u` on `--head`'s first-parent line from `--baseline`,
+  the pilot commit's raw bytes are `u`'s raw bytes (`cat-file commit`) with three changes only: the `tree` line
+  names `u`'s root tree plus one `.ssds` entry; the `parent` lines become the one previous pilot commit (none at
+  the baseline); and `gpgsig`, `gpgsig-sha256` and `mergetag` headers are removed with their continuation lines,
+  since they would not verify and `mergetag` refers to the folded side. Everything else stays byte for byte: author,
+  committer, dates and offsets, `encoding`, unknown headers and the message. The tool writes the result with
+  `hash-object -t commit -w --stdin`, never `--literally`, and never `commit-tree`, which rewrites identities,
+  offsets, encodings and headers (reproduced on Git 2.34.1). If Git refuses a commit object (a newer Git's object
+  checks), `build` stops and names the commit; it does not weaken the checks. The pilot root tree is written with
+  `mktree` from `u`'s root listing plus `.ssds`, so it equals `u`'s root at the listing level (a non-canonical
+  upstream root is normalized); subtrees are reused by identity. The `.ssds` tree is built from regular files and
+  directories only, with `hash-object --no-filters`, mode `100644` or `100755` from the file's executable bit, and no
+  empty directories. Nothing is checked out, so no filter, attribute or hook runs on content. Supported: Git
+  2.34.1, the version on which the fixtures run; another version must pass test (1) before use.
+  - *Fetching.* `build` initializes the pilot repository with an empty template (`init --bare --template=`) and
+    `HEAD` pointing at `refs/heads/pilot`, then fetches exactly `--head` from the source into a temporary ref with
+    GR41's environment and command-line values. After writing the pilot line it deletes the temporary ref and
+    `FETCH_HEAD`, runs `reflog expire --expire=now --all` and `gc --prune=now`, so the pilot repository holds only
+    the pilot history. `refs/heads/pilot` starts at the baseline's pilot commit; the whole line is kept under
+    `refs/replay/line`. SSDS cannot observe that ref (`branch_head` resolves only `refs/heads/<name>`), and the
+    ledger's fetch asks for named commits only.
+- **GR45** *The mapping file.* JSON lines. A header line names the tool version, the source's resolved path, the
+  head and baseline commits, the `.ssds` tree identity, and the counts of folded merges, removed signatures and
+  removed `mergetag` headers. Then one line per pilot commit in order: index, pilot commit, upstream commit, and the
+  upstream commit's first parent. Every pilot report names both identities through it (this plan's rule, which
+  carries out SD-334's disclosure). `advance` reads it to find the next commit and checks that commit is the next
+  on `refs/replay/line`'s first-parent line.
 - **GR46** *Verification and determinism.* Every pilot commit is a pure function of the source objects, the
-  branch line and the `.ssds` tree, so `verify` rebuilds into a scratch repository and compares identities. A
-  pilot repository that fails `verify` is not observed.
-- **GR47** *Operator tooling stays outside the product.* `pilot_replay.py` imports nothing from `ssds` except the
-  manifest parser (`content/manifest.py` `parse_manifest`) and `reserved_leaf_problems` (`derivation/baseline.py`),
-  through `baseline_structure` on the baseline's pilot tree, which it uses to refuse a `.ssds` directory SSDS would refuse at
-  genesis. It runs every Git command with GR41's environment and command-line values, and it never writes the
-  source.
+  recorded head and baseline, and the `.ssds` tree; `mktree` sorts, and packing does not change identities. The
+  mapping file also depends on the source path and the tool version. `verify` rebuilds from the recorded head and
+  baseline into a scratch repository and compares every identity and the map. A pilot repository that fails
+  `verify` is not observed.
+- **GR47** *Operator tooling stays outside the product.* `pilot_replay.py` imports `clone_boundary`'s `ENV`,
+  `HARDENED`, `REFUSED_FILES` and `check_bare` (one refusal list, not two; the `sys.path` pattern of
+  `difference_study.py`), and from `ssds` only `ssds.content.read_tree` and `ssds.derivation.baseline_structure`.
+  It runs `baseline_structure` on the baseline's pilot tree and refuses a `.ssds` tree whose manifest does not
+  parse or whose reserved leaves are wrong (`reserved_leaf_problems`, through `baseline_structure`). That is a
+  pre-check only: genesis itself also checks the policy, the PEM root and secrets, and remains the owner of those
+  refusals (11c). Every Git command, in the source or the pilot repository, uses GR41's environment and
+  command-line values (GR43's operator-tools clause). It never writes the source.
 
-Outlined, each detailed and asked for separately:
+Outlined, each detailed and asked for separately (11e's detailing states whether `clone_boundary` brackets the
+pilot repository, the observed repository, around each SSDS command):
 - **11c** a pilot genesis preparer on fixtures: a generic form of `scripts/shadow_genesis.py` taking the project,
   the pilot repository, the baseline pilot commit, the human key and the Case C modes (coarse `UNGOVERNED` or
   `OPAQUE` subjects by top-level region plus the reserved leaves, Q-G5).
@@ -1132,7 +1153,7 @@ snapshot or a compare-time refusal, each with a test except the recorded reposit
 clone already differs in modification times). N5, the fail-closed path is shown by a mock of `_fetch_product`, and Git's
 ownership error reaching it is by inspection; it is left so, and an other-owner copy is a pilot-window fact.
 N6, the presence and completeness checks walk a commit's whole history when no ledger ref reaches it, as at
-genesis; the cost is unmeasured for an `mdstats`-sized repository and is to be measured in 11b's first window.
+genesis; the cost is unmeasured for an `mdstats`-sized repository and is to be measured in the first window on the copy (11d).
 N7, `rev-parse -C` and `upload-pack` may resolve a contrived layout differently; not reproduced, and the
 completeness check still guards integrity.
 
@@ -1157,6 +1178,27 @@ untracked scratch folder. Step 11a is complete; `mdstats` was not touched.
 
 **Revision 65 (2026-12-16): SD-334 recorded; 11b detailed.** The stakeholder chose Q-G20 (a) (record item 171).
 §3.9 details 11b, the replay tool (GR44-GR47), and outlines 11c-11e. Front matter and status updated.
+
+**Same-family check of revision 65 (2026-12-16, fresh-context subagent, at `bcbca7b84`): NO-PASS (B1-B5), all in
+this plan's text.** No SERIOUS CHALLENGE; SD-334's route is realizable.
+- **B1.** `commit-tree` cannot recreate a commit byte for byte: it rewrites identities, `-0000` offsets, encodings
+  and unknown headers (reproduced by the checker and by the author on Git 2.34.1). Repaired: GR44 writes `u`'s raw
+  bytes, changed only in `tree`, `parent` and signature headers, with `hash-object -t commit`; `mergetag` stated;
+  test (1) compares raw bytes on fixtures with these oddities; a `commit-tree` mutant.
+- **B2.** The inputs were a live branch, so `verify` could check a different line. Repaired: `--head <commit>`,
+  recorded in the map, the branch never read; test (10).
+- **B3.** GR47's import list contradicted itself and overstated its purpose. Repaired: the exact imports, and the
+  check stated as a pre-check, with genesis owning the rest.
+- **B4.** No hostile fixture in the pilot repository. Repaired: test (6) and its mutant.
+- **B5.** The STATUS block still said SC-G3 was open and blocked 11b, and the front matter omitted the G2-row
+  reading. Repaired.
+
+Notes taken up: N1 (the disclosure is this plan's rule, GR45; item 171 corrected), N2, N3 (`FETCH_HEAD` deleted,
+test (8)), N4 (empty template, `HEAD`), N5 (the root-tree level, `.ssds` of every entry type), N6 (`.ssds` tree
+rules), N7 (counts in the header), N8 (one refusal list), N9 (`advance` checks the line), N10 (fixtures), N11
+(stale text), N12 (11e's detailing).
+
+**Revision 66 (2026-12-16): revision 65's check repaired.** The 11b row and GR44-GR47 rewritten as above.
 
 ## 10. Step 1 survey record (revision 5, read-only; code at `daff71b8`)
 
