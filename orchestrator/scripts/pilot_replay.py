@@ -61,7 +61,8 @@ DROPPED_HEADERS = (b"gpgsig", b"gpgsig-sha256", b"mergetag")
 SIGNATURES = (b"gpgsig", b"gpgsig-sha256")
 _OID = re.compile(r"[0-9a-f]{40}")
 
-__all__ = ["REFUSED_FILES", "Refused", "advance", "build", "main", "pilot_commit_bytes", "verify"]
+__all__ = ["REFUSED_FILES", "Refused", "advance", "build", "check_object_format", "main", "pilot_commit_bytes",
+           "verify"]
 
 
 def git(repository: Path, *args: str, data: bytes | None = None, local_fetch: bool = False) -> bytes:
@@ -299,14 +300,21 @@ def read_map(path: Path) -> Replay:
     return Replay(items[0], rows)
 
 
+def check_object_format(repository: Path) -> None:
+    """Only the ``sha1`` object format is supported. ``rev-parse --show-object-format`` reads no object. The one
+    owner of this rule: ``check_source`` and ``pilot_survey`` both call it (11d-i)."""
+
+    form = text(repository, "rev-parse", "--show-object-format")
+    if form != "sha1":
+        raise Refused(f"the source uses the {form} object format; only sha1 is supported")
+
+
 def check_source(source: Path) -> None:
     """GR47: ``clone_boundary``'s own refusals, then the object format."""
 
     check_bare(source)
     fingerprint(source)
-    form = text(source, "rev-parse", "--show-object-format")
-    if form != "sha1":
-        raise Refused(f"the source uses the {form} object format; only sha1 is supported")
+    check_object_format(source)
 
 
 def new_bare(path: Path) -> None:
