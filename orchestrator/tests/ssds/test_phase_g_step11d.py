@@ -428,6 +428,28 @@ class Refusals(Survey):
                                     "def preflight(source: Path) -> None:\n"))
         self.assertEqual(self.preflight(inner, module=preflight_without), 0)
 
+    def test_the_place_check_walks_every_resolved_ancestor(self) -> None:
+        """RN1, RN2: a valid copy two levels below a working tree's top, reached directly and through a symlinked
+        parent whose unresolved path holds no repository."""
+
+        outer = self.root / "outer-deep"
+        git(self.root, "init", "--quiet", str(outer))
+        (outer / "sub").mkdir()
+        deep = outer / "sub" / "copy.git"
+        shutil.copytree(self.source, deep)
+        link = self.root / "via-link"
+        link.symlink_to(outer / "sub")
+        for source in (deep, link / "copy.git"):
+            with self.subTest(source=str(source.relative_to(self.root))):
+                self.assertEqual(self.preflight(source), 2)
+                self.refused(source=source)
+        nearest = mutant(("    for directory in source.resolve().parents:\n",
+                          "    for directory in source.resolve().parents[:1]:\n"))
+        self.assertEqual(self.survey(source=deep, module=nearest)[0], 0, "the nearest-parent mutant is detected")
+        unresolved = mutant(("    for directory in source.resolve().parents:\n", "    for directory in source.parents:\n"))
+        self.assertEqual(self.survey(source=link / "copy.git", module=unresolved)[0], 0,
+                         "the unresolved-path mutant is detected")
+
     def test_preflight_passes_a_clean_copy_and_refuses_what_check_bare_does(self) -> None:
         self.assertEqual(self.preflight(self.source), 0)
         self.assertEqual(self.preflight(self.twin), 2)
@@ -435,6 +457,13 @@ class Refusals(Survey):
         (link / "objects" / "info").mkdir(exist_ok=True)
         (link / "objects" / "info" / "note").symlink_to(self.target)
         self.assertEqual(self.preflight(link), 2, "fingerprint")
+        alternates = self.copy_source("pre-alternates")
+        (alternates / "objects" / "info").mkdir(exist_ok=True)
+        (alternates / "objects" / "info" / "alternates").write_text(str(self.clone / "objects") + "\n")
+        self.assertEqual(self.preflight(alternates), 2, "check_bare (RN3)")
+        without = mutant(("    check_source_place(source)\n    check_bare(source)\n    fingerprint(source)\n",
+                          "    check_source_place(source)\n    fingerprint(source)\n"))
+        self.assertEqual(self.preflight(alternates, module=without), 0, "the mutant without check_bare is detected")
         self.assertFalse(list(self.work.iterdir()), "preflight writes nothing")
 
     def test_a_source_path_that_is_not_ascii(self) -> None:
