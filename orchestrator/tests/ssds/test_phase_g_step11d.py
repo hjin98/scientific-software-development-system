@@ -118,6 +118,7 @@ def boundary(*replacements: tuple[str, str], also=()):
         text = text.replace(old, new)
     module = types.ModuleType("clone_boundary_mutant")
     exec(compile(text, "clone_boundary_mutant", "exec"), module.__dict__)  # noqa: S102 - the owner's text, mutated
+    module.Refused = clone_boundary.Refused  # the callers catch the real class (N3)
     with contextlib.ExitStack() as stack:
         for survey in (pilot_survey, *also):
             stack.enter_context(mock.patch.object(survey, "check_bare", module.check_bare))
@@ -471,6 +472,28 @@ class Refusals(Survey):
                                       "--map", str(self.root / "p.map")])
         self.assertEqual(code, 2)
         self.assertFalse((self.root / "p.git").exists())
+
+    def test_build_refuses_a_pilot_with_a_repository_above_it(self) -> None:
+        """Revision 81 (the revision 80 check's B1): ``build`` checks the new pilot's place before creating it, so it
+        never writes a pilot that ``advance``, ``verify`` and 11c's ``check_pilot`` refuse."""
+
+        tree = self.root / "pilot-tree"
+        git(self.root, "init", "--quiet", str(tree))
+        pilot, map_ = tree / "pilot.git", self.root / "placed.map"
+
+        def build() -> int:
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                return pilot_replay.main(["build", "--source", str(self.source), "--head", self.ids["c6"],
+                                          "--baseline", self.ids["r0"], "--ssds", str(self.ssds), "--pilot",
+                                          str(pilot), "--map", str(map_)])
+
+        self.assertEqual(build(), 2)
+        self.assertFalse(pilot.exists() or map_.exists(), "no pilot and no map")
+        with mock.patch.object(pilot_replay, "check_place", lambda path: None):
+            self.assertEqual(build(), 0, "the mutant without the check builds it")
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(pilot_replay.main(["advance", "--pilot", str(pilot), "--map", str(map_)]), 2,
+                             "and every later step refuses it")
 
     def test_the_place_check_walks_every_resolved_ancestor(self) -> None:
         """RN1, RN2: a valid copy two levels below a working tree's top, reached directly and through a symlinked

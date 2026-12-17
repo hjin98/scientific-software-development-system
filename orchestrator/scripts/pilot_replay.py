@@ -47,7 +47,8 @@ REPOSITORY = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPOSITORY / "orchestrator" / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from clone_boundary import ENV, HARDENED, REFUSED_FILES, Refused, check_bare, fingerprint, outside  # noqa: E402
+from clone_boundary import (ENV, HARDENED, REFUSED_FILES, Refused, check_bare, check_place,  # noqa: E402
+                            fingerprint, outside)
 from ssds.content import DEFAULT_MANIFEST_PATH, read_tree  # noqa: E402
 from ssds.derivation.baseline import baseline_structure  # noqa: E402
 
@@ -331,6 +332,7 @@ def build(source: Path, head: str, baseline: str, ssds_dir: Path, pilot: Path, m
             raise Refused(f"{label} {output} exists; build never reuses or overwrites an output")
         outside(source, output)
     check_source(source)
+    check_place(pilot)  # every later step refuses a pilot with a repository above it (revision 81)
     ssds = read_ssds_directory(ssds_dir)
     pilot.mkdir()  # exclusive: a concurrent build fails here
     wrote_map = False
