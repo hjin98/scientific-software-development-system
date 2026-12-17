@@ -66,8 +66,8 @@ __all__ = ["REFUSED_FILES", "Refused", "advance", "build", "main", "pilot_commit
 
 def git(repository: Path, *args: str, data: bytes | None = None, local_fetch: bool = False) -> bytes:
     """One Git command in ``repository`` under GR41's environment and command-line values. ``HARDENED`` allows no
-    transport; ``local_fetch`` allows the local one for ``build``'s single fetch into a repository this tool has
-    just created, and nothing else."""
+    transport; ``local_fetch`` allows the local one for ``replay``'s single fetch, into a repository this tool has
+    just created (``build``'s pilot or ``verify``'s scratch rebuild), and nothing else."""
 
     allow = ["-c", "protocol.file.allow=always"] if local_fetch else []
     result = subprocess.run(["git", "-C", str(repository), *HARDENED, *allow, *args],  # noqa: S603 - fixed argv
@@ -199,7 +199,9 @@ def pilot_commit_bytes(raw: bytes, tree: str, parent: str | None) -> Rewritten:
     # header, kept like any other (11b check, B1).
     rest = fields[1:]
     parents = []
-    while rest and rest[0][0].startswith(b"parent ") and len(rest[0]) == 1:
+    while rest and rest[0][0].startswith(b"parent "):
+        if len(rest[0]) != 1:  # Git would still read the parent; keeping the line would keep the upstream parent
+            raise Refused("an upstream commit's parent line has a continuation line")
         parents.append(rest.pop(0)[0][len(b"parent "):].decode("ascii"))
     signatures, mergetags, kept = 0, 0, []
     for field in rest:
@@ -261,6 +263,9 @@ def replay(work: Path, source: Path, head: str, baseline: str, ssds: list[SsdsFi
             pilot = git(work, "hash-object", "-t", "commit", "-w", "--stdin", data=rewritten.raw).decode().strip()
         except Refused as why:
             raise Refused(f"Git refuses the pilot commit for upstream {upstream}: {why}") from None
+        seen = text(work, "rev-list", "--no-walk", "--parents", pilot).split()[1:]
+        if seen != ([previous] if previous else []):  # GR44: exactly the one pilot parent, as Git reads it
+            raise Refused(f"the pilot commit for upstream {upstream} has parents {seen}, not the one pilot parent")
         merges += len(rewritten.parents) > 1
         signatures += rewritten.signatures
         mergetags += rewritten.mergetags

@@ -216,6 +216,27 @@ class Fidelity(Upstream):
         self.assertEqual(kept.raw, b"tree " + tree.encode() + b"\nparent " + parent.encode() + b"\nauthor " + WHO
                          + b"\ncommitter " + WHO + b"\n")
         self.assertEqual(kept.parents, ("d" * 40,))
+        continued = raw.replace(b"\nauthor", b"\n cont\nauthor", 1) + b"\n\nodd\n"
+        with self.assertRaises(pilot_replay.Refused, msg="R-B1: Git still reads a parent with a continuation"):
+            pilot_replay.pilot_commit_bytes(continued, tree, parent)
+
+    def test_the_pilot_parent_is_checked_as_git_reads_it(self) -> None:
+        """R-B1 of revision 69's re-check: whatever the rewrite, a pilot commit Git reads with another parent set
+        stops the build."""
+
+        real = pilot_replay.pilot_commit_bytes
+
+        def extra_parent(raw, tree, parent):
+            out = real(raw, tree, parent)
+            if parent is None:
+                return out
+            extra = out.raw.replace(b"\nparent " + parent.encode(), b"\nparent " + parent.encode()
+                                    + b"\nparent " + self.ids["r0"].encode(), 1)
+            return pilot_replay.Rewritten(extra, out.parents, out.signatures, out.mergetags)
+
+        with mock.patch.object(pilot_replay, "pilot_commit_bytes", extra_parent):
+            self.assertEqual(self.build(), 2)
+        self.assertFalse(self.pilot.exists() or self.map.exists())
 
     def test_determinism(self) -> None:
         self.assertEqual(self.build(), 0)
@@ -292,7 +313,8 @@ class Fidelity(Upstream):
         pilot.mkdir()
         pilot_replay.new_bare(pilot)
         with mock.patch.object(pilot_replay, "git", commit_tree):
-            built = pilot_replay.replay(pilot, self.source, self.ids["c6"], self.ids["c3"],
+            # head c5: at c6 the mutant reads the later parent header as a parent, which the parent check refuses
+            built = pilot_replay.replay(pilot, self.source, self.ids["c5"], self.ids["c3"],
                                         pilot_replay.read_ssds_directory(self.ssds))
         first = built.rows[0]["pilot"]
         raw = subprocess.run(["git", "-C", str(pilot), "cat-file", "commit", first], capture_output=True,
@@ -323,6 +345,11 @@ class Refusals(Upstream):
                    + b"\n\nplants .ssds\n")
             head = git(self.source, "hash-object", "-t", "commit", "-w", "--stdin", data=raw)
             self.assert_refused(f"root-{kind}", head=head)
+
+    def test_a_failed_map_write_leaves_no_output(self) -> None:
+        with mock.patch.object(pilot_replay, "map_text", side_effect=OSError("disk full")):
+            self.assertEqual(self.build(), 2)
+        self.assertFalse(self.pilot.exists() or self.map.exists(), "the partly written map is removed")
 
     def test_inputs_and_outputs(self) -> None:
         self.assert_refused("off-line baseline", baseline=self.ids["s1"])
