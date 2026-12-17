@@ -2808,6 +2808,28 @@ should the mdstats pilot get an SSDS structure (Q-G20)?" The stakeholder answere
   - *Tooling.* SD-333 held the replay tooling until Q-G20 was answered. Its detailing on fixtures proceeds under
     SD-333; building it is asked separately.
 
+**172. Q-G3: the owner's permission for the `mdstats` rehearsal (2026-12-17).** After Claude Opus 5.5 listed what
+11d-ii needs, the stakeholder wrote: "Ok. Can you setup the working directory and clone a copy yourself? Do that
+under <rehearsal folder>. Also draft the permission text." (The local path is written as `<rehearsal folder>` here,
+by the stakeholder's item (iii) below.) Claude made the copy (Phase G plan §9, revision 82) and drafted the text. The
+stakeholder asked "what's your recommendation for the items?", then said "Yes, fill in the draft with those
+choices", and to "Do you adopt the permission text as written?" answered "Adopt as written", having signed it.
+Asked whether to record the text with placeholders for its local paths or allow that one path, the stakeholder
+answered "Use placeholders".
+
+- **SD-335, Q-G3 answered:** the owner's permission is given, in the stakeholder's own words, recorded in
+  `qualification/ssds80/PHASE-G-Q-G3-OWNER-PERMISSION-SSDS-8.0.md`. It covers Q-G3 (i) to (v) and Q-G20's two
+  needs (SD-334): the derived pilot repository and map, the pilot ledger's copies of objects kept on this machine
+  only, the reading of "read-only clone", publication limited to commit identities, repository paths, counts,
+  sizes, wall times and file-type classifications (no local paths, branch or tag names or content excerpts),
+  retention until the G2 gate review closes and deletion by Claude when the stakeholder says so, and findings
+  reported to the stakeholder and recorded in the plan within those limits. Q-G3 is no longer deferred. Each
+  window that opens the copy, the pilot repository or the pilot ledger still needs the stakeholder's authorization
+  at the time (SD-333 and the permission's last paragraph).
+- **SD-336, the copy:** SD-331 said the stakeholder supplies the copy. At the stakeholder's instruction Claude made
+  it, a bare mirror of the stakeholder's local repository, read once under GR41's hardened Git environment, before
+  the permission was recorded; the permission's item (i) records it. Nothing has opened the copy since.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
