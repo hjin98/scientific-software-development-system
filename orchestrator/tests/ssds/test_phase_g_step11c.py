@@ -260,6 +260,11 @@ class Refusals(Pilot):
                     self.assertEqual(self.tool(self.prepare_argv()), 2)
                 self.assertIn("SSDS_HOME", self.err)
                 self.assertFalse(self.summary.exists())
+        garbage = self.root / "garbage-first.pub"
+        garbage.write_text("not a key\n")
+        with self.env(unset=True):
+            self.assertEqual(self.tool(self.prepare_argv(public_key=garbage, protocol="0.0.0")), 2)
+        self.assertIn("SSDS_HOME", self.err, "GR48's checks come before the key and protocol checks")
 
     def test_the_default_home_equal_inside_or_containing(self) -> None:
         for label, base in (("HOME", self.plain_home), ("password database", self.root / "other-pw")):
@@ -381,9 +386,22 @@ class Refusals(Pilot):
                                     reason="the default home")
 
     def test_the_temporary_directory_inside_the_pilot_or_source(self) -> None:
-        for label, place in (("the pilot", self.pilot), ("the source", self.source)):
+        self.pilot_home.mkdir()
+        (self.plain_home / ".ssds").mkdir()
+        for label, place in (("the pilot", self.pilot), ("the source", self.source),
+                             ("the SSDS home", self.pilot_home), ("the default home", self.plain_home / ".ssds")):
             with self.subTest(label), mock.patch.object(tempfile, "tempdir", str(place)):
                 self.assert_refused(f"the temporary directory in {label}", reason=f"inside {label}")
+
+    def test_the_temporary_directory_is_not_probed(self) -> None:
+        """``gettempdir`` writes a probe file into the directory it tests; the check reads the candidate without it."""
+
+        with mock.patch.object(tempfile, "tempdir", None), \
+                mock.patch.object(tempfile, "gettempdir", side_effect=AssertionError("probed")), \
+                mock.patch.dict(os.environ, {"TMPDIR": str(self.pilot)}):
+            before = clone_boundary.fingerprint(self.pilot)
+            self.assert_refused("TMPDIR in the pilot, unprobed", reason="inside the pilot")
+            self.assertEqual(clone_boundary.fingerprint(self.pilot), before)
 
     def test_no_accepted_version(self) -> None:
         with mock.patch.object(pilot_genesis, "accepted_protocol", side_effect=SystemExit("no accepted_current")):

@@ -298,13 +298,30 @@ def check_summary_place(summary: Path, places: dict[str, Path]) -> None:
         check_outside(root, summary, "--summary", where)
 
 
-def check_scratch_place(places: dict[str, Path]) -> None:
-    """The temporary directory, where ``verify`` rebuilds and the ``--ssds`` tree is built, lies outside the source
-    and the pilot, checked before either scratch directory is made."""
+def scratch_candidate() -> Path:
+    """The temporary directory as ``tempfile`` would choose it, without its probe: ``gettempdir`` writes and removes a
+    file in the directory it tests, which would be a write before the check."""
 
-    scratch = Path(tempfile.gettempdir())
+    if tempfile.tempdir is not None:
+        return Path(tempfile.tempdir)
+    for name in ("TMPDIR", "TEMP", "TMP"):
+        value = os.environ.get(name)
+        if value:
+            return Path(value)
+    return Path("/tmp")
+
+
+def check_scratch_place(places: dict[str, Path]) -> None:
+    """The temporary directory, where ``verify`` rebuilds and the ``--ssds`` tree is built, lies outside the source,
+    the pilot, the home and the default homes, checked before anything is written there; then ``tempfile`` is bound
+    to that directory, so it never probes another."""
+
+    scratch = scratch_candidate()
+    if not scratch.is_absolute() or not scratch.is_dir():
+        raise Refused(f"the temporary directory {scratch} is not an absolute directory")
     for where, root in places.items():
         check_outside(root, scratch, "the temporary directory", where)
+    tempfile.tempdir = str(scratch)
 
 
 # -- subcommands ---------------------------------------------------------------------------------------------------------
@@ -323,7 +340,9 @@ def precheck_prepare(args: argparse.Namespace) -> dict:
     places = {"the source": args.source, "the pilot": args.pilot, "the --ssds directory": args.ssds,
               **dict(zip(("the default home", "the default home of the password database"), default_homes()))}
     check_summary_place(args.summary, places)
-    check_scratch_place({"the source": args.source, "the pilot": args.pilot})
+    check_scratch_place({"the source": args.source, "the pilot": args.pilot, "the SSDS home": root,
+                         **dict(zip(("the default home", "the default home of the password database"),
+                                    default_homes()))})
     check_pilot(args.pilot)
     check_verified(args.source, args.pilot, args.map)
     recorded = read_map(args.map)
