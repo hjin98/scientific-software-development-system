@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-PHASE-G-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: draft (revision 74, 11d detailed (11d-i, the read-only survey tool on fixtures, GR51-GR52; 11d-ii, the first window on the copy, GR53), not built; revision 73, 11c built on fixtures (`pilot_genesis.py`, `test_phase_g_step11c.py` 38 tests) - its check NO-PASS (B1-B2, test gaps only) repaired with notes N1-N6, re-check PASS, notes RN1-RN4 applied; 11c complete on fixtures; revision 72, 11c detailing complete - check NO-PASS (B1-B4) repaired, re-check PASS, notes RN1-RN4 applied; revision 71, 11c detailed (GR48-GR50); revision 70, 11b re-check NO-PASS (R-B1) repaired, confirmed PASS, full suite at revision 69 299 of 299 modules; 11b complete; revision 69, 11b's check NO-PASS (B1, B2, SERIOUS CHALLENGE on GR41/GR43) repaired, GR41 gains protocol.allow=never, re-check pending; revision 68, 11b built on fixtures (SD-333); revision 67, 11b detailing complete - re-check NO-PASS (R-B1) repaired, confirmed PASS; revision 66, 11b detailing check NO-PASS (B1-B5) repaired; revision 65, SD-334 recorded - Q-G20 (a), SC-G3 answered; 11b detailed (GR44-GR47); revision 64, 11a complete - re-check PASS, notes applied, full suite 298 of 298 modules; revision 63, 11a check NO-PASS (B1, a test) repaired, clone_boundary gaps closed; revision 62, 11a built (fixtures only), revision 61 re-check NO-PASS (R-B1, R-B2) repaired; revision 61, revision 60 check NO-PASS (B1-B5) repaired, F-G11-1 and F-G11-2 found; revision 60, step 11 started under SD-333 - 11a detailed, SERIOUS CHALLENGE SC-G3 raised and put as Q-G20, 11b onward wait on it; revision 59, SD-139 - step 10 imports the A1-A11 Manual text, blob 38f75696; revision 58, 8d built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, a pre-existing reader defect), repaired; step 8 complete; revision 57, 8c-ii built and checked (tests repaired); revision 56, 8c-i built and checked (tests repaired); revision 55, 8b built and checked PASS; a pre-existing Admission crash on a malformed recorded execution term repaired at its owner; revision 54, 8a built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, R-B3), repaired, second re-check NO-PASS on GR35's wording, repaired; complete; revision 53, step 8's detailing repaired after its check (B1-B6), 8c split; re-checked NO-PASS on N-B1, N-B2, both repaired in place, confirmed with 8a's check; revision 52, step 8 detailed (8a-8d, GR35-GR40), checked NO-PASS; revision 51, SD-124 to SD-129 recorded; step 9 re-detailed under SD-129 and built (9i-9iii), checked NO-PASS (B1), repaired, re-checked PASS; revision 50, step 9 checked NO-PASS, to be re-detailed (Q-G19); revision 49, step 9 detailed (9a-9c, GR31-GR34); revision 48, step 8 surveyed, waiting on Q-G17, Q-G18 and step 9's binding; revision 47, step 6d built and checked, step 6 complete but SC-G2 and Q-G16; revision 46, step 6c built and checked; revision 45, step 6b built and checked; revision 44, step 6a built and checked; revision 43, step 6's detailing re-checked and repaired (B1-B2); revision 42, step 6's detailing repaired after its check (B1-B3); revision 41, step 6 detailed (6a-6d), SERIOUS CHALLENGE SC-G2 raised; revision 40, step 5 detailed and built as the refusal only (5a, GR27, Q-G14), checked PASS; revision 39, step 4c built and checked, step 4 complete but B3 (ii); revision 38, step 4b built and checked; revision 37, the stakeholder's answers to the batched questions recorded, SD-113 to SD-123; revision 36, step 4a built and checked; revision 35 repaired its check (B1-B3); revision 34 built 4a; revision 33, GR25 narrowed after the re-check; revision 32, step 4's detailing repaired after its check (B1-B3; SC-G1 confirmed); revision 31 detailed step 4; revision 30 completed steps 2 and 3; revision 29 repaired step 3 (B1-B4); revision 28 built step 3; revision 27, step 3's detailing repaired after its re-check; revision 26 rewrote it after its check (B1-B7); revision 25 detailed step 3; revision 24 repaired 2d (B1-B4); revision 23 built 2d; revision 22 built 2d-i; revision 21, step 2d's detailing repaired after its check and its re-check; revision 20 repaired GR18 and GR19; revision 19 detailed 2d and repaired 2c's tests; revision 18 built 2c; revision 17 repaired 2b (B1-B3); revision 16 built 2b; revision 15, step 2a built and checked (NO-PASS on status wording, repaired); revision 14 built step 2a; revision 13, step 2a's pre-check of ssdp-shadow-3 recorded - clean; revision 12 re-check PASS; step 2's detailing checked; revision 12 repaired two points of revision 11's re-check; revision 11 repaired R1-R3 of revision 10's re-check; revision 10 repaired B1-B5 of the check of revisions 8-9; revision 9 detailed step 2 in parts (§3.1, GR14-GR16); revision 8 recorded SD-112 (Q-G8 (a)) and a re-read under a new model; revision 7 repaired R1 of revision 6's re-check; revision 6 repaired the NO-PASS of revision 5's check (B1-B3); proposed, not accepted; revision 5 records step 1's survey (§10) and corrects the plan where the code differs; revision 4 recorded the stakeholder's answers to Q-G1 to Q-G7, SD-105 to SD-111; revision 3 passed its narrow same-family re-check after revision 1 NO-PASS (B1-B6) and revision 2 NO-PASS (RB1, RB2), both repaired; Q-G3 deferred, so step 11 stays blocked)
+status: draft (revision 75, 11d's detailing check NO-PASS (B1-B5) repaired with notes N1-N14, re-check owed; revision 74, 11d detailed (11d-i, the read-only survey tool on fixtures, GR51-GR52; 11d-ii, the first window on the copy, GR53), not built; revision 73, 11c built on fixtures (`pilot_genesis.py`, `test_phase_g_step11c.py` 38 tests) - its check NO-PASS (B1-B2, test gaps only) repaired with notes N1-N6, re-check PASS, notes RN1-RN4 applied; 11c complete on fixtures; revision 72, 11c detailing complete - check NO-PASS (B1-B4) repaired, re-check PASS, notes RN1-RN4 applied; revision 71, 11c detailed (GR48-GR50); revision 70, 11b re-check NO-PASS (R-B1) repaired, confirmed PASS, full suite at revision 69 299 of 299 modules; 11b complete; revision 69, 11b's check NO-PASS (B1, B2, SERIOUS CHALLENGE on GR41/GR43) repaired, GR41 gains protocol.allow=never, re-check pending; revision 68, 11b built on fixtures (SD-333); revision 67, 11b detailing complete - re-check NO-PASS (R-B1) repaired, confirmed PASS; revision 66, 11b detailing check NO-PASS (B1-B5) repaired; revision 65, SD-334 recorded - Q-G20 (a), SC-G3 answered; 11b detailed (GR44-GR47); revision 64, 11a complete - re-check PASS, notes applied, full suite 298 of 298 modules; revision 63, 11a check NO-PASS (B1, a test) repaired, clone_boundary gaps closed; revision 62, 11a built (fixtures only), revision 61 re-check NO-PASS (R-B1, R-B2) repaired; revision 61, revision 60 check NO-PASS (B1-B5) repaired, F-G11-1 and F-G11-2 found; revision 60, step 11 started under SD-333 - 11a detailed, SERIOUS CHALLENGE SC-G3 raised and put as Q-G20, 11b onward wait on it; revision 59, SD-139 - step 10 imports the A1-A11 Manual text, blob 38f75696; revision 58, 8d built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, a pre-existing reader defect), repaired; step 8 complete; revision 57, 8c-ii built and checked (tests repaired); revision 56, 8c-i built and checked (tests repaired); revision 55, 8b built and checked PASS; a pre-existing Admission crash on a malformed recorded execution term repaired at its owner; revision 54, 8a built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, R-B3), repaired, second re-check NO-PASS on GR35's wording, repaired; complete; revision 53, step 8's detailing repaired after its check (B1-B6), 8c split; re-checked NO-PASS on N-B1, N-B2, both repaired in place, confirmed with 8a's check; revision 52, step 8 detailed (8a-8d, GR35-GR40), checked NO-PASS; revision 51, SD-124 to SD-129 recorded; step 9 re-detailed under SD-129 and built (9i-9iii), checked NO-PASS (B1), repaired, re-checked PASS; revision 50, step 9 checked NO-PASS, to be re-detailed (Q-G19); revision 49, step 9 detailed (9a-9c, GR31-GR34); revision 48, step 8 surveyed, waiting on Q-G17, Q-G18 and step 9's binding; revision 47, step 6d built and checked, step 6 complete but SC-G2 and Q-G16; revision 46, step 6c built and checked; revision 45, step 6b built and checked; revision 44, step 6a built and checked; revision 43, step 6's detailing re-checked and repaired (B1-B2); revision 42, step 6's detailing repaired after its check (B1-B3); revision 41, step 6 detailed (6a-6d), SERIOUS CHALLENGE SC-G2 raised; revision 40, step 5 detailed and built as the refusal only (5a, GR27, Q-G14), checked PASS; revision 39, step 4c built and checked, step 4 complete but B3 (ii); revision 38, step 4b built and checked; revision 37, the stakeholder's answers to the batched questions recorded, SD-113 to SD-123; revision 36, step 4a built and checked; revision 35 repaired its check (B1-B3); revision 34 built 4a; revision 33, GR25 narrowed after the re-check; revision 32, step 4's detailing repaired after its check (B1-B3; SC-G1 confirmed); revision 31 detailed step 4; revision 30 completed steps 2 and 3; revision 29 repaired step 3 (B1-B4); revision 28 built step 3; revision 27, step 3's detailing repaired after its re-check; revision 26 rewrote it after its check (B1-B7); revision 25 detailed step 3; revision 24 repaired 2d (B1-B4); revision 23 built 2d; revision 22 built 2d-i; revision 21, step 2d's detailing repaired after its check and its re-check; revision 20 repaired GR18 and GR19; revision 19 detailed 2d and repaired 2c's tests; revision 18 built 2c; revision 17 repaired 2b (B1-B3); revision 16 built 2b; revision 15, step 2a built and checked (NO-PASS on status wording, repaired); revision 14 built step 2a; revision 13, step 2a's pre-check of ssdp-shadow-3 recorded - clean; revision 12 re-check PASS; step 2's detailing checked; revision 12 repaired two points of revision 11's re-check; revision 11 repaired R1-R3 of revision 10's re-check; revision 10 repaired B1-B5 of the check of revisions 8-9; revision 9 detailed step 2 in parts (§3.1, GR14-GR16); revision 8 recorded SD-112 (Q-G8 (a)) and a re-read under a new model; revision 7 repaired R1 of revision 6's re-check; revision 6 repaired the NO-PASS of revision 5's check (B1-B3); proposed, not accepted; revision 5 records step 1's survey (§10) and corrects the plan where the code differs; revision 4 recorded the stakeholder's answers to Q-G1 to Q-G7, SD-105 to SD-111; revision 3 passed its narrow same-family re-check after revision 1 NO-PASS (B1-B6) and revision 2 NO-PASS (RB1, RB2), both repaired; Q-G3 deferred, so step 11 stays blocked)
 created_date: 2026-11-02
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D, §5.1 rules, §5.2 Phase G row, §5.3 group 7)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11 accepted, SD-53, SD-55, SD-60, SD-62, SD-66, SD-138)
@@ -17,8 +17,8 @@ Governing SSDP version: 7.2.1.
 # SSDS 8.0 — Stage D Phase G plan: intake and migration pilot
 
 ```text
-STATUS: DRAFT, revision 74 (2026-12-17). The plan is proposed, not accepted.
-        Step 11 started (SD-333; §3.9): 11a complete; SC-G3's route chosen (SD-334, Q-G20 (a)); 11b detailed, checked, repaired and confirmed (PASS), then built on fixtures (revision 68); its check NO-PASS, with a SERIOUS CHALLENGE on GR41 (lazy fetch), repaired at revision 69; the re-check's R-B1 repaired at revision 70 and confirmed (PASS); the full suite at revision 69 passed (299 of 299 modules); 11b is complete. 11c, the pilot genesis preparer, is detailed (revision 71; GR48-GR50); its check NO-PASS (B1-B4) repaired at revision 72 and re-checked PASS; 11c's detailing is complete. The stakeholder said "Yes, build it" (2026-12-17): 11c is built on fixtures (revision 73); its check NO-PASS (B1-B2, test gaps) repaired at revision 73 and re-checked PASS; 11c is complete on fixtures. The stakeholder said "Detail 11d" (2026-12-17): 11d is detailed (revision 74; 11d-i the survey tool on fixtures, GR51-GR52; 11d-ii the first window on the copy, GR53), not yet checked. Building 11d-i is asked separately; 11d-ii waits for the permission record, a bare copy's path and its own authorization.
+STATUS: DRAFT, revision 75 (2026-12-17). The plan is proposed, not accepted.
+        Step 11 started (SD-333; §3.9): 11a complete; SC-G3's route chosen (SD-334, Q-G20 (a)); 11b detailed, checked, repaired and confirmed (PASS), then built on fixtures (revision 68); its check NO-PASS, with a SERIOUS CHALLENGE on GR41 (lazy fetch), repaired at revision 69; the re-check's R-B1 repaired at revision 70 and confirmed (PASS); the full suite at revision 69 passed (299 of 299 modules); 11b is complete. 11c, the pilot genesis preparer, is detailed (revision 71; GR48-GR50); its check NO-PASS (B1-B4) repaired at revision 72 and re-checked PASS; 11c's detailing is complete. The stakeholder said "Yes, build it" (2026-12-17): 11c is built on fixtures (revision 73); its check NO-PASS (B1-B2, test gaps) repaired at revision 73 and re-checked PASS; 11c is complete on fixtures. The stakeholder said "Detail 11d" (2026-12-17): 11d is detailed (revision 74; 11d-i the survey tool on fixtures, GR51-GR52; 11d-ii the first window on the copy, GR53); its check NO-PASS (B1-B5) repaired at revision 75; re-check owed. Building 11d-i is asked separately; 11d-ii waits for the permission record, a bare copy's path and its own authorization.
         Built and checked, each step detailed and checked first (§3.1-§3.6):
         - step 2: 2a the `paths` grammar; 2b intake objects and `INTAKE` obligations; 2c classification
           admitted; 2d `INTAKE` routed as the investigator step, views, briefs;
@@ -54,7 +54,7 @@ SERIOUS CHALLENGE SC-G1 (§3.4) is routed (SD-113): realignment after an upheld 
         means restoring the value from before the adoption; the meaning goes to the Manual clarification batch,
         the obligation to the gate-lift plan's Stage S round. Phase G derives none and reports 53669a5 B3's
         realignment half unexecuted (built since at gate-lift L8c, R141-R143).
-BLOCKERS: none to detail and build step 8 (fixtures and scratch only).
+BLOCKERS: none to detail and build step 11's fixture parts (fixtures and scratch only).
         - Step 7b (a cutover enacted at its carrier's integration) needs an admitted TASK_RESULT and an
           accepted integration, which SD-70 keeps SCHEMA_UNSUPPORTED until A10's D4 (with SD-71's 5e/5f and
           SD-73's 6f/6g in the phase that lifts that gate). Six of group 7's seven named discriminators sit
@@ -67,9 +67,10 @@ BLOCKERS: none to detail and build step 8 (fixtures and scratch only).
         - Step 10 (Case B imports on ssdp-shadow-3, SD-110; `38f75696`, the A1-A11 text, counts as the accepted
           revision, SD-139, superseding SD-119's `438cb113`)
           touches a real ledger: each access and each request still comes to the stakeholder first (§8).
-        - Step 11 (Case C/D on an external repository) is blocked: Q-G3 stays deferred while the stakeholder
-          seeks an owner's permission (SD-107, SD-122). No real-ledger or external-repository access happens
-          under this revision.
+        - Step 11's windows on the `mdstats` copy (11d-ii, 11e) are blocked: Q-G3 stays deferred until the
+          stakeholder's own-words permission record covers Q-G3 (i) to (v) and Q-G20's needs (SD-331, SD-334),
+          and each window needs its own authorization (SD-333). No real-ledger or external-repository access
+          happens under this revision.
 SETTLED (§7): Q-G1 (a) with GR1 confirmed (SD-105); Q-G2 (a) (SD-106); Q-G3 deferred (SD-107, SD-122); Q-G4
         (a) replay (SD-108); Q-G5 dedicated home, new key, Case C (SD-109); Q-G6 imports only (SD-110, wording
         confirmed SD-118); Q-G7 (a) (SD-111); Q-G8 (a) (SD-112, corrections confirmed SD-118); Q-G9 (SD-113);
@@ -79,7 +80,7 @@ SETTLED (§7): Q-G1 (a) with GR1 confirmed (SD-105); Q-G2 (a) (SD-106); Q-G3 def
         Stage S (SD-126); Q-G17, schema 1 corrected in place (SD-127); Q-G18, revoked, superseded or vetoed
         (SD-128); Q-G19, step 9 narrowed (SD-129).
 PRECONDITION: D-C7-OBJECTS (Phase F exit evidence §5) before any Phase G field gains a new producer (§1).
-OPEN:   none of the stakeholder's; Q-G3 stays deferred (SD-122).
+OPEN:   none of the stakeholder's; Q-G3 stays deferred until the permission record is complete (SD-331).
 NEXT:   steps 4b, 4c, 5, 6, 8 and 9 are built, so the gate-lift plan may start (SD-121); its prerequisite,
         the SSDS PEM lineage reconciliation, is separate work. Steps 10 and 11 wait for the stakeholder's
         authorization (§8; Q-G3 for 11). Authorization so far: 2a by "Build 2a"; 2b onward under the
@@ -316,7 +317,7 @@ Revision 49 detailed a periodic check (9a-9c, GR32-GR33), checked NO-PASS at rev
 
 Not in step 9 (SD-129), disclosed at the exit: SD-82's periodic binding-health check, unbuilt until a completed realization keeps a `RUNNER` artifact (the campaign plan); `REPO` and `HOME` checks (no producer); external-custody stores (no reader); the issue-key route (step 8 decides its own submitter); real-ledger use (§8). Latent points noted, not built: `report_availability` loads or mints its class key before Admission can refuse the report (uncalled in production); a human's `UNAVAILABLE` on a ledger-stored digest is still admitted and caps the realization until a human `AVAILABLE` (SD-129 (ii) names machinery only); a runner's `UNAVAILABLE` admitted on a digest before the ledger stored it still caps the realization afterwards, and only a human can then restore it, since derivation does not read §21.4's "always available" (review N1, to the Manual clarification batch with the `{digest}` point); human keys have no compromise position (`trust.py`), so 9i covers machinery keys only (N3); the new `identity` members make realizations recorded before step 9 not ext-equal to later ones (N4; no real ledger holds any). The `{digest}` target against catalogue §3.2's store-bearing reference, and catalogue §3.2's "kept reachable" `REPO` against §21.4's "not retained", go to the Manual clarification batch.
 
-### 3.9 Step 11 in detail (revisions 60-74): the external clone's boundary first; SC-G3 and the derived pilot
+### 3.9 Step 11 in detail (revisions 60-75): the external clone's boundary first; SC-G3 and the derived pilot
 
 Revision 60 started step 11 under SD-333 (record item 170). The pilot repository is `mdstats`, which the
 stakeholder owns, and it is used through a temporary copy (SD-331, SD-332). A read-only survey (fresh-context
@@ -469,7 +470,7 @@ code).**
 **SC-G3's route chosen (SD-334, record item 171): option (a), a derived pilot repository replayed along first
 parents.** The permission widening and the G2 row's "read-only clone" reading it needs are still to come in the
 owner's permission record (SD-331). Revision 65 details 11b, the replay tool, on fixtures only (SD-333); revision
-66 repairs it after its check. Building 11b is asked separately. 11c is detailed below (revisions 71-72) and built (revision 73); 11d is detailed (revision 74); 11e is outlined.
+66 repairs it after its check. Building 11b is asked separately. 11c is detailed below (revisions 71-72) and built (revision 73); 11d is detailed (revisions 74-75); 11e is outlined.
 
 | Part | Owners and change | Owner text | Tests |
 |---|---|---|---|
@@ -618,82 +619,112 @@ owner's permission record (SD-331). Revision 65 details 11b, the replay tool, on
     own assertion of what it governs (Manual §19.9, A11); a later `REPOSITORY_IDENTITY` record can add one, and
     11e shows this choice to the stakeholder.
 
-**11d detailed (revision 74): the first look at the copy, in two parts.** The author read `clone_boundary.py`,
-`pilot_replay.py` (`check_source`, `first_parent_line`, `root_entries`, `git`), `pilot_genesis.py`, SD-122 and
-SD-331 to SD-334 at `5e7570504`. Four findings shape the part:
+**11d detailed (revision 74, repaired at revision 75): the first look at the copy, in two parts.** The author read
+`clone_boundary.py`, `pilot_replay.py` (`check_source`, `first_parent_line`, `root_entries`, `git`),
+`pilot_genesis.py`, SD-122 and SD-331 to SD-334 at `5e7570504`. Four findings shape the part:
 - Every decision 11e needs from the copy is a fact about its refs, its first-parent line and the shape of the tree
   at a candidate baseline: the head and baseline commits, how many replay steps lie between them, which commits
   `build` would refuse (a root `.ssds` entry, GR44), whether the copy is complete, and the top-level regions the
-  `.ssds` manifest would name. None needs a blob's content. A tool that reads only names, modes, sizes and commit
-  headers answers all of them and keeps the copy's content out of every report.
+  `.ssds` manifest would name. None needs a blob's content. A tool that reads blobs only by name, mode and size
+  answers all of them, and writes no content to its report.
 - Ad hoc Git commands in the user's terminal would read the copy outside GR41's environment, which is the
   exposure 11a closed. So the window runs one tool built and checked on fixtures first (11d-i), as 11b and 11c
   did, and nothing else opens the copy.
-- A non-bare copy needs a bare staging clone, and that clone reads the copy through `upload-pack`. The copy is
-  the stakeholder's own, made by them; asking them for a bare copy (`git clone --bare --no-local`) avoids a
-  second derived repository and a staging step. 11d therefore requires a bare copy; a non-bare one stops the
-  window, and a staging clone would be detailed then.
-- What the committed record may say is bounded by SD-331 (iii): commit identities and paths, nothing else until
-  the stakeholder allows it. This repository is public on GitHub and pushed weekly (2026-12-17), so a count or a
-  size written into a committed file is published. The survey's output therefore stays outside every repository.
+- `clone_boundary` refuses a non-bare copy, and a bare staging clone made by the operator would read the copy
+  through `upload-pack` and add a derived repository. 11d therefore requires the stakeholder to supply a bare
+  copy, recommended as `git clone --mirror --no-local <original> <copy>`: `--mirror` is bare and copies every ref,
+  remote-tracking ones included, which `--bare` does not; `--no-local` copies the objects instead of hard-linking
+  the original's object files. That clone is the same read of the original, made by the stakeholder under their
+  own Git configuration, outside GR41 and outside SSDS's scope; the step moves to them rather than disappearing. A
+  non-bare copy stops the window.
+- What a committed record may say is bounded by SD-331 (iii): commit identities and paths inside the repository,
+  nothing else until the stakeholder allows it. This repository is public on GitHub and pushed weekly
+  (2026-12-17), so a count, size, ref name or wall time written into a committed file is published. The survey's
+  output, `clone_boundary`'s snapshots of the copy and the `.ssds` drafts therefore stay in a pilot work directory
+  outside every repository.
 
 | Part | Owners and change | Owner text | Tests |
 |---|---|---|---|
-| **11d-i** the read-only survey tool (fixtures only; detailed at revision 74) | New operator tool `orchestrator/scripts/pilot_survey.py` (GR51-GR52). No SSDS product code changes. **`survey`** `--source <bare copy> --out <new file> [--head <commit> [--at <commit> …]]`: refuses a source that `pilot_replay.check_source` refuses (`check_bare`, `fingerprint`, the object format) and an `--out` that exists or lies inside the source, then writes one JSON report with exclusive creation. Always: the object format; the partial-clone signs (GR51); every ref's name, object identity and type. With `--head` (a full identity, never a ref name): head's first-parent line from the root, and for each commit its index, identity, parent count, whether it carries `gpgsig`, `gpgsig-sha256` or `mergetag` headers, and whether its root holds a `.ssds` entry; the number of objects reachable from head and the number missing (`rev-list --objects --missing=print`). With `--at` (full identities on that line): for each, the root entries (name, mode, type) and, per top-level region, the number of files, their total bytes and a count by class (GR51), plus the ten largest blobs (path and size); the replay steps from it to head; the merges folded and signatures removed along them. Each phase's wall time is recorded (GR52) | SD-331 (permission; (iii) bounds publication), SD-332 (SD-122's remaining criteria, checked at the first read), SD-333 (no window before the record and an authorization), SD-334 (the derived pilot; the baseline on head's first-parent line); GR41, GR43's operator-tools clause, GR44 (the root `.ssds` refusal), GR47 (`clone_boundary`'s refusals, one owner); §9 revision 61's N6 (the completeness walk's cost, measured in 11d) | `test_phase_g_step11d.py`, on 11b's `Upstream` fixture (merges, a signed commit, a `mergetag`, a gitlink, a region added after the baseline). **(1) Honest report.** Every field equals the value the test computes from the fixture with its own Git commands (refs, line, headers, root entries, region counts, sizes, largest blobs, steps, folds), at the root, at a middle commit and at head; `c6`'s `parent` line after its committer is an ordinary header, so its parent count is one. A second small source holds one file of each GR51 class and a root `.ssds` entry at one commit only, flagged there and nowhere else. **(2) Refusals, each leaving no `--out`:** a non-bare source; alternates, `info/grafts`, `shallow` and a top-level symlink (`check_bare`); an `objects` symlink and an inner symlink (`fingerprint`); a SHA-256 source; an existing `--out`; an `--out` inside the source; a `--head` or `--at` that is a ref name or an abbreviation; an `--at` off head's first-parent line; `--at` without `--head`. **(3) Partial clone.** A `--filter=blob:none` clone of the fixture (made with `uploadpack.allowFilter` on the fixture's side) is reported partial (`extensions.partialClone`, a `.promisor` pack) with missing objects counted, and its promisor remote's `uploadpack`, a marker program, does not run (positive control: `cat-file -e` of a missing object without `protocol.allow=never` runs it). **(4) Unchanged.** `clone_boundary` snapshot before and compare after every run, honest and refused. **(5) Hostility.** 11a's repository-local vectors planted in the source and a hostile `HOME` `~/.gitconfig` (`uploadpack.packObjectsHook`, `core.fsmonitor`): no marker fires. **(6) No content.** A fixture blob and a commit message each carrying a unique token: neither token appears in the report. Structural: no `subprocess` import; every Git command goes through `pilot_replay.git` or `clone_boundary`; the Git subcommands are drawn only from `rev-parse --show-object-format`, `config --get`, `for-each-ref`, `rev-list`, `ls-tree` and `cat-file --batch` fed only commit identities from `rev-list`. Mutants: `check_source` dropped (killed by the inner symlink); `fingerprint` dropped (the same); `--out` not exclusive (killed by the existing file); the `outside` check dropped; the partial-clone signs dropped (killed by (3)); `protocol.allow=never` dropped from the missing-object count (killed by (3)'s marker); a commit's subject line added to the report (killed by (6)); `cat-file --batch` fed a tree identity (structural) |
-| **11d-ii** the first window on the copy (authorization-gated; detailed at revision 74) | No code. The window of GR53, run in the user's terminal, after the permission record (SD-331) is complete and committed, 11d-i is built and checked, and the stakeholder authorizes this window naming the bare copy's path. In order: `clone_boundary snapshot` of the copy; `survey` without `--head`; the stakeholder names the head commit from the reported refs; `survey` with `--head` and the `--at` candidates of GR53; `clone_boundary compare`. Then the stakeholder's decisions of GR53 | SD-331 to SD-334; GR5 (the copy is never written); GR53 | The window's own checks: `compare` reports the copy unchanged; every refusal stops the window and is reported, never worked around in it |
+| **11d-i** the read-only survey tool (fixtures only; detailed at revision 74, repaired at revision 75) | New operator tool `orchestrator/scripts/pilot_survey.py` (GR51-GR52). No SSDS product code changes. **`survey`** `--source <bare copy> --out <new file> [--head <commit> [--at <commit> …]]`. First, before any object is read: `--out` must not exist and must lie outside the source and outside every Git working tree or repository (no ancestor holds `.git`, `HEAD` with `objects/`); then the partial-clone signs (GR51). Any sign: the report holds the signs alone, and the tool exits 3 (a stop). No sign: `pilot_replay.check_source` (`check_bare`, `fingerprint`, the object format; exit 2 on refusal), then every ref's name, object identity and type. With `--head` (a full identity whose `cat-file -t` is `commit`, never a ref name): head's first-parent line from the root, and for each commit its index, identity, parent count, whether it carries `gpgsig`, `gpgsig-sha256` or `mergetag` headers, and whether its root holds a `.ssds` entry; the last commit carrying one; the number of objects reachable from head. With `--at` (full identities on that line): for each, the root entries (name, mode, type), whether a root `.gitattributes` exists (a path; GR51), and per top-level region the number of files, their total bytes and a count by class (GR51), files at the root counted as one region named `/`; the ten largest blobs (path and size); the replay steps from it to head, and the merges folded and signatures removed along them. Wall times per phase (GR52). The report is written with exclusive creation after every read succeeded | SD-331 (permission; (iii) bounds publication, (iv) retention), SD-332 (SD-122's remaining criteria, checked at the first read), SD-333 (no window before the record and an authorization), SD-334 (the derived pilot; the baseline on head's first-parent line); GR41, GR43's operator-tools clause, GR44 (the root `.ssds` refusal), GR47 (`clone_boundary`'s refusals, one owner); §9 revision 61's N6 (the completeness walk's cost, measured in 11d) | `test_phase_g_step11d.py`, on 11b's `Upstream` fixture (merges, a signed commit, a `mergetag`, a gitlink, a region added after the baseline). **(1) Honest report.** Every field equals the value the test computes from the fixture with its own Git commands (refs, line, headers, root entries, region counts, sizes, largest blobs, steps, folds), at the root, at a middle commit and at head; `c6`'s `parent` line after its committer is an ordinary header, so its parent count is one. A second small source holds one file of each GR51 class, files at its root, a `.gitattributes`, a path that is not UTF-8, and a root `.ssds` entry at one commit only, flagged there and nowhere else. **(2) Refusals, each leaving no `--out`:** a non-bare source; alternates, `info/grafts`, `shallow` and a top-level symlink (`check_bare`); an `objects` symlink and an inner symlink (`fingerprint`); a SHA-256 source; an existing `--out`; an `--out` inside the source; an `--out` inside a Git working tree (a scratch one) and inside another bare repository; a `--head` or `--at` that is a ref name or an abbreviation; a `--head` naming a tree, a blob or an annotated tag; an `--at` off head's first-parent line; `--at` without `--head`. **(3) Partial clone.** A `--filter=blob:none` clone of the fixture over a `file://` URL (a path clone ignores the filter), made with `uploadpack.allowFilter` on the fixture's side: exit 3, the report lists the signs present (`remote.origin.promisor`, `remote.origin.partialclonefilter`, a `.promisor` pack; Git 2.34.1 writes no `extensions.partialClone` there), and holds nothing else. Then each sign alone, planted in a full bare clone: `extensions.partialClone`, `remote.x.promisor = true`, `remote.x.partialclonefilter`, a `.promisor` file: exit 3 each. The partial clone's promisor remote carries `uploadpack` naming a marker program, and a second case configures it as a remote helper (`remote.x.vcs` with a `git-remote-x` marker on `PATH`): neither marker runs (positive controls: `cat-file -e` of a missing object without `protocol.allow=never` runs each). **(4) Unchanged.** `clone_boundary` snapshot before and compare after every run, honest, stopped and refused. **(5) Hostility.** 11a's repository-local vectors planted in the source and a hostile `HOME` `~/.gitconfig` (`uploadpack.packObjectsHook`, `core.fsmonitor`): no marker fires. **(6) No content.** Unique tokens in a blob, a commit message, an author name, a committer name, an unknown commit header, an annotated tag's message and tagger, at commits that are ref tips and commits that are not: no token appears in the report. A behavioural guard wraps `pilot_replay.git` in the test: every identity fed to `cat-file --batch` is a commit (`cat-file -t` by the test). Structural: no `subprocess` import; every Git command goes through `pilot_replay.git`; argv shapes are drawn only from `rev-parse --show-object-format`, `config --local --includes --null --list`, `for-each-ref --format=%(refname)%00%(objectname)%00%(objecttype)`, `cat-file -t`, `rev-list` with `--first-parent`, `--reverse`, `--objects`, `--no-walk` and `--count` only, `ls-tree` with `-r`, `-l`, `-z` only, and `cat-file --batch`; no `--format` on `rev-list`, no `--show-signature`, `--textconv`, `--filters`, `-p` or `%(contents)`-style atoms. Mutants: `check_source` dropped (killed by the inner symlink); `--out` not exclusive (killed by the existing file); either `--out` check dropped (killed by its case); each partial-clone sign dropped (killed by its single-sign case); the sign check moved after `check_source` and the ref listing (killed by (3): the walk fails, exit 2, not 3); the commit-type check on `--head` dropped (killed by the tree case: an empty line); a commit's subject or author added to the report (killed by (6)); a blob identity fed to `cat-file --batch` (killed by the guard) |
+| **11d-ii** the first window on the copy (authorization-gated; detailed at revision 74, repaired at revision 75) | No code. The window of GR53, run in the user's terminal, after its preconditions. In order: `clone_boundary snapshot` of the copy into the pilot work directory; run 1, `survey` without `--head` (the signs and the refs); the stakeholder names the head commit from the reported refs, by identity; run 2, `survey --head` (the line); the author proposes the `--at` candidates from run 2; run 3, `survey --head --at …` (the tree shapes and walks); `clone_boundary compare`. Then the stakeholder's decisions of GR53 | SD-331 to SD-334; GR5 (the copy is never written); GR53 | The window's own checks: `compare` reports the copy unchanged; every stop of GR53 ends the window and is reported, never worked around in it |
 
-- **GR51** *The survey reads structure, never content.* `pilot_survey.py` imports `clone_boundary`'s `outside` and
-  `pilot_replay`'s `check_source`, `git`, `text`, `full_id` and `Refused` (one owner for every refusal and for
-  GR41's environment), and nothing from `ssds`. It reads blobs only by name, mode and size (`ls-tree -r -l -z`)
-  and commits only through `cat-file --batch` given commit identities from `rev-list`, for their parent and header
-  lines; a commit's message, author and committer are never written to the report. Partial-clone signs:
-  `extensions.partialClone` and any `remote.*.promisor` (`config --get`, under GR41's environment, so the user's
-  and system configuration are not read), and any `objects/pack/*.promisor` file (a filesystem listing). Missing
-  objects are counted under `protocol.allow=never`, so a partial clone cannot start a lazy fetch. Classes, by
-  extension only: Python (`.py`, `.pyx`, `.pyi`), notebook (`.ipynb`), data or binary (`.npy`, `.npz`, `.h5`,
-  `.hdf5`, `.nc`, `.pkl`, `.pickle`, `.joblib`, `.parquet`, `.feather`, `.mat`, `.fits`, `.zip`, `.gz`,
-  `.tar`), image or document (`.png`, `.jpg`, `.jpeg`, `.gif`, `.svg`, `.pdf`), and other. The classes inform
+- **GR51** *The survey reads no blob content through Git, and writes no content to its report.* `pilot_survey.py`
+  imports `clone_boundary`'s `outside` and `pilot_replay`'s `check_source`, `git`, `text`, `full_id` and `Refused`
+  (one owner for every refusal and for GR41's environment), and nothing from `ssds` directly (`pilot_replay`
+  imports `ssds.content` and `ssds.derivation`). It reads blobs only by name, mode and size (`ls-tree -r -l -z`),
+  and commits only through `cat-file --batch` given commit identities from `rev-list`, keeping their `parent` lines
+  (before the author) and the names of their headers. A commit's message, author and committer are read with it
+  but never written to the report; `fingerprint` hashes every byte of the copy's files and keeps only digests.
+  *Partial-clone signs,* read before any object: from `config --local --includes --null --list` under GR41's
+  environment (so the user's and system configuration are not read; the command exits 0 when a key is absent),
+  the key names `extensions.partialclone`, `remote.<name>.promisor` with a true value and
+  `remote.<name>.partialclonefilter`; and any `objects/pack/*.promisor` file (a filesystem listing). With any sign
+  the tool reads no object: on Git 2.34.1 a partial clone's object walks exit 128 and `ls-tree -l` reports `BAD`
+  sizes after a refused fetch per missing blob, so a partial copy is a stop, not a measurement. A copy with no
+  sign but a missing object fails its first walk (exit 2), which fails closed. `protocol.allow=never` (GR41)
+  stays as the guard: it blocks a lazy fetch through a promisor's `uploadpack` and through a remote helper alike.
+  *Classes,* by extension only: Python (`.py`, `.pyx`, `.pyi`), notebook (`.ipynb`), data or binary (`.npy`,
+  `.npz`, `.h5`, `.hdf5`, `.nc`, `.pkl`, `.pickle`, `.joblib`, `.parquet`, `.feather`, `.mat`, `.fits`, `.zip`,
+  `.gz`, `.tar`), image or document (`.png`, `.jpg`, `.jpeg`, `.gif`, `.svg`, `.pdf`), and other. If the
+  repository uses Git LFS, sizes and classes describe pointer files: the report says whether a root
+  `.gitattributes` exists, without reading it, and the stakeholder states whether LFS is used. The classes inform
   SD-122's criteria and the stakeholder's choice of regions; they are not step 3's classifier and decide nothing.
-- **GR52** *Outputs and costs.* The report is a new file outside the source, written with exclusive creation
-  after every read succeeded, so a refused run leaves none. Its place is the operator's pilot work directory,
-  outside every repository; it is never committed or pushed, and it is deleted under the permission record's
-  retention item. Wall times are recorded for `check_source` (whose `fingerprint` is the full read 11e's brackets
-  repeat), the whole-line object walk (`rev-list --objects <head>`, the walk `build` makes before its replay), and,
-  per `--at` commit, the walk of that commit alone (`rev-list --objects --no-walk <commit>`, the presence and
-  completeness walk genesis makes when no ledger ref reaches the baseline; §9 revision 61's N6). Each later
-  absorption fetches one pilot commit, whose walk stops at objects the ledger holds.
+  *Paths* are written as UTF-8 strings when they decode, and otherwise as `{"hex": …}` of their bytes.
+- **GR52** *Outputs and costs.*
+  - *Outputs.* The report is a new file, created exclusively after every read succeeded (a refused run leaves
+    none; a stopped run leaves the signs alone), outside the source and outside every Git working tree or
+    repository. Its place is the pilot work directory (GR53). It is never committed or pushed, and it is deleted
+    under the permission record's retention item, with the copy's snapshots and the `.ssds` drafts.
+  - *Measured.* Wall times for `check_source` (whose `fingerprint` is the full read 11e's brackets repeat); the
+    whole-line object walk (`rev-list --objects <head>`, the walk `build` makes before its replay); and, per
+    `--at` commit, the walk of that commit's tree alone (`rev-list --objects --no-walk <commit>`), which is the
+    presence and completeness walk genesis makes when no ledger ref reaches the baseline (§9 revision 61's N6),
+    and the bytes of that tree.
+  - *The model 11e's cost is judged by.* Genesis: one tree walk and one fetch of the baseline. Each later
+    absorption: the fetch of one pilot commit; its completeness check (`rev-list --objects <new> --not --all`),
+    which first walks the previous commit's whole tree, so about one tree walk; and derivation, which reads the
+    observed tree's content (`read_tree`, `cat-file --batch` over every blob), so about that tree's bytes. Hence
+    about steps × (one tree walk + the tree's bytes read + one small fetch). The survey measures the tree walk and
+    the bytes, not the content-read rate, since it reads no content; the estimate uses `fingerprint`'s bytes per
+    second as a stated proxy, and 11e times its first absorptions and revisits decision (e) with them.
 - **GR53** *The first window and what it decides.*
   - *Preconditions,* all before the copy is opened: the permission record
     `qualification/ssds80/PHASE-G-Q-G3-OWNER-PERMISSION-SSDS-8.0.md` holds the stakeholder's own words covering
     Q-G3 (i) to (v) and Q-G20's two needs (the derived pilot repository with the ledger's copies of its objects and
     their retention and deletion; the G2 row's "read-only clone" read as "the copy stays read-only, and SSDS writes
-    no repository it observes"), and states which of counts, sizes, classifications and content excerpts may be
-    published, knowing this repository is public; 11d-i is built and checked; the copy is a bare repository at a
-    path the stakeholder names; and the stakeholder authorizes this window.
+    no repository it observes"). Its item (iii) states which of counts, sizes, wall times, ref names, local paths,
+    classifications and content excerpts may be published, knowing this repository is public. Its item (iv)
+    covers the copy, the snapshots, the survey reports, the `.ssds` drafts, the pilot repository and map, and the
+    pilot home. Further: 11d-i is built and checked; the copy is a bare repository at a path the stakeholder
+    names; the pilot work directory is named and lies outside every repository; and the stakeholder authorizes
+    this window. Requiring Q-G20's needs before a window that derives nothing is stricter than this window needs;
+    it keeps SD-331's rule that Q-G3 stays deferred until the record covers every item.
   - *Conduct.* The window runs in the user's terminal (`run_in_terminal`). Only `clone_boundary` and
     `pilot_survey` touch the copy. The author does not open, list, read or import anything inside it by other
-    means, and no SSDS home, ledger or key is used. Every refusal, a reported partial clone, a missing object, a
-    SHA-256 copy and a `compare` difference stop the window; the author reports and does not work around them in
-    it.
+    means, and no SSDS home, ledger or key is used.
+  - *Stops,* each ending the window, reported and never worked around in it: any refusal (exit 2); a partial
+    copy (exit 3); a SHA-256 copy; a `compare` difference; and a head that carries a root `.ssds` entry, which
+    leaves no baseline (`build` refuses every replayed commit carrying one).
   - *Candidates.* The `--at` commits are the root of head's first-parent line, head itself, and up to three
-    commits between them that the author proposes from the line's length, its folded merges and any root `.ssds`
-    entry (which `build` would refuse at every commit it replays, so a baseline must lie after the last such
-    commit, and head may not carry one).
+    commits between them that the author proposes from run 2: the line's length, its folded merges and the last
+    commit carrying a root `.ssds` entry, after which every baseline must lie.
   - *Decisions, each the stakeholder's, put after the window:* (a) the head commit; (b) the baseline on head's
-    first-parent line, the author recommending one by the measured walk times, by the replay steps it gives and by
-    whether those steps include a folded merge and a top-level region added after it (which falls to
+    first-parent line, the author recommending one by GR52's model, by the replay steps it gives and by whether
+    those steps include a folded merge and a top-level region added after it (which falls to
     `ssds.unclassified`); (c) the `.ssds` contents: coarse regions, one per top-level directory at the baseline,
     every subject `UNGOVERNED` with `OPAQUE` derived, plus the reserved leaves, or the reserved leaves alone; the
     author drafts both directories in the pilot work directory from the baseline's root entries, in 11c's fixture
     form, and the stakeholder reviews the chosen one, which 11e's `prepare` ties to the map (GR49); (d) whether
     SD-122's remaining criteria (small, scientific Python, some notebooks or binary data; the owner is reachable)
-    hold, with any gap reported; (e) whether the measured costs make Phase F's deferred real-size operations
-    (`revisions` folding, checkpoint resume) necessary for the chosen baseline. If any measured walk is long
-    enough to make 11e impractical, the author proposes a later baseline rather than building those operations,
+    hold, with any gap reported, and whether Git LFS is used; (e) whether GR52's estimate makes Phase F's deferred
+    real-size operations (`revisions` folding, checkpoint resume) necessary for the chosen baseline. If the
+    estimate makes 11e impractical, the author proposes a later baseline rather than building those operations,
     and §8's cost trigger applies.
-  - *Record.* The window's commands, exit codes, the `compare` result and the decisions go into this plan's §9 and,
-    for the stakeholder's answers, the stakeholder record. They name commit identities and paths only, plus what
-    the permission record allows; wall times are the tool's and are recorded.
+  - *Record.* The window's commands, with the copy's path and the work directory written as `<copy>` and
+    `<work>`, their exit codes, the `compare` result and the decisions go into this plan's §9 and, for the
+    stakeholder's answers, the stakeholder record. They name commits by identity and files by repository path
+    only. Wall times, counts, sizes, ref names and local paths stay in the work directory unless item (iii)
+    allows them.
 
 Outlined, detailed and asked for separately (its detailing states whether `clone_boundary` brackets the pilot
 repository, the observed repository, around each SSDS command):
@@ -1575,6 +1606,36 @@ copy's only reader beside `clone_boundary`; a non-bare copy stops the window rat
 since the stakeholder can supply a bare copy; and this repository is public and pushed weekly, so the survey's
 output stays outside every repository and committed records carry only commit identities and paths unless the
 permission record allows more. No code changed.
+
+**Revision 74's detailing check (2026-12-17, same family, fresh context, own clone; report
+`G11D-DETAIL-CHECK-CLAUDE.md` in the operator's scratch): NO-PASS**, no SERIOUS CHALLENGE. B1: on Git 2.34.1 a
+`--filter` clone writes no `extensions.partialClone`; `config --get` exits 1 on an absent key and needs a
+pattern form for `remote.*`; a partial clone's walks exit 128 and `ls-tree -l` prints `BAD` sizes; the
+`protocol.allow` mutant survives (`--missing=print` disables lazy fetching itself); one test with two signs lets
+each sign's mutant survive. B2: `--head` was never checked to be a commit (a tree gives an empty line; a tag is
+peeled). B3: the window's order was circular (the candidates need the line only a `--head` run reports). B4: the
+record would publish wall times, ref names and the copy's local path, which SD-331 (iii) does not allow. B5:
+GR52's per-absorption cost understated (the completeness walk first walks the previous tree; derivation reads
+every blob). Notes N1-N14, all reproduced where they are Git behaviour.
+
+**Revision 75 (2026-12-17): the detailing check repaired.** B1: the signs are read before any object from
+`config --local --includes --null --list` (exit 0 when absent) by key name, plus `.promisor` files; any sign is a
+stop (exit 3) with the signs alone reported, since a partial copy cannot be measured; the missing-object count is
+gone (a missing object fails the first walk, exit 2); test (3) uses a `file://` clone, names the signs Git 2.34.1
+writes, and plants each sign alone; the mutants are the sign order and each sign. B2: `--head` must be
+`cat-file -t` `commit`, with tree, blob and annotated-tag cases. B3: three runs (refs; line; tree shapes at the
+candidates proposed from run 2). B4: the record writes `<copy>` and `<work>`, names commits by identity, and keeps
+wall times, counts, sizes, ref names and local paths in the work directory unless item (iii) allows them; item
+(iii)'s list and item (iv)'s coverage are preconditions. B5: GR52 states the model (genesis one walk; each
+absorption about one tree walk plus the tree's bytes read plus a small fetch), measured by the survey except the
+content-read rate, which uses `fingerprint`'s rate as a stated proxy until 11e times its first absorptions.
+Notes: N1, N2 (GR51's wording); N3 (tokens in author, committer, unknown header, tag, ref tips; a behavioural
+guard on `cat-file --batch`); N4 (argv shapes restricted, no `--format` or signature options); N5 (`--out`
+outside every Git repository; snapshots and drafts under retention); N6 (`file://`); N7 (`--mirror --no-local`
+and why; the read moves to the stakeholder, not away); N8 (LFS: the `.gitattributes` path and the stakeholder's
+statement); N9 (root files as region `/`); N10 (non-UTF-8 paths as hex); N11 (signs read before any object);
+N12 (a head with a root `.ssds` is a stop); N13 (the remote-helper vector added to (3)); N14 (the stale BLOCKERS
+and OPEN lines corrected). No code changed.
 
 ## 10. Step 1 survey record (revision 5, read-only; code at `daff71b8`)
 
