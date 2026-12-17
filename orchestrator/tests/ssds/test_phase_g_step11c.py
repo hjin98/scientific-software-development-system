@@ -240,7 +240,8 @@ class HonestPath(Pilot):
 class Refusals(Pilot):
     """(2) each refusal before any effect: the home's file tree is unchanged and no summary is written."""
 
-    def assert_refused(self, label: str, home=None, *, code: int = 2, summary: Path | None = None, **change) -> None:
+    def assert_refused(self, label: str, home=None, *, code: int = 2, summary: Path | None = None,
+                       reason: str | None = None, **change) -> None:
         where = Path(home) if home is not None else self.pilot_home
         before = listing(where)
         summary = summary or self.summary
@@ -249,6 +250,8 @@ class Refusals(Pilot):
         self.assertEqual(got, code, f"{label}: {self.out} {self.err}")
         self.assertEqual(listing(where), before, f"{label}: the home's file tree is unchanged")
         self.assertEqual(os.path.lexists(summary), existed, f"{label}: no summary")
+        if reason is not None:
+            self.assertIn(reason, self.err, f"{label}: refused for its own reason")
 
     def test_the_home_is_set(self) -> None:
         for label, value in (("unset", None), ("empty", "")):
@@ -297,9 +300,21 @@ class Refusals(Pilot):
                 return path
             return original(path, strict=strict)
 
-        with mock.patch.object(Path, "resolve", resolve):
-            self.assert_refused("the same directory by device and inode", bind)
-            self.assertIn("device and inode", self.err)
+        alias = self.root / "alias-home"  # a second path to the directory holding the default home
+        alias.symlink_to(self.plain_home)
+        original_resolve = resolve
+
+        def resolve_both(path, strict=False):
+            if path == alias or alias in path.parents:
+                return path
+            return original_resolve(path, strict=strict)
+
+        with mock.patch.object(Path, "resolve", resolve_both):
+            self.assert_refused("the same directory by device and inode", bind,
+                                reason="is (the same directory by device and inode)")
+            self.assert_refused("inside it by device and inode", bind / "pilot",
+                                reason="lies inside (by device and inode)")
+            self.assert_refused("containing it by device and inode", alias, reason="contains (by device and inode)")
             with mock.patch.object(pilot_genesis, "_identity", lambda path: None):
                 self.prepare(bind)
             self.assertNotIn("default home", self.err, "the mutant without the comparison does not see it")
@@ -324,11 +339,12 @@ class Refusals(Pilot):
         self.assertEqual(self.prepare(), 0, self.err)
         self.assertEqual(self.admit(), 0, self.err + self.out)
         report = (self.pilot_home / "genesis" / LEDGER / "report.json").read_bytes()
-        self.assert_refused("prepare after admit", summary=self.root / "again.json")
+        self.assert_refused("prepare after admit", summary=self.root / "again.json", reason="pilot.git exists")
         self.assertEqual((self.pilot_home / "genesis" / LEDGER / "report.json").read_bytes(), report)
         witness_only = self.root / "home-witness"
         (witness_only / "witness" / LEDGER).mkdir(parents=True)
-        self.assert_refused("a witness of this ledger", witness_only)
+        self.assert_refused("a witness of this ledger", witness_only, summary=self.root / "w.json",
+                            reason=f"witness/{LEDGER} exists")
 
     def test_inputs_inside_the_home(self) -> None:
         h = self.root / "h-summary"
@@ -356,6 +372,22 @@ class Refusals(Pilot):
         exists.write_text("kept\n")
         self.assert_refused("an existing summary", summary=exists)
         self.assertEqual(exists.read_text(), "kept\n")
+
+    def test_the_summary_in_a_default_home(self) -> None:
+        for label, base in (("HOME", self.plain_home), ("password database", self.pw_home)):
+            with self.subTest(label):
+                (base / ".ssds").mkdir()
+                self.assert_refused(f"--summary in the default home from {label}", summary=base / ".ssds" / "s.json",
+                                    reason="the default home")
+
+    def test_the_temporary_directory_inside_the_pilot_or_source(self) -> None:
+        for label, place in (("the pilot", self.pilot), ("the source", self.source)):
+            with self.subTest(label), mock.patch.object(tempfile, "tempdir", str(place)):
+                self.assert_refused(f"the temporary directory in {label}", reason=f"inside {label}")
+
+    def test_no_accepted_version(self) -> None:
+        with mock.patch.object(pilot_genesis, "accepted_protocol", side_effect=SystemExit("no accepted_current")):
+            self.assert_refused("no accepted-current version", reason="no accepted_current")
 
     def test_the_operator_directory_one_byte_away(self) -> None:
         changed = self.root / "ssds-changed"
@@ -496,6 +528,18 @@ class AdmitAndDerive(Pilot):
         self.assertIn("symbolic link", self.err)
         self.assertFalse(self.admitted())
 
+    def test_a_link_planted_in_the_pilot(self) -> None:
+        link = self.pilot / "refs" / "heads" / "link"
+        link.symlink_to(self.root / "outside.txt")
+        self.assertEqual(self.admit(), 2)
+        self.assertIn("symlink in the clone", self.err)
+        self.assertFalse(self.admitted())
+        link.unlink()
+        self.assertEqual(self.admit(), 0, self.err + self.out)
+        link.symlink_to(self.root / "outside.txt")
+        self.assertEqual(self.derive_(), 2)
+        self.assertIn("symlink in the clone", self.err)
+
     def test_derive_with_another_pilot_path(self) -> None:
         self.assertEqual(self.admit(), 0, self.err + self.out)
         copy = self.root / "copy.git"
@@ -566,25 +610,62 @@ class Hostility(Pilot):
 class Structure(unittest.TestCase):
     """(4) structural: no process module, Git only through the hardened owners, two names from shadow_genesis."""
 
-    def test_imports_and_calls(self) -> None:
-        tree = ast.parse((SCRIPTS / "pilot_genesis.py").read_text())
-        imported = set()
+    @staticmethod
+    def problems(source: str) -> list[str]:
+        """What the tool may not do: a process module, a plain import of a script module (whose other names, such
+        as ``shadow_genesis.resolve_commit``, would then be reachable), any name but ``accepted_protocol`` and
+        ``write_derivation`` from ``shadow_genesis``, any mention of ``resolve_commit`` or ``subprocess``, a literal
+        Git command, or an ``os`` process call."""
+
+        found = []
+        tree = ast.parse(source)
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
-                imported |= {alias.name for alias in node.names}
+                for alias in node.names:
+                    if alias.name.split(".")[0] in ("subprocess", "pty", "multiprocessing", "shadow_genesis",
+                                                     "pilot_replay", "clone_boundary", "importlib"):
+                        found.append(f"import {alias.name}")
             elif isinstance(node, ast.ImportFrom):
-                imported.add(node.module)
-                if node.module == "shadow_genesis":
-                    self.assertEqual({a.name for a in node.names}, {"accepted_protocol", "write_derivation"})
-                if node.module == "pilot_replay":
-                    self.assertTrue({"git", "text"} <= {a.name for a in node.names})
-        for module in ("subprocess", "pty", "multiprocessing"):
-            self.assertNotIn(module, imported)
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "os":
-                self.assertFalse(node.attr.startswith(("system", "popen", "exec", "spawn", "fork")), node.attr)
-            if isinstance(node, ast.Constant) and isinstance(node.value, str):
-                self.assertNotEqual(node.value.strip(), "git", "no literal Git command line")
+                names = {a.name for a in node.names}
+                if node.module in ("subprocess", "pty", "multiprocessing", "importlib"):
+                    found.append(f"from {node.module}")
+                if node.module == "shadow_genesis" and names != {"accepted_protocol", "write_derivation"}:
+                    found.append(f"from shadow_genesis import {sorted(names)}")
+            elif isinstance(node, ast.Name) and node.id in ("resolve_commit", "subprocess", "__import__"):
+                found.append(node.id)
+            elif isinstance(node, ast.Attribute):
+                if node.attr in ("resolve_commit", "subprocess"):
+                    found.append(node.attr)
+                if isinstance(node.value, ast.Name) and node.value.id == "os" \
+                        and node.attr.startswith(("system", "popen", "exec", "spawn", "fork")):
+                    found.append(f"os.{node.attr}")
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                if node.value.strip() == "git" or "resolve_commit" in node.value:
+                    found.append(repr(node.value))
+        return found
+
+    def test_imports_and_calls(self) -> None:
+        source = (SCRIPTS / "pilot_genesis.py").read_text()
+        self.assertEqual(self.problems(source), [])
+        imported = {a.name for node in ast.walk(ast.parse(source)) if isinstance(node, ast.ImportFrom)
+                    and node.module == "pilot_replay" for a in node.names}
+        self.assertTrue({"git", "text"} <= imported)
+        anchor = "def branch_of(pilot: Path) -> str:\n    return text(pilot, "
+        self.assertIn(anchor, source)
+        mutants = {
+            "plain import and resolve_commit": source.replace("import argparse\n", "import argparse\nimport shadow_genesis\n")
+            .replace(anchor, "def branch_of(pilot: Path) -> str:\n    return shadow_genesis.resolve_commit(pilot, PILOT_BRANCH)\n"
+                     "    return text(pilot, "),
+            "resolve_commit from shadow_genesis": source.replace("import accepted_protocol, write_derivation",
+                                                                 "import accepted_protocol, resolve_commit, write_derivation"),
+            "subprocess": source.replace("import argparse\n", "import argparse\nimport subprocess\n"),
+            "getattr": source.replace(anchor, "def branch_of(pilot: Path) -> str:\n    getattr(sys.modules['shadow_genesis'], "
+                                      "'resolve_commit')(pilot, PILOT_BRANCH)\n    return text(pilot, "),
+        }
+        for label, mutant in mutants.items():
+            with self.subTest(label):
+                self.assertNotEqual(mutant, source)
+                self.assertNotEqual(self.problems(mutant), [], f"the structural check sees {label}")
 
     def test_importing_shadow_genesis_and_the_tool_runs_no_git(self) -> None:
         import subprocess
@@ -687,6 +768,21 @@ class Mutants(Pilot):
                     lambda: self.prepare(self.root / "h6", summary=self.root / "s-h6.json", exclude=[recommented]))
         self.killed("the protocol comparison", mock.patch.object(pilot_genesis, "check_protocol", lambda p: p),
                     lambda: self.prepare(self.root / "h7", summary=self.root / "s-h7.json", protocol="0.0.0"))
+        made = []
+        real_temporary = tempfile.TemporaryDirectory
+
+        def recording(*args, **kwargs):
+            made.append(real_temporary(*args, **kwargs))
+            return made[-1]
+
+        with mock.patch.object(tempfile, "tempdir", str(self.pilot)), \
+                mock.patch.object(tempfile, "TemporaryDirectory", recording):
+            self.prepare(self.root / "h9", summary=self.root / "s-h9.json")
+            self.assertEqual(made, [], "control: refused before any scratch directory is made")
+            with mock.patch.object(pilot_genesis, "check_scratch_place", lambda *a: None):
+                self.prepare(self.root / "h9", summary=self.root / "s-h9.json")
+        self.assertTrue(any(self.pilot.resolve() in Path(t.name).resolve().parents for t in made),
+                        "under the mutant verify's rebuild is made inside the pilot, where clone_boundary cannot see it")
         self.assertEqual(self.advance(), 0)
         self.killed("the branch-at-baseline check", mock.patch.object(pilot_genesis, "check_branch",
                                                                       lambda *a: None),

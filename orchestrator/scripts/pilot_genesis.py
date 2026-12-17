@@ -32,7 +32,8 @@ map, ``--ssds`` built to the map's ``ssds_tree`` and the baseline's root ``.ssds
 ``derive``, the pilot path the one ``prepare`` recorded, and for ``admit`` the branch still at the baseline and a
 valid report naming the prepared proposal. GR50, the inputs: exactly one valid key line, valid exclusions, the key
 not excluded (by key identity, so the comment does not matter), ``--protocol`` equal to the accepted-current
-version of this repository's ``PROTOCOL-RELEASE-STATE.yaml``. Not declared: a ``LEGACY`` or ``NATIVE`` subject, a
+version of this repository's ``PROTOCOL-RELEASE-STATE.yaml``. The summary also lies outside the default home, and the temporary directory outside the source and the
+pilot. Not declared: a ``LEGACY`` or ``NATIVE`` subject, a
 Dispatcher key, a repository identity.
 
 Every Git command in the pilot goes through ``pilot_replay.git`` (GR41) or the hardened SSDS readers; this file
@@ -279,7 +280,10 @@ def check_not_excluded(key_id: str, excluded: list[tuple[Path, str]]) -> None:
 
 
 def check_protocol(stated: str) -> str:
-    accepted = accepted_protocol(REPOSITORY)
+    try:
+        accepted = accepted_protocol(REPOSITORY)
+    except SystemExit as why:  # the release-state reader's own refusal, made a refusal here
+        raise Refused(str(why)) from None
     if stated != accepted:
         raise Refused(f"--protocol {stated} is not the accepted-current version {accepted}")
     return accepted
@@ -294,21 +298,32 @@ def check_summary_place(summary: Path, places: dict[str, Path]) -> None:
         check_outside(root, summary, "--summary", where)
 
 
+def check_scratch_place(places: dict[str, Path]) -> None:
+    """The temporary directory, where ``verify`` rebuilds and the ``--ssds`` tree is built, lies outside the source
+    and the pilot, checked before either scratch directory is made."""
+
+    scratch = Path(tempfile.gettempdir())
+    for where, root in places.items():
+        check_outside(root, scratch, "the temporary directory", where)
+
+
 # -- subcommands ---------------------------------------------------------------------------------------------------------
 
 def precheck_prepare(args: argparse.Namespace) -> dict:
     """Every check of ``prepare``, in order, before any SSDS owner runs. Returns what ``prepare`` needs."""
 
-    public, key_id = key_line(args.public_key, "--public-key")
-    excluded = [(path, key_line(path, "--exclude-key")[1]) for path in args.exclude_key]
-    check_not_excluded(key_id, excluded)
-    protocol = check_protocol(args.protocol)
     root = home_root()
     check_home(root, args.ledger_id, {"--pilot": args.pilot, "--map": args.map, "--ssds": args.ssds,
                                       "--summary": args.summary})
     check_no_ledger_yet(root, args.ledger_id)
-    check_summary_place(args.summary, {"the source": args.source, "the pilot": args.pilot,
-                                       "the --ssds directory": args.ssds})
+    public, key_id = key_line(args.public_key, "--public-key")
+    excluded = [(path, key_line(path, "--exclude-key")[1]) for path in args.exclude_key]
+    check_not_excluded(key_id, excluded)
+    protocol = check_protocol(args.protocol)
+    places = {"the source": args.source, "the pilot": args.pilot, "the --ssds directory": args.ssds,
+              **dict(zip(("the default home", "the default home of the password database"), default_homes()))}
+    check_summary_place(args.summary, places)
+    check_scratch_place({"the source": args.source, "the pilot": args.pilot})
     check_pilot(args.pilot)
     check_verified(args.source, args.pilot, args.map)
     recorded = read_map(args.map)
