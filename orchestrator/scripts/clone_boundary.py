@@ -14,8 +14,9 @@ without Git: its path, type, mode, size, modification time and SHA-256. That cov
 config, hooks, ``info/`` and ``HEAD``, and also a write that keeps a file's bytes. Two listings are added, read through SSDS's hardened Git environment (GR41): every ref with its
 target, and every object identity. A hostile repository configuration therefore cannot change what is read.
 
-Refused with exit 2: a repository that is not bare (including the ``.git`` directory of a working tree), and a
-clone whose reads could come from
+Refused with exit 2: a repository that is not bare (including the ``.git`` directory of a working tree); a clone
+with a Git repository or working tree above it, since Git, refusing an invalid clone, climbs to it and answers for
+it (F-G11D-1, read without Git); and a clone whose reads could come from
 outside it or whose history could be rewritten. That means an ``objects/info/alternates``,
 ``objects/info/http-alternates``, ``commondir``, ``info/grafts`` or ``shallow`` file, any symlink, or any special
 file. These are refused again at compare time. A missing, unreadable or malformed snapshot, or an unreadable
@@ -63,12 +64,37 @@ def git(repository: Path, *args: str) -> bytes:
     return result.stdout
 
 
+def repository_at(directory: Path) -> bool:
+    """Whether Git could take ``directory`` as a repository or a working tree's top, read without Git and erring
+    toward yes: a ``.git`` file or symlink (a gitfile names a repository elsewhere), a ``.git`` directory holding a
+    ``HEAD`` entry, or a ``HEAD`` entry (a dangling symlink included) with ``objects`` or ``commondir`` beside it (a
+    bare repository). A ``.git`` directory without ``HEAD`` is not a repository to Git, and is not refused."""
+
+    marker = directory / ".git"
+    if marker.is_symlink() or marker.is_file() or os.path.lexists(marker / "HEAD"):
+        return True
+    return os.path.lexists(directory / "HEAD") and any(os.path.lexists(directory / entry)
+                                                         for entry in ("objects", "commondir"))
+
+
+def check_place(repository: Path) -> None:
+    """No directory above the clone, on its resolved path, is a repository or a working tree's top. Git, finding no
+    valid repository in the clone (an invalid ``HEAD``, say), climbs and would answer for such a directory: its
+    configuration, refs and objects (F-G11D-1). With none above, Git has nothing to climb to."""
+
+    for directory in repository.resolve().parents:
+        if repository_at(directory):
+            raise Refused(f"{repository} lies inside the Git repository or working tree {directory}")
+
+
 def check_bare(repository: Path) -> None:
-    """A bare clone holds ``HEAD``, ``objects`` and ``refs`` at its top and has no ``.git`` entry. This is read
-    from the filesystem, not from the clone's own ``core.bare``, which the clone could falsify."""
+    """A bare clone holds ``HEAD``, ``objects`` and ``refs`` at its top and has no ``.git`` entry, and has no
+    repository above it. This is read from the filesystem, not from the clone's own ``core.bare``, which the clone
+    could falsify."""
 
     if not repository.is_dir() or repository.is_symlink():
         raise Refused(f"{repository} is not a directory")
+    check_place(repository)
     if (repository / ".git").exists() or (repository / ".git").is_symlink():
         raise Refused(f"{repository} is not a bare repository (it has a .git entry)")
     if os.path.lexists(repository / "index") or repository.name == ".git":

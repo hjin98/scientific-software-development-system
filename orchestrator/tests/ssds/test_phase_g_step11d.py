@@ -59,7 +59,7 @@ SHAPES = {
     ("ls-tree", "-r", "-l", "-z", "<id>"),
 }
 DISCOVERY = '    timings["fingerprint"] = time.monotonic() - started\n    check_discovery(source)\n'
-PLACE = "    check_out(source, out)\n    check_source_place(source)\n"
+NO_PLACE = ("    check_place(repository)\n", "")
 SIGNS_BLOCK = "    signs = partial_clone_signs(source)\n    if signs:\n        raise Stopped(signs)\n"
 
 
@@ -105,6 +105,24 @@ def mutant(*replacements: tuple[str, str]):
     module.__file__ = str(SCRIPTS / "pilot_survey.py")
     exec(compile(text, "pilot_survey_mutant", "exec"), module.__dict__)  # noqa: S102 - the tool's own text, mutated
     return module
+
+
+@contextlib.contextmanager
+def boundary(*replacements: tuple[str, str], also=()):
+    """``clone_boundary`` with each ``old`` text replaced once, put in place of the survey's names for it (and of
+    those of each survey mutant in ``also``)."""
+
+    text = (SCRIPTS / "clone_boundary.py").read_text()
+    for old, new in replacements:
+        assert text.count(old) == 1, old
+        text = text.replace(old, new)
+    module = types.ModuleType("clone_boundary_mutant")
+    exec(compile(text, "clone_boundary_mutant", "exec"), module.__dict__)  # noqa: S102 - the owner's text, mutated
+    with contextlib.ExitStack() as stack:
+        for survey in (pilot_survey, *also):
+            stack.enter_context(mock.patch.object(survey, "check_bare", module.check_bare))
+            stack.enter_context(mock.patch.object(survey, "repository_at", module.repository_at))
+        yield module
 
 
 class Guard:
@@ -399,17 +417,22 @@ class Refusals(Survey):
         self.assertEqual(run(inner, "rev-parse", "--absolute-git-dir").stdout.decode().strip(), str(outer / ".git"),
                          "control: Git climbs")
         snap = self.snaps / "climb.json"
-        self.assertEqual(clone_boundary.main(["snapshot", "--repository", str(inner), "--out", str(snap)]), 0)
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(clone_boundary.main(["snapshot", "--repository", str(inner), "--out", str(snap)]), 2,
+                             "the owner's check (revision 80)")
+        with boundary(NO_PLACE) as unplaced:
+            self.assertEqual(unplaced.main(["snapshot", "--repository", str(inner), "--out", str(snap)]), 0)
         self.assertIn(f"refs/heads/main {git(outer, 'rev-parse', 'HEAD')} ", json.loads(snap.read_text())["refs"],
-                      "control: clone_boundary's snapshot reads the enclosing repository (F-G11D-1, its owner's)")
+                      "control: without the place check the snapshot reads the enclosing repository (F-G11D-1)")
         self.assertEqual(self.preflight(inner), 2)
         self.refused(source=inner)
-        self.assertEqual(self.survey(source=inner, module=mutant((PLACE, "    check_out(source, out)\n")))[0], 2,
-                         "without the place check, the discovery guard refuses")
+        with boundary(NO_PLACE):
+            self.assertEqual(self.survey(source=inner)[0], 2, "without the place check, the discovery guard refuses")
         self.assertEqual(self.survey(source=inner, module=mutant((DISCOVERY, DISCOVERY.split("\n")[0] + "\n")))[0],
                          2, "without the discovery guard, the place check refuses")
-        both = mutant((PLACE, "    check_out(source, out)\n"), (DISCOVERY, DISCOVERY.split("\n")[0] + "\n"))
-        code, report = self.survey(source=inner, module=both)
+        unguarded = mutant((DISCOVERY, DISCOVERY.split("\n")[0] + "\n"))
+        with boundary(NO_PLACE, also=(unguarded,)):
+            code, report = self.survey(source=inner, module=unguarded)
         self.assertEqual(code, 0, "without both, the survey reports the enclosing repository")
         self.assertEqual([r["object"] for r in report["refs"]], [git(outer, "rev-parse", "HEAD")])
 
@@ -422,11 +445,32 @@ class Refusals(Survey):
         shutil.copytree(self.source, inner)
         self.assertEqual(self.preflight(inner), 2)
         self.refused(source=inner)
-        no_place = mutant((PLACE, "    check_out(source, out)\n"))
-        self.assertEqual(self.survey(source=inner, module=no_place)[0], 0, "the mutant without it surveys the copy")
-        preflight_without = mutant(("def preflight(source: Path) -> None:\n    check_source_place(source)\n",
-                                    "def preflight(source: Path) -> None:\n"))
-        self.assertEqual(self.preflight(inner, module=preflight_without), 0)
+        with boundary(NO_PLACE):
+            self.assertEqual(self.survey(source=inner)[0], 0, "the mutant without it surveys the copy")
+            self.assertEqual(self.preflight(inner), 0)
+
+    def test_every_caller_refuses_a_clone_inside_a_repository(self) -> None:
+        """Revision 80: the place check is ``check_bare``'s, so ``clone_boundary``'s snapshot, ``pilot_replay``'s
+        source and pilot checks and ``pilot_genesis``'s pilot check refuse alike."""
+
+        pilot_genesis = sys.modules.get("pilot_genesis") or _load("pilot_genesis")
+        outer = self.root / "outer-callers"
+        git(self.root, "init", "--quiet", str(outer))
+        inner = outer / "copy.git"
+        shutil.copytree(self.source, inner)
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(clone_boundary.main(["snapshot", "--repository", str(inner), "--out",
+                                                  str(self.snaps / "callers.json")]), 2)
+        for label, call in (("check_source", lambda: pilot_replay.check_source(inner)),
+                            ("check_pilot", lambda: pilot_genesis.check_pilot(inner))):
+            with self.subTest(label), self.assertRaisesRegex(pilot_replay.Refused, "lies inside the Git repository"):
+                call()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            code = pilot_replay.main(["build", "--source", str(inner), "--head", self.ids["c6"], "--baseline",
+                                      self.ids["r0"], "--ssds", str(self.ssds), "--pilot", str(self.root / "p.git"),
+                                      "--map", str(self.root / "p.map")])
+        self.assertEqual(code, 2)
+        self.assertFalse((self.root / "p.git").exists())
 
     def test_the_place_check_walks_every_resolved_ancestor(self) -> None:
         """RN1, RN2: a valid copy two levels below a working tree's top, reached directly and through a symlinked
@@ -443,12 +487,11 @@ class Refusals(Survey):
             with self.subTest(source=str(source.relative_to(self.root))):
                 self.assertEqual(self.preflight(source), 2)
                 self.refused(source=source)
-        nearest = mutant(("    for directory in source.resolve().parents:\n",
-                          "    for directory in source.resolve().parents[:1]:\n"))
-        self.assertEqual(self.survey(source=deep, module=nearest)[0], 0, "the nearest-parent mutant is detected")
-        unresolved = mutant(("    for directory in source.resolve().parents:\n", "    for directory in source.parents:\n"))
-        self.assertEqual(self.survey(source=link / "copy.git", module=unresolved)[0], 0,
-                         "the unresolved-path mutant is detected")
+        walk = "    for directory in repository.resolve().parents:\n"
+        with boundary((walk, "    for directory in repository.resolve().parents[:1]:\n")):
+            self.assertEqual(self.survey(source=deep)[0], 0, "the nearest-parent mutant is detected")
+        with boundary((walk, "    for directory in repository.parents:\n")):
+            self.assertEqual(self.survey(source=link / "copy.git")[0], 0, "the unresolved-path mutant is detected")
 
     def test_preflight_passes_a_clean_copy_and_refuses_what_check_bare_does(self) -> None:
         self.assertEqual(self.preflight(self.source), 0)
@@ -461,8 +504,8 @@ class Refusals(Survey):
         (alternates / "objects" / "info").mkdir(exist_ok=True)
         (alternates / "objects" / "info" / "alternates").write_text(str(self.clone / "objects") + "\n")
         self.assertEqual(self.preflight(alternates), 2, "check_bare (RN3)")
-        without = mutant(("    check_source_place(source)\n    check_bare(source)\n    fingerprint(source)\n",
-                          "    check_source_place(source)\n    fingerprint(source)\n"))
+        without = mutant(("def preflight(source: Path) -> None:\n    check_bare(source)\n",
+                          "def preflight(source: Path) -> None:\n"))
         self.assertEqual(self.preflight(alternates, module=without), 0, "the mutant without check_bare is detected")
         self.assertFalse(list(self.work.iterdir()), "preflight writes nothing")
 
@@ -509,7 +552,8 @@ class Refusals(Survey):
                 weakened = {"marker.is_file() or ": "", "marker.is_symlink() or ": "",
                             'os.path.lexists(directory / "HEAD")': '(directory / "HEAD").is_file()',
                             '("objects", "commondir")': '("objects",)'}[clause]
-                code, _ = self.survey(out=place / "mutant.json", module=mutant((clause, weakened)))
+                with boundary((clause, weakened)):
+                    code, _ = self.survey(out=place / "mutant.json")
                 self.assertEqual(code, 0, f"the mutant without the {label} clause writes inside it")
 
 
@@ -807,7 +851,7 @@ class Structure(Survey):
                     imported.setdefault(alias.name, set())
             elif isinstance(node, ast.ImportFrom):
                 imported.setdefault(node.module or "", set()).update(a.name for a in node.names)
-        self.assertEqual(imported["clone_boundary"], {"check_bare", "fingerprint", "outside"})
+        self.assertEqual(imported["clone_boundary"], {"check_bare", "fingerprint", "outside", "repository_at"})
         self.assertEqual(imported["pilot_replay"], {"Refused", "check_object_format", "full_id", "git", "text"})
         for module in imported:
             self.assertNotIn(module.split(".")[0], ("subprocess", "pty", "multiprocessing", "ssds", "importlib"))

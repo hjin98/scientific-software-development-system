@@ -5,16 +5,16 @@
     python orchestrator/scripts/pilot_survey.py survey --source <bare copy> --out <new file> \\
         [--head <commit> [--at <commit> ...]]
 
-``preflight`` runs steps 2 and 3's first check below and writes nothing; 11d-ii runs it before ``clone_boundary``'s
-first snapshot of the copy, which has no such check (F-G11D-1, revision 78).
+``preflight`` runs step 2 and step 3's first check below and writes nothing; 11d-ii runs it before
+``clone_boundary``'s first snapshot of the copy (revision 78).
 
 The survey answers what 11e needs from the copy without reading any file's content: its refs, the head commit's
 first-parent line, which commits on it carry a root ``.ssds`` entry, and the shape of the tree at each ``--at``
 candidate baseline. In this order:
 
 1. ``--out`` must not exist and must lie outside the source and outside every Git working tree or repository.
-2. The source must lie outside every Git working tree or repository (so Git cannot climb from it to one), then
-   ``clone_boundary``'s ``check_bare`` and ``fingerprint``; all three read only the filesystem (GR47).
+2. ``clone_boundary``'s ``check_bare`` (which refuses a source with a Git repository or working tree above it, so
+   Git cannot climb from it to one) and ``fingerprint``; both read only the filesystem (GR47).
 3. Git's own repository must be the source (``rev-parse --absolute-git-dir``, reading no object); then the
    partial-clone signs (GR51), before any Git command that reads an object: the configuration key names
    ``extensions.partialclone``, ``remote.<name>.promisor`` and ``remote.<name>.partialclonefilter``, and any
@@ -46,7 +46,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from clone_boundary import check_bare, fingerprint, outside  # noqa: E402
+from clone_boundary import check_bare, fingerprint, outside, repository_at  # noqa: E402
 from pilot_replay import Refused, check_object_format, full_id, git, text  # noqa: E402
 
 SCHEMA = "ssds-pilot-survey/1"
@@ -99,28 +99,6 @@ def check_out(source: Path, out: Path) -> None:
     for directory in (parent, *parent.parents):
         if repository_at(directory):
             raise Refused(f"--out {out} lies inside the Git repository or working tree {directory}")
-
-
-def repository_at(directory: Path) -> bool:
-    """Whether Git could take ``directory`` as a repository or a working tree's top, read without Git and erring
-    toward yes: a ``.git`` file or symlink (a gitfile names a repository elsewhere), a ``.git`` directory holding a
-    ``HEAD`` entry, or a ``HEAD`` entry (a dangling symlink included) with ``objects`` or ``commondir`` beside it (a
-    bare repository). A ``.git`` directory without ``HEAD`` is not a repository to Git, and is not refused."""
-
-    marker = directory / ".git"
-    if marker.is_symlink() or marker.is_file() or os.path.lexists(marker / "HEAD"):
-        return True
-    return os.path.lexists(directory / "HEAD") and any(os.path.lexists(directory / entry)
-                                                         for entry in ("objects", "commondir"))
-
-
-def check_source_place(source: Path) -> None:
-    """No directory above the source is a repository or a working tree's top, so Git, refusing the source, cannot
-    climb to one and answer for it (F-G11D-1, revision 78). Read without Git."""
-
-    for directory in source.resolve().parents:
-        if repository_at(directory):
-            raise Refused(f"the source {source} lies inside the Git repository or working tree {directory}")
 
 
 # -- 3. Git's own repository, then the partial-clone signs -------------------------------------------------------------
@@ -287,7 +265,6 @@ def survey(source: Path, out: Path, head: str | None, at: list[str]) -> dict:
     head = full_id(head, "--head") if head is not None else None
     at = [full_id(commit, "--at") for commit in at]
     check_out(source, out)
-    check_source_place(source)
     timings: dict = {}
     started = time.monotonic()
     check_bare(source)
@@ -331,7 +308,6 @@ def write(out: Path, report: dict) -> None:
 
 
 def preflight(source: Path) -> None:
-    check_source_place(source)
     check_bare(source)
     fingerprint(source)
     check_discovery(source)
