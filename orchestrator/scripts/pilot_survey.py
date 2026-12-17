@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
 """A read-only survey of a bare copy before the pilot is chosen (Phase G 11d-i; plan GR51-GR53, SD-331 to SD-334).
 
+    python orchestrator/scripts/pilot_survey.py preflight --source <bare copy>
     python orchestrator/scripts/pilot_survey.py survey --source <bare copy> --out <new file> \\
         [--head <commit> [--at <commit> ...]]
+
+``preflight`` runs steps 2 and 3's first check below and writes nothing; 11d-ii runs it before ``clone_boundary``'s
+first snapshot of the copy, which has no such check (F-G11D-1, revision 78).
 
 The survey answers what 11e needs from the copy without reading any file's content: its refs, the head commit's
 first-parent line, which commits on it carry a root ``.ssds`` entry, and the shape of the tree at each ``--at``
 candidate baseline. In this order:
 
 1. ``--out`` must not exist and must lie outside the source and outside every Git working tree or repository.
-2. ``clone_boundary``'s ``check_bare`` and ``fingerprint``, which read only the filesystem (GR47).
+2. The source must lie outside every Git working tree or repository (so Git cannot climb from it to one), then
+   ``clone_boundary``'s ``check_bare`` and ``fingerprint``; all three read only the filesystem (GR47).
 3. Git's own repository must be the source (``rev-parse --absolute-git-dir``, reading no object); then the
    partial-clone signs (GR51), before any Git command that reads an object: the configuration key names
    ``extensions.partialclone``, ``remote.<name>.promisor`` and ``remote.<name>.partialclonefilter``, and any
@@ -26,7 +31,7 @@ removed along them. Wall times per phase (GR52).
 Blobs are read only by name, mode and size, and commits only through ``cat-file --batch`` given commit identities;
 a commit's message, author and committer are never written to the report. Every Git command runs under GR41's
 environment through ``pilot_replay.git``. The report is created exclusively after every read succeeded. Exit status:
-0 done, 2 refused (no report), 3 stopped on a partial copy (the report holds the signs alone).
+0 done, 2 refused (no report; ``preflight``: refused), 3 stopped on a partial copy (the report holds the signs alone).
 """
 
 from __future__ import annotations
@@ -97,14 +102,25 @@ def check_out(source: Path, out: Path) -> None:
 
 
 def repository_at(directory: Path) -> bool:
-    """Whether Git could take ``directory`` as a repository or a working tree's top: a ``.git`` file or symlink (a
-    gitfile names a repository elsewhere), a ``.git`` directory holding ``HEAD``, or ``HEAD`` with ``objects/`` (a
+    """Whether Git could take ``directory`` as a repository or a working tree's top, read without Git and erring
+    toward yes: a ``.git`` file or symlink (a gitfile names a repository elsewhere), a ``.git`` directory holding a
+    ``HEAD`` entry, or a ``HEAD`` entry (a dangling symlink included) with ``objects`` or ``commondir`` beside it (a
     bare repository). A ``.git`` directory without ``HEAD`` is not a repository to Git, and is not refused."""
 
     marker = directory / ".git"
     if marker.is_symlink() or marker.is_file() or os.path.lexists(marker / "HEAD"):
         return True
-    return (directory / "HEAD").is_file() and (directory / "objects").is_dir()
+    return os.path.lexists(directory / "HEAD") and any(os.path.lexists(directory / entry)
+                                                         for entry in ("objects", "commondir"))
+
+
+def check_source_place(source: Path) -> None:
+    """No directory above the source is a repository or a working tree's top, so Git, refusing the source, cannot
+    climb to one and answer for it (F-G11D-1, revision 78). Read without Git."""
+
+    for directory in source.resolve().parents:
+        if repository_at(directory):
+            raise Refused(f"the source {source} lies inside the Git repository or working tree {directory}")
 
 
 # -- 3. Git's own repository, then the partial-clone signs -------------------------------------------------------------
@@ -114,7 +130,7 @@ def check_discovery(source: Path) -> None:
     no valid repository there (an invalid ``HEAD``, say), climbs to an enclosing one and would answer for it. Reads
     no object (11d-i build, F-G11D-1)."""
 
-    found = Path(text(source, "rev-parse", "--absolute-git-dir"))
+    found = Path(os.fsdecode(git(source, "rev-parse", "--absolute-git-dir").rstrip(b"\n")))
     if found.resolve() != source.resolve():
         raise Refused(f"Git takes {found}, not the source {source}, as the repository")
 
@@ -122,11 +138,12 @@ def check_discovery(source: Path) -> None:
 # -- the partial-clone signs ---------------------------------------------------------------------------------------------
 
 def partial_clone_signs(source: Path) -> list:
-    """GR51: key names only, from the source's own configuration under GR41's environment, and the ``.promisor``
+    """GR51: key names only, from the source's configuration under GR41's environment (no scope option, so
+    ``config.worktree`` is listed too; GR41 leaves no user or system file), and the ``.promisor``
     files of its pack directory, a filesystem listing. Called after ``check_bare`` and ``fingerprint``."""
 
     signs: list = []
-    for entry in git(source, "config", "--local", "--includes", "--null", "--list").split(b"\0"):
+    for entry in git(source, "config", "--includes", "--null", "--list").split(b"\0"):
         if not entry:
             continue
         key = entry.split(b"\n", 1)[0]
@@ -270,6 +287,7 @@ def survey(source: Path, out: Path, head: str | None, at: list[str]) -> dict:
     head = full_id(head, "--head") if head is not None else None
     at = [full_id(commit, "--at") for commit in at]
     check_out(source, out)
+    check_source_place(source)
     timings: dict = {}
     started = time.monotonic()
     check_bare(source)
@@ -299,22 +317,45 @@ def survey(source: Path, out: Path, head: str | None, at: list[str]) -> dict:
 
 
 def write(out: Path, report: dict) -> None:
+    data = json.dumps(report, indent=1, sort_keys=True) + "\n"
     try:
-        with out.open("x") as handle:  # exclusive: never overwrite, and a concurrent run fails here
-            handle.write(json.dumps(report, indent=1, sort_keys=True) + "\n")
+        handle = out.open("x")  # exclusive: never overwrite, and a concurrent run fails here
     except FileExistsError:
         raise Refused(f"--out {out} exists; the survey never overwrites a file") from None
+    try:
+        with handle:
+            handle.write(data)
+    except BaseException:
+        out.unlink()  # this run created it: a partial report is never left
+        raise
+
+
+def preflight(source: Path) -> None:
+    check_source_place(source)
+    check_bare(source)
+    fingerprint(source)
+    check_discovery(source)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
+    first = sub.add_parser("preflight")
+    first.add_argument("--source", required=True, type=Path)
     run = sub.add_parser("survey")
     run.add_argument("--source", required=True, type=Path)
     run.add_argument("--out", required=True, type=Path)
     run.add_argument("--head")
     run.add_argument("--at", action="append", default=[])
     args = parser.parse_args(argv)
+    if args.command == "preflight":
+        try:
+            preflight(args.source)
+        except (Refused, OSError, ValueError) as why:
+            print(f"refused: {why}", file=sys.stderr)
+            return 2
+        print("preflight: passed")
+        return 0
     try:
         try:
             report = survey(args.source, args.out, args.head, args.at)

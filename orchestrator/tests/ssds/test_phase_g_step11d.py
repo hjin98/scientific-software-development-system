@@ -47,7 +47,7 @@ OID = re.compile(r"\b[0-9a-f]{40}\b")
 #: GR51's argv shapes, plus 11d-i's discovery guard (F-G11D-1), with every identity written as ``<id>``.
 SHAPES = {
     ("rev-parse", "--absolute-git-dir"),
-    ("config", "--local", "--includes", "--null", "--list"),
+    ("config", "--includes", "--null", "--list"),
     ("rev-parse", "--show-object-format"),
     ("for-each-ref", "--format=%(refname)%00%(objectname)%00%(objecttype)"),
     ("cat-file", "-t", "<id>"),
@@ -58,6 +58,8 @@ SHAPES = {
     ("rev-list", "--objects", "--no-walk", "--count", "<id>"),
     ("ls-tree", "-r", "-l", "-z", "<id>"),
 }
+DISCOVERY = '    timings["fingerprint"] = time.monotonic() - started\n    check_discovery(source)\n'
+PLACE = "    check_out(source, out)\n    check_source_place(source)\n"
 SIGNS_BLOCK = "    signs = partial_clone_signs(source)\n    if signs:\n        raise Stopped(signs)\n"
 
 
@@ -379,8 +381,14 @@ class Refusals(Survey):
             with self.subTest(args=args):
                 self.refused(*args)
 
+    def preflight(self, source: Path, module=None) -> int:
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            return (module or pilot_survey).main(["preflight", "--source", str(source)])
+
     def test_git_must_take_the_source_itself(self) -> None:
-        """F-G11D-1: with an invalid ``HEAD`` Git climbs to an enclosing repository and would answer for it."""
+        """F-G11D-1 and its repair (revision 78): with an invalid ``HEAD`` Git climbs to an enclosing repository and
+        answers for it. ``clone_boundary``'s snapshot does (the owner's exposure, open); ``preflight`` and the survey
+        refuse a source inside any repository, and the survey also asks Git which repository it takes."""
 
         outer = self.root / "outer"
         git(self.root, "init", "--quiet", "--initial-branch=main", str(outer))
@@ -390,12 +398,90 @@ class Refusals(Survey):
         (inner / "HEAD").write_text("not a ref\n")
         self.assertEqual(run(inner, "rev-parse", "--absolute-git-dir").stdout.decode().strip(), str(outer / ".git"),
                          "control: Git climbs")
+        snap = self.snaps / "climb.json"
+        self.assertEqual(clone_boundary.main(["snapshot", "--repository", str(inner), "--out", str(snap)]), 0)
+        self.assertIn(f"refs/heads/main {git(outer, 'rev-parse', 'HEAD')} ", json.loads(snap.read_text())["refs"],
+                      "control: clone_boundary's snapshot reads the enclosing repository (F-G11D-1, its owner's)")
+        self.assertEqual(self.preflight(inner), 2)
         self.refused(source=inner)
-        dropped = mutant(("    check_discovery(source)\n", ""))
-        code, report = self.survey(source=inner, module=dropped)
-        self.assertEqual(code, 0, "the mutant without the guard reports the enclosing repository")
-        self.assertEqual([r["name"] for r in report["refs"]], ["refs/heads/main"])
-        self.assertEqual(report["refs"][0]["object"], git(outer, "rev-parse", "HEAD"))
+        self.assertEqual(self.survey(source=inner, module=mutant((PLACE, "    check_out(source, out)\n")))[0], 2,
+                         "without the place check, the discovery guard refuses")
+        self.assertEqual(self.survey(source=inner, module=mutant((DISCOVERY, DISCOVERY.split("\n")[0] + "\n")))[0],
+                         2, "without the discovery guard, the place check refuses")
+        both = mutant((PLACE, "    check_out(source, out)\n"), (DISCOVERY, DISCOVERY.split("\n")[0] + "\n"))
+        code, report = self.survey(source=inner, module=both)
+        self.assertEqual(code, 0, "without both, the survey reports the enclosing repository")
+        self.assertEqual([r["object"] for r in report["refs"]], [git(outer, "rev-parse", "HEAD")])
+
+    def test_a_valid_copy_inside_a_repository_is_refused(self) -> None:
+        """The place check alone: Git takes the copy itself, but the copy lies inside a working tree."""
+
+        outer = self.root / "outer-valid"
+        git(self.root, "init", "--quiet", str(outer))
+        inner = outer / "copy.git"
+        shutil.copytree(self.source, inner)
+        self.assertEqual(self.preflight(inner), 2)
+        self.refused(source=inner)
+        no_place = mutant((PLACE, "    check_out(source, out)\n"))
+        self.assertEqual(self.survey(source=inner, module=no_place)[0], 0, "the mutant without it surveys the copy")
+        preflight_without = mutant(("def preflight(source: Path) -> None:\n    check_source_place(source)\n",
+                                    "def preflight(source: Path) -> None:\n"))
+        self.assertEqual(self.preflight(inner, module=preflight_without), 0)
+
+    def test_preflight_passes_a_clean_copy_and_refuses_what_check_bare_does(self) -> None:
+        self.assertEqual(self.preflight(self.source), 0)
+        self.assertEqual(self.preflight(self.twin), 2)
+        link = self.copy_source("pre-link")
+        (link / "objects" / "info").mkdir(exist_ok=True)
+        (link / "objects" / "info" / "note").symlink_to(self.target)
+        self.assertEqual(self.preflight(link), 2, "fingerprint")
+        self.assertFalse(list(self.work.iterdir()), "preflight writes nothing")
+
+    def test_a_source_path_that_is_not_ascii(self) -> None:
+        """N2: Git's answer is compared as bytes, not decoded as ASCII."""
+
+        place = self.root / "dönnées"
+        place.mkdir()
+        copy = place / "copy.git"
+        shutil.copytree(self.source, copy)
+        self.assertEqual(self.preflight(copy), 0)
+        self.assertEqual(self.survey("--head", self.ids["c6"], source=copy)[0], 0)
+
+    def test_every_clause_of_the_repository_rule(self) -> None:
+        """N3, N5: a gitfile, a ``.git`` symlink, a bare repository whose ``HEAD`` is a dangling symlink, and one with
+        ``commondir`` in place of ``objects``, each above ``--out`` and above the source."""
+
+        def gitfile(d: Path) -> None:
+            (d / ".git").write_text(f"gitdir: {self.clone}\n")
+
+        def git_link(d: Path) -> None:  # dangling: a live link is caught by the HEAD clause as well
+            (d / ".git").symlink_to(d / "elsewhere")
+
+        def dangling(d: Path) -> None:
+            (d / "HEAD").symlink_to(d / "nowhere")
+            (d / "objects").mkdir()
+
+        def common(d: Path) -> None:
+            (d / "HEAD").write_text("ref: refs/heads/main\n")
+            (d / "commondir").write_text(str(self.clone) + "\n")
+
+        for label, plant, clause in (
+                ("gitfile", gitfile, "marker.is_file() or "), ("git-symlink", git_link, "marker.is_symlink() or "),
+                ("dangling-head", dangling, 'os.path.lexists(directory / "HEAD")'),
+                ("commondir", common, '("objects", "commondir")')):
+            with self.subTest(label):
+                place = self.root / f"rule-{label}"
+                place.mkdir()
+                plant(place)
+                self.refused(out=place / "report.json")
+                copy = place / "copy.git"
+                shutil.copytree(self.source, copy)
+                self.refused(source=copy)
+                weakened = {"marker.is_file() or ": "", "marker.is_symlink() or ": "",
+                            'os.path.lexists(directory / "HEAD")': '(directory / "HEAD").is_file()',
+                            '("objects", "commondir")': '("objects",)'}[clause]
+                code, _ = self.survey(out=place / "mutant.json", module=mutant((clause, weakened)))
+                self.assertEqual(code, 0, f"the mutant without the {label} clause writes inside it")
 
 
 class PartialClone(Survey):
@@ -435,7 +521,8 @@ class PartialClone(Survey):
                 ("promisor", ("remote.x.promisor", "true"), {"config": "remote.x.promisor"}),
                 ("bare-key", None, {"config": "remote.x.promisor"}),
                 ("filter", ("remote.x.partialclonefilter", "blob:none"), {"config": "remote.x.partialclonefilter"}),
-                ("file", "pack-0000.promisor", {"file": "objects/pack/pack-0000.promisor"})):
+                ("file", "pack-0000.promisor", {"file": "objects/pack/pack-0000.promisor"}),
+                ("worktree-config", "config.worktree", {"config": "remote.y.promisor"})):
             with self.subTest(label):
                 copy = self.root / f"sign-{label}.git"
                 shutil.copytree(self.full, copy)
@@ -444,6 +531,12 @@ class PartialClone(Survey):
                 elif plant is None:
                     with (copy / "config").open("a") as handle:
                         handle.write('[remote "x"]\n\tpromisor\n')
+                elif plant == "config.worktree":
+                    git(self.root, "config", "--file", str(copy / "config"), "core.repositoryformatversion", "1")
+                    git(self.root, "config", "--file", str(copy / "config"), "extensions.worktreeConfig", "true")
+                    (copy / "config.worktree").write_text('[remote "y"]\n\tpromisor = true\n')
+                    local = mutant(('"config", "--includes"', '"config", "--local", "--includes"'))
+                    self.assertEqual(self.survey(source=copy, module=local)[0], 0, "N1: --local misses it")
                 else:
                     (copy / "objects" / "pack" / plant).write_bytes(b"")
                 code, report = self.survey("--head", self.ids["c6"], source=copy)
@@ -571,10 +664,12 @@ class Mutants(Survey):
         for label, replacements, run_args, kwargs in (
                 ("fingerprint dropped", [("    files = fingerprint(source)\n", "    files = {}\n")], (),
                  {"source": inner}),
-                ("check_bare dropped", [("    check_bare(source)\n", "    pass\n")], (), {"source": alternates}),
+                ("check_bare dropped", [("    started = time.monotonic()\n    check_bare(source)\n",
+                                         "    started = time.monotonic()\n")], (), {"source": alternates}),
                 ("out not exclusive", [("    if os.path.lexists(out):\n", "    if False:\n"),
                                        ('out.open("x")', 'out.open("w")')], (), {"out": existing}),
-                ("repository check dropped", [("        if repository_at(directory):", "        if False:")], (),
+                ("repository check dropped", [("    for directory in (parent, *parent.parents):\n        if repository_at(directory):",
+                                               "    for directory in (parent, *parent.parents):\n        if False:")], (),
                  {"out": scratch / "r.json"}),
                 ("head commit check dropped", [('    if text(source, "cat-file", "-t", head) != "commit":',
                                                 '    if False:')], ("--head", tree), {})):
@@ -607,14 +702,49 @@ class Mutants(Survey):
                 return module.main(["survey", "--source", str(self.source), "--out", str(out)])
 
         original = pilot_survey.check_out
+        before = state(self.source)
         with mock.patch.object(pilot_survey, "check_out", then_created):
             self.assertEqual(quiet_main(pilot_survey), 2)
+        self.assertEqual(state(self.source), before, "(4) the source is unchanged")
         self.assertEqual(out.read_text(), "someone else's\n")
         out.unlink()
         overwriting = mutant(('out.open("x")', 'out.open("w")'))
         with mock.patch.object(overwriting, "check_out", then_created):
             self.assertEqual(quiet_main(overwriting), 0, "the mutant overwrites")
         self.assertNotEqual(out.read_text(), "someone else's\n")
+
+    def test_a_failed_write_leaves_no_report(self) -> None:
+        """N8: a write failing partway (a full disk, say) removes the file this run created."""
+
+        out = self.work / "full-disk.json"
+        real_open = Path.open
+
+        class Full:
+            def __init__(self, handle):
+                self.handle = handle
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                self.handle.close()
+
+            def write(self, data):
+                self.handle.write(data[:10])
+                raise OSError(28, "No space left on device")
+
+        def opener(path, mode="r", *args, **kwargs):
+            handle = real_open(path, mode, *args, **kwargs)
+            return Full(handle) if path == out and mode == "x" else handle
+
+        with mock.patch.object(Path, "open", opener):
+            self.assertEqual(self.survey(out=out)[0], 2)
+        self.assertFalse(out.exists())
+        keeping = mutant(("        out.unlink()  # this run created it: a partial report is never left\n", ""))
+        with mock.patch.object(Path, "open", opener):
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(keeping.main(["survey", "--source", str(self.source), "--out", str(out)]), 2)
+        self.assertTrue(out.exists(), "the mutant leaves a partial report")
 
     def test_each_sign_mutant_is_killed(self) -> None:
         full = self.root / "m-full.git"
