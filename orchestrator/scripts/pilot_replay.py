@@ -64,11 +64,14 @@ _OID = re.compile(r"[0-9a-f]{40}")
 __all__ = ["REFUSED_FILES", "Refused", "advance", "build", "main", "pilot_commit_bytes", "verify"]
 
 
-def git(repository: Path, *args: str, data: bytes | None = None) -> bytes:
-    """One Git command in ``repository`` under GR41's environment and command-line values."""
+def git(repository: Path, *args: str, data: bytes | None = None, local_fetch: bool = False) -> bytes:
+    """One Git command in ``repository`` under GR41's environment and command-line values. ``HARDENED`` allows no
+    transport; ``local_fetch`` allows the local one for ``build``'s single fetch into a repository this tool has
+    just created, and nothing else."""
 
-    result = subprocess.run(["git", "-C", str(repository), *HARDENED, *args], input=data,  # noqa: S603 - fixed argv
-                            capture_output=True, check=False, env=ENV)
+    allow = ["-c", "protocol.file.allow=always"] if local_fetch else []
+    result = subprocess.run(["git", "-C", str(repository), *HARDENED, *allow, *args],  # noqa: S603 - fixed argv
+                            input=data, capture_output=True, check=False, env=ENV)
     if result.returncode != 0:
         raise Refused(f"git {args[0]} failed in {repository}: {result.stderr.decode('utf-8', 'replace').strip()}")
     return result.stdout
@@ -180,6 +183,8 @@ def pilot_commit_bytes(raw: bytes, tree: str, parent: str | None) -> Rewritten:
     Every other byte is kept, the message included."""
 
     end = raw.find(b"\n\n")
+    if end < 0 and not raw.endswith(b"\n"):
+        raise Refused("an upstream commit's header is unterminated; rewriting it would add a byte GR44 does not list")
     header, message = (raw, b"") if end < 0 else (raw[: end + 1], raw[end + 1:])
     lines = header.split(b"\n")[:-1] if header.endswith(b"\n") else header.split(b"\n")
     fields: list[list[bytes]] = []
@@ -190,12 +195,16 @@ def pilot_commit_bytes(raw: bytes, tree: str, parent: str | None) -> Rewritten:
             fields.append([line])
     if not fields or not fields[0][0].startswith(b"tree ") or len(fields[0]) != 1:
         raise Refused("an upstream commit does not begin with its tree line")
-    parents, signatures, mergetags, kept = [], 0, 0, []
-    for field in fields[1:]:
+    # Git reads the parents only from the lines directly after the tree line; a later ``parent`` key is an ordinary
+    # header, kept like any other (11b check, B1).
+    rest = fields[1:]
+    parents = []
+    while rest and rest[0][0].startswith(b"parent ") and len(rest[0]) == 1:
+        parents.append(rest.pop(0)[0][len(b"parent "):].decode("ascii"))
+    signatures, mergetags, kept = 0, 0, []
+    for field in rest:
         key = field[0].split(b" ", 1)[0]
-        if key == b"parent":
-            parents.append(field[0][len(b"parent "):].decode("ascii"))
-        elif key in DROPPED_HEADERS:
+        if key in DROPPED_HEADERS:
             signatures += key in SIGNATURES
             mergetags += key == b"mergetag"
         else:
@@ -238,8 +247,7 @@ def first_parent_line(repository: Path, head: str, baseline: str) -> list[str]:
 def replay(work: Path, source: Path, head: str, baseline: str, ssds: list[SsdsFile]) -> Replay:
     """Fetch ``head`` once into ``work`` and write the pilot line there. ``work`` is a new empty bare repository."""
 
-    git(work, "fetch", "--quiet", "--no-tags", "--", str(source.absolute()), f"{head}:{FETCH_REF}")
-    git(work, "rev-list", "--quiet", "--objects", head)  # the fetched history is complete here
+    git(work, "fetch", "--quiet", "--no-tags", "--", str(source.absolute()), f"{head}:{FETCH_REF}", local_fetch=True)
     line = first_parent_line(work, head, baseline)
     ssds_tree = write_ssds_tree(work, ssds)
     overlay = f"040000 tree {ssds_tree}\t.ssds".encode() + b"\0"
@@ -312,6 +320,7 @@ def build(source: Path, head: str, baseline: str, ssds_dir: Path, pilot: Path, m
     check_source(source)
     ssds = read_ssds_directory(ssds_dir)
     pilot.mkdir()  # exclusive: a concurrent build fails here
+    wrote_map = False
     try:
         new_bare(pilot)
         result = replay(pilot, source, head, baseline, ssds)
@@ -327,9 +336,12 @@ def build(source: Path, head: str, baseline: str, ssds_dir: Path, pilot: Path, m
         git(pilot, "reflog", "expire", "--expire=now", "--all")
         git(pilot, "gc", "--quiet", "--prune=now")
         with map_path.open("x") as handle:  # never overwrite, atomically
+            wrote_map = True
             handle.write(map_text(result))
     except BaseException:
         shutil.rmtree(pilot, ignore_errors=True)
+        if wrote_map:
+            map_path.unlink(missing_ok=True)  # only a map this build created
         raise
     return result
 
@@ -366,7 +378,7 @@ def advance(pilot: Path, map_path: Path, to: str | None = None) -> dict:
             raise Refused(f"--to {target} is not on {LINE_REF}")
         if line.index(target) <= here:
             raise Refused(f"--to {target} is not ahead of {PILOT_BRANCH}; it never moves backward or stays")
-    git(pilot, "update-ref", PILOT_BRANCH, target, current)  # Git's old-value check
+    git(pilot, "update-ref", "--no-deref", PILOT_BRANCH, target, current)  # Git's old-value check
     row = recorded.rows[line.index(target)]
     return {"from": current, "pilot": target, "upstream": row["upstream"], "index": row["index"]}
 
@@ -388,14 +400,15 @@ def verify(source: Path, pilot: Path, map_path: Path) -> list[str]:
         new_bare(work)
         rebuilt = replay(work, source, head, baseline, ssds)
     found = []
-    if map_text(rebuilt) != map_text(recorded):
+    if map_path.read_text() != map_text(rebuilt):  # the file's own text, so a reformatted map differs too
         found.append("the map differs from the rebuild")
-    line = line_of(pilot)
-    if line != [row["pilot"] for row in rebuilt.rows]:
-        found.append(f"{LINE_REF} differs from the rebuilt line")
+    line, expected = line_of(pilot), [row["pilot"] for row in rebuilt.rows]
+    if line != expected:
+        found.append(f"{LINE_REF} differs from the rebuilt line (tip {line[-1] if line else None}, rebuilt "
+                     f"{expected[-1]})")
     current = text(pilot, "rev-parse", "--verify", "--quiet", PILOT_BRANCH)
-    if current not in line:
-        found.append(f"{PILOT_BRANCH} at {current} is off {LINE_REF}")
+    if current not in expected:
+        found.append(f"{PILOT_BRANCH} at {current} is off the rebuilt line")
     return found
 
 

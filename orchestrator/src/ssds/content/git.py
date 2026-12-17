@@ -47,9 +47,11 @@ _ABSENT = os.path.join(os.devnull, "absent")
 #: objects over ``GIT_NO_REPLACE_OBJECTS`` on Git before 2.42, and a command-line value wins over the repository's
 #: (L4a check B1). No hook runs. ``core.fsmonitor`` is the empty value, never ``false``: Git before 2.36 reads that
 #: as the name of a program to run. A commit-graph file is not read, so a forged one cannot change an ancestry
-#: answer.
+#: answer. No transport is allowed: a repository configured as a partial clone (``extensions.partialClone`` and a
+#: promisor remote) would otherwise start a lazy fetch on a missing object, running the remote's configured
+#: ``uploadpack`` command (11b check, SC; GR41). A missing object then fails the read, which is already unknown.
 _NO_REPLACE = ["-c", "core.useReplaceRefs=false", "-c", "core.hooksPath=" + os.devnull, "-c", "core.fsmonitor=",
-               "-c", "core.commitGraph=false"]
+               "-c", "core.commitGraph=false", "-c", "protocol.allow=never"]
 
 
 def _git(repo: Path, args: list[str], data: bytes | None = None) -> bytes:

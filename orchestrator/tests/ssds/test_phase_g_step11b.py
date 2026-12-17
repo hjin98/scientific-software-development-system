@@ -25,6 +25,7 @@ from unittest import mock
 
 from ssds.admission.genesis import admit_genesis, prepare_genesis
 from ssds.content import read_tree
+from ssds.content.git import commit_parents
 from ssds.derivation import consequences, derive
 from ssds.derivation.history import History
 from ssds.ledger.read import read_chain
@@ -94,9 +95,11 @@ class Upstream(Hostile):
         c4 = self.make("c4", c4_files, [c3], [b"author " + WHO, b"committer " + WHO, SIGNATURE_256],
                        b"no trailing newline", dropped=(2,))
         c5 = self.make("c5", c4_files, [c4], [b"author " + WHO, b"committer " + WHO], b"empty upstream commit\n")
-        self.ids = {"r0": r0, "c1": c1, "s1": s1, "m2": m2, "c3": c3, "c4": c4, "c5": c5}
-        self.line = [r0, c1, m2, c3, c4, c5]
-        git(self.source, "update-ref", "refs/heads/main", c5)
+        c6 = self.make("c6", c4_files, [c5], [b"author " + WHO, b"committer " + WHO, b"parent " + r0.encode(),
+                       b"x-note keep me"], b"a parent key after the committer is an ordinary header\n")
+        self.ids = {"r0": r0, "c1": c1, "s1": s1, "m2": m2, "c3": c3, "c4": c4, "c5": c5, "c6": c6}
+        self.line = [r0, c1, m2, c3, c4, c5, c6]
+        git(self.source, "update-ref", "refs/heads/main", c6)
         git(self.source, "symbolic-ref", "HEAD", "refs/heads/main")
         self.ssds = self.root / "operator-ssds"
         self.ssds.mkdir()
@@ -145,7 +148,7 @@ class Upstream(Hostile):
     # -- running the tool ---------------------------------------------------------------------------------------------
     def build(self, *, head: str | None = None, baseline: str | None = None, pilot: Path | None = None,
               map_: Path | None = None, ssds: Path | None = None, source: Path | None = None) -> int:
-        return quiet(["build", "--source", str(source or self.source), "--head", head or self.ids["c5"],
+        return quiet(["build", "--source", str(source or self.source), "--head", head or self.ids["c6"],
                                   "--baseline", baseline or self.ids["r0"], "--ssds", str(ssds or self.ssds),
                                   "--pilot", str(pilot or self.pilot), "--map", str(map_ or self.map)])
 
@@ -192,8 +195,27 @@ class Fidelity(Upstream):
         self.assertEqual((header["folded_merges"], header["removed_signatures"], header["removed_mergetags"]),
                          (1, 2, 1))
         self.assertIn(f"160000 commit {GITLINK}\tvendor", self.ls(self.pilot, rows[3]["pilot"]), "(11) the gitlink")
+        late = subprocess.run(["git", "-C", str(self.pilot), "cat-file", "commit", rows[6]["pilot"]],
+                              capture_output=True, check=True).stdout
+        self.assertIn(b"\nparent " + self.ids["r0"].encode() + b"\nx-note keep me\n", late,
+                      "B1: a later parent key is kept as an ordinary header")
+        self.assertEqual(git(self.pilot, "log", "--format=%P", "-1", rows[6]["pilot"]), rows[5]["pilot"])
+        self.assertEqual(rows[6]["upstream_first_parent"], self.ids["c5"])
         self.assertEqual(git(self.pilot, "rev-parse", rows[3]["pilot"] + ":src/.ssds"),
                          git(self.source, "rev-parse", rows[3]["upstream"] + ":src/.ssds"))
+
+    def test_header_edges(self) -> None:
+        """Note 4 of revision 68's check: an unterminated header is refused, since rewriting it would add a byte; a
+        header ending in a newline with no message line is kept byte for byte."""
+
+        tree, parent = "a" * 40, "b" * 40
+        raw = b"tree " + b"c" * 40 + b"\nparent " + b"d" * 40 + b"\nauthor " + WHO + b"\ncommitter " + WHO
+        with self.assertRaises(pilot_replay.Refused):
+            pilot_replay.pilot_commit_bytes(raw, tree, parent)
+        kept = pilot_replay.pilot_commit_bytes(raw + b"\n", tree, parent)
+        self.assertEqual(kept.raw, b"tree " + tree.encode() + b"\nparent " + parent.encode() + b"\nauthor " + WHO
+                         + b"\ncommitter " + WHO + b"\n")
+        self.assertEqual(kept.parents, ("d" * 40,))
 
     def test_determinism(self) -> None:
         self.assertEqual(self.build(), 0)
@@ -212,7 +234,7 @@ class Fidelity(Upstream):
         self.assertEqual(git(self.pilot, "rev-parse", merge["pilot"] + ":doc/x.md"),
                          git(self.source, "rev-parse", self.ids["m2"] + ":doc/x.md"), "the merge's tree")
         self.assertEqual(git(self.pilot, "log", "--format=%P", "-1", merge["pilot"]), rows[1]["pilot"], "one parent")
-        for label in ("m2", "r0", "c5"):
+        for label in ("m2", "r0", "c6"):
             with self.subTest(baseline=label):
                 pilot, map_ = self.root / f"b-{label}.git", self.root / f"b-{label}.map"
                 self.assertEqual(self.build(baseline=self.ids[label], pilot=pilot, map_=map_), 0)
@@ -227,10 +249,10 @@ class Fidelity(Upstream):
 
         real_git = pilot_replay.git
 
-        def no_overlay(repository, *args, data=None):
+        def no_overlay(repository, *args, data=None, **kw):
             if args[:2] == ("mktree", "-z") and data and b"\t.ssds\0" in data:
                 data = b"".join(i + b"\0" for i in data.split(b"\0") if i and not i.endswith(b"\t.ssds"))
-            return real_git(repository, *args, data=data)
+            return real_git(repository, *args, data=data, **kw)
 
         with mock.patch.object(pilot_replay, "git", no_overlay):
             self.assertEqual(self.build(pilot=self.root / "m1.git", map_=self.root / "m1.map"), 2,
@@ -245,9 +267,9 @@ class Fidelity(Upstream):
         self.assertIn(self.ids["s1"], [r["upstream"] for r in self.rows(self.root / "m2.map")[1:]],
                       "the folding check sees the side commit")
 
-        def commit_tree(repository, *args, data=None):
+        def commit_tree(repository, *args, data=None, **kw):
             if args[:3] != ("hash-object", "-t", "commit"):
-                return real_git(repository, *args, data=data)
+                return real_git(repository, *args, data=data, **kw)
             header, _, message = data.partition(b"\n\n")
             env = dict(pilot_replay.ENV)
             fields = dict(line.split(b" ", 1) for line in header.split(b"\n") if not line.startswith(b" "))
@@ -265,14 +287,19 @@ class Fidelity(Upstream):
 
         with mock.patch.object(pilot_replay, "git", commit_tree):
             code = self.build(pilot=self.root / "m3.git", map_=self.root / "m3.map")
-        if code == 0:
-            header, *rows = self.rows(self.root / "m3.map")
-            raws = [subprocess.run(["git", "-C", str(self.root / "m3.git"), "cat-file", "commit", r["pilot"]],
-                                   capture_output=True, check=True).stdout for r in rows]
-            self.assertTrue(any(b"-0000" not in raw and r["upstream"] == self.ids["c1"] for raw, r in zip(raws, rows))
-                            or any(b"x-extra" not in raw for raw in raws), "the commit-tree route loses bytes")
-        else:
-            self.assertEqual(code, 2, "the commit-tree route refuses the fixture")
+        self.assertEqual(code, 2, "on Git 2.34.1 the commit-tree route refuses the empty committer name")
+        pilot = self.root / "m3-header.git"
+        pilot.mkdir()
+        pilot_replay.new_bare(pilot)
+        with mock.patch.object(pilot_replay, "git", commit_tree):
+            built = pilot_replay.replay(pilot, self.source, self.ids["c6"], self.ids["c3"],
+                                        pilot_replay.read_ssds_directory(self.ssds))
+        first = built.rows[0]["pilot"]
+        raw = subprocess.run(["git", "-C", str(pilot), "cat-file", "commit", first], capture_output=True,
+                             check=True).stdout
+        self.assertNotIn(b"x-extra first\n second", raw, "from c3 on, the commit-tree route loses the unknown header")
+        self.assertNotEqual(raw, self.expected_bytes(self.ids["c3"], git(pilot, "rev-parse", first + "^{tree}"), None),
+                            "(1)'s comparison kills it")
 
 
 class Refusals(Upstream):
@@ -288,11 +315,11 @@ class Refusals(Upstream):
         kinds = {"tree": ("040000", "tree", git(self.source, "rev-parse", self.ids["c5"] + "^{tree}")),
                  "blob": ("100644", "blob", blob), "symlink": ("120000", "blob", blob),
                  "gitlink": ("160000", "commit", GITLINK)}
-        base = git(self.source, "ls-tree", "-z", self.ids["c5"])
+        base = git(self.source, "ls-tree", "-z", self.ids["c6"])
         for kind, (mode, type_, oid) in kinds.items():
             listing = base.encode() + f"{mode} {type_} {oid}\t.ssds".encode() + b"\0"
             tree = git(self.source, "mktree", "-z", data=listing)
-            raw = (f"tree {tree}\nparent {self.ids['c5']}\nauthor ".encode() + WHO + b"\ncommitter " + WHO
+            raw = (f"tree {tree}\nparent {self.ids['c6']}\nauthor ".encode() + WHO + b"\ncommitter " + WHO
                    + b"\n\nplants .ssds\n")
             head = git(self.source, "hash-object", "-t", "commit", "-w", "--stdin", data=raw)
             self.assert_refused(f"root-{kind}", head=head)
@@ -337,7 +364,7 @@ class Refusals(Upstream):
         os.mkfifo(fifo / "pipe")
         grafts = fresh("grafts")
         (grafts / "info").mkdir(exist_ok=True)
-        (grafts / "info" / "grafts").write_text(self.ids["c5"] + "\n")
+        (grafts / "info" / "grafts").write_text(self.ids["c6"] + "\n")
         sha256 = self.root / "src-sha256.git"
         git(self.root, "init", "--quiet", "--bare", "--object-format=sha256", str(sha256))
         for label, source in (("objects link", objects), ("refs/heads link", heads), ("fifo", fifo),
@@ -351,11 +378,13 @@ class Hostility(Upstream):
 
     def bracketed(self, label: str, action) -> int:
         before = self.root / f"before-{label}.json"
-        self.assertEqual(clone_boundary.main(["snapshot", "--repository", str(self.source), "--out", str(before)]), 0)
-        with self.hostile_home():
-            code = action()
-        self.assertEqual(clone_boundary.main(["compare", "--repository", str(self.source), "--before", str(before)]),
-                         0, f"{label}: the source is unchanged")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(clone_boundary.main(["snapshot", "--repository", str(self.source), "--out", str(before)]),
+                             0)
+            with self.hostile_home():
+                code = action()
+            self.assertEqual(clone_boundary.main(["compare", "--repository", str(self.source), "--before",
+                                                  str(before)]), 0, f"{label}: the source is unchanged")
         self.assertEqual(self.fired(), [], f"{label}: nothing fires")
         return code
 
@@ -424,6 +453,44 @@ class Hostility(Upstream):
         self.assertIn("hook-reference-transaction", self.fired(), "the unhardened mutant is detected")
 
 
+class Promisor(Upstream):
+    """The 11b check's SERIOUS CHALLENGE: a pilot repository configured as a partial clone would start a lazy fetch
+    on a missing object, running the promisor remote's ``uploadpack`` command. GR41's ``protocol.allow=never``
+    stops it, in ``advance``, ``verify`` and SSDS's own readers."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.assertEqual(self.build(), 0)
+        uploadpack = self.script(self.root / "bin" / "lazy", "lazy-fetch", run_args=True)
+        for key, value in (("core.repositoryformatversion", "1"), ("extensions.partialClone", "origin"),
+                           ("remote.origin.promisor", "true"), ("remote.origin.url", f"file://{self.source}"),
+                           ("remote.origin.uploadpack", f"{uploadpack} git-upload-pack")):
+            git(self.root, "config", "--file", str(self.pilot / "config"), key, value)
+        self.missing = "2" * 40
+
+    def test_the_lazy_fetch_runs_nothing(self) -> None:
+        run(self.pilot, "cat-file", "-e", self.missing + "^{tree}")
+        self.assertIn("lazy-fetch", self.fired(), "control: without the value the lazy fetch runs the program")
+        self.clear()
+        rows = self.rows()
+        rows[0]["ssds_tree"] = self.missing
+        forged = self.root / "missing-tree.map"
+        forged.write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in rows))
+        self.assertEqual(self.verify(map_=forged), 2, "verify reads a missing tree and refuses")
+        (self.pilot / "refs" / "replay" / "line").write_text(self.missing + "\n")
+        self.assertEqual(self.advance(), 2, "advance walks a missing commit and refuses")
+        self.assertIsNone(commit_parents(self.pilot)(self.missing))
+        with self.assertRaises(Exception):
+            read_tree(self.pilot, self.missing)
+        self.assertEqual(self.fired(), [], "nothing runs")
+        hardened = list(pilot_replay.HARDENED)
+        at = hardened.index("protocol.allow=never")
+        del hardened[at - 1: at + 1]
+        with mock.patch.object(pilot_replay, "HARDENED", hardened):
+            self.advance()
+        self.assertIn("lazy-fetch", self.fired(), "the mutant without protocol.allow=never runs it")
+
+
 class Advance(Upstream):
     def setUp(self) -> None:
         super().setUp()
@@ -437,6 +504,8 @@ class Advance(Upstream):
         self.assertEqual(self.advance(to=self.pilots[4]), 0)
         self.assertEqual(self.head_of(), self.pilots[4])
         self.assertEqual(self.advance(), 0)
+        self.assertEqual(self.advance(), 0)
+        self.assertEqual(self.head_of(), self.pilots[-1])
         self.assertEqual(self.advance(), 2, "already at the last pilot commit")
 
     def test_refusals(self) -> None:
@@ -458,20 +527,20 @@ class Advance(Upstream):
     def test_the_old_value_check(self) -> None:
         real_git = pilot_replay.git
 
-        def racing(repository, *args, data=None):
-            if args[:2] == ("update-ref", "refs/heads/pilot"):
+        def racing(repository, *args, data=None, **kw):
+            if args[:3] == ("update-ref", "--no-deref", "refs/heads/pilot"):
                 real_git(repository, "update-ref", "refs/heads/pilot", self.pilots[3])  # a concurrent move
-            return real_git(repository, *args, data=data)
+            return real_git(repository, *args, data=data, **kw)
 
         with mock.patch.object(pilot_replay, "git", racing):
             self.assertEqual(self.advance(), 2, "a stale old value is refused")
         self.assertEqual(self.head_of(), self.pilots[3], "the concurrent move stands")
         git(self.pilot, "update-ref", "refs/heads/pilot", self.pilots[0])
 
-        def mutant(repository, *args, data=None):
-            if args[:2] == ("update-ref", "refs/heads/pilot") and len(args) == 4:
-                args = args[:3]
-            return racing(repository, *args, data=data)
+        def mutant(repository, *args, data=None, **kw):
+            if args[:3] == ("update-ref", "--no-deref", "refs/heads/pilot") and len(args) == 5:
+                args = args[:4]
+            return racing(repository, *args, data=data, **kw)
 
         with mock.patch.object(pilot_replay, "git", mutant):
             self.assertEqual(self.advance(), 0)
@@ -490,10 +559,10 @@ class PilotContents(Upstream):
         self.assertEqual(git(self.pilot, "symbolic-ref", "HEAD"), "refs/heads/pilot")
         real_git = pilot_replay.git
 
-        def keep_fetch_head(repository, *args, data=None):
+        def keep_fetch_head(repository, *args, data=None, **kw):
             if args[:1] == ("reflog",):
                 (repository / "FETCH_HEAD").write_text("kept\n")
-            return real_git(repository, *args, data=data)
+            return real_git(repository, *args, data=data, **kw)
 
         with mock.patch.object(pilot_replay, "git", keep_fetch_head):
             self.assertEqual(self.build(pilot=self.root / "m.git", map_=self.root / "m.map"), 0)
@@ -515,7 +584,9 @@ class Verify(Upstream):
         last = rows[-1]["pilot"]
         raw = subprocess.run(["git", "-C", str(pilot), "cat-file", "commit", last], capture_output=True,
                              check=True).stdout
-        forged = git(pilot, "hash-object", "-t", "commit", "-w", "--stdin", data=change(pilot, raw))
+        changed = change(pilot, raw)
+        self.assertNotEqual(changed, raw, f"control: the {label} forgery changes the commit")
+        forged = git(pilot, "hash-object", "-t", "commit", "-w", "--stdin", data=changed)
         git(pilot, "update-ref", "refs/replay/line", forged)
         rows[-1]["pilot"] = forged
         map_.write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in rows))
@@ -532,12 +603,29 @@ class Verify(Upstream):
                               for e in entries if e)
             return raw.replace(old.encode(), git(pilot, "mktree", "-z", data=listing.encode()).encode(), 1)
 
-        changes = {"blob": blob, "message byte": lambda p, raw: raw.replace(b"empty upstream", b"Empty upstream"),
+        changes = {"blob": blob, "message byte": lambda p, raw: raw.replace(b"a parent key after", b"A parent key after"),
                    "date": lambda p, raw: raw.replace(b"1700000000", b"1700000001", 1)}
         for label, change in changes.items():
             with self.subTest(tampered=label):
                 pilot, map_ = self.tampered(label, change)
                 self.assertEqual(self.verify(pilot, map_), 1)
+
+    def test_each_check_alone(self) -> None:
+        """Note 1 of revision 68's check: the line, the map and the observed branch, each forged on its own."""
+
+        line_only = self.root / "line-only.git"
+        shutil.copytree(self.pilot, line_only)
+        last = self.rows()[-1]["pilot"]
+        forged = git(line_only, "commit-tree", "-p", last, "-m", "extra", last + "^{tree}")
+        git(line_only, "update-ref", "refs/replay/line", forged)
+        self.assertEqual(self.verify(pilot=line_only), 1, "an honest map with a forged line")
+        reformatted = self.root / "reformatted.map"
+        reformatted.write_text(self.map.read_text().replace('", "', '","', 1))
+        self.assertEqual(self.verify(map_=reformatted), 1, "the map's own text, not a re-serialization")
+        off = self.root / "off.git"
+        shutil.copytree(self.pilot, off)
+        git(off, "update-ref", "refs/heads/pilot", git(off, "commit-tree", "-m", "off", last + "^{tree}"))
+        self.assertEqual(self.verify(pilot=off), 1, "the observed branch off the line")
 
     def test_the_source_branch_moving_changes_nothing(self) -> None:
         git(self.source, "update-ref", "refs/heads/main", self.ids["s1"])

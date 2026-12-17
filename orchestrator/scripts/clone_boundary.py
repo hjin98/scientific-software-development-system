@@ -42,8 +42,10 @@ ENV = {
     "GIT_NO_REPLACE_OBJECTS": "1", "GIT_GRAFT_FILE": _ABSENT, "GIT_SHALLOW_FILE": _ABSENT,
     "GIT_OPTIONAL_LOCKS": "0",
 }
+#: GR41's command-line values, the same as ``ssds.content.git``'s: no transport, so a partial-clone configuration
+#: cannot start a lazy fetch that runs a program.
 HARDENED = ["-c", "core.useReplaceRefs=false", "-c", "core.hooksPath=" + os.devnull, "-c", "core.fsmonitor=",
-            "-c", "core.commitGraph=false"]
+            "-c", "core.commitGraph=false", "-c", "protocol.allow=never"]
 
 #: Present in the clone, any of these makes a read come from elsewhere or rewrites the history it answers with.
 REFUSED_FILES = ("objects/info/alternates", "objects/info/http-alternates", "commondir", "info/grafts", "shallow")

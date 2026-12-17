@@ -358,7 +358,43 @@ class HistoryRewriting(GenesisFixture):
         options = content_git._NO_REPLACE
         pairs = {options[i + 1] for i in range(0, len(options), 2)}
         self.assertEqual(pairs, {"core.useReplaceRefs=false", "core.hooksPath=" + os.devnull, "core.fsmonitor=",
-                                 "core.commitGraph=false"})
+                                 "core.commitGraph=false", "protocol.allow=never"})
+        self.assertEqual(clone_boundary.HARDENED, options, "clone_boundary carries the same values")
+
+
+class LazyFetch(Hostile):
+    """The 11b check's SERIOUS CHALLENGE (GR41, GR43): a clone configured as a partial clone starts a lazy fetch on
+    a missing object, running its promisor remote's ``uploadpack`` command. ``protocol.allow=never`` stops it."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        uploadpack = self.script(self.root / "bin" / "lazy", "lazy-fetch", run_args=True)
+        for key, value in (("core.repositoryformatversion", "1"), ("extensions.partialClone", "origin"),
+                           ("remote.origin.promisor", "true"), ("remote.origin.url", f"file://{self.product}"),
+                           ("remote.origin.uploadpack", f"{uploadpack} git-upload-pack")):
+            git(self.root, "config", "--file", str(self.clone / "config"), key, value)
+        self.missing = "3" * 40
+
+    def test_the_readers_start_no_lazy_fetch(self) -> None:
+        run(self.clone, "cat-file", "-e", self.missing, env=control_env(GIT_NO_REPLACE_OBJECTS="1"))
+        self.assertIn("lazy-fetch", self.fired(), "control: the vector runs its program")
+        self.clear()
+        with self.hostile_home():
+            with self.assertRaises(content_git.GitReadError):
+                read_tree(self.clone, self.missing)
+            self.assertIsNone(commit_parents(self.clone)(self.missing))
+            self.assertIsNone(ancestry(self.clone)(self.missing, self.later))
+            self.assertEqual(read_tree(self.clone, self.later), read_tree(self.product, self.later), "present reads")
+            before = self.root / "lazy-before.json"
+            self.assertEqual(clone_boundary.main(["snapshot", "--repository", str(self.clone), "--out",
+                                                  str(before)]), 0)
+        self.assertEqual(self.fired(), [], "nothing runs")
+        options = list(content_git._NO_REPLACE)
+        at = options.index("protocol.allow=never")
+        del options[at - 1: at + 1]
+        with mock.patch.object(content_git, "_NO_REPLACE", options), self.assertRaises(content_git.GitReadError):
+            read_tree(self.clone, self.missing)
+        self.assertIn("lazy-fetch", self.fired(), "the mutant without the value runs it")
 
 
 class FsmonitorFalse(unittest.TestCase):
