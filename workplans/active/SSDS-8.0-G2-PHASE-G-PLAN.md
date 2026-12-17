@@ -1491,7 +1491,7 @@ tests, so the check read a `TMPDIR` inside the pilot only after writing there; t
 asserts `gettempdir` is never called and the pilot's fingerprint is unchanged). RN2 nothing pinned GR48 first; a
 case with `SSDS_HOME` unset and a malformed key now expects the home's refusal. RN3 the build record credited the
 repaired order to `44e9729c7`; corrected above. RN4 a temporary directory inside the SSDS home or a default home was
-left unchecked; it is now refused too, with its cases. 39 tests pass. 11c is complete on fixtures.
+left unchecked; it is now refused too, with its cases. 39 tests pass. The full suite at the build commit `44e9729c7` (own clone, three modules at a time): 300 modules, none failed; after it only `pilot_genesis.py`, its test module and this plan changed, and that module passes at this commit (11a and 11b unchanged). 11c is complete on fixtures.
 
 ## 10. Step 1 survey record (revision 5, read-only; code at `daff71b8`)
 
