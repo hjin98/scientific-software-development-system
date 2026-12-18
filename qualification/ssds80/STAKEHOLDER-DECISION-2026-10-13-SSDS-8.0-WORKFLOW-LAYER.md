@@ -2850,6 +2850,15 @@ recommendations?", the stakeholder answered "Accept all".
 - **SD-340, SD-122's criteria and Git LFS (d):** the criteria hold, with one gap recorded: the copy has no
   notebooks and little binary data. Git LFS: no.
 
+**174. The pilot's `.ssds` directory (2026-12-17).** Claude Opus 5.5 described the coarse-regions draft (13
+top-level directories at the baseline as `D4` units, all `UNGOVERNED`; the root files to `ssds.unclassified`; unit
+identities `dot_github` and `dot_serena` for the two dot directories) and asked "Does the coarse-regions draft look
+right to you?" The stakeholder answered "Approve the draft".
+
+- **SD-341, the `.ssds` directory approved:** the coarse-regions draft in `<work>`, manifest SHA-256
+  `8cf105d66c383e8896411fca22805963d6b799ffd30ca89a532316319667f089`, with `policy.toml` `schema = 1`, is the
+  directory 11e's `prepare` ties to the map (GR49). A later change to it needs the stakeholder again.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
