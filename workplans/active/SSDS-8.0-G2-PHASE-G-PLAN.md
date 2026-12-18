@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-PHASE-G-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: draft (revision 91, step 13's detailing check NO-PASS (B1-B4) repaired, notes N1-N10 applied, re-check pending; revision 90, step 13 detailed - 13a the harness, 13b the in-process tier and limits (GR54-GR58, Q-G21); revision 89, SD-343 - resource limits, 50% of RAM and a 20 GB disk cap by default, built in 12b; revision 88, the survey's cache discipline - a cost model per cache, persistent caches deferred to measured triggers; revision 87, SD-342 - the performance survey, six findings F-PERF-1 to F-PERF-6, step 12 proposed (12a harness, 12b in-process tier before 11e, 12c persistent tier after); revision 86, SD-341 - the coarse `.ssds` draft approved; GR53's decisions complete; 11e next, detailed on request; revision 85, GR53's decisions recorded (SD-337 to SD-340) - the window stands, baseline index 53, coarse regions; both `.ssds` drafts in the work directory, the coarse one awaiting the stakeholder's review; revision 84, 11d-ii's window run and recorded - the copy unchanged, two refusals from a mistyped head identity continued past (disclosed), GR53's decisions put to the stakeholder; revision 83, SD-335 - Q-G3 answered, the owner's permission recorded; SD-336 - the copy made by the author; 11d-ii waits only for its window's authorization; revision 82, the copy made by the author at the stakeholder's instruction (not opened since), the permission text drafted for the stakeholder; revision 81, revision 80's check NO-PASS (B1, `build` wrote a pilot every later step refuses) repaired - `build` checks the new pilot's place, notes N1-N3 applied, 11d 26 tests; re-checked PASS; F-G11D-1 closed at its owner; revision 80, F-G11D-1 fixed at its owner - `clone_boundary.check_bare` refuses a clone with a repository above it, so the snapshot, `pilot_replay`, `pilot_genesis` and the survey refuse alike (11d 25 tests, 11a-11c passing); its check pending; revision 79, 11d-i's re-check PASS, notes RN1-RN5 applied (24 tests); 11d-i complete on fixtures; revision 78, 11d-i's build check NO-PASS (B1, the record's claim that the window was guarded from F-G11D-1) repaired with `preflight` before the first snapshot, the source's place checked, notes N1-N8 applied, 23 tests; re-check pending; revision 77, 11d-i built on fixtures (`pilot_survey.py`, `test_phase_g_step11d.py` 18 tests; F-G11D-1 found, guarded in the survey); revision 76, 11d's re-check NO-PASS (RB1-RB2, the sign order) repaired with notes RN1-RN6, confirmed PASS, notes CN1-CN4 applied; 11d's detailing complete, 11d-i not built; revision 75, 11d's detailing check NO-PASS (B1-B5) repaired with notes N1-N14; revision 74, 11d detailed (11d-i, the read-only survey tool on fixtures, GR51-GR52; 11d-ii, the first window on the copy, GR53), not built; revision 73, 11c built on fixtures (`pilot_genesis.py`, `test_phase_g_step11c.py` 38 tests) - its check NO-PASS (B1-B2, test gaps only) repaired with notes N1-N6, re-check PASS, notes RN1-RN4 applied; 11c complete on fixtures; revision 72, 11c detailing complete - check NO-PASS (B1-B4) repaired, re-check PASS, notes RN1-RN4 applied; revision 71, 11c detailed (GR48-GR50); revision 70, 11b re-check NO-PASS (R-B1) repaired, confirmed PASS, full suite at revision 69 299 of 299 modules; 11b complete; revision 69, 11b's check NO-PASS (B1, B2, SERIOUS CHALLENGE on GR41/GR43) repaired, GR41 gains protocol.allow=never, re-check pending; revision 68, 11b built on fixtures (SD-333); revision 67, 11b detailing complete - re-check NO-PASS (R-B1) repaired, confirmed PASS; revision 66, 11b detailing check NO-PASS (B1-B5) repaired; revision 65, SD-334 recorded - Q-G20 (a), SC-G3 answered; 11b detailed (GR44-GR47); revision 64, 11a complete - re-check PASS, notes applied, full suite 298 of 298 modules; revision 63, 11a check NO-PASS (B1, a test) repaired, clone_boundary gaps closed; revision 62, 11a built (fixtures only), revision 61 re-check NO-PASS (R-B1, R-B2) repaired; revision 61, revision 60 check NO-PASS (B1-B5) repaired, F-G11-1 and F-G11-2 found; revision 60, step 11 started under SD-333 - 11a detailed, SERIOUS CHALLENGE SC-G3 raised and put as Q-G20, 11b onward wait on it; revision 59, SD-139 - step 10 imports the A1-A11 Manual text, blob 38f75696; revision 58, 8d built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, a pre-existing reader defect), repaired; step 8 complete; revision 57, 8c-ii built and checked (tests repaired); revision 56, 8c-i built and checked (tests repaired); revision 55, 8b built and checked PASS; a pre-existing Admission crash on a malformed recorded execution term repaired at its owner; revision 54, 8a built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, R-B3), repaired, second re-check NO-PASS on GR35's wording, repaired; complete; revision 53, step 8's detailing repaired after its check (B1-B6), 8c split; re-checked NO-PASS on N-B1, N-B2, both repaired in place, confirmed with 8a's check; revision 52, step 8 detailed (8a-8d, GR35-GR40), checked NO-PASS; revision 51, SD-124 to SD-129 recorded; step 9 re-detailed under SD-129 and built (9i-9iii), checked NO-PASS (B1), repaired, re-checked PASS; revision 50, step 9 checked NO-PASS, to be re-detailed (Q-G19); revision 49, step 9 detailed (9a-9c, GR31-GR34); revision 48, step 8 surveyed, waiting on Q-G17, Q-G18 and step 9's binding; revision 47, step 6d built and checked, step 6 complete but SC-G2 and Q-G16; revision 46, step 6c built and checked; revision 45, step 6b built and checked; revision 44, step 6a built and checked; revision 43, step 6's detailing re-checked and repaired (B1-B2); revision 42, step 6's detailing repaired after its check (B1-B3); revision 41, step 6 detailed (6a-6d), SERIOUS CHALLENGE SC-G2 raised; revision 40, step 5 detailed and built as the refusal only (5a, GR27, Q-G14), checked PASS; revision 39, step 4c built and checked, step 4 complete but B3 (ii); revision 38, step 4b built and checked; revision 37, the stakeholder's answers to the batched questions recorded, SD-113 to SD-123; revision 36, step 4a built and checked; revision 35 repaired its check (B1-B3); revision 34 built 4a; revision 33, GR25 narrowed after the re-check; revision 32, step 4's detailing repaired after its check (B1-B3; SC-G1 confirmed); revision 31 detailed step 4; revision 30 completed steps 2 and 3; revision 29 repaired step 3 (B1-B4); revision 28 built step 3; revision 27, step 3's detailing repaired after its re-check; revision 26 rewrote it after its check (B1-B7); revision 25 detailed step 3; revision 24 repaired 2d (B1-B4); revision 23 built 2d; revision 22 built 2d-i; revision 21, step 2d's detailing repaired after its check and its re-check; revision 20 repaired GR18 and GR19; revision 19 detailed 2d and repaired 2c's tests; revision 18 built 2c; revision 17 repaired 2b (B1-B3); revision 16 built 2b; revision 15, step 2a built and checked (NO-PASS on status wording, repaired); revision 14 built step 2a; revision 13, step 2a's pre-check of ssdp-shadow-3 recorded - clean; revision 12 re-check PASS; step 2's detailing checked; revision 12 repaired two points of revision 11's re-check; revision 11 repaired R1-R3 of revision 10's re-check; revision 10 repaired B1-B5 of the check of revisions 8-9; revision 9 detailed step 2 in parts (§3.1, GR14-GR16); revision 8 recorded SD-112 (Q-G8 (a)) and a re-read under a new model; revision 7 repaired R1 of revision 6's re-check; revision 6 repaired the NO-PASS of revision 5's check (B1-B3); proposed, not accepted; revision 5 records step 1's survey (§10) and corrects the plan where the code differs; revision 4 recorded the stakeholder's answers to Q-G1 to Q-G7, SD-105 to SD-111; revision 3 passed its narrow same-family re-check after revision 1 NO-PASS (B1-B6) and revision 2 NO-PASS (RB1, RB2), both repaired; Q-G3 deferred, so step 11 stays blocked)
+status: draft (revision 92, step 13's re-check NO-PASS (RB1-RB4) repaired, notes RN1-RN6 applied, second re-check pending; revision 91, step 13's detailing check NO-PASS (B1-B4) repaired, notes N1-N10 applied; revision 90, step 13 detailed - 13a the harness, 13b the in-process tier and limits (GR54-GR58, Q-G21); revision 89, SD-343 - resource limits, 50% of RAM and a 20 GB disk cap by default, built in 12b; revision 88, the survey's cache discipline - a cost model per cache, persistent caches deferred to measured triggers; revision 87, SD-342 - the performance survey, six findings F-PERF-1 to F-PERF-6, step 12 proposed (12a harness, 12b in-process tier before 11e, 12c persistent tier after); revision 86, SD-341 - the coarse `.ssds` draft approved; GR53's decisions complete; 11e next, detailed on request; revision 85, GR53's decisions recorded (SD-337 to SD-340) - the window stands, baseline index 53, coarse regions; both `.ssds` drafts in the work directory, the coarse one awaiting the stakeholder's review; revision 84, 11d-ii's window run and recorded - the copy unchanged, two refusals from a mistyped head identity continued past (disclosed), GR53's decisions put to the stakeholder; revision 83, SD-335 - Q-G3 answered, the owner's permission recorded; SD-336 - the copy made by the author; 11d-ii waits only for its window's authorization; revision 82, the copy made by the author at the stakeholder's instruction (not opened since), the permission text drafted for the stakeholder; revision 81, revision 80's check NO-PASS (B1, `build` wrote a pilot every later step refuses) repaired - `build` checks the new pilot's place, notes N1-N3 applied, 11d 26 tests; re-checked PASS; F-G11D-1 closed at its owner; revision 80, F-G11D-1 fixed at its owner - `clone_boundary.check_bare` refuses a clone with a repository above it, so the snapshot, `pilot_replay`, `pilot_genesis` and the survey refuse alike (11d 25 tests, 11a-11c passing); its check pending; revision 79, 11d-i's re-check PASS, notes RN1-RN5 applied (24 tests); 11d-i complete on fixtures; revision 78, 11d-i's build check NO-PASS (B1, the record's claim that the window was guarded from F-G11D-1) repaired with `preflight` before the first snapshot, the source's place checked, notes N1-N8 applied, 23 tests; re-check pending; revision 77, 11d-i built on fixtures (`pilot_survey.py`, `test_phase_g_step11d.py` 18 tests; F-G11D-1 found, guarded in the survey); revision 76, 11d's re-check NO-PASS (RB1-RB2, the sign order) repaired with notes RN1-RN6, confirmed PASS, notes CN1-CN4 applied; 11d's detailing complete, 11d-i not built; revision 75, 11d's detailing check NO-PASS (B1-B5) repaired with notes N1-N14; revision 74, 11d detailed (11d-i, the read-only survey tool on fixtures, GR51-GR52; 11d-ii, the first window on the copy, GR53), not built; revision 73, 11c built on fixtures (`pilot_genesis.py`, `test_phase_g_step11c.py` 38 tests) - its check NO-PASS (B1-B2, test gaps only) repaired with notes N1-N6, re-check PASS, notes RN1-RN4 applied; 11c complete on fixtures; revision 72, 11c detailing complete - check NO-PASS (B1-B4) repaired, re-check PASS, notes RN1-RN4 applied; revision 71, 11c detailed (GR48-GR50); revision 70, 11b re-check NO-PASS (R-B1) repaired, confirmed PASS, full suite at revision 69 299 of 299 modules; 11b complete; revision 69, 11b's check NO-PASS (B1, B2, SERIOUS CHALLENGE on GR41/GR43) repaired, GR41 gains protocol.allow=never, re-check pending; revision 68, 11b built on fixtures (SD-333); revision 67, 11b detailing complete - re-check NO-PASS (R-B1) repaired, confirmed PASS; revision 66, 11b detailing check NO-PASS (B1-B5) repaired; revision 65, SD-334 recorded - Q-G20 (a), SC-G3 answered; 11b detailed (GR44-GR47); revision 64, 11a complete - re-check PASS, notes applied, full suite 298 of 298 modules; revision 63, 11a check NO-PASS (B1, a test) repaired, clone_boundary gaps closed; revision 62, 11a built (fixtures only), revision 61 re-check NO-PASS (R-B1, R-B2) repaired; revision 61, revision 60 check NO-PASS (B1-B5) repaired, F-G11-1 and F-G11-2 found; revision 60, step 11 started under SD-333 - 11a detailed, SERIOUS CHALLENGE SC-G3 raised and put as Q-G20, 11b onward wait on it; revision 59, SD-139 - step 10 imports the A1-A11 Manual text, blob 38f75696; revision 58, 8d built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, a pre-existing reader defect), repaired; step 8 complete; revision 57, 8c-ii built and checked (tests repaired); revision 56, 8c-i built and checked (tests repaired); revision 55, 8b built and checked PASS; a pre-existing Admission crash on a malformed recorded execution term repaired at its owner; revision 54, 8a built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, R-B3), repaired, second re-check NO-PASS on GR35's wording, repaired; complete; revision 53, step 8's detailing repaired after its check (B1-B6), 8c split; re-checked NO-PASS on N-B1, N-B2, both repaired in place, confirmed with 8a's check; revision 52, step 8 detailed (8a-8d, GR35-GR40), checked NO-PASS; revision 51, SD-124 to SD-129 recorded; step 9 re-detailed under SD-129 and built (9i-9iii), checked NO-PASS (B1), repaired, re-checked PASS; revision 50, step 9 checked NO-PASS, to be re-detailed (Q-G19); revision 49, step 9 detailed (9a-9c, GR31-GR34); revision 48, step 8 surveyed, waiting on Q-G17, Q-G18 and step 9's binding; revision 47, step 6d built and checked, step 6 complete but SC-G2 and Q-G16; revision 46, step 6c built and checked; revision 45, step 6b built and checked; revision 44, step 6a built and checked; revision 43, step 6's detailing re-checked and repaired (B1-B2); revision 42, step 6's detailing repaired after its check (B1-B3); revision 41, step 6 detailed (6a-6d), SERIOUS CHALLENGE SC-G2 raised; revision 40, step 5 detailed and built as the refusal only (5a, GR27, Q-G14), checked PASS; revision 39, step 4c built and checked, step 4 complete but B3 (ii); revision 38, step 4b built and checked; revision 37, the stakeholder's answers to the batched questions recorded, SD-113 to SD-123; revision 36, step 4a built and checked; revision 35 repaired its check (B1-B3); revision 34 built 4a; revision 33, GR25 narrowed after the re-check; revision 32, step 4's detailing repaired after its check (B1-B3; SC-G1 confirmed); revision 31 detailed step 4; revision 30 completed steps 2 and 3; revision 29 repaired step 3 (B1-B4); revision 28 built step 3; revision 27, step 3's detailing repaired after its re-check; revision 26 rewrote it after its check (B1-B7); revision 25 detailed step 3; revision 24 repaired 2d (B1-B4); revision 23 built 2d; revision 22 built 2d-i; revision 21, step 2d's detailing repaired after its check and its re-check; revision 20 repaired GR18 and GR19; revision 19 detailed 2d and repaired 2c's tests; revision 18 built 2c; revision 17 repaired 2b (B1-B3); revision 16 built 2b; revision 15, step 2a built and checked (NO-PASS on status wording, repaired); revision 14 built step 2a; revision 13, step 2a's pre-check of ssdp-shadow-3 recorded - clean; revision 12 re-check PASS; step 2's detailing checked; revision 12 repaired two points of revision 11's re-check; revision 11 repaired R1-R3 of revision 10's re-check; revision 10 repaired B1-B5 of the check of revisions 8-9; revision 9 detailed step 2 in parts (§3.1, GR14-GR16); revision 8 recorded SD-112 (Q-G8 (a)) and a re-read under a new model; revision 7 repaired R1 of revision 6's re-check; revision 6 repaired the NO-PASS of revision 5's check (B1-B3); proposed, not accepted; revision 5 records step 1's survey (§10) and corrects the plan where the code differs; revision 4 recorded the stakeholder's answers to Q-G1 to Q-G7, SD-105 to SD-111; revision 3 passed its narrow same-family re-check after revision 1 NO-PASS (B1-B6) and revision 2 NO-PASS (RB1, RB2), both repaired; Q-G3 deferred, so step 11 stays blocked)
 created_date: 2026-11-02
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D, §5.1 rules, §5.2 Phase G row, §5.3 group 7)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11 accepted, SD-53, SD-55, SD-60, SD-62, SD-66, SD-138)
@@ -792,8 +792,9 @@ only: no window is needed.
     process under GR41's environment and command line. To these it adds `core.deltaBaseCacheLimit`,
     `core.packedGitLimit` and `core.packedGitWindowSize`, pinned on the command line so that repository-local
     configuration cannot inflate the child's memory. Only the composition root uses it.
-  - *Lazy trees.* `TreeReader.tree(commit)` runs one `ls-tree -r -l -z --full-tree` and holds, per path, the mode,
-    the blob identity and the size.
+  - *Lazy trees.* `TreeReader` refuses (`GitReadError`) a repository whose `rev-parse --show-object-format` is not
+    `sha1`, since in-memory entries compute SHA-1 blob identities (revision 92, RN2). `TreeReader.tree(commit)` runs
+    one `ls-tree -r -l -z --full-tree` and holds, per path, the mode, the blob identity and the size.
     - A size of `BAD` or a missing size (Git reports a missing blob that way, with exit code 0) raises
       `GitReadError` at the tree read, as today's eager read fails there, so every "unreadable tree" handler and the
       retained-then-product fallback see the failure where they do today.
@@ -801,14 +802,17 @@ only: no window is needed.
       `ObjectReadFailed`. It derives from `BaseException`, so no `except Exception` handler can turn it into a value,
       and it stops the command.
   - *Entries.* `Entry` keeps `mode` and `data`, and gains `oid` and `size`.
-    - Equality and hashing are on (mode, data) only, with a shortcut: two entries carrying blob identities are equal
-      exactly when modes and identities are equal (one object format, SHA-1, GR41).
+    - Equality is on (mode, data) only, with a shortcut: two entries carrying blob identities are equal exactly
+      when modes and identities are equal (one object format, SHA-1, GR41). Hashing is on (mode, blob identity), so
+      hashing never reads a blob (revision 92, RN1; no caller hashes entries today).
     - A lazy entry never keeps its bytes. `data` asks the blob store each time, so no tree or memo pins bytes
       outside the budget.
     - An entry built in memory (tests, `merge`, `offers`, `Tree(bytes)`, `Tree.replace`) computes its Git blob
       identity (`sha1("blob <len>\0" + data)`) when it is made. So every entry has an identity, and the memos'
       keys are always defined.
-    - Gitlinks keep today's bytes, the recorded commit identity, and are never read through the reader.
+    - Gitlinks keep today's bytes, the recorded commit identity, and are never read through the reader. A gitlink
+      carries **no** blob identity, whether built in memory or read from Git. Its equality, hashing and memo keys
+      use its data, so an in-memory gitlink and a Git-read one with the same commit compare equal (revision 92, RB1).
     - Callers that need only a length use `size`. The build lists each `len(entry.data)` it converts.
   - *Tree equality.* Two trees are equal exactly when their (path, mode, blob identity) listings are equal. Equal
     tree identities are a shortcut to "equal". Unequal tree identities are **not** "unequal": an empty subtree or a
@@ -855,8 +859,9 @@ only: no window is needed.
     - The check reads the resident anonymous memory (`RssAnon` in `/proc/<pid>/status`, which excludes mapped pack
       pages) of the process and its reader children. It runs only before an append starts: at command start, at each
       tree read and position fold during derivation, and once more just before Admission begins an append.
-    - From the start of an append (`append_entry`) to the end of the command it is suppressed, so it can never
-      strand a provisional entry between the append and its witness checkpoints.
+    - From the start of `append_entry` until `commit()` returns or raises (engine.py, its only caller), the check is
+      suppressed, so it never strands a provisional entry between the append and its witness checkpoints. Later
+      derivations in the same pass are checked again (revision 92, RN3).
     - Above the ceiling, the blob store and the memos are emptied and the check repeats; still above, it stops.
     - Without `/proc` the check is off, and the accounted budget is the only control.
   - *Not used:* `RLIMIT_AS`, since Git's mapped packs inflate address space without using RAM.
@@ -869,25 +874,44 @@ only: no window is needed.
     - **An append**, together with its completion writes (the witness checkpoints and the high-water mark;
       `engine.py` after `append_entry`). Estimate: the entry's serialized size, plus each checkpoint's, plus 64 KB.
       Nothing after `append_entry` is gated.
-    - **Genesis**, as one operation (`genesis.py`'s writes through its checkpoint). Estimate: the genesis entry,
-      its checkpoint, and the import of the baseline (below).
-    - **An object import** (`import_commits`). Estimate: the on-disk size of the objects the ledger lacks:
-      `rev-list --objects <pending> --not <the ledger-retained commits>` on the product side, piped to
-      `cat-file --batch-check='%(objectsize:disk)'`, under GR41's hardening. (`rev-list --disk-usage` needs
-      Git 2.38.)
+    - **Genesis**, as one operation, gated before `create_ledger_repository` (genesis.py, before it creates the
+      ledger repository), so a refusal leaves no `ledgers/<id>.git` behind and a retry is not refused as "already
+      exists". Estimate: the genesis entry, its checkpoint, and the baseline import's upper bound (below). Inside
+      genesis, `import_commits` is called with its gate already taken (revision 92, RB3).
+    - **An object import** (`import_commits`, outside genesis). Estimate, an upper bound: for the objects the ledger
+      lacks, their uncompressed sizes plus 4 KB each for block rounding and loose-object overhead. Objects below
+      `fetch.unpackLimit` are stored loose, and thin-pack completion adds bases, so packed on-disk sizes would
+      undershoot. The objects come from `rev-list --objects --ignore-missing --stdin` on the product side (the
+      pending commits, and `^<commit>` for each ledger-retained commit, which the product may lack), piped to
+      `cat-file --batch-check='%(objectsize)'`, under GR41's hardening. *After the import* the home is measured
+      again. An overrun of the cap or the floor stops the command before the entry is appended; the fetched
+      objects stay unreferenced for 13c (revision 92, RB2; revision 90's check restored).
+    - **Small writes** are covered by a fixed 16 MB reserve that every gate adds to its estimate, not by gates of
+      their own:
+      - `held_head`'s high-water mark;
+      - `boundary.jsonl`;
+      - leases;
+      - genesis drafts and keys.
+
+      `observed-ref.jsonl` and retirement statements complete an append, so they stay ungated (revision 92, RN4).
     - **A workspace materialization** (`Workspaces.materialize`, a whole tree per run). Estimate: the tree's total
       size, known from the lazy tree's sizes without reading bytes.
     - **Runner artifacts, the journal and request workspaces.** Estimate: their own sizes before writing.
   - *Auto-gc in the ledger.* The ledger fetch today runs Git's `gc --auto` (no `gc.auto` is set there), which can
     briefly double pack space with no gate. 13b adds `-c gc.auto=0 -c maintenance.auto=false` to the ledger fetch,
     and 13c owns the controlled, crash-safe repack. This corrects the survey's F-PERF-5, which said the ledger is
-    never repacked.
+    never repacked. Until 13c, the pilot ledger of 11e accumulates about one pack or a few loose objects per
+    absorption (about 130), unrepacked and unpruned. That is harmless at its size, and it keeps 11e's measurements
+    free of unplanned repacks (revision 92, RN5).
   - Reads are never refused. Authority data is never evicted.
   - *Settings.*
     - A closed `[resources]` section of `$SSDS_HOME/config.toml`, read by a new `core/config.py` function,
       `load_resources`, the one TOML owner. It validates that section only, so an unrelated invalid Core section
-      does not stop 8.0 commands; a file that is not valid TOML still fails.
-    - A symlinked or non-regular `config.toml` is refused, as `Home.check` treats the home's other files.
+      does not stop 8.0 commands. A file that is not valid TOML, or over `MAX_CONFIG_BYTES`, still fails.
+      `parse_config` accepts the top-level `resources` key and validates it with the same model, so the older Core
+      CLI keeps working once a user adds the section (revision 92, RN6).
+    - A symlinked or non-regular `config.toml` is refused by `load_resources`, as `Home.check` treats the home's
+      other files. The older Core loader still follows a symlink; the difference is known and stays outside 13b.
     - Keys: `memory_ceiling` (a fraction in (0, 1] or a byte count), `blob_budget`, `disk_cap` and `disk_floor`
       (byte counts with `K`, `M` or `G` suffixes).
     - Environment overrides: `SSDS_MEMORY_CEILING`, `SSDS_DISK_CAP`, `SSDS_DISK_FLOOR`.
@@ -898,24 +922,33 @@ only: no window is needed.
 - **GR54 amended (revision 91, N5).**
   - *Digest.* The digest uses the derivation the composition root composes (`Composition`'s trees, ancestry and
     parents), so `publication.equivalent` is exercised.
-  - *Re-derivation.* The harness has a `rederive --home --pilot` mode. 13b's "after" digest list is computed by
-    re-deriving over the "before" run's SSDS home and pilot, so the keys, `incarnation_id` and the throwaway key are
-    the same, and only 13b's code differs.
+  - *Re-derivation.* The harness has a `rederive --home --pilot [--tier off]` mode. It is read-only: it calls
+    `read_chain`, `derive` and `Consequences` with the composition's readers, never Admission, so it writes no
+    high-water mark and takes no gate. 13b's "after" digest list is computed by re-deriving over the "before" run's
+    SSDS home and pilot, so the keys, `incarnation_id` and the throwaway key are the same, and only 13b's code
+    differs. `--tier off` injects today's eager `read_tree` as the tree source and sets the blob budget and memo
+    bounds to zero: the oracle (revision 92, RB4).
   - *Keys.* In the suite, `--exclude-key` names a key generated in the test, never a live key.
-  - *Two variants.* The `UNGOVERNED` coarse pilot exercises few `cid` paths, so the harness also takes a variant
-    with every coarse unit `LEGACY`, to exercise them.
+  - *One variant.* The `UNGOVERNED` coarse pilot, the shape 11e runs; `pilot_genesis` fixes `UNGOVERNED`
+    (`MODES`). The governed `rev` and `cid` paths it barely exercises are covered in 13b's tests by the
+    determinism generators (acceptances, reviews and revisions over governed units) and by direct `cid` calls.
+    Revision 91's `LEGACY` variant is withdrawn: it would need its own genesis and signed `LEGACY_ACCEPTANCE`
+    records (revision 92, RB4).
 - **13b's tests** (`test_phase_g_step13b.py`; repaired at revision 91).
   1. *Equality.*
-     - 13a's harness at a small size: the "after" digest list by `rederive` over the "before" run's home equals the
-       "before" list, in both variants. The full-size lists are checked by hand and recorded in the plan.
+     - 13a's harness at a small size: `rederive` with 13b's tier equals `rederive --tier off` over the same home,
+       position by position. The full-size "after" list, re-derived over the "before" run's home, equals the
+       "before" list, checked by hand and recorded in the plan.
      - The determinism generators of `test_determinism.py` (8 seeds), with their trees written to a scratch
        repository and read lazily: every position's snapshot equals the in-memory one.
      - `cid` with the memo on and off, called directly with hand-built regions of every term kind and shape (not
        only through fixtures, so span-bound and path changes reach the key).
      - Streamed hashing equal to `_hash` over the joined bytes, for empty files, empty regions, anchor-normalized
        files and a blob over the budget.
-     - An in-memory entry equals the lazy entry with the same mode and bytes. Two merges that differ only in bytes
-       give different `cid`s with the memo on.
+     - An in-memory entry equals the lazy entry with the same mode and bytes, and an in-memory gitlink equals a
+       Git-read gitlink with the same commit. Two merges that differ only in bytes give different `cid`s with the
+       memo on.
+     - `TreeReader` refuses a SHA-256 repository.
   2. *Trees.*
      - Three trees with distinct identities but one listing compare equal: a plain tree, the same tree with an empty
        subtree (`mktree`), and the same tree with a `100664` mode (`hash-object --literally`), each also equal to
@@ -936,16 +969,20 @@ only: no window is needed.
      - `ResourceExhausted` injected inside each handler that maps a failure to a value (`publication.py`,
        `frames.py`, `icommit.py`, `items.py`, `history.py`, `engine.py`'s availability handlers) propagates as a
        stop, never as a value or a refusal, and the ledger is unchanged.
-     - A check due after `append_entry` does not fire.
+     - A check due between `append_entry` and `commit()`'s return does not fire; one due after it does.
   5. *Disk.*
      - Each gate (append, genesis, import, materialize, artifacts) refuses before writing under a tiny cap and under
        a mocked `statvfs`, and the home is unchanged.
      - Nothing after `append_entry` refuses.
-     - The import estimate equals the objects' disk sizes on a fixture.
+     - The import estimate is at least the actual growth of the ledger's object store, on fixtures above and below
+       `fetch.unpackLimit`. An import whose actual growth overruns (a mocked measurement) leaves the entry
+       unappended.
+     - A refused genesis leaves no `ledgers/<id>.git`, and a retry with room succeeds.
      - The ledger fetch runs no auto-gc.
      - Reads proceed at the limit.
      - The settings: parsed; unknown keys and bad units refused; a symlinked `config.toml` refused; an invalid
-       unrelated section ignored; environment overrides applied; the configuration identity unchanged.
+       unrelated section ignored; environment overrides applied; the configuration identity unchanged; the Core
+       loader accepts a file holding the section.
   6. *Hardening.* 11a's repository-local vectors, a hostile `HOME` configuration, and a repository-local
      `core.deltaBaseCacheLimit`: the persistent reader fires no marker and uses the pinned values.
   7. *Mutants,* each killed:
@@ -954,6 +991,8 @@ only: no window is needed.
      - without the paths (a rename keeping the bytes);
      - tree equality treating unequal identities as unequal (the three trees);
      - entry equality including `oid` (the in-memory entry);
+     - a gitlink given a computed blob identity (the gitlink pair);
+     - the genesis gate after `create_ledger_repository` (the retry);
      - `ResourceExhausted` derived from `Exception` (the injected handlers);
      - the store's accounting skipping large blobs;
      - a disk gate after `append_entry`;
@@ -2176,6 +2215,30 @@ view bound from measurement.
 
 N1-N10 applied (GR54 amended; `read_tree` stays eager for scripts and `TreeReader` is new; Merkle skipping deferred
 with a trigger). Narrow re-check pending.
+
+**Narrow re-check of revision 91 (2026-12-17, the same reviewer, `0df1d6ffa`).** No SERIOUS CHALLENGE. B1 and B2
+are closed; "just before Admission begins an append" is a single point (`commit()`, the only caller of
+`append_entry`). **NO-PASS**:
+- **RB1.** A gitlink's identity was ambiguous: the commit identity from Git against a computed blob hash in memory.
+- **RB2.** The post-import measurement was dropped, and the packed on-disk estimate undershoots for loose and
+  thin-pack-completed objects.
+- **RB3.** The genesis gate came after `create_ledger_repository`, so a refusal left a repository that blocks every
+  retry.
+- **RB4.** The `LEGACY` variant cannot be built with `pilot_genesis`, and the suite's comparison was 13b against
+  itself.
+
+Notes RN1-RN6: hashing reads blobs; SHA-1 assumed; suppression to command end too long; small writes ungated; the
+gc switch-off before 13c; the Core loader refuses an unknown `resources` key.
+
+**Revision 92 (2026-12-17): the re-check repaired.**
+- *RB1.* Gitlinks carry no blob identity and compare by data.
+- *RB2.* The import estimate is an upper bound (uncompressed sizes plus 4 KB each, `--ignore-missing --stdin`), and
+  the post-import measurement is restored before the append.
+- *RB3.* Genesis is gated before `create_ledger_repository`, and its import is pre-gated.
+- *RB4.* `rederive` is read-only and has `--tier off` (the eager reader, zero budgets) as the oracle; the `LEGACY`
+  variant is withdrawn, with the governed paths covered by the determinism generators and direct `cid` tests.
+
+RN1-RN6 applied. Second narrow re-check pending.
 
 ## 10. Step 1 survey record (revision 5, read-only; code at `daff71b8`)
 
