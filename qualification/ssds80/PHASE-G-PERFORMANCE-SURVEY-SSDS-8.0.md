@@ -245,3 +245,51 @@ Non-cache measures that beat caching here:
 4. **12c:** ledger repacking (crash-safe), boundary completeness checks.
 5. **Persistent caches and incremental queries** (§6.3) only when a trigger in §7 fires. Each is detailed, checked
    and built under this plan's cycle and asked for separately.
+
+## 10. Resource limits
+
+The stakeholder then set limits: "The program should set the limit to how much it can load into the RAM depending on
+how much RAM is installed on the machine. This is also true for the disk storage. There needs to be some limit. This
+is configurable, but by default should not take up memory and disk storage from other program and the system. I will
+say a conservative 50% of installed ram should be a default ceiling. For storage, there should also be a default
+limit that's large enough for most projects. Let's say it is 20 GB for now, or some number you think is
+appropriate."
+
+**Memory.**
+- **Ceiling.** By default, 50% of installed RAM, or of the container's memory limit when one is set and lower
+  (cgroup `memory.max`). Configurable as a fraction or in bytes. On this machine: 62 GB installed, so 31 GB.
+- **Budgets, not process limits.** `RLIMIT_AS` is rejected: it limits virtual address space, which Git's
+  memory-mapped packs inflate without using RAM. Instead:
+  - the large consumers live inside the ceiling: the blob store and the other T0 caches evict to stay under it;
+  - lazy trees and streamed hashing keep working memory at about the largest single blob plus metadata, so even a
+    very large project fits a small budget;
+  - SSDS checks its resident size (`/proc/self/status`, plus its `cat-file` child) at batch boundaries.
+- **When the limit is reached.** If the ceiling is reached with the caches already empty, the command stops with an
+  operational resource error: no ledger write, never a partial or different answer, like `AppendUnavailable` today.
+- **Limits change speed, never results.** Acceptance: every derived value under a tiny budget, which forces constant
+  eviction, equals the value under a large one.
+
+**Disk.**
+- **Cap.** By default 20 GB for the whole SSDS home: ledgers, any future persistent cache, drafts. Configurable.
+  The author agrees with 20 GB. A ledger holds about one packed copy of its project's history (about 150 MB for
+  `mdstats`), so 20 GB fits all but data-heavy projects, and those should raise it deliberately.
+- **Free-space floor** (proposed by the author). SSDS never writes if the filesystem's free space would fall below
+  10 GB. Configurable. A fixed floor rather than a percentage: 10% of this machine's 920 GB disk would be 92 GB,
+  more than the 35 GB free today, and would block SSDS entirely. On this machine now, SSDS may use up to its 20 GB
+  cap and would always leave at least 10 GB free. **Note for the stakeholder: this disk is 97% full.**
+- **What happens at the limit.**
+  - Derived caches are evicted first.
+  - Authority data (ledger entries and the objects they cite) is never evicted.
+  - A write that would exceed the cap or break the floor is refused before it starts, with an operational error
+    stating the space needed. Reads stay allowed.
+  - Fetched object sizes aren't known in advance, so a fetch is checked before (by estimate) and after (by
+    measurement). If it overran, the entry is not appended, and the unreferenced objects are left for the
+    maintenance command (12c) to prune.
+
+**Where the settings live.** Core configuration already has one validated TOML owner with closed sections
+(`core/config.py`, the SSDS home of Manual §26.3). A closed `[resources]` section there, with environment overrides
+for one-off runs, is the natural place. 12b's detailing settles it, and any Manual §26.3 clarification goes through
+its own acceptance.
+
+**Order.** The limits belong in 12b with the blob store, since the store is what the memory ceiling bounds, and
+12a's harness measures behavior under a small and a large budget.

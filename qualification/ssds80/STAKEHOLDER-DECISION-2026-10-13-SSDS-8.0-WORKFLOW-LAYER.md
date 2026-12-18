@@ -2881,6 +2881,19 @@ could be used, you know the program architecture better than I do."
   sources, and a persisted cache is signed or re-verified before use. A cache is built only where its cost model
   (hit rate, miss and hit cost across CPU cache, RAM and disk, upkeep) shows it pays (survey §7).
 
+**176. Resource limits for SSDS (2026-12-17).** The stakeholder wrote: "And also be aware of the storage limit. The
+program should set the limit to how much it can load into the RAM depending on how much RAM is installed on the
+machine. This is also true for the disk storage. There needs to be some limit. This is configurable, but by default
+should not take up memory and disk storage from other program and the system. I will say a conservative 50% of
+installed ram should be a default ceiling. For storage, there should also be a default limit that's large enough for
+most projects. Let's say it is 20 GB for now, or some number you think is appropriate."
+
+- **SD-343, resource limits:** SSDS bounds its own memory and disk use, configurably. Default memory ceiling: 50% of
+  installed RAM (or of a lower container limit). Default disk cap: 20 GB for the SSDS home (the author agreed with
+  the number). Limits change speed, never derived results. Authority data is never evicted to meet a limit;
+  instead a write that would exceed it is refused before it starts. The author's proposed free-space floor (10 GB)
+  and the settings' place are put to the stakeholder in 12b's detailing (survey §10).
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
