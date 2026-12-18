@@ -44,14 +44,14 @@ def resolve(term: Term, tree: Tree, governed: Callable[[str], bool]) -> Resoluti
         return Resolution(())  # content outside the tree: no bytes, never ABSENT (§20.1; plan reading GR35)
     if term.kind == "prefix":
         paths = [p for p in tree if p.startswith(term.file) and governed(p)]
-        return Resolution(tuple(Span(p, 0, len(tree[p].data)) for p in paths))
+        return Resolution(tuple(Span(p, 0, tree[p].size) for p in paths))
     entry = tree.get(term.file)
     if not governed(term.file):
         return Resolution(None)
     if entry is None:
         return Resolution(None, missing=True)
     if term.kind in ("path", "file"):
-        return Resolution((Span(term.file, 0, len(entry.data)),))
+        return Resolution((Span(term.file, 0, entry.size),))
     if not entry.is_text_file:
         return Resolution(None)
     if term.kind == "heading":

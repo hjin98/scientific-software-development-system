@@ -431,7 +431,7 @@ class History:
     def tree(self, position: int) -> Tree:
         return self.trees(self.head(position))
 
-    @lru_cache(maxsize=256)  # noqa: B019 - one History per derivation; keyed by its inputs
+    @lru_cache(maxsize=4)  # noqa: B019 - one History per derivation; keyed by its inputs; 4 views (Phase G GR56)
     def _view(self, head: str, sigma_index: int) -> TreeView:
         return TreeView(self.trees(head), Structure(self._sigmas[sigma_index]), self.manifest_path)
 

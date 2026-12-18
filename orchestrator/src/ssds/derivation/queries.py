@@ -850,9 +850,9 @@ def _pin_reading(support: Any, pin: Any, head: int) -> tuple[dict[str, str] | No
     view = h.view(reached[-1])
     path = pin["path"]
     if path in view.tree and view.governed(path):
-        expected = [(path, 0, len(view.tree[path].data))]
+        expected = [(path, 0, view.tree[path].size)]
     else:
-        expected = sorted((p, 0, len(view.tree[p].data)) for p in view.tree if p.startswith(path + "/") and view.governed(p))
+        expected = sorted((p, 0, view.tree[p].size) for p in view.tree if p.startswith(path + "/") and view.governed(p))
     if not expected:
         return None, "NO_SINGLE_SUBJECT"
     found = [u for u, unit in view.structure.units.items() if unit.subject and view.regions.get(u) not in (None, ABSENT)

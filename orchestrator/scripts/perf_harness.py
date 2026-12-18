@@ -71,8 +71,10 @@ _TEXT = bytes((10 if b % 64 == 0 else 32 if b % 8 == 1 else 97 + b % 26) for b i
 # -- counting, by wrapping ------------------------------------------------------------------------------------------
 
 class Counters:
-    """Git processes started (``subprocess.Popen`` wrapped) and blobs read through ``ssds.content.git``'s batch
-    reader (``_cat_blobs`` wrapped). Installed for the harness's own run and removed after."""
+    """Git processes started (``subprocess.Popen`` wrapped) and blobs read through ``ssds.content.git``'s readers:
+    the eager batch reader (``_cat_blobs`` wrapped) and, where the code has it, the persistent ``TreeReader``'s object
+    read (``TreeReader._read`` wrapped, counting blobs only; 13b, the re-check's RN2). Installed for the harness's own
+    run and removed after."""
 
     def __init__(self) -> None:
         self.git = self.blobs = self.bytes = 0
@@ -87,6 +89,8 @@ class Counters:
         import ssds.content.git as content_git
 
         counters, popen_init, cat_blobs = self, subprocess.Popen.__init__, content_git._cat_blobs
+        reader = getattr(content_git, "TreeReader", None)
+        read = reader._read if reader is not None else None
 
         def init(process, args, *rest, **options):
             first = args[0] if isinstance(args, (list, tuple)) and args else args
@@ -100,11 +104,22 @@ class Counters:
             counters.bytes += sum(len(data) for data in found.values())
             return found
 
+        def counted_read(this, oid):
+            found = read(this, oid)
+            if found is not None and found[0] == "blob":
+                counters.blobs += 1
+                counters.bytes += len(found[1])
+            return found
+
         subprocess.Popen.__init__, content_git._cat_blobs = init, counted
+        if reader is not None:
+            reader._read = counted_read
         try:
             yield self
         finally:
             subprocess.Popen.__init__, content_git._cat_blobs = popen_init, cat_blobs
+            if reader is not None:
+                reader._read = read
 
 
 def _status_kb(field: str) -> int | None:
@@ -313,13 +328,58 @@ def ssds_home(home: Path):
             os.environ[SSDS_HOME_ENV] = saved
 
 
-def rederive_digests(home: Path, pilot: Path, ledger_id: str) -> tuple[list[dict], list[float]]:
-    """Read-only: each prefix of the chain derived with a fresh composition's readers; never Admission."""
+@contextlib.contextmanager
+def tier_off(composition):
+    """The oracle of 13b's equality tests (GR54 amended): today's eager ``read_tree`` as the tree source, retained
+    first and then product, with the product baseline checked at every call as before 13b, and the blob store's
+    budget and every memo's bound set to zero. 13b's entry and listing equality and streamed hashing still run, so
+    this is a partial oracle."""
+
+    from ssds.content import GitReadError, commit_parents, read_tree
+    from ssds.content import store
+    from ssds.interface.operations import Refused as OperationRefused
+
+    ledger = composition.access.home.ledger_repository(composition.access.ledger_id)
+    baseline = composition._baseline
+
+    def trees(commit: str):
+        if baseline is not None and commit_parents(composition.repository)(baseline) is None:
+            raise OperationRefused(f"cannot read ledger baseline {baseline} from {composition.repository}")
+        try:
+            return read_tree(ledger, commit)
+        except GitReadError:
+            pass
+        try:
+            return read_tree(composition.repository, commit)
+        except GitReadError as exc:
+            raise OperationRefused(f"cannot read {commit} from {composition.repository}: {exc}") from None
+
+    saved_budget, saved_bounds = store.STORE._budget, [item.bound for item in store.MEMOS]
+    store.empty()
+    store.STORE.budget = 0
+    for item in store.MEMOS:
+        item.bound = 0
+    composition.trees = trees
+    try:
+        yield composition
+    finally:
+        del composition.trees
+        store.STORE.budget = saved_budget
+        for item, bound in zip(store.MEMOS, saved_bounds):
+            item.bound = bound
+        store.empty()
+
+
+def rederive_digests(home: Path, pilot: Path, ledger_id: str, tier: str = "on") -> tuple[list[dict], list[float]]:
+    """Read-only: each prefix of the chain derived with a fresh composition's readers; never Admission. ``tier``
+    ``off`` derives under :func:`tier_off`."""
 
     from ssds.cli import Composition
 
-    with ssds_home(home):
+    with ssds_home(home), contextlib.ExitStack() as stack:
         composition = Composition(ledger_id, pilot)
+        if tier == "off":
+            stack.enter_context(tier_off(composition))
         chain = composition.access.chain()
         if chain.halt is not None or chain.unreadable is not None:
             raise Refused(f"the chain of {ledger_id} has a halt or an unreadable entry; a prefix would not derive "
@@ -554,10 +614,10 @@ def rederive(args: argparse.Namespace) -> int:
     started = time.perf_counter()
     if profiler is not None:
         profiler.enable()
-    digests, times = rederive_digests(home, pilot, args.ledger_id)
+    digests, times = rederive_digests(home, pilot, args.ledger_id, args.tier)
     if profiler is not None:
         profiler.disable()
-    report = {"schema": REPORT_SCHEMA, "mode": "rederive", "digests": digests,
+    report = {"schema": REPORT_SCHEMA, "mode": "rederive", "tier": args.tier, "digests": digests,
               "times_s": [round(value, 6) for value in times], "total_s": time.perf_counter() - started}
     if profiler is not None:
         report["profile_top"] = profile_of(profiler)
@@ -593,6 +653,8 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--report", required=True, type=Path)
     d.add_argument("--ledger-id", default=LEDGER)
     d.add_argument("--profile", action="store_true")
+    d.add_argument("--tier", choices=("on", "off"), default="on",
+                   help="off: today's eager reader, with no blob store or memo (the oracle; 13b)")
     d.set_defaults(run=rederive)
     args = parser.parse_args(argv)
     from ssds.interface.operations import Refused as OwnerRefused

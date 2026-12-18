@@ -12,6 +12,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import time
+from collections import OrderedDict
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,7 @@ from typer.models import CommandInfo
 from ssds.admission.request import REPORT_KINDS, AdmissionHalted, AppendRefused, BoundaryRefused, EntryInvalid, \
     PublicationWaiting, fixture_collection_admission, request_id
 from ssds.content import GitReadError, ancestry, branch_head, commit_parents, read_tree
+from ssds.content.git import TreeReader
 from ssds.core import cli as core_cli
 from ssds.core.api.v1 import ssds_home
 from ssds.derivation import trust_roots
@@ -153,28 +155,62 @@ class Composition:
     check of 603295c8, note 1): the ledger's access, which carries the commit graph, and its trees, read from the
     product repository and the ledger's retained content."""
 
+    #: The commit-keyed tree memo's bound: the last 64 lazy trees, about 0.6 MB of metadata each (Phase G GR55).
+    TREE_MEMO = 64
+
     def __init__(self, ledger_id: str, repository: Path) -> None:
         self.access = HomeAccess(Home(ssds_home()), ledger_id)
         self.repository = repository.resolve()
         genesis = self.access.chain().genesis
         self._baseline = genesis["fields"]["baseline_commit"] if genesis is not None else None
+        self._baseline_checked = False
+        self._readers: dict[Path, TreeReader] = {}
+        self._tree_memo: OrderedDict[str, object] = OrderedDict()
+
+    def _reader(self, repository: Path) -> TreeReader:
+        """One persistent reader per repository for this composition (GR55); a repository that cannot be opened
+        raises ``GitReadError`` here, as a tree read would."""
+
+        reader = self._readers.get(repository)
+        if reader is None:
+            reader = self._readers[repository] = TreeReader(repository)
+        return reader
+
+    def close(self) -> None:
+        readers, self._readers = self._readers, {}
+        for reader in readers.values():
+            reader.close()
 
     def trees(self, commit: str):
         # Retained content must not hide a wrong --repository. Preserve the product-baseline presence check
         # derivation imposed before R117; the genesis identity is immutable, but repository availability is not.
-        # retained_trees itself stays independent of the product host for recovery (§22.4).
-        if self._baseline is not None and self.parents()(self._baseline) is None:
-            raise Refused(f"cannot read ledger baseline {self._baseline} from {self.repository}")
+        # retained_trees itself stays independent of the product host for recovery (§22.4). The check runs once per
+        # composition, at its first tree, through the persistent reader (GR55).
+        if self._baseline is not None and not self._baseline_checked:
+            try:
+                found = self._reader(self.repository).commit(self._baseline)
+            except GitReadError:
+                found = None
+            if found is None:
+                raise Refused(f"cannot read ledger baseline {self._baseline} from {self.repository}")
+            self._baseline_checked = True
+        tree = self._tree_memo.get(commit)
+        if tree is not None:
+            self._tree_memo.move_to_end(commit)
+            return tree
         # §21.2 / R117: frames and recurrence must read the ledger's retained candidates after a product ref
         # disappears. Fall back for new submissions and old histories that never retained their candidates.
         try:
-            return self.retained_trees(commit)
+            tree = self.retained_trees(commit)
         except Refused:
-            pass
-        try:
-            return read_tree(self.repository, commit)
-        except GitReadError as exc:  # the repository named is not the one the ledger records
-            raise Refused(f"cannot read {commit} from {self.repository}: {exc}") from None
+            try:
+                tree = self._reader(self.repository).tree(commit)
+            except GitReadError as exc:  # the repository named is not the one the ledger records
+                raise Refused(f"cannot read {commit} from {self.repository}: {exc}") from None
+        self._tree_memo[commit] = tree  # memoized only after it resolved
+        while len(self._tree_memo) > self.TREE_MEMO:
+            self._tree_memo.popitem(last=False)
+        return tree
 
     def retained_trees(self, commit: str):
         """A tree the ledger repository retains (genesis imports its baseline, every entry the commits it names):
@@ -183,7 +219,7 @@ class Composition:
 
         repository = self.access.home.ledger_repository(self.access.ledger_id)
         try:
-            return read_tree(repository, commit)
+            return self._reader(repository).tree(commit)
         except GitReadError as exc:
             raise Refused(f"cannot read {commit} from the ledger repository: {exc}") from None
 

@@ -116,13 +116,16 @@ class Harness(unittest.TestCase):
         import ssds.content.git as content_git
 
         init, cat = subprocess.Popen.__init__, content_git._cat_blobs
+        read = content_git.TreeReader._read
         counters = perf_harness.Counters()
         with counters.installed():
             self.assertIsNot(subprocess.Popen.__init__, init)
+            self.assertIsNot(content_git.TreeReader._read, read)
             subprocess.run(["git", "--version"], capture_output=True, check=True)
             subprocess.run([sys.executable, "-c", "pass"], check=True)
         self.assertIs(subprocess.Popen.__init__, init)
         self.assertIs(content_git._cat_blobs, cat)
+        self.assertIs(content_git.TreeReader._read, read)
         self.assertEqual(counters.take()["git_processes"], 1)  # git counted, python not
 
     # -- the synthetic upstream --------------------------------------------------------------------------------------
