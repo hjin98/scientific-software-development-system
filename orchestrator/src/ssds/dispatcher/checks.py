@@ -194,7 +194,7 @@ class CheckExecutor(Executor):
                 "governs": dict(self.governs), "provenance": {"run": run_id}, "refs": [report],
                 "recorded_at": self.recorded_at(),
                 "fields": {"template": item.template, "params": record_params(item.params), "tool": output["tool"]}})
-            signed, rid = self._request(record, key_class=provider.runner_class)
+            signed, rid = self._request(record, key_class=provider.runner_class, gated=False)  # completes the run
             self.journal.exec_ended(run_id, None)  # REQUEST before ENDED before sending (executor's write-ahead order)
             return self._send(signed, rid)
         except Exception:

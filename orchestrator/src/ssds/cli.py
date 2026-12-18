@@ -22,8 +22,8 @@ from typer.models import CommandInfo
 
 from ssds.admission.request import REPORT_KINDS, AdmissionHalted, AppendRefused, BoundaryRefused, EntryInvalid, \
     PublicationWaiting, fixture_collection_admission, request_id
-from ssds.content import GitReadError, ancestry, branch_head, commit_parents, read_tree
-from ssds.content.git import TreeReader
+from ssds.content import STORE, GitReadError, TreeReader, ancestry, branch_head, commit_parents, empty_store, read_tree
+from ssds.ledger import qualification as resources  # the home's resource limits (GR57, GR58)
 from ssds.core import cli as core_cli
 from ssds.core.api.v1 import ssds_home
 from ssds.derivation import trust_roots
@@ -159,7 +159,13 @@ class Composition:
     TREE_MEMO = 64
 
     def __init__(self, ledger_id: str, repository: Path) -> None:
-        self.access = HomeAccess(Home(ssds_home()), ledger_id)
+        self.access = HomeAccess(Home(ssds_home()), ledger_id)  # the home's check before anything is read
+        # The content store's budget and its emptying, which the ledger's resource owner may not reach itself (GR57)
+        home = self.access.home.root
+        STORE.budget = resources.blob_budget(home)
+        resources.on_pressure(empty_store)
+        resources.disk_gate(home).forget()  # one walk per command, at its first gate (GR58)
+        resources.check_memory(home)  # at command start (GR57)
         self.repository = repository.resolve()
         genesis = self.access.chain().genesis
         self._baseline = genesis["fields"]["baseline_commit"] if genesis is not None else None
@@ -186,6 +192,7 @@ class Composition:
         # derivation imposed before R117; the genesis identity is immutable, but repository availability is not.
         # retained_trees itself stays independent of the product host for recovery (§22.4). The check runs once per
         # composition, at its first tree, through the persistent reader (GR55).
+        resources.check_memory(self.access.home.root)  # at each tree read (GR57)
         if self._baseline is not None and not self._baseline_checked:
             try:
                 found = self._reader(self.repository).commit(self._baseline)
@@ -295,7 +302,8 @@ class Composition:
     def _record_ref(self, line: dict | None) -> None:
         if line is not None:
             self.state().append_line(("state", self.access.ledger_id, "observed-ref.jsonl"),
-                                     json.dumps(line, sort_keys=True).encode() + b"\n")
+                                     json.dumps(line, sort_keys=True).encode() + b"\n",
+                                     gated=False)  # bounded by appends and name changes (GR58, TN2)
 
     def _pass(self, name: str, rebind: bool):
         """The checks every pass makes before Admission acts: the observed ref (``observed``), the held head

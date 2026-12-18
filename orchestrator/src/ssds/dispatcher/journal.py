@@ -33,9 +33,9 @@ class Journal:
         self.parts = self.home.journal_parts(ledger_id)
         self.path = self.home.path(self.parts)
 
-    def _append(self, item: Mapping[str, Any]) -> None:
+    def _append(self, item: Mapping[str, Any], *, gated: bool = True) -> None:
         self.home.append_line(self.parts, (json.dumps(dict(item), sort_keys=True, separators=(",", ":")) + "\n")
-                              .encode("utf-8"))
+                              .encode("utf-8"), gated=gated)
 
     def entries(self) -> list[dict[str, Any]]:
         """Every acknowledged entry. An unterminated last line was cut short by a crash and never acknowledged, so
@@ -204,7 +204,8 @@ class Journal:
         self._append({"kind": "EXEC_STARTED", "run_id": run_id, "workspace": workspace})
 
     def exec_ended(self, run_id: str, incomplete: str | None) -> None:
-        self._append({"kind": "EXEC_ENDED", "run_id": run_id, "incomplete": incomplete})
+        # it completes a run, so no disk gate refuses it (Phase G GR58)
+        self._append({"kind": "EXEC_ENDED", "run_id": run_id, "incomplete": incomplete}, gated=False)
 
     def attempt(self, obligation_id: str, at: float, *, bound_seconds: float | None = None,
                 hold: str | None = None) -> None:
@@ -236,9 +237,9 @@ class Journal:
     def closed_readings(self) -> frozenset[str]:
         return frozenset(e["obligation_id"] for e in self.entries() if e["kind"] == "READING_CLOSED")
 
-    def submitted(self, request: Mapping[str, Any]) -> str:
+    def submitted(self, request: Mapping[str, Any], *, gated: bool = True) -> str:
         rid = request_id(request)
-        self._append({"kind": "REQUEST", "request_id": rid, "request": dict(request)})
+        self._append({"kind": "REQUEST", "request_id": rid, "request": dict(request)}, gated=gated)
         return rid
 
     def decided(self, rid: str) -> None:

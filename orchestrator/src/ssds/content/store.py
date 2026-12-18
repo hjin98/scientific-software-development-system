@@ -11,7 +11,9 @@ from collections import OrderedDict
 from collections.abc import Callable, Hashable
 from typing import Any
 
-from ssds import resources
+#: The budget until the composition root sets GR57's (half the memory ceiling): the content component reads no
+#: settings itself.
+DEFAULT_BUDGET = 1 << 30
 
 
 class BlobStore:
@@ -22,9 +24,7 @@ class BlobStore:
 
     @property
     def budget(self) -> int:
-        if self._budget is None:
-            self._budget = resources.blob_budget()
-        return self._budget
+        return self._budget if self._budget is not None else DEFAULT_BUDGET
 
     @budget.setter
     def budget(self, value: int | None) -> None:

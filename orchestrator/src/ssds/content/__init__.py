@@ -3,7 +3,7 @@ effective scopes resolved against observed bytes; authored relations; revisions
 and scope identities. Never stores status or decides which structure is effective.
 """
 
-from .git import GitReadError, ancestry, branch_head, commit_parents, read_tree
+from .git import GitReadError, ObjectReadFailed, TreeReader, ancestry, branch_head, commit_parents, read_tree
 from .lines import normalized
 from .manifest import (
     DEFAULT_MANIFEST_PATH,
@@ -53,6 +53,7 @@ from .structure import (
     value_from_json,
     value_to_json,
 )
+from .store import STORE, empty as empty_store
 from .tree import MODES, Entry, Tree
 from .view import ABSENT, IntegrityFinding, Segment, TreeView, jcs, recorded_identity, scope_identity
 from .writeset import ModeKey, write_set
