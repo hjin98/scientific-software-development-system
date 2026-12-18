@@ -19,7 +19,9 @@ bytes; every ``functools`` cache of a loaded ``ssds`` module (the two content-ke
 ``content/lines.py:58`` and ``content/structure.py:51``, and the method caches keyed by their instance) is cleared
 with ``cache_clear()``; and the one module-level cache that is not a ``functools`` one, ``analyzers/python.py``'s
 ``_imports_retained`` (keyed by path and the bytes' SHA-256, read by ``derivation/s0.py`` and
-``derivation/conformance.py``), is emptied too (the slice 7 check's F1). No production caller passes
+``derivation/conformance.py``), is emptied too (the slice 7 check's F1). Phase G 13b moved ``comment_bodies`` and the
+content view's identity caches onto ``content/store.py``'s memos and added the process-wide blob store; both are
+emptied too, with the store's own ``empty`` (GR57's pressure path). No production caller passes
 ``derive(..., checkpoint=)``; (b) passes one to compare.
 
 (a) At each recorded ``ADMISSION`` entry, the stored request (the request the build submitted to ``Admission.admit``,
@@ -142,8 +144,11 @@ def caches() -> list[Any]:
 
 
 def discard_caches() -> None:
+    from ssds.content import store  # the blob store and every content memo (Phase G 13b, GR56)
+
     for c in caches():
         c.cache_clear()
+    store.empty()
     from ssds.analyzers import python as analyzers_python  # the non-functools module cache (the slice 7 check's F1)
     with analyzers_python._imports_lock:
         analyzers_python._imports_retained.clear()
@@ -666,14 +671,18 @@ class TheReplayCoversEveryBuilder(unittest.TestCase):
                 self.assertEqual([m for m in dir(cls) if m.startswith("test") and callable(getattr(cls, m))], [])
 
     def test_the_content_keyed_caches_are_discarded(self) -> None:
-        from ssds.content import lines, structure
+        from ssds.content import lines, store, structure, view
 
         found = {id(c) for c in caches()}
-        for c in (lines.comment_bodies, structure._ignore_regex):
-            self.assertIn(id(c), found)
+        self.assertIn(id(structure._ignore_regex), found)
+        for m in (lines._COMMENTS, lines._ANCHORS, view._CID, view._UNCLASSIFIED_CONTENT, view._MARKERS):
+            self.assertIn(m, store.MEMOS)
+        lines.comment_bodies("probe.py", b"# a comment\n")
+        store.STORE.put("0" * 40, b"probe")
+        self.assertTrue(len(lines._COMMENTS) and len(store.STORE), "the premise: the caches retain")
         discard_caches()
-        self.assertEqual((lines.comment_bodies.cache_info().currsize, structure._ignore_regex.cache_info().currsize),
-                         (0, 0))
+        self.assertEqual((structure._ignore_regex.cache_info().currsize, len(store.STORE),
+                          [len(m) for m in store.MEMOS if len(m)]), (0, 0, []))
 
     def test_the_imports_cache_is_discarded(self) -> None:
         """The non-``functools`` module cache, ``analyzers/python.py``'s ``_imports_retained`` (the slice 7 check's

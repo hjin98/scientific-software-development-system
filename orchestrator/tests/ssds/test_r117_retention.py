@@ -173,9 +173,14 @@ class Retention(readings.SubmittedRename):
         with mock.patch.object(self.admission, '_retain', side_effect=lambda cs: retain([c for c in cs if c != candidate])):
             self.assertIn(result['id'], self.admit(request).admitted)
         _, unrelated = self.propose(self.root_gap, self.triple('ssds.policy'))
-        cold = self.workflow()
         head = self.entries()[-1].commit
         self.collect_product_candidate(candidate)
+        # A command after the loss: a Composition answers from the trees it has already read (Phase G GR56's tree
+        # memo, revision 98), so the command that notices the loss is a new one, as each CLI command is.
+        self.composition = Composition('demo', self.product)
+        self.trees = self.composition.trees
+        self.admission = replace(self.admission, trees=self.trees)
+        cold = self.workflow()
         for _ in range(2):
             with self.assertRaises(Refused):
                 Reports(cold).recurrence_identities()
