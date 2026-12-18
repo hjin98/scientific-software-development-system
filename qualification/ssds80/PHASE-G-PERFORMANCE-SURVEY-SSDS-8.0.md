@@ -2,6 +2,9 @@ Governing SSDP version: 7.2.1.
 
 # SSDS 8.0: time and storage survey of the deterministic machinery (Phase G, 2026-12-17)
 
+Naming: this survey's "step 12" (12a, 12b, 12c) is the Phase G plan's step 13 (13a, 13b, 13c), since step 12 is
+the plan's exit (plan §3.10, revision 90).
+
 Status: survey by the author, Claude Opus 5.5, at the stakeholder's request. It proposes and changes nothing by itself:
 each change it names is the stakeholder's to schedule, and a change to accepted D3 (the Manual or the catalogue)
 goes through its own acceptance. Measurements were taken on synthetic data in the author's scratch space on
