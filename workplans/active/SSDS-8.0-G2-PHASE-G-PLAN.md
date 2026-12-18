@@ -772,32 +772,45 @@ SD-344 at `ef90cd208`. Six findings shape the part:
 - **What may be committed** is bounded by SD-335 (iii): commit identities, repository paths, counts, sizes, wall
   times and file-type classifications. The replay report, the derivation report and the rederived digests stay in
   `<work>` or the pilot home; a summary holding only those kinds of fields is what the plan records.
+- **"From scratch equals incremental".** SSDS keeps no incremental derivation state: every position is derived
+  from the chain (no production caller passes a checkpoint). So row 11's check compares the digests the replay
+  derived right after each absorption, in one long process with 13b's process-wide store and memos warm, with
+  those a new process derives for every prefix. It tests that caches and process state change no value, which is
+  what can differ; it is disclosed so (N5).
+- **Classification records.** Row 11 allows them only if the stakeholder chooses to record some as a human
+  (SD-112). 11e records none; a classification would be its own request and window (N6).
 
 | Part | Owners and change | Owner text | Tests |
 |---|---|---|---|
-| **11e-i** the pilot replay driver (fixtures only; detailed at revision 100) | New operator tool `orchestrator/scripts/pilot_run.py` (GR59-GR61); `scripts/shadow_genesis.py`: `derivation_report` and `write_derivation` take an optional `trees` (default unchanged), and `pilot_genesis.py` `admit` and `derive` pass `Composition(ledger_id, pilot).trees`. No SSDS product code changes. **`replay`** `--pilot … --map … --ledger-id … --report <new file> [--to <map index>]`, with `SSDS_HOME` set: the start checks of GR59, then one step per pilot commit up to `--to` or the line's end: `advance` one commit; the pilot's place, `check_bare` and `fingerprint`; `clone_boundary.snapshot` of the pilot; `Composition(ledger_id, pilot).serve("pilot")`; `snapshot` again and `differences` empty; the step's record (GR60). The first stop of GR61 ends the run. **`summarize`** `--replay <report> --rederive <perf_harness rederive report> --out <new file>`: the replay's digests against the from-scratch ones, position by position, and the totals of GR60, only in the field kinds SD-335 (iii) allows | SD-108 (the replay), SD-109 (home, key, Case C), SD-334 (the derived pilot), SD-335 (permission; (ii) the ledger's copies stay on this machine, (iii) publication), SD-337 to SD-341 (head, baseline, `.ssds`), SD-343 (limits); row 11's tests ("the clone unchanged after every command"; "derivation from scratch equals the incremental result"); GR41, GR43's operator-tools clause, GR47-GR49 (the checks it reuses), GR54 (the harness's measures) | `test_phase_g_step11e.py`, on 11b's `Upstream` fixture with 11c's `prepare`, a fixture key and `admit`. **(1) Honest run.** `replay` to the end absorbs every pilot commit, one position per step; each record's fields equal what the test computes itself (the map's `pilot` and `upstream`, the position, `absorbed`, the digest from `perf_harness.digest_of` on a new composition); the pilot's snapshot before and after each `serve` compares equal; the report ends with a `done` line. A second `replay` at the end does nothing and says so. `replay --to 2` then `replay` gives the same digests as one run. **(2) From scratch.** `perf_harness rederive` in a new process, then `summarize`: every digest equal; with one replay digest edited, `summarize` reports the position and exits 1. **(3) Start refusals, each leaving the report absent and the ledger, the pilot and the home's file tree unchanged:** each of GR59's checks broken alone: `SSDS_HOME` unset, the default home, a second ledger in the home; a pilot differing from `source.json`; a pilot inside a working tree; a pilot refused by `check_bare` or `fingerprint`; `refs/replay/line` edited; `refs/heads/pilot` moved by hand past the ledger's last observation (two commits, so one `serve` would absorb both); an existing report; a report inside the pilot, the home or the default home; a `--to` off the map. **(4) Stops, each leaving a report whose last line names the stop and the step, nothing absorbed after it, and exit status as GR61 states:** `serve` refused (the pilot branch rewritten between steps by the test); a resource stop (`ResourceExhausted` from a disk cap set below the next append); a pilot changed during a step (the test's `serve` wrapper writes a file into the pilot's `objects/info`; exit 3); `absorbed` false after a move (a wrapped `serve` that returns without absorbing). After each stop the ledger's last observation is the last recorded step, and a later `replay` resumes from it. **(5) Hostility.** 11a's repository-local vectors planted in the pilot after `build`, and a hostile `HOME` `~/.gitconfig`: no marker fires under `replay`. **(6) Publication.** `summarize`'s output holds only commit identities, counts, sizes, wall times, digests and class names: no path outside the repository, no commit message, author or ref name. Unique tokens placed in the fixture's commit messages, author names and a blob reach the replay report nowhere and the summary nowhere. **(7) The derivation report's reader.** `pilot_genesis derive` at the end of a 6-step run starts one `cat-file --batch` per repository, not a Git process per tree (counted by wrapping, as 13a does); its report equals the one `read_tree` gives. Structural: no `subprocess` import; Git only through `pilot_replay.git`, `clone_boundary` and the SSDS owners. Mutants: the bracket dropped (killed by the planted file); the start check on the ledger's last observation dropped (killed by the two-commit move); a stop worked past (killed by (4)); `--to` ignored; the report not created exclusively; `summarize` passing a commit message through (killed by (6)) |
+| **11e-i** the pilot replay driver (fixtures only; detailed at revision 100) | New operator tool `orchestrator/scripts/pilot_run.py` (GR59-GR61); `scripts/shadow_genesis.py`: `derivation_report` and `write_derivation` take an optional `trees` (default unchanged), and `pilot_genesis.py` `admit` and `derive` pass `Composition(ledger_id, pilot).trees` and refuse a `ResourceExhausted` as exit 1 (N8); `perf_harness.py`: 13a's per-step measurement becomes one function, which `replay_steps` and `pilot_run` both call (N9). No SSDS product code changes. **`replay`** `--pilot … --map … --ledger-id … --report <new file> [--to <map index>]`, with `SSDS_HOME` set: the start checks of GR59, then one step per pilot commit up to `--to` or the line's end: the branch checked at the ledger's expected head; `advance` one commit (skipped for a first step GR59 found already advanced); the pilot's place check and `clone_boundary.snapshot` of the pilot (which runs `check_bare` and `fingerprint`); `Composition(ledger_id, pilot).serve("pilot")`, the composition closed after; `snapshot` again and `differences` empty; the step's record (GR60). The first stop of GR61 ends the run. **`summarize`** `--replay <report> [--replay <report> …] --rederive <perf_harness rederive report> --out <new file>`: the replay reports joined by position (each header's start position and digest, then its steps), refusing a gap, an overlap or a position the rederived list has and the reports do not (exit 1); then the replay's digests against the from-scratch ones, position by position from genesis, and the totals of GR60, only in the field kinds SD-335 (iii) allows (B2) | SD-108 (the replay), SD-109 (home, key, Case C), SD-334 (the derived pilot), SD-335 (permission; (ii) the ledger's copies stay on this machine, (iii) publication), SD-337 to SD-341 (head, baseline, `.ssds`), SD-343 (limits); row 11's tests ("the clone unchanged after every command"; "derivation from scratch equals the incremental result"); GR41, GR43's operator-tools clause, GR47-GR49 (the checks it reuses), GR54 (the harness's measures) | `test_phase_g_step11e.py`, on 11b's `Upstream` fixture with 11c's `prepare`, a fixture key and `admit`. **(1) Honest run.** `replay` to the end absorbs every pilot commit, one position per step; each record's fields equal what the test computes itself (the map's `pilot` and `upstream`, the position, `absorbed`, the digest from `perf_harness.digest_of` on a new composition); the pilot's snapshot before and after each `serve` compares equal; the report ends with a `done` line. A second `replay` at the end does nothing and says so. `replay --to 2` then `replay` gives the same digests as one run. **(2) From scratch.** `perf_harness rederive` in a new process, then `summarize` over the `--to 2` report and its continuation: every position from genesis matched and equal; with a middle digest edited, `summarize` reports the position and exits 1; with the first report left out (a gap), with a report given twice (an overlap), and with the last report cut short (an uncovered position), it refuses. **(3) Start refusals, each leaving the report absent and the ledger, the pilot and the home's file tree unchanged:** each of GR59's checks broken alone: `SSDS_HOME` unset, the default home, a second ledger in the home; a pilot differing from `source.json`; a pilot inside a working tree; a pilot refused by `check_bare` or `fingerprint`; `refs/replay/line` edited; `refs/heads/pilot` moved by hand two commits past the ledger's last observation (one `serve` would absorb both; one commit ahead is accepted, below); a ledger whose held chain is not current; an existing report; a report inside the pilot, the home or the default home; a `--to` off the map. **(4) Stops, each leaving a report whose last line names the stop, the step and whether the ledger absorbed it, nothing absorbed after it, and exit status as GR61 states:** `serve` refused (the pilot branch rewritten between steps by the test); a resource stop before the append (`ResourceExhausted` from a disk cap set below the next append); a halt after the append (`AdmissionHalted` from a qualification patched not to hold the new entry: the stop line says absorbed); a pilot changed during a step (the test's `serve` wrapper writes a file into the pilot's `objects/info`; exit 3); `absorbed` false after a move (a wrapped `serve` that returns without absorbing); the tool's own check refusing mid-run (`advance` refused by a map row edited after the start; exit 4, report kept); an unexpected exception (a wrapped `serve` raising `KeyError`; a `failed` line, exit 5). After each stop the stop line's `absorbed` agrees with the ledger, and a later `replay` resumes: from the expected head, or, after a stop before the append, from the one commit already advanced, skipping `advance` (B1). **(5) Hostility.** 11a's repository-local vectors planted in the pilot after `build`, and a hostile `HOME` `~/.gitconfig` carrying product-side keys only (`uploadpack.packObjectsHook`, `core.fsmonitor`; a user-level `core.hooksPath` fires on the ledger's own `update-ref` by design, GR41): no marker fires under `replay`. **(6) Publication.** `summarize`'s output holds only commit identities, counts, sizes, wall times, digests and class names: no path outside the repository, no commit message, author or ref name. Unique tokens placed in the fixture's commit messages, author names and a blob reach the replay report nowhere and the summary nowhere. **(7) The derivation report's reader.** `pilot_genesis derive` at the end of a 6-step run starts one `cat-file --batch` per repository, not a Git process per tree (counted by wrapping, as 13a does); its report equals the one `read_tree` gives. Structural: no `subprocess` import; Git only through `pilot_replay.git`, `clone_boundary` and the SSDS owners. Mutants: the bracket dropped (killed by the planted file); the start check on the ledger's last observation dropped (killed by the two-commit move); the per-step re-check dropped; the one-ahead resume removed (killed by the resume after the resource stop); a stop worked past (killed by (4)); the post-append `absorbed` read dropped (killed by the halt after the append); `summarize` joining with a gap (killed by the left-out report); `--to` ignored; the report not created exclusively; `summarize` passing a commit message through (killed by (6)). Both sides of (1) and (2) use 13a's `digest_of`, the measure's one owner, so a defect inside it cannot show there (N10) |
 | **11e-ii** window 1, genesis prepared (authorization-gated) | No code. The window of GR62's first part, in the user's terminal: the copy's `preflight` and snapshot; the `.ssds` directory checked against SD-341; `pilot_replay build` and `verify`; the pilot snapshotted; `pilot_genesis prepare`; the pilot and the copy compared. Then the human gate: the stakeholder reviews the summary and signs with the new key | SD-109, SD-333, SD-335, SD-337 to SD-341; GR48-GR50; GR62 | The window's own checks: both compares unchanged; `prepare` valid; the summary's `ssds_tree` the map's; every stop of GR62 ends the window |
 | **11e-iii** window 2, genesis admitted and the replay (authorization-gated; after the stakeholder signs) | No code. GR62's second part: the pilot compared with window 1's snapshot; `pilot_genesis admit`; `pilot_run replay --to 5`, the projection of GR62; `replay` to the end; `pilot_genesis derive`; `perf_harness rederive` in a new process; `pilot_run summarize`; the pilot compared again. The copy is not opened | SD-109, SD-333, SD-335 (ii); row 11's tests; GR59-GR62 | Every absorption absorbed, the pilot unchanged around every SSDS command, the digests equal, the derivation report's current assertion made |
 
 - **GR59** *What `replay` checks before its first step.* `pilot_run.py` imports `pilot_genesis`'s home and pilot
-  checks (`home_root`, `check_home`, `check_pilot`, `check_line`), `pilot_replay`'s `advance`, `line_of`,
-  `read_map` and `Refused`, `clone_boundary`'s `check_place`, `snapshot` and `differences`, and `perf_harness`'s
-  `digest_of`, `memory`, `reset_peak` and `Counters`: one owner each, as GR47 asks. Before anything is written:
+  checks (`home_root`, `check_home`, `check_pilot`, `check_line`, `prepared_source`), `pilot_replay`'s `advance`, `line_of`,
+  `read_map` and `Refused`, `clone_boundary`'s `check_place`, `snapshot` and `differences`, `perf_harness`'s
+  per-step measurement (`digest_of`, `memory`, `reset_peak`, `Counters`), and `cli.PASS_REFUSALS`: one owner each,
+  as GR47 asks. Before anything is written:
   - GR48: `SSDS_HOME` set, not the default home in either form, holding only this ledger; the pilot, the map and
     the report outside the home; then `Home.check(ledger_id)`;
   - the ledger admitted: its genesis workspace's `source.json` names this pilot (`pilot_genesis`'s
     `prepared_source`), and the ledger repository exists;
   - GR49's pilot checks: `check_place`, `check_bare`, `fingerprint`, and `refs/replay/line`'s first-parent line
     equal to the map's rows;
-  - the observed branch where the ledger left it: `refs/heads/pilot` equals the commit the ledger last observed
-    (`expected_head` over the held chain, as `Composition._pass` computes it). An operator who moved the branch by
-    hand would otherwise have one `serve` absorb several commits, and the replay is one commit per absorption
-    (SD-108);
+  - the held chain current: its qualification read without writing anything (no `held_head`, which completes a
+    provisional entry and writes the high-water mark);
+  - the observed branch where the ledger left it: `refs/heads/pilot` equals the commit the ledger last observed,
+    or the next commit on the line after it, which is what a stop before the append leaves (B1); in that case the
+    first step skips `advance`. The ledger's expected head is read without side effects, as `_taking_effect` reads
+    it: `access.chain()`, its `readable_through` prefix, then `expected_head` (N1). An operator who moved the
+    branch further by hand would otherwise have one `serve` absorb several commits, and the replay is one commit
+    per absorption (SD-108). Each later step makes the same check, with equality only, before its `advance`;
   - the report new (exclusive creation) and outside the pilot, the home, the default home and every repository;
     `--to`, if given, a map index after the current one.
 - **GR60** *What each step records.* The report is JSON lines, created at the start and flushed after each line,
   so a stop keeps the steps done. A header names the tool's commit (`git rev-parse HEAD` of this repository, read
-  under GR41's environment), the ledger id, the map's header and the start position. One line per step: the map
+  under GR41's environment), the ledger id, the map's header, the start position and that position's digest, so
+  `summarize` can join a run's reports from genesis (B2). One line per step: the map
   index, the pilot commit and its upstream commit (GR45: every report names both); the wall times of `advance`,
   the two snapshots and `serve`; `absorbed` and the new position; the digest of the derived snapshot at that
   position (13a's `digest_of`, on a new composition); the peak and current resident memory; the Git processes
@@ -809,11 +822,19 @@ SD-344 at `ef90cd208`. Six findings shape the part:
   disposition. Every count names no path. The report stays in `<work>`.
 - **GR61** *Stops.* Each ends the run at once; the report's last line names it; nothing is absorbed after it; and
   a later `replay`, in a later authorized window, resumes from where the ledger stands (GR59's branch check).
-  - exit 2: a start check refused (nothing written but nothing else either; no report);
-  - exit 1: `serve` raised (`Refused`, `AdmissionHalted`, `ResourceExhausted` or `ObjectReadFailed`, the last two
-    `BaseException`s caught by name only), or returned `absorbed` false after a move;
+  Every stop line also records whether the ledger absorbed that step, read without side effects as in GR59,
+  since `commit` can raise after its append (`AdmissionHalted`, "appended but not yet held by a witness quorum").
+  A resumed run reads the ledger, never the report.
+  - exit 2: a start check refused; nothing is written, no report;
+  - exit 1: `serve` raised one of `cli.PASS_REFUSALS` (`Refused`, `HomeRefused`, `AdmissionHalted`,
+    `BoundaryRefused`, `EntryInvalid`, `AppendRefused`) or `ResourceExhausted` or `ObjectReadFailed` (the last two
+    `BaseException`s, caught by name only), or returned `absorbed` false after a move;
   - exit 3: the pilot's snapshot differs around a `serve` (§8: a breach of the shadow boundary stops Stage D and
-    goes to the stakeholder).
+    goes to the stakeholder);
+  - exit 4: one of the tool's own checks refused after the report was created (`advance`, the place check,
+    `snapshot`); the report is kept;
+  - exit 5: any other exception, `KeyboardInterrupt` included: a `failed` line naming its type, then the exception
+    is raised again (B3).
   - Not stops, but findings: quarantined keys, `ssds.unclassified` content, withheld assertions, findings and
     obligations. They are what the pilot is for, and the counts of GR60 report them.
 - **GR62** *The two windows.*
@@ -824,17 +845,20 @@ SD-344 at `ef90cd208`. Six findings shape the part:
     repository: the pilot repository, the map, the pilot home `SSDS_HOME`, and in `<work>` the summary, the reports,
     the snapshots and the empty `HOME`; free disk space above GR58's floor plus the copy's size twice (the pilot
     and the ledger's copies); the tools run from a clean checkout at a named commit, recorded.
-  - *Conduct.* Both windows run in the user's terminal (`run_in_terminal`), every command under `HOME=<work>/home`
-    (new and empty) and `GIT_CONFIG_NOSYSTEM=1`. Only the tools named here touch the copy, the pilot repository or
+  - *Conduct.* Both windows run in the user's terminal (`run_in_terminal`), each tool command prefixed with
+    `HOME=<work>/home` (new and empty) and `GIT_CONFIG_NOSYSTEM=1`, never exported, so the stakeholder's own shell
+    keeps its `HOME` for signing; key paths are given to `prepare` absolute (`key_line` does not expand `~`); the
+    interpreter is the test runtime named in the record (N4). Only the tools named here touch the copy, the pilot repository or
     the pilot home; the author opens nothing in them by other means. Every SSDS command (`prepare`, `admit`,
     `derive`, each `serve`) is preceded by the pilot's place check, `check_bare` and `fingerprint`, and bracketed by
     `clone_boundary` on the pilot (the pilot is the repository SSDS observes, so row 11's "clone" is it). The copy is
-    bracketed around the whole of window 1 and around `build` and `prepare`, the two commands that read it. `advance`
+    bracketed around the whole of window 1 and around each command that reads it: `build`, `verify` and `prepare`
+    (N2). `advance`
     is the operator's ref move, outside the brackets (GR42).
   - *Window 1 (11e-ii), in order:* `pilot_survey preflight` on the copy; `clone_boundary snapshot` of the copy;
     the `.ssds` directory's `manifest.toml` SHA-256 equal to SD-341's and `policy.toml` holding `schema = 1`, else
     stop (a change needs the stakeholder again); `pilot_replay build --source <copy> --head 630e44c2… --baseline
-    991ef406…` with that directory; `verify`; `clone_boundary snapshot` of the pilot; `pilot_genesis prepare` with
+    991ef406…` with that directory; `verify`; each bracketed on the copy; `clone_boundary snapshot` of the pilot; `pilot_genesis prepare` with
     `--public-key ~/.ssh/ssds-pilot.pub`, both `--exclude-key`s, `--protocol 7.2.1` and the project `mdstats`;
     `compare` of the pilot and of the copy. Then the author shows the summary: both identities of the baseline,
     the map's counts, the subjects and their mode, the key, the digest, and the choice to declare no repository
@@ -843,15 +867,18 @@ SD-344 at `ef90cd208`. Six findings shape the part:
   - *Window 2 (11e-iii), in order:* `compare` of the pilot with window 1's snapshot; `pilot_genesis admit` with the
     signature, bracketed; `pilot_run replay --to 5`. Then the projection: if the mean of its five steps times the
     125 left exceeds two hours, or a step's peak memory exceeds a quarter of RAM, the window stops and the author
-    reports to the stakeholder (decision (e) revisited, GR52). Otherwise `pilot_run replay` to the end;
-    `pilot_genesis derive`, bracketed; `perf_harness rederive` in a new process; `pilot_run summarize`; `compare` of
-    the pilot.
+    reports to the stakeholder (decision (e) revisited, GR52). Otherwise `pilot_run replay` to the end; a new
+    snapshot of the pilot (it differs from window 1's by the 130 `advance` moves, by construction); `pilot_genesis
+    derive`; `perf_harness rederive` in a new process; `compare` of the pilot against that snapshot; `pilot_run
+    summarize` over both replay reports (N2).
   - *Stops,* each ending the window, reported and never worked around in it: any refusal or stop of GR61; a
     `compare` difference; `verify` failing; the `.ssds` directory differing from SD-341; `prepare` invalid; a
     `summarize` digest difference. A content-handling failure (hostile content, cost) is §8's trigger: stop for
     simplification before another additive repair.
   - *Record.* The commands with `<copy>`, `<work>`, `<rehearsal folder>` and `<pilot home>` as placeholders, their
-    exit codes, the compares, the genesis digest, the ledger's entry count and `summarize`'s output go into §9; the
+    exit codes, the compares, the ledger's entry count and `summarize`'s output go into §9. Digests are not in
+    SD-335 (iii)'s list, so the record gives "N of N positions equal" and the counts, not the digests themselves,
+    nor the genesis digest (N3); the
     reports stay in `<work>`. Findings about `mdstats` go to the stakeholder in the session and into §9 within
     SD-335 (iii) and (v). 13c is sized from window 2's home size and ledger packs.
 
@@ -2723,8 +2750,32 @@ driver on fixtures (`pilot_run.py`, GR59-GR61, and an optional tree reader for `
 and two authorized windows (GR62): 11e-ii prepares the genesis from the copy, and after the stakeholder signs with
 the new key `ssds-pilot`, 11e-iii admits it and replays the 130 steps. The pilot repository is the one SSDS observes,
 so `clone_boundary` brackets it around every SSDS command; the copy is bracketed around window 1. The window's SSDS
-commands run with an empty `HOME` in `<work>`, so the ledger's Git reads no user configuration. Nothing is built;
-the detailing's check follows.
+commands run with an empty `HOME` in `<work>`, so the ledger's Git reads no user configuration. Nothing is built.
+
+**Check of revision 100 (2026-12-18, same family, fresh context, `fe6eaa82a`).** No SERIOUS CHALLENGE. Confirmed by
+reading and a fixture probe: every cited API; the derivation report equal through `Composition.trees`; the bracket
+(no pilot difference around three `serve` calls; `FETCH_HEAD` and packs land in the ledger); an empty `HOME` runs
+the SSDS commands and GR48 still refuses the default home through the password database; GR59's branch check is
+necessary (one `serve` absorbed a two-commit move). **NO-PASS**, three blockers:
+- *B1.* A stop after `advance` and before the append leaves the branch one commit ahead, and GR59's equality check
+  then refuses every resume; `advance` never moves back.
+- *B2.* Window 2 makes two replay reports, and `summarize` took one, so "from scratch equals incremental" could
+  cover part of the line.
+- *B3.* GR61's classes miss `serve`'s other refusals, the tool's own mid-run refusals and a raise after the
+  append, which leaves the ledger a position past the report.
+
+Notes N1-N10: the side-effect-free expected head (N1); the window's brackets (N2); digests not in SD-335 (iii)'s
+list (N3); `HOME` per command, absolute key paths, product-side hostile keys (N4); the "incremental" disclosure
+(N5); classification records (N6); imports and `Composition.close` (N7); `ResourceExhausted` in `pilot_genesis`
+(N8); one per-step owner (N9); `digest_of` on both sides (N10, accepted).
+
+**Repair (revision 100, same commit series).** B1: GR59 accepts the branch one commit ahead and skips that step's
+`advance`, re-checks before each `advance`, and requires a current held chain read without writes; test (4)
+resumes after the resource stop. B2: `summarize` joins repeated `--replay` reports from genesis by each header's
+start position and digest, and refuses a gap, an overlap or an uncovered position. B3: exit 1 covers
+`cli.PASS_REFUSALS` and the two `BaseException`s; exit 4 a mid-run tool refusal with the report kept; exit 5 any
+other exception, after a `failed` line; every stop line records whether the ledger absorbed the step; a test halts
+after the append. N1-N9 applied in §3.9 (N3: the record keeps counts and "N of N equal", no digest); N10 accepted.
 
 Next: 11e-i is built when the stakeholder asks; 13c after 11e.
 
