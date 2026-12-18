@@ -2859,6 +2859,24 @@ right to you?" The stakeholder answered "Approve the draft".
   `8cf105d66c383e8896411fca22805963d6b799ffd30ca89a532316319667f089`, with `policy.toml` `schema = 1`, is the
   directory 11e's `prepare` ties to the map (GR49). A later change to it needs the stakeholder again.
 
+**175. A systematic time and storage review of SSDS's deterministic machinery (2026-12-17).** After Claude Opus 5.5
+named three cost risks, the stakeholder wrote: "Record them. Also, we should systematically consider how the SSDS's
+deterministic machinery, that is, the program, should be optimized in terms of space (storage) and time (compute).
+It is easier to devise the guiding algorithm that is optimal for the data structure we have, and if the current
+data structure and storage format is not great for fast processing, consider better alternatives. Tiered cache
+system is an option to prevent repeated computation or traversal of "hot" or "recent" history, stuff like that. You
+are the computer science expert here, so I will leave the oversight to you, but that is a thing we should
+systematically consider at this point." While the survey was being written, they added: "I mean you are the
+algorithm expert here, so whatever algorithms you see out there that would improve whatever scaling on paths that
+are critical, use them. Be creative. Do no be shy with the computational tricks you know."
+
+- **SD-342, performance as planned work:** the time and storage cost of SSDS's deterministic machinery is
+  reviewed systematically, with the author overseeing the algorithms. The survey is
+  `qualification/ssds80/PHASE-G-PERFORMANCE-SURVEY-SSDS-8.0.md`. Its changes come as planned steps (step 12), each
+  detailed, checked and built under the Phase G plan, keeping every derived value identical unless a format change
+  is separately accepted. A cache never becomes authority: the ledger and the content repositories stay the only
+  sources, and a persisted cache is signed or re-verified before use.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
