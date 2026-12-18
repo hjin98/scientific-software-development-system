@@ -96,6 +96,8 @@ that needs its own acceptance.
 
 ## 6. Algorithms by critical path
 
+§6 lists what is possible; §7 decides, by cost model, which to build now and which wait for a trigger.
+
 Notation: N ledger entries, F files in a tree, B tree bytes, Δ paths changed between two trees, d directory depth,
 R regions (units).
 
@@ -181,25 +183,65 @@ are trivially green. This is a larger, D4-internal change, worth it only once 6.
   (§1). Very large blobs that no analyzer reads (`data_or_binary`, `image_or_document`) are identified by blob
   identity and size alone, without reading their bytes.
 
-## 7. Proposed tiers
+## 7. Cache discipline: where a cache pays
 
-| Tier | Holds | Key | Lifetime | Cost to build |
-|---|---|---|---|---|
-| T0, in-process | blob bytes; interned directory nodes; memoized `cid`, normalization and parse results; query dependency graph (6.3) | blob, tree, commit identity (+ term, structure part, analyzer version) | one command; bytes-bounded LRU | D4, no format change |
-| T1, persistent local | S0 checkpoints; verified-prefix marker; record index; generation numbers and Bloom filters; analyzer results | checkpoint key; entry digest; commit or blob identity + version | rebuildable; host-signed or re-verified before use | medium; a trust rule for the stakeholder, likely a Manual clarification |
-| T2, cold | Git object store, repacked | object identity | permanent | maintenance command (6.5) |
+The stakeholder then added: "And by the way, cache is just one simple, but general trick I know to save repeated
+compute. You should use it with discretion. Consider load time difference between CPU cache, RAM and disk storage,
+and hit rate etc. I don't know where cache could be used, you know the program architecture better than I do."
 
-## 8. Recommended order
+A cache pays only when hit rate × (miss cost − hit cost) exceeds its upkeep: memory, writes, a trust rule, a
+correctness proof. Typical access costs are L1-L3 CPU cache 1-40 ns, RAM about 100 ns, an NVMe random read 20-100 µs,
+and an fsync 1-10 ms. Measured on this machine: a Python dictionary hit 36 ns (interpreter-bound, so CPU-cache
+effects are second-order except in hot inner loops); SHA-256 at 2.1 GB/s; a memory copy at 0.7 GB/s; a Git process
+spawn 1.0 ms; `import ssds.cli` 0.24 s and 52 MB; one blob through `cat-file --batch` about 0.26 ms (0.77 s for
+3,000 files, about 195 MB/s, with the pack already in the OS page cache, so the cost is decompression, the pipe and
+building Python objects, not the disk).
 
-1. **Step 12a, the measurement harness.** A synthetic `mdstats`-sized generator: 3,000 files, 150 MB, a chain of
-   absorptions with realistic churn, `UNGOVERNED` coarse regions. It reports time and peak memory per command, and
-   gives the "before" numbers. This is fixture data, so no window is needed.
-2. **Step 12b, T0 with 6.1 and 6.2**: lazy content-addressed trees, Merkle skipping, a bytes-bounded blob store,
-   `cid` memoized by subtree identity. D4 only. The acceptance test is equality: every derived value with T0 on
-   equals T0 off, across the determinism generators and the harness. A memory-bound test is included.
-3. **11e on the optimized code**, which gives the real-size measurement.
-4. **Step 12c, T1 and 6.4-6.5** (checkpoints wired, verified prefix, own reachability index, ledger maintenance),
-   sized by 11e's numbers, with its trust rule settled by the stakeholder.
-5. **6.3, incremental queries,** only if per-position work still dominates after 12b and 12c.
+| Candidate | Miss cost it saves | Hit cost | Expected hit rate in replay | Upkeep | Verdict |
+|---|---|---|---|---|---|
+| Blob store by blob identity (RAM) | 0.26 ms per file, about 0.77 s per tree | 36 ns | 1 − Δ/F between consecutive trees, above 99% | bytes of the working set, about one tree, bytes-bounded | **build (12b)**: the largest win |
+| Merkle subtree skipping | O(F) walks | — | — | none: an algorithm, not a cache | **build (12b)** |
+| `cid` by (term, structure digest, subtree identity) (RAM) | per region: SHA-256 of tens of MB (5-20 ms) plus the concatenation copy (`b"".join`, about 50 ms at 0.7 GB/s) | 36 ns | the share of regions unchanged per step, 12 of 13 for `mdstats` | about 100 bytes per entry | **build (12b)**, together with streamed hashing (`update` per field, the same digest, no copy) |
+| `normalized` output by blob identity | the normalization pass | — | as the blob store | a second copy of the bytes | **don't cache the copy.** Cache one flag per blob ("normalization is the identity") and reuse the original bytes |
+| Tree views (`History._view`) | rebuilding ownership maps | 36 ns | concentrated on the current and previous position | each view pins derived maps | **shrink**: a recency bound of about 4, not 256 by count |
+| Persistent S0 checkpoint (disk) | the fold: 9 ms at 400 entries | about 1-2 ms load, parse and verify, plus an fsynced write every K entries | high | a trust rule and a format | **not now.** It pays when the fold exceeds about 1 s; trigger: a measured fold above 0.5 s per command |
+| Verified-prefix marker (disk) | 0.15 ms × N | one signed read, about 0.1 ms | high | a trust rule | **not now.** Trigger: N above about 5,000, or verification above 0.5 s per command |
+| Persisted record index (disk) | rebuilding the index over N entries | file read | high | format and trust | **not now**, same trigger |
+| Own reachability index with Bloom filters (disk) | commit walks: milliseconds at 184 commits | — | — | format and trust | **not now.** Trigger: ancestry queries above 100 ms |
+| Analyzer results by blob identity | unknown | 36 ns in RAM | high | depends on the result size | **measure in 12a** first |
+| A resident SSDS process (daemon) | 0.24 s start-up per command | — | — | shared mutable state across commands, invalidation, a trust surface | **rejected.** Run one process per replay range instead, and import lazily |
 
-Each step is detailed, checked and built under this plan's usual cycle, and asked for separately.
+Non-cache measures that beat caching here:
+- **Avoid the work** with Merkle skipping, streamed hashing and lazy bytes.
+- **Pay fixed costs once:**
+  - one process and one fetch per replay range, not per commit;
+  - one persistent `cat-file --batch` process, not one spawn per object (1 ms each).
+- **Keep disk access sequential:** a repacked ledger (F-PERF-5) reads packs sequentially with delta compression,
+  instead of opening 40,000 loose files.
+- **Hot inner loops** (line ownership, span intersection) use sorted arrays with binary search over flat tuples,
+  not per-object scans. They are touched only if 12a's profile shows them hot.
+
+## 8. Tiers, revised
+
+| Tier | Holds | When |
+|---|---|---|
+| T0, in-process, RAM | blob store (bytes-bounded), interned tree nodes, `cid` memo, normalization flags, a 4-view recency cache | 12b |
+| T1, persistent | nothing yet; checkpoints, verified prefix, record index and reachability index each wait for their trigger above | on trigger, with a trust rule |
+| T2, Git's store | packs, repacked by a crash-safe maintenance command | 12c |
+
+## 9. Recommended order, revised
+
+1. **12a, the harness.** A synthetic `mdstats`-sized generator (3,000 files, 150 MB, realistic churn, coarse
+   `UNGOVERNED` regions). It reports per command: wall time, peak memory, start-up, Git spawns, bytes read, and a
+   profile of the top functions. This gives the "before" numbers, including what the analyzers cost.
+2. **12b, T0 and the fixed-cost measures:**
+   - lazy content-addressed trees with Merkle skipping, a bytes-bounded blob store, the `cid` memo with streamed
+     hashing, normalization flags, a small view cache;
+   - a replay command that absorbs a range in one process with one fetch.
+
+   It is D4 only, and acceptance is equality with T0 off across the determinism generators and the harness, plus a
+   memory bound.
+3. **11e on the optimized code**, the real-size measurement.
+4. **12c:** ledger repacking (crash-safe), boundary completeness checks.
+5. **Persistent caches and incremental queries** (§6.3) only when a trigger in §7 fires. Each is detailed, checked
+   and built under this plan's cycle and asked for separately.

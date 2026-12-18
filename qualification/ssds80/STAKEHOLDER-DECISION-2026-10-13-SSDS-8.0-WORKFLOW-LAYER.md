@@ -2868,14 +2868,18 @@ system is an option to prevent repeated computation or traversal of "hot" or "re
 are the computer science expert here, so I will leave the oversight to you, but that is a thing we should
 systematically consider at this point." While the survey was being written, they added: "I mean you are the
 algorithm expert here, so whatever algorithms you see out there that would improve whatever scaling on paths that
-are critical, use them. Be creative. Do no be shy with the computational tricks you know."
+are critical, use them. Be creative. Do no be shy with the computational tricks you know." After the survey was recorded they added: "And by the way,
+cache is just one simple, but general trick I know to save repeated compute. You should use it with discretion.
+Consider load time difference between CPU cache, RAM and disk storage, and hit rate etc. I don't know where cache
+could be used, you know the program architecture better than I do."
 
 - **SD-342, performance as planned work:** the time and storage cost of SSDS's deterministic machinery is
   reviewed systematically, with the author overseeing the algorithms. The survey is
   `qualification/ssds80/PHASE-G-PERFORMANCE-SURVEY-SSDS-8.0.md`. Its changes come as planned steps (step 12), each
   detailed, checked and built under the Phase G plan, keeping every derived value identical unless a format change
   is separately accepted. A cache never becomes authority: the ledger and the content repositories stay the only
-  sources, and a persisted cache is signed or re-verified before use.
+  sources, and a persisted cache is signed or re-verified before use. A cache is built only where its cost model
+  (hit rate, miss and hit cost across CPU cache, RAM and disk, upkeep) shows it pays (survey §7).
 
 ## Not covered
 
