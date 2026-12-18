@@ -59,8 +59,9 @@ Other programs: SSDS ignores other tools' refs in the observed repository (`mdst
   verification of the whole ledger (§2: about 0.15 ms per entry, so about 1.5 s at 10,000 entries) and any
   per-position tree work (F-PERF-1). The checkpoint mechanism that would bound this exists and is tested, but no
   command uses it.
-- **F-PERF-5, the ledger repository is never repacked.** No SSDS code runs `repack`, `gc` or `pack-objects` on the
-  ledger, and every Git call sets `gc.auto=0`. Each entry adds a commit, a tree and two blobs as loose files, each
+- **F-PERF-5, the ledger repository is never repacked under SSDS's control.** No SSDS code runs `repack`, `gc` or
+  `pack-objects` on the ledger. *Corrected at plan revision 91:* the ledger fetch sets no `gc.auto`, so Git's own
+  `gc --auto` may run there unplanned; 13b turns it off and 13c owns a controlled repack. Each entry adds a commit, a tree and two blobs as loose files, each
   fsynced alone (`_DURABLE`); small fetches add loose objects too. Over 10,000 entries that is over 40,000 small
   files, slower lookups and wasted inodes. Content addressing makes repacking safe in principle, but it rewrites
   the authority store's files, so it needs its own durability and crash rule.
