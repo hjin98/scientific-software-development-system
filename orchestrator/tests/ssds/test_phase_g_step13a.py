@@ -225,6 +225,16 @@ class Harness(unittest.TestCase):
         self.refused(["rederive", "--home", str(home), "--pilot", str(pilot), "--report", str(self.root / "b7.json"),
                       "--ledger-id", "../x"], created=[self.root / "b7.json"])
 
+    def test_rederive_with_another_pilot(self) -> None:
+        """An SSDS owner's refusal (the pilot lacks the ledger's baseline) exits 2, not 3 (re-check RN1)."""
+
+        other = self.root / "other-pilot.git"
+        other.mkdir(exist_ok=True)
+        if not (other / "HEAD").exists():
+            perf_harness.pilot_replay.new_bare(other)
+        self.refused(["rederive", "--home", str(self.root / "w1" / "home"), "--pilot", str(other), "--report",
+                      str(self.root / "o1.json")], created=[self.root / "o1.json"])
+
     def test_run_refuses_the_default_home(self) -> None:
         default = self.plain_home / ".ssds"
         default.mkdir(exist_ok=True)

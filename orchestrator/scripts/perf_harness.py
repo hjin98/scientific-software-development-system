@@ -595,11 +595,13 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--profile", action="store_true")
     d.set_defaults(run=rederive)
     args = parser.parse_args(argv)
+    from ssds.interface.operations import Refused as OwnerRefused
     from ssds.ledger.qualification import HomeRefused
+    from ssds.ledger.read import ChainRejected
 
     try:
         return args.run(args)
-    except (Refused, HomeRefused) as why:
+    except (Refused, HomeRefused, OwnerRefused, ChainRejected) as why:
         print(f"refused: {why}", file=sys.stderr)
         return 2
     except (OSError, ValueError) as why:
