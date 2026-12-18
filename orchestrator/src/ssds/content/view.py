@@ -62,10 +62,11 @@ _MARKERS = memo(CID_MEMO_BOUND)
 
 
 def _element(entry: Entry) -> list[str]:
-    """What ``cid`` reads of an entry: ``[mode, blob identity]``, or a gitlink's recorded commit (GR56, SN3)."""
+    """What ``cid`` reads of an entry: ``[mode, blob identity]``, or a gitlink's recorded commit (GR56, SN3), as the
+    hexadecimal of its bytes so the key stays injective for any bytes (the build check's N5)."""
 
     if entry.mode == GITLINK:
-        return [GITLINK, entry.data.decode("ascii", "replace")]
+        return [GITLINK, entry.data.hex()]
     assert entry.oid is not None
     return [entry.mode, entry.oid]
 

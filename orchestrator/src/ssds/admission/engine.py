@@ -800,8 +800,9 @@ class Admission:
         returns no memory check fires, so a resource stop never strands a provisional entry (RN3)."""
 
         resources.check_memory(self.home.root)
-        estimate = len(canonical_json(dict(entry))) + sum(len(v) for v in (objects or {}).values()) \
-            + resources.APPEND_MARGIN
+        estimate = len(canonical_json(dict(entry))) + resources.APPEND_MARGIN + sum(
+            len(v.encode("utf-8") if isinstance(v, str) else v) + resources.OBJECT_MARGIN
+            for v in (objects or {}).values())
         resources.check_disk(self.home.root, estimate, f"appending entry {head.entry['position'] + 1}")
         with resources.suppressed():
             appended = append_entry(self.repository, entry, self.key, head.commit, objects=objects,

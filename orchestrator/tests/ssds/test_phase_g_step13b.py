@@ -1064,6 +1064,115 @@ for _name in [n for n in dir(HarnessRoute) if n.startswith("test_") and n != "te
     setattr(HarnessRoute, _name, None)  # the inherited tests run in their own module
 
 
+class RunStops(runs.Fixture):
+    """The build check's B1 and B2: nothing inside a run, or inside ``recover``'s completion of a crashed run, is
+    gated; the stop comes only at Admission's append, with the request undecided and resubmitted unchanged."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        reset_resources()
+        self.addCleanup(reset_resources)
+
+    def item(self, ex):
+        return next(r for r in ex.runs(self.derive()) if r.obligation.kind == "REALIZE")
+
+    def test_the_floor_dropping_inside_a_run_stops_nothing_in_it(self) -> None:
+        ex = self.executor(runs.GOOD)
+        item = self.item(ex)
+        floor, inside = 1 << 30, []
+        real = Workspaces.materialize
+
+        def materializing(this, *args, **kwargs):
+            found = real(this, *args, **kwargs)
+            inside.append(1)  # from here the filesystem is all but full
+            return found
+
+        n = len(self.entries())
+        with limits(floor=floor), mock.patch.object(resources, "free_space",
+                                                    lambda root: floor + (10 if inside else 10 << 20)), \
+                mock.patch.object(Workspaces, "materialize", materializing), self.assertRaises(ResourceExhausted):
+            ex.run(self.derive(), item)
+        self.assertEqual(len(self.entries()), n, "stopped at the append, after the run")
+        (request,) = ex.journal.undecided()
+        (journaled,) = request["records"]
+        self.assertEqual(journaled["outcome"], "COMPLETE", "recorded as without the limit")
+        self.assertEqual(ex.journal.open_executions(), [])
+        self.assertEqual([p for p in os.listdir(self.home.root / "runs" / "demo") if p != "artifacts"], [])
+        (decision,) = self.executor().recover()
+        self.assertEqual(self.derive().s.record(journaled["id"]), journaled)
+        self.assertIn(journaled["id"], decision.admitted)
+
+    def test_a_memory_check_due_inside_a_run_does_not_fire(self) -> None:
+        """N1: a run composed with a checking tree reader (as ``Composition.trees`` is) reads trees after its intent;
+        above the ceiling from then on, the run still completes and the stop comes at Admission's append."""
+
+        ex = self.executor(runs.GOOD)
+        item = self.item(ex)
+        inside, real = [], Workspaces.materialize
+
+        def materializing(this, *args, **kwargs):
+            found = real(this, *args, **kwargs)
+            inside.append(1)
+            return found
+
+        def checking(commit):
+            check_memory(self.home.root)
+            return self.trees(commit)
+
+        ex.trees = checking
+        with limits(ceiling="1000000"), \
+                mock.patch.object(resources, "resident", lambda proc=None: (1 << 40) if inside else 1), \
+                mock.patch.object(Workspaces, "materialize", materializing), self.assertRaises(ResourceExhausted):
+            ex.run(self.derive(), item)
+        (request,) = ex.journal.undecided()
+        self.assertEqual(request["records"][0]["outcome"], "COMPLETE")
+        self.assertEqual(ex.journal.open_executions(), [])
+
+    def test_recover_removes_a_crashed_runs_workspace_before_it_submits(self) -> None:
+        class Crashing(runs.FakeSandbox):
+            def execute(self, workspace, tree, provider, bound_seconds):
+                out = workspace.root.parent / "out"
+                out.mkdir()
+                (out / "big.bin").write_bytes(b"z" * 400_000)  # the task's own output, any amount (UN1)
+                raise KeyboardInterrupt  # the Dispatcher dies mid-run
+
+        ex = self.executor()
+        ex.sandbox = Crashing()
+        with self.assertRaises(KeyboardInterrupt):
+            ex.run(self.derive(), self.item(ex))
+        runs_dir = self.home.root / "runs" / "demo"
+        n = len(self.entries())
+        with limits(cap=home_size(self.home.root) - 300_000):  # the home fits without the task's output
+            (decision,) = self.executor().recover()
+        self.assertEqual(len(self.entries()), n + 1)
+        (real,) = decision.admitted
+        self.assertEqual(self.derive().s.record(real)["fields"]["execution"]["incomplete"], "CRASHED")
+        self.assertEqual([p for p in os.listdir(runs_dir) if p != "artifacts"], [], "the workspace removed")
+        self.assertEqual((self.executor().journal.open_executions(), self.executor().journal.undecided()), ([], []))
+
+
+class FloorGates(GenesisFixture):
+    """Genesis and a workspace under a mocked ``statvfs`` (the build check's N9)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        reset_resources()
+        self.addCleanup(reset_resources)
+
+    def test_genesis_and_a_workspace_into_the_floor(self) -> None:
+        prepared = prepare_genesis(self.spec(), self.home, self.trees)
+        before = files_of(self.home.root)
+        with limits(floor=1 << 30, free=(1 << 30) + 100), self.assertRaises(ResourceExhausted):
+            admit_genesis(self.home, "demo", sshsig(self.private, prepared.message))
+        self.assertFalse(self.home.ledger_repository("demo").exists())
+        self.assertEqual(files_of(self.home.root), before)
+        tree = Tree({"a.py": Entry("100644", b"x" * 1000)})
+        home = DispatcherHome(self.home.root)
+        with limits(floor=1 << 30, free=(1 << 30) + 100), self.assertRaises(ResourceExhausted):
+            Workspaces(home).materialize("demo", tree)
+        self.assertEqual(files_of(self.home.root), before)
+
+
 class Settings(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()

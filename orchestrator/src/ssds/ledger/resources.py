@@ -33,6 +33,8 @@ DEFAULT_DISK_CAP = 20 << 30
 DEFAULT_DISK_FLOOR = 10 << 30
 #: Added to an append's estimate for its completion writes (GR58).
 APPEND_MARGIN = 64 << 10
+#: Added per stored object: a loose object's block rounding (the build check's N4).
+OBJECT_MARGIN = 4 << 10
 
 
 class ResourceExhausted(BaseException):
@@ -107,7 +109,8 @@ def settings(home: Path | None = None) -> Settings:
 
 
 def reset() -> None:
-    """Forget loaded settings, measured homes and the cached ceiling (tests; a new command in this process)."""
+    """Forget loaded settings and measured homes (tests; a new command in this process). The ceiling is computed
+    at each check, so nothing else is cached."""
 
     _SETTINGS.clear()
     _GATES.clear()
