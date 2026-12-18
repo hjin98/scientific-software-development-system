@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-PHASE-G-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: draft (revision 98, 13a built and checked - build check NO-PASS (B1, `rederive` read any home) repaired, re-check PASS, RN1 applied; the "before" measurement run, 5 h 49 min and a peak of 85% of RAM; revision 97, SD-344 - Q-G21 answered, the 10 GB floor and the `[resources]` section accepted; revision 96, step 13's detailing complete - the final confirmation's VB1 (workspace removal order) repaired as the reviewer stated, the round closed by stop rule, 13b's build check verifies it; Q-G21 open; revision 95, step 13's confirmation NO-PASS (UB1, a stop inside a run) repaired, note UN1 applied; revision 94, step 13's third re-check NO-PASS (TB1, create_private) repaired, notes TN2, TN4, TN6 applied; revision 93, step 13's second re-check NO-PASS (SB1, small writes) repaired, notes SN1-SN3 applied; revision 92, step 13's re-check NO-PASS (RB1-RB4) repaired, notes RN1-RN6 applied; revision 91, step 13's detailing check NO-PASS (B1-B4) repaired, notes N1-N10 applied; revision 90, step 13 detailed - 13a the harness, 13b the in-process tier and limits (GR54-GR58, Q-G21); revision 89, SD-343 - resource limits, 50% of RAM and a 20 GB disk cap by default, built in 12b; revision 88, the survey's cache discipline - a cost model per cache, persistent caches deferred to measured triggers; revision 87, SD-342 - the performance survey, six findings F-PERF-1 to F-PERF-6, step 12 proposed (12a harness, 12b in-process tier before 11e, 12c persistent tier after); revision 86, SD-341 - the coarse `.ssds` draft approved; GR53's decisions complete; 11e next, detailed on request; revision 85, GR53's decisions recorded (SD-337 to SD-340) - the window stands, baseline index 53, coarse regions; both `.ssds` drafts in the work directory, the coarse one awaiting the stakeholder's review; revision 84, 11d-ii's window run and recorded - the copy unchanged, two refusals from a mistyped head identity continued past (disclosed), GR53's decisions put to the stakeholder; revision 83, SD-335 - Q-G3 answered, the owner's permission recorded; SD-336 - the copy made by the author; 11d-ii waits only for its window's authorization; revision 82, the copy made by the author at the stakeholder's instruction (not opened since), the permission text drafted for the stakeholder; revision 81, revision 80's check NO-PASS (B1, `build` wrote a pilot every later step refuses) repaired - `build` checks the new pilot's place, notes N1-N3 applied, 11d 26 tests; re-checked PASS; F-G11D-1 closed at its owner; revision 80, F-G11D-1 fixed at its owner - `clone_boundary.check_bare` refuses a clone with a repository above it, so the snapshot, `pilot_replay`, `pilot_genesis` and the survey refuse alike (11d 25 tests, 11a-11c passing); its check pending; revision 79, 11d-i's re-check PASS, notes RN1-RN5 applied (24 tests); 11d-i complete on fixtures; revision 78, 11d-i's build check NO-PASS (B1, the record's claim that the window was guarded from F-G11D-1) repaired with `preflight` before the first snapshot, the source's place checked, notes N1-N8 applied, 23 tests; re-check pending; revision 77, 11d-i built on fixtures (`pilot_survey.py`, `test_phase_g_step11d.py` 18 tests; F-G11D-1 found, guarded in the survey); revision 76, 11d's re-check NO-PASS (RB1-RB2, the sign order) repaired with notes RN1-RN6, confirmed PASS, notes CN1-CN4 applied; 11d's detailing complete, 11d-i not built; revision 75, 11d's detailing check NO-PASS (B1-B5) repaired with notes N1-N14; revision 74, 11d detailed (11d-i, the read-only survey tool on fixtures, GR51-GR52; 11d-ii, the first window on the copy, GR53), not built; revision 73, 11c built on fixtures (`pilot_genesis.py`, `test_phase_g_step11c.py` 38 tests) - its check NO-PASS (B1-B2, test gaps only) repaired with notes N1-N6, re-check PASS, notes RN1-RN4 applied; 11c complete on fixtures; revision 72, 11c detailing complete - check NO-PASS (B1-B4) repaired, re-check PASS, notes RN1-RN4 applied; revision 71, 11c detailed (GR48-GR50); revision 70, 11b re-check NO-PASS (R-B1) repaired, confirmed PASS, full suite at revision 69 299 of 299 modules; 11b complete; revision 69, 11b's check NO-PASS (B1, B2, SERIOUS CHALLENGE on GR41/GR43) repaired, GR41 gains protocol.allow=never, re-check pending; revision 68, 11b built on fixtures (SD-333); revision 67, 11b detailing complete - re-check NO-PASS (R-B1) repaired, confirmed PASS; revision 66, 11b detailing check NO-PASS (B1-B5) repaired; revision 65, SD-334 recorded - Q-G20 (a), SC-G3 answered; 11b detailed (GR44-GR47); revision 64, 11a complete - re-check PASS, notes applied, full suite 298 of 298 modules; revision 63, 11a check NO-PASS (B1, a test) repaired, clone_boundary gaps closed; revision 62, 11a built (fixtures only), revision 61 re-check NO-PASS (R-B1, R-B2) repaired; revision 61, revision 60 check NO-PASS (B1-B5) repaired, F-G11-1 and F-G11-2 found; revision 60, step 11 started under SD-333 - 11a detailed, SERIOUS CHALLENGE SC-G3 raised and put as Q-G20, 11b onward wait on it; revision 59, SD-139 - step 10 imports the A1-A11 Manual text, blob 38f75696; revision 58, 8d built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, a pre-existing reader defect), repaired; step 8 complete; revision 57, 8c-ii built and checked (tests repaired); revision 56, 8c-i built and checked (tests repaired); revision 55, 8b built and checked PASS; a pre-existing Admission crash on a malformed recorded execution term repaired at its owner; revision 54, 8a built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, R-B3), repaired, second re-check NO-PASS on GR35's wording, repaired; complete; revision 53, step 8's detailing repaired after its check (B1-B6), 8c split; re-checked NO-PASS on N-B1, N-B2, both repaired in place, confirmed with 8a's check; revision 52, step 8 detailed (8a-8d, GR35-GR40), checked NO-PASS; revision 51, SD-124 to SD-129 recorded; step 9 re-detailed under SD-129 and built (9i-9iii), checked NO-PASS (B1), repaired, re-checked PASS; revision 50, step 9 checked NO-PASS, to be re-detailed (Q-G19); revision 49, step 9 detailed (9a-9c, GR31-GR34); revision 48, step 8 surveyed, waiting on Q-G17, Q-G18 and step 9's binding; revision 47, step 6d built and checked, step 6 complete but SC-G2 and Q-G16; revision 46, step 6c built and checked; revision 45, step 6b built and checked; revision 44, step 6a built and checked; revision 43, step 6's detailing re-checked and repaired (B1-B2); revision 42, step 6's detailing repaired after its check (B1-B3); revision 41, step 6 detailed (6a-6d), SERIOUS CHALLENGE SC-G2 raised; revision 40, step 5 detailed and built as the refusal only (5a, GR27, Q-G14), checked PASS; revision 39, step 4c built and checked, step 4 complete but B3 (ii); revision 38, step 4b built and checked; revision 37, the stakeholder's answers to the batched questions recorded, SD-113 to SD-123; revision 36, step 4a built and checked; revision 35 repaired its check (B1-B3); revision 34 built 4a; revision 33, GR25 narrowed after the re-check; revision 32, step 4's detailing repaired after its check (B1-B3; SC-G1 confirmed); revision 31 detailed step 4; revision 30 completed steps 2 and 3; revision 29 repaired step 3 (B1-B4); revision 28 built step 3; revision 27, step 3's detailing repaired after its re-check; revision 26 rewrote it after its check (B1-B7); revision 25 detailed step 3; revision 24 repaired 2d (B1-B4); revision 23 built 2d; revision 22 built 2d-i; revision 21, step 2d's detailing repaired after its check and its re-check; revision 20 repaired GR18 and GR19; revision 19 detailed 2d and repaired 2c's tests; revision 18 built 2c; revision 17 repaired 2b (B1-B3); revision 16 built 2b; revision 15, step 2a built and checked (NO-PASS on status wording, repaired); revision 14 built step 2a; revision 13, step 2a's pre-check of ssdp-shadow-3 recorded - clean; revision 12 re-check PASS; step 2's detailing checked; revision 12 repaired two points of revision 11's re-check; revision 11 repaired R1-R3 of revision 10's re-check; revision 10 repaired B1-B5 of the check of revisions 8-9; revision 9 detailed step 2 in parts (§3.1, GR14-GR16); revision 8 recorded SD-112 (Q-G8 (a)) and a re-read under a new model; revision 7 repaired R1 of revision 6's re-check; revision 6 repaired the NO-PASS of revision 5's check (B1-B3); proposed, not accepted; revision 5 records step 1's survey (§10) and corrects the plan where the code differs; revision 4 recorded the stakeholder's answers to Q-G1 to Q-G7, SD-105 to SD-111; revision 3 passed its narrow same-family re-check after revision 1 NO-PASS (B1-B6) and revision 2 NO-PASS (RB1, RB2), both repaired; Q-G3 deferred, so step 11 stays blocked)
+status: draft (revision 99, 13b built - the in-process tier and the limits (GR55-GR58); build check NO-PASS (B1, a disk gate inside a run; B2, `recover` sent before removing the workspace) repaired, re-check PASS, notes RN1-RN2 recorded; full suite 301 of 303 modules, the two inherited tests whose premise 13b changed adapted (E10); re-derivation 178 s against 10,901 s, peak memory 0.49 GB against 55.6 GB; revision 98, 13a built and checked - build check NO-PASS (B1, `rederive` read any home) repaired, re-check PASS, RN1 applied; the "before" measurement run, 5 h 49 min and a peak of 85% of RAM; revision 97, SD-344 - Q-G21 answered, the 10 GB floor and the `[resources]` section accepted; revision 96, step 13's detailing complete - the final confirmation's VB1 (workspace removal order) repaired as the reviewer stated, the round closed by stop rule, 13b's build check verifies it; Q-G21 open; revision 95, step 13's confirmation NO-PASS (UB1, a stop inside a run) repaired, note UN1 applied; revision 94, step 13's third re-check NO-PASS (TB1, create_private) repaired, notes TN2, TN4, TN6 applied; revision 93, step 13's second re-check NO-PASS (SB1, small writes) repaired, notes SN1-SN3 applied; revision 92, step 13's re-check NO-PASS (RB1-RB4) repaired, notes RN1-RN6 applied; revision 91, step 13's detailing check NO-PASS (B1-B4) repaired, notes N1-N10 applied; revision 90, step 13 detailed - 13a the harness, 13b the in-process tier and limits (GR54-GR58, Q-G21); revision 89, SD-343 - resource limits, 50% of RAM and a 20 GB disk cap by default, built in 12b; revision 88, the survey's cache discipline - a cost model per cache, persistent caches deferred to measured triggers; revision 87, SD-342 - the performance survey, six findings F-PERF-1 to F-PERF-6, step 12 proposed (12a harness, 12b in-process tier before 11e, 12c persistent tier after); revision 86, SD-341 - the coarse `.ssds` draft approved; GR53's decisions complete; 11e next, detailed on request; revision 85, GR53's decisions recorded (SD-337 to SD-340) - the window stands, baseline index 53, coarse regions; both `.ssds` drafts in the work directory, the coarse one awaiting the stakeholder's review; revision 84, 11d-ii's window run and recorded - the copy unchanged, two refusals from a mistyped head identity continued past (disclosed), GR53's decisions put to the stakeholder; revision 83, SD-335 - Q-G3 answered, the owner's permission recorded; SD-336 - the copy made by the author; 11d-ii waits only for its window's authorization; revision 82, the copy made by the author at the stakeholder's instruction (not opened since), the permission text drafted for the stakeholder; revision 81, revision 80's check NO-PASS (B1, `build` wrote a pilot every later step refuses) repaired - `build` checks the new pilot's place, notes N1-N3 applied, 11d 26 tests; re-checked PASS; F-G11D-1 closed at its owner; revision 80, F-G11D-1 fixed at its owner - `clone_boundary.check_bare` refuses a clone with a repository above it, so the snapshot, `pilot_replay`, `pilot_genesis` and the survey refuse alike (11d 25 tests, 11a-11c passing); its check pending; revision 79, 11d-i's re-check PASS, notes RN1-RN5 applied (24 tests); 11d-i complete on fixtures; revision 78, 11d-i's build check NO-PASS (B1, the record's claim that the window was guarded from F-G11D-1) repaired with `preflight` before the first snapshot, the source's place checked, notes N1-N8 applied, 23 tests; re-check pending; revision 77, 11d-i built on fixtures (`pilot_survey.py`, `test_phase_g_step11d.py` 18 tests; F-G11D-1 found, guarded in the survey); revision 76, 11d's re-check NO-PASS (RB1-RB2, the sign order) repaired with notes RN1-RN6, confirmed PASS, notes CN1-CN4 applied; 11d's detailing complete, 11d-i not built; revision 75, 11d's detailing check NO-PASS (B1-B5) repaired with notes N1-N14; revision 74, 11d detailed (11d-i, the read-only survey tool on fixtures, GR51-GR52; 11d-ii, the first window on the copy, GR53), not built; revision 73, 11c built on fixtures (`pilot_genesis.py`, `test_phase_g_step11c.py` 38 tests) - its check NO-PASS (B1-B2, test gaps only) repaired with notes N1-N6, re-check PASS, notes RN1-RN4 applied; 11c complete on fixtures; revision 72, 11c detailing complete - check NO-PASS (B1-B4) repaired, re-check PASS, notes RN1-RN4 applied; revision 71, 11c detailed (GR48-GR50); revision 70, 11b re-check NO-PASS (R-B1) repaired, confirmed PASS, full suite at revision 69 299 of 299 modules; 11b complete; revision 69, 11b's check NO-PASS (B1, B2, SERIOUS CHALLENGE on GR41/GR43) repaired, GR41 gains protocol.allow=never, re-check pending; revision 68, 11b built on fixtures (SD-333); revision 67, 11b detailing complete - re-check NO-PASS (R-B1) repaired, confirmed PASS; revision 66, 11b detailing check NO-PASS (B1-B5) repaired; revision 65, SD-334 recorded - Q-G20 (a), SC-G3 answered; 11b detailed (GR44-GR47); revision 64, 11a complete - re-check PASS, notes applied, full suite 298 of 298 modules; revision 63, 11a check NO-PASS (B1, a test) repaired, clone_boundary gaps closed; revision 62, 11a built (fixtures only), revision 61 re-check NO-PASS (R-B1, R-B2) repaired; revision 61, revision 60 check NO-PASS (B1-B5) repaired, F-G11-1 and F-G11-2 found; revision 60, step 11 started under SD-333 - 11a detailed, SERIOUS CHALLENGE SC-G3 raised and put as Q-G20, 11b onward wait on it; revision 59, SD-139 - step 10 imports the A1-A11 Manual text, blob 38f75696; revision 58, 8d built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, a pre-existing reader defect), repaired; step 8 complete; revision 57, 8c-ii built and checked (tests repaired); revision 56, 8c-i built and checked (tests repaired); revision 55, 8b built and checked PASS; a pre-existing Admission crash on a malformed recorded execution term repaired at its owner; revision 54, 8a built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, R-B3), repaired, second re-check NO-PASS on GR35's wording, repaired; complete; revision 53, step 8's detailing repaired after its check (B1-B6), 8c split; re-checked NO-PASS on N-B1, N-B2, both repaired in place, confirmed with 8a's check; revision 52, step 8 detailed (8a-8d, GR35-GR40), checked NO-PASS; revision 51, SD-124 to SD-129 recorded; step 9 re-detailed under SD-129 and built (9i-9iii), checked NO-PASS (B1), repaired, re-checked PASS; revision 50, step 9 checked NO-PASS, to be re-detailed (Q-G19); revision 49, step 9 detailed (9a-9c, GR31-GR34); revision 48, step 8 surveyed, waiting on Q-G17, Q-G18 and step 9's binding; revision 47, step 6d built and checked, step 6 complete but SC-G2 and Q-G16; revision 46, step 6c built and checked; revision 45, step 6b built and checked; revision 44, step 6a built and checked; revision 43, step 6's detailing re-checked and repaired (B1-B2); revision 42, step 6's detailing repaired after its check (B1-B3); revision 41, step 6 detailed (6a-6d), SERIOUS CHALLENGE SC-G2 raised; revision 40, step 5 detailed and built as the refusal only (5a, GR27, Q-G14), checked PASS; revision 39, step 4c built and checked, step 4 complete but B3 (ii); revision 38, step 4b built and checked; revision 37, the stakeholder's answers to the batched questions recorded, SD-113 to SD-123; revision 36, step 4a built and checked; revision 35 repaired its check (B1-B3); revision 34 built 4a; revision 33, GR25 narrowed after the re-check; revision 32, step 4's detailing repaired after its check (B1-B3; SC-G1 confirmed); revision 31 detailed step 4; revision 30 completed steps 2 and 3; revision 29 repaired step 3 (B1-B4); revision 28 built step 3; revision 27, step 3's detailing repaired after its re-check; revision 26 rewrote it after its check (B1-B7); revision 25 detailed step 3; revision 24 repaired 2d (B1-B4); revision 23 built 2d; revision 22 built 2d-i; revision 21, step 2d's detailing repaired after its check and its re-check; revision 20 repaired GR18 and GR19; revision 19 detailed 2d and repaired 2c's tests; revision 18 built 2c; revision 17 repaired 2b (B1-B3); revision 16 built 2b; revision 15, step 2a built and checked (NO-PASS on status wording, repaired); revision 14 built step 2a; revision 13, step 2a's pre-check of ssdp-shadow-3 recorded - clean; revision 12 re-check PASS; step 2's detailing checked; revision 12 repaired two points of revision 11's re-check; revision 11 repaired R1-R3 of revision 10's re-check; revision 10 repaired B1-B5 of the check of revisions 8-9; revision 9 detailed step 2 in parts (§3.1, GR14-GR16); revision 8 recorded SD-112 (Q-G8 (a)) and a re-read under a new model; revision 7 repaired R1 of revision 6's re-check; revision 6 repaired the NO-PASS of revision 5's check (B1-B3); proposed, not accepted; revision 5 records step 1's survey (§10) and corrects the plan where the code differs; revision 4 recorded the stakeholder's answers to Q-G1 to Q-G7, SD-105 to SD-111; revision 3 passed its narrow same-family re-check after revision 1 NO-PASS (B1-B6) and revision 2 NO-PASS (RB1, RB2), both repaired; Q-G3 deferred, so step 11 stays blocked)
 created_date: 2026-11-02
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D, §5.1 rules, §5.2 Phase G row, §5.3 group 7)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11 accepted, SD-53, SD-55, SD-60, SD-62, SD-66, SD-138)
@@ -80,7 +80,8 @@ SETTLED (§7): Q-G1 (a) with GR1 confirmed (SD-105); Q-G2 (a) (SD-106); Q-G3 ans
         Stage S (SD-126); Q-G17, schema 1 corrected in place (SD-127); Q-G18, revoked, superseded or vetoed
         (SD-128); Q-G19, step 9 narrowed (SD-129).
 PRECONDITION: D-C7-OBJECTS (Phase F exit evidence §5) before any Phase G field gains a new producer (§1).
-OPEN:   none of the stakeholder's; 13a built (revision 98); 13b is built when asked (SD-344); 11e's detailing is asked for separately.
+OPEN:   none of the stakeholder's; 13a built (revision 98); 13b built (revision 99); 11e's detailing is asked for
+        separately; 13c after 11e.
 NEXT:   steps 4b, 4c, 5, 6, 8 and 9 are built, so the gate-lift plan may start (SD-121); its prerequisite,
         the SSDS PEM lineage reconciliation, is separate work. Steps 10 and 11 wait for the stakeholder's
         authorization (§8; Q-G3 for 11). Authorization so far: 2a by "Build 2a"; 2b onward under the
@@ -2449,6 +2450,161 @@ The report and an archive of the run's home and pilot are kept, uncommitted, so 
 them (GR54 amended). Their local places are not recorded here (SD-335 (iii)).
 
 Next: 13b is built when the stakeholder asks.
+
+
+**Revision 99 (2026-12-18): 13b built, checked, repaired and measured.** The stakeholder said "Build 13b".
+- *Built, in two slices.* 13b-i, the in-process tier (GR55, GR56): commits `acbe74416` and `09bde36a7`. 13b-ii, the
+  limits (GR57, GR58): `72227cd01` and `1a12dd0aa`. `orchestrator/tests/ssds/test_phase_g_step13b.py` covers §3.10's
+  "13b's tests" 1-7.
+- *Size reads.* Five length reads moved from `len(entry.data)` to `entry.size`, so a lazy entry is not read for its
+  length: `content/resolve.py` (two), `derivation/queries.py` (two) and `derivation/plans.py` (one).
+- *Memos the plan did not name.* The reads test showed views re-reading whole trees. Two memos keyed by (path, blob
+  identity) were added: `_UNCLASSIFIED_CONTENT` (the unclassified content of a view) and `_MARKERS` (inline semantic
+  markers). `state.uncovered` uses a new `unclassified_paths`, which reads no bytes. GR57 empties both memos.
+- *Departures from the §3.10 text.*
+  - *E1.* The resource owner is `ssds/ledger/resources.py`, re-exported by `ledger/qualification.py`, not a
+    top-level `ssds/resources.py`. Manual §26.1 admits no module outside the components (fitness F0), and the
+    Dispatcher may import only `ledger.qualification` (§26.2). The ledger already owns the SSDS home (`Home`).
+    - `load_resources` and `parse_size` join Core's public API (`core/api/v1.py`), so the ledger loads the settings
+      through it.
+    - The ledger may not import content. So the composition root sets the content store's budget and registers its
+      emptying (`on_pressure`).
+    - `cli.py` imports `TreeReader` from content's facade, not from its internal `content.git`. 13b-i had broken
+      the fitness test on this point, and 13b-ii repairs it.
+  - *E2.* The resident memory counts every direct child of the process (`/proc/self/task/*/children`), a superset of
+    the reader children.
+  - *E3.* An append's estimate is the entry, each object plus 4 KB, and a 64 KB margin for its checkpoints and
+    completion writes. The plan's per-checkpoint term is folded into the margin.
+  - *E4.* The check "at each position fold" runs through the composition's tree reads, since derivation may not
+    import the resource owner. Every fold reads its tree through `Composition.trees`.
+  - *E5.* `CheckExecutor` keeps the workspace gate inside `Workspaces.materialize`, after `check_intent`. A stop
+    there leaves an open check, which recovery treats as a lost check emitting no record (R63, R68). It spends a
+    retry attempt, which is Dispatcher state, not ledger state. Its `input.json` (two trees in base64) is not in the
+    estimate.
+  - *E6.* `Executor.run` reads the execution tree once, before its gate and before the attempt is journaled. Before
+    13b, an unreadable execution tree raised after the intent and was recorded `INCOMPLETE CRASHED` by `recover`.
+    Now the run is refused with no attempt and no record. This changes the ledger result on that path; it is the
+    reading UB1 asks for (no stop inside a run).
+  - *E7.* `Leases.release` is gated like `acquire`.
+  - *E8.* `_fetch_product` and the new product-side `_product_git` share GR41's environment and options; the read
+    adds `protocol.allow=never`.
+  - *E9.* `Composition` loads the settings after `HomeAccess`'s home check, and walks the home again per
+    composition.
+- *Mutants.* All 21 killed: the eight of slice i (the `cid` key without the blob identity, the mode or the paths;
+  tree identity unequal; a gitlink's computed identity; the baseline check skipped; the store keeping or not
+  accounting a large blob) and thirteen of slice ii:
+  - the genesis gate after `create_ledger_repository`;
+  - `ResourceExhausted` derived from `Exception`;
+  - a disk gate after `append_entry`;
+  - no suppression;
+  - an ungated workspace;
+  - the workspace kept until the request is sent;
+  - a gated kept artifact;
+  - the run's gate after the journal;
+  - auto-gc in the ledger fetch;
+  - no post-import measurement;
+  - no import margin;
+  - a symlinked configuration;
+  - an ungated small write.
+
+  The run's-gate mutant first survived: a 10-byte cap refused the attempt line before any gate's place could tell.
+  The test was given room for the journal lines (`1a12dd0aa`). "Entry equality including `oid`" is an equivalent
+  mutant: every blob entry computes its blob identity.
+
+**Build check of 13b (2026-12-18, same family, `1a12dd0aa`).** No SERIOUS CHALLENGE. The tier (GR55, GR56) holds:
+no derived-value defect. E1-E9 are acceptable, E3 with N4, E5 with N3, and E6 as declared (N2).
+**NO-PASS**, two blockers, both reproduced:
+- **B1.** A disk gate still fired inside a run: `exec_started`'s journal line was gated. The attempt and intent lines
+  were also counted twice. With the free space dropping under the floor after materialization, the run stopped and
+  `recover` recorded it `INCOMPLETE CRASHED`. A limit changed a ledger result, as in UB1.
+- **B2.** `recover` repeated VB1's defect. It sent a crashed run's request before removing that run's workspace, so
+  a task's large outputs kept the home over the cap: every later `recover` was refused, and the workspace was never
+  removed.
+
+Notes:
+- *N1.* A memory check could fire inside a run once the Executor reads trees through `Composition.trees`. This was
+  latent, since no production code composes an Executor yet. GR57's "each tree read" and GR58's "nothing stops inside
+  a run" conflict there.
+- *N2.* E6 changes a ledger result and must be declared.
+- *N3.* E5's retry budget and `input.json`.
+- *N4.* The append estimate missed per-object block rounding, and counted characters of a `str` object, not bytes.
+- *N5.* A gitlink's `cid` key element (ASCII with replacement) was not injective for non-ASCII bytes.
+- *N6.* The two undeclared memos have no mutant test.
+- *N7.* `memory_ceiling = 1` means one byte.
+- *N8.* A stale docstring.
+- *N9.* Test gaps:
+  - no injection into `items.py` and the availability handlers;
+  - `boundary.jsonl` and collection-record gates tested only on `DispatcherHome`;
+  - genesis, import and workspaces not tested under a mocked `statvfs`;
+  - no thin-pack fixture.
+
+**Repair (`6762e4f16`).**
+- *B1, N1.* `Executor.run` takes its one gate (the tree, three times the intent record, 64 KB) before the journal.
+  From the attempt to `EXEC_ENDED`, every journal line is ungated and no memory check fires (`suppressed()`), so
+  nothing stops inside a run. `exec_started` is ungated wherever it is written.
+- *B2.* `run` and `recover` share `_complete`: the request is journaled, then `EXEC_ENDED`; then, in a `finally`, the
+  workspace is removed and the home measured again. Only then is the request sent.
+- *N4.* 4 KB per object is added; a `str` object is counted in UTF-8 bytes.
+- *N5.* A gitlink's key element is the hexadecimal of its bytes.
+- *N8.* The docstring is corrected.
+- *N9 (part).* Genesis and a workspace are tested under a mocked `statvfs`.
+- *Tests.* Three new tests each fail without the repair and pass with it:
+  - the floor dropping inside a run;
+  - a memory check due inside a run;
+  - a crashed run's large outputs at the cap, then `recover`.
+- *Not repaired, recorded.*
+  - N2 and N3 are declared above (E5, E6).
+  - N6 stands: `LazyDeterminism` and the reads test cover the memos' values but not a key defect.
+  - N7 stands as documented behaviour of a byte count.
+  - N9's remaining gaps:
+    - the handlers in `items.py` and `engine.py` are covered by the scan of every broad handler, not by injection;
+    - the `boundary.jsonl` and collection-record gates are tested on their owner, `DispatcherHome`;
+    - the thin-pack case relies on the post-import measurement.
+
+**The "after" measurement (2026-12-18, code at `1a12dd0aa`).** `rederive` over the "before" run's home and pilot
+(GR54 amended): 131 positions, every digest equal to the "before" list.
+
+| Measure | Before (`39f98ace8`) | After (`1a12dd0aa`) |
+|---|---|---|
+| Re-derivation of all 131 positions | 10,901 s (closing `rederive`, profiled) | 178 s |
+| Position 0, position 130 | 1.0 s, 176 s (replay digest) | 2.3 s, 3.5 s |
+| Peak resident memory | 55.6 GB (whole run, 85% of RAM) | 0.49 GB (`time`, whole `rederive`) |
+
+The tier removes the growth with position: a position now costs about the same at 130 as at 0. The run's `serve`
+path (227 s before) was not re-measured; 11e measures it on its own shape. Memory stays far inside SD-343's 50%
+ceiling. The report is kept, uncommitted, beside the "before" report; its local place is not recorded (SD-335
+(iii)).
+
+**Re-check (2026-12-18, the same reviewer, `6762e4f16`).** B1, B2 and N1 closed; the reviewer's two probes, re-run,
+show the run recorded `COMPLETE` and stopped only at Admission's append, and `recover` removing a crashed run's
+workspace before it submits. No new stop inside a run or inside `recover`'s completion, the `FAILED_TO_START` path
+included. **PASS**, with two notes, recorded and not repaired:
+- *RN1.* `CheckExecutor` stays outside these protections: no suppression in a check run, and it sends before its
+  `finally` removes the workspace. A stop there is a lost check: no record and no ledger change, at the cost of a retry
+  attempt (E5's class, N3). Its `finally` always removes the workspace, so it cannot stay over the cap as B2 could.
+- *RN2.* If removing a workspace fails in `_complete`'s `finally`, the send is skipped after `REQUEST` and
+  `EXEC_ENDED` are journaled; the next `recover` resubmits the undecided request. `recover` behaved so before.
+
+**Full suite at `6762e4f16` (2026-12-18).** 301 of 303 modules passed; two inherited tests failed, both on a
+premise 13b changed. Neither is a defect in the derived values; both tests are adapted in `0dec948d9`, and both modules
+pass there:
+- *`test_gate_lift_l9d_replay`.* Its cache-discarding test expected `comment_bodies` to be a `functools` cache; 13b
+  moved it onto the content store's memos. The finding is real: the replay's "caches discarded" (L9d-R17) left the
+  blob store and the five content memos filled, so a replay could reuse them. Its `discard_caches` now empties the
+  store and every memo with the store's own `empty`, and the test asserts that all five memos are registered and
+  that they and the store are empty after. A mutant that leaves them is killed.
+- *`test_r117_retention`.* Its test of an old candidate's loss kept one `Composition` across the admission and the
+  product's garbage collection; GR56's tree memo (revision 98) now answers from the tree that Composition had read,
+  so no refusal came. The test now builds the cold workflow on a new Composition after the loss, as a new command
+  would, and keeps its assertions: the command refuses twice and caches no proven non-reversion.
+  - *E10.* Within one command, a product object lost after the command has read its tree is no longer noticed: the
+    tree memo and the blob store serve it. If the store has been emptied in between (GR57's pressure), the blob's
+    read stops the command with `ObjectReadFailed`, not `Refused`. Before 13b, every tree read went to Git, as the
+    baseline check did; revision 98 accepted that check once per composition. The next command refuses as before.
+
+**13b is complete.**
+
+Next: 11e is detailed when the stakeholder asks (it needs the pilot key and a dedicated SSDS home); 13c after.
 
 ## 10. Step 1 survey record (revision 5, read-only; code at `daff71b8`)
 
