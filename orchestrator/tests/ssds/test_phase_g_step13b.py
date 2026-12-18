@@ -995,7 +995,9 @@ class RunLimits(runs.Fixture):
         ex = self.executor(runs.GOOD)
         item = self.item(ex)
         before = files_of(self.home.root)
-        with limits(cap=home_size(self.home.root) + 10), self.assertRaises(ResourceExhausted):
+        # Room for the attempt and intent lines and the small tree, not for the run's 64 KB completion margin: only
+        # the run's own gate, taken before the journal, refuses here.
+        with limits(cap=home_size(self.home.root) + 20_000), self.assertRaises(ResourceExhausted):
             ex.run(self.derive(), item)
         self.assertEqual(files_of(self.home.root), before, "no attempt, intent or workspace")
         self.assertEqual(self.fake.calls, 0)
