@@ -2894,6 +2894,14 @@ most projects. Let's say it is 20 GB for now, or some number you think is approp
   instead a write that would exceed it is refused before it starts. The author's proposed free-space floor (10 GB)
   and the settings' place are put to the stakeholder in 12b's detailing (survey §10).
 
+**177. Q-G21: the free-space floor and the resource settings' place (2026-12-17).** Claude Opus 5.5 asked "Do you
+accept the 10 GB free-space floor and the settings file section (Q-G21)?" The stakeholder answered "Accept both".
+
+- **SD-344, Q-G21 answered:**
+  - (a) SSDS never writes if its filesystem's free space would fall below 10 GB by default, configurable.
+  - (b) The resource settings live in a closed `[resources]` section of `$SSDS_HOME/config.toml`, read by
+    `core/config.py` and left out of the configuration identity, with environment overrides for one-off runs.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
