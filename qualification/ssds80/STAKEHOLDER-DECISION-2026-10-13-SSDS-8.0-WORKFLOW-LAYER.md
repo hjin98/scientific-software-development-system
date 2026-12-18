@@ -2830,6 +2830,26 @@ answered "Use placeholders".
   it, a bare mirror of the stakeholder's local repository, read once under GR41's hardened Git environment, before
   the permission was recorded; the permission's item (i) records it. Nothing has opened the copy since.
 
+**173. GR53's decisions after 11d-ii's window on the `mdstats` copy (2026-12-17).** Claude Opus 5.5 recommended
+the tip the stakeholder works on as head; the stakeholder answered "Yes local, but on the copy specifically for this
+test right?", and Claude confirmed the commit is read from the copy only. After the window Claude disclosed that it
+had continued past two refusals caused by its own mistyped head identity, which GR53 says end the window, and put
+its recommendations for decisions (b) to (e). Asked "Do you accept the survey as it stands, and my
+recommendations?", the stakeholder answered "Accept all".
+
+- **SD-337, the window stands:** 11d-ii's window (Phase G plan §9, revision 84) is accepted as run, the two
+  refusals included; the copy was unchanged by `compare`. Decision (a), the head, is
+  `630e44c2f3de2c0aefe5de5b0accd3c813b4d20b`.
+- **SD-338, the baseline (b) and the cost (e):** the baseline is index 53 of head's first-parent line,
+  `991ef40656f4d298dc4fa45b13066b95afd9d2c5`: 130 replay steps, 62 merges folded and 62 signatures removed, every
+  top-level region of head already present. GR52's estimate makes Phase F's deferred real-size operations
+  unnecessary for it.
+- **SD-339, the `.ssds` contents (c):** coarse regions, one per top-level directory at the baseline, every subject
+  `UNGOVERNED` with `OPAQUE` derived, plus the reserved leaves. The stakeholder reviews the drafted directory before
+  11e's `prepare` ties it to the map (GR49).
+- **SD-340, SD-122's criteria and Git LFS (d):** the criteria hold, with one gap recorded: the copy has no
+  notebooks and little binary data. Git LFS: no.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
