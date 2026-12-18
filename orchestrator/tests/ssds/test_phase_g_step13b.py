@@ -353,6 +353,8 @@ class Cid(_Scratch):
                     with self.subTest(lazy=tree is lazy, region=len(region)):
                         self.assertEqual(view._cid(term, region), joined(tree, region))
             self.assertNotIn(lazy["doc/big.txt"].oid, store.STORE._blobs)
+            self.assertIn(lazy["doc/a.py"].oid, store.STORE._blobs, "serving the big blob evicted nothing")
+            self.assertEqual(store.STORE.accounted, sum(len(v) for v in store.STORE._blobs.values()))
             self.assertLessEqual(store.STORE.accounted, 1000)
 
     def test_entries_and_gitlinks(self) -> None:
