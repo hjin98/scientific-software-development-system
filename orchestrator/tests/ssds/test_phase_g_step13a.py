@@ -77,6 +77,8 @@ class Harness(unittest.TestCase):
         self.assertEqual(set(report["environment"]), {"python", "git", "machine", "cpus", "memory_kb"})
         self.assertEqual(set(report["phases"]), {"upstream_s", "build_s", "build_counts", "prepare_s", "admit_s",
                                                  "genesis_counts"})
+        self.assertFalse(report["replay_profiled"])
+        self.assertIn("this process", report["memory_scope"])
         for name in ("profile_top", "import_ssds_cli_s", "home_bytes", "children_peak_rss_kb", "totals"):
             self.assertIn(name, report)
         self.assertGreater(report["import_ssds_cli_s"], 0)
@@ -159,6 +161,93 @@ class Harness(unittest.TestCase):
         self.assertEqual(lists[0], lists[1])
         self.assertEqual(lists[0], self.report["digests"])
         self.assertEqual((listing(home), listing(pilot)), before, "rederive writes nothing")
+
+    def test_the_digest_uses_the_composition_derivation(self) -> None:
+        """GR54 amended: the composition's trees, the ledger's ancestry and the pilot's parents (build check N1)."""
+
+        import ssds.derivation as derivation
+        from ssds.cli import Composition
+
+        seen = []
+        real = derivation.consequences
+
+        def recording(chain, trees, *rest, **options):
+            seen.append((trees, options))
+            return real(chain, trees, *rest, **options)
+
+        with perf_harness.ssds_home(self.root / "w1" / "home"):
+            composition = Composition("pilot", self.root / "w1" / "pilot.git")
+            with mock.patch.object(derivation, "consequences", recording):
+                found = perf_harness.digest_of(composition.access.chain(), composition)
+        self.assertEqual(found, self.report["digests"][-1])
+        (trees, options), = seen
+        self.assertEqual(trees, composition.trees)
+        self.assertEqual(set(options), {"ancestry", "parents"})
+        self.assertIsNotNone(options["ancestry"])
+        self.assertIsNotNone(options["parents"])
+        head = self.report["steps"][-1]["pilot"]
+        self.assertEqual(options["parents"](head), tuple(perf_harness.pilot_replay.text(
+            self.root / "w1" / "pilot.git", "rev-list", "--no-walk", "--parents", head).split()[1:]))
+
+    def test_rederive_refuses_a_chain_with_a_halt(self) -> None:
+        import dataclasses
+        import ssds.cli as cli
+
+        real = cli.read_chain
+        for change in ({"halt": 1}, {"unreadable": 2}):
+            with self.subTest(change=change), mock.patch.object(
+                    cli, "read_chain", lambda *a, **k: dataclasses.replace(real(*a, **k), **change)):
+                self.refused(["rederive", "--home", str(self.root / "w1" / "home"), "--pilot",
+                              str(self.root / "w1" / "pilot.git"), "--report", str(self.root / "halt.json")],
+                             created=[self.root / "halt.json"])
+
+    def test_rederive_reads_only_a_pilot_home(self) -> None:
+        """Build check B1: never the default home, never a home with another ledger, never a report inside the home
+        or the pilot; each refused before anything is read."""
+
+        home, pilot = self.root / "w1" / "home", self.root / "w1" / "pilot.git"
+        default = self.plain_home / ".ssds"
+        (default / "ledgers").mkdir(parents=True, exist_ok=True)
+        shared = self.root / "shared-home"
+        (shared / "ledgers" / "live.git").mkdir(parents=True, exist_ok=True)
+        cases = {"the default home": (default, self.root / "b1.json"),
+                 "inside the default home": (default / "inner", self.root / "b2.json"),
+                 "containing the default home": (self.plain_home, self.root / "b3.json"),
+                 "another ledger": (shared, self.root / "b4.json"),
+                 "a report in the home": (home, home / "b5.json"),
+                 "a report in the pilot": (home, pilot / "b6.json")}
+        with mock.patch.object(perf_harness, "rederive_digests", side_effect=AssertionError("read")) as reader:
+            for label, (where, report) in cases.items():
+                with self.subTest(label):
+                    self.refused(["rederive", "--home", str(where), "--pilot", str(pilot), "--report", str(report)],
+                                 created=[report])
+            reader.assert_not_called()
+        self.refused(["rederive", "--home", str(home), "--pilot", str(pilot), "--report", str(self.root / "b7.json"),
+                      "--ledger-id", "../x"], created=[self.root / "b7.json"])
+
+    def test_run_refuses_the_default_home(self) -> None:
+        default = self.plain_home / ".ssds"
+        default.mkdir(exist_ok=True)
+        self.refused(["run", "--work", str(default / "w"), "--report", str(self.root / "b8.json"), "--exclude-key",
+                      str(self.live), *SHAPE], created=[default / "w", self.root / "b8.json"])
+        self.refused(["run", "--work", str(self.root / "b9"), "--report", str(default / "r.json"), "--exclude-key",
+                      str(self.live), *SHAPE], created=[self.root / "b9", default / "r.json"])
+
+    def test_a_failure_is_not_a_refusal(self) -> None:
+        with mock.patch.object(perf_harness, "build_upstream", side_effect=OSError("no space left on device")):
+            code, out, err = self.tool(["run", "--work", str(self.root / "f1"), "--report",
+                                        str(self.root / "f1.json"), "--exclude-key", str(self.live), *SHAPE])
+        self.assertEqual(code, 3, err + out)
+        self.assertIn("failed: no space left on device", err)
+
+    def test_profiling_the_replay(self) -> None:
+        code, out, err = self.tool(["run", "--work", str(self.root / "p1"), "--report", str(self.root / "p1.json"),
+                                    "--exclude-key", str(self.live), "--profile-replay", *SHAPE])
+        self.assertEqual(code, 0, err + out)
+        report = json.loads((self.root / "p1.json").read_text())
+        self.assertTrue(report["replay_profiled"])
+        functions = " ".join(row["function"] for row in report["profile_replay_top"])
+        self.assertTrue(report["profile_replay_top"] and report["rederive"]["equal"], functions)
 
     def test_a_second_run_of_the_same_seed(self) -> None:
         key = self.root / "w1" / "keys" / "ssds-perf"

@@ -16,10 +16,15 @@ digest list is the value 13b must reproduce.
         --report <new file> [--ledger-id pilot] [--profile]
 
 ``rederive`` is read-only: it reads the chain once and derives each prefix with the composition's readers, never
-Admission, so it writes no high-water mark. ``run`` ends with a ``rederive`` of its own home under ``cProfile``: the
-replay's own times stay unprofiled, the profile's top 30 functions come from that pass, and the report says whether
-its digests equal the replay's. Synthetic content only: generated names and bytes, never a real project's. Outputs
-are new paths outside every repository. Exit status: 0 done, 2 refused.
+Admission, so it writes no high-water mark. It reads only a pilot home: never the default home ``~/.ssds`` (equal,
+inside or containing it, as ``pilot_genesis`` checks), only a home holding no other ledger's entries, and it refuses
+a chain with a halt or an unreadable entry, where a prefix would not derive as it did at that step. ``run`` ends
+with a ``rederive`` of its own home under ``cProfile``: the replay's own times stay unprofiled, the profile's top 30
+functions come from that pass (derivation only), and the report says whether its digests equal the replay's;
+``--profile-replay`` profiles the replay instead (admission, import, append and witness writes too), and its times
+then include the profiler. The per-step peak memory is this process's; Git's children appear only as one run-wide
+peak. Synthetic content only: generated names and bytes, never a real project's. Outputs are new paths outside
+every repository and outside the default home. Exit status: 0 done, 2 refused, 3 failed (an I/O error, say).
 """
 
 from __future__ import annotations
@@ -316,6 +321,9 @@ def rederive_digests(home: Path, pilot: Path, ledger_id: str) -> tuple[list[dict
     with ssds_home(home):
         composition = Composition(ledger_id, pilot)
         chain = composition.access.chain()
+        if chain.halt is not None or chain.unreadable is not None:
+            raise Refused(f"the chain of {ledger_id} has a halt or an unreadable entry; a prefix would not derive "
+                          "as it did at that step")
         digests, times = [], []
         for position in range(len(chain.entries)):
             started = time.perf_counter()
@@ -404,6 +412,8 @@ def run(args: argparse.Namespace) -> int:
     shape.check()
     work, report_path = args.work.absolute(), args.report.absolute()
     check_outputs((work, "--work"), (report_path, "--report"))
+    pilot_genesis.check_not_default(work / "home")
+    pilot_genesis.check_not_default(report_path)
     if args.key is not None and not args.key.with_name(args.key.name + ".pub").is_file():
         raise Refused(f"--key {args.key} has no {args.key.name}.pub beside it")
     for path in args.exclude_key:
@@ -447,7 +457,19 @@ def run(args: argparse.Namespace) -> int:
                 raise Refused(f"pilot_genesis admit exited {code}: {said.strip()}")
             phases["genesis_counts"] = counters.take()
             report["phases"] = phases
-            report["steps"] = replay_steps(pilot, map_path, counters)
+            replay_profiler = cProfile.Profile() if args.profile_replay else None
+            if replay_profiler is not None:
+                replay_profiler.enable()
+            try:
+                report["steps"] = replay_steps(pilot, map_path, counters)
+            finally:
+                if replay_profiler is not None:
+                    replay_profiler.disable()
+    report["replay_profiled"] = replay_profiler is not None
+    if replay_profiler is not None:
+        report["profile_replay_top"] = profile_of(replay_profiler)
+    report["memory_scope"] = ("peak_rss_kb and rss_kb: this process, per step; Git's children: "
+                              "children_peak_rss_kb, one run-wide peak")
     report["digests"] = [{"position": step["position"], "digest": step["digest"]} for step in report["steps"]]
     profiler = cProfile.Profile()
     started = time.perf_counter()
@@ -520,14 +542,19 @@ def totals(report: dict) -> dict:
 
 
 def rederive(args: argparse.Namespace) -> int:
-    report_path = args.report.absolute()
+    report_path, home, pilot = args.report.absolute(), args.home.absolute(), args.pilot.absolute()
     check_outputs((report_path, "--report"))
-    pilot_replay.check_bare(args.pilot)
+    pilot_genesis.AdmissionHome.check_ledger_id(args.ledger_id)
+    pilot_genesis.check_not_default(home)  # never the real home: a pilot home only
+    pilot_genesis.check_only_this_ledger(home, args.ledger_id)
+    pilot_genesis.check_outside(home, report_path, "--report", "the home")
+    pilot_genesis.check_outside(pilot, report_path, "--report", "the pilot")
+    pilot_replay.check_bare(pilot)
     profiler = cProfile.Profile() if args.profile else None
     started = time.perf_counter()
     if profiler is not None:
         profiler.enable()
-    digests, times = rederive_digests(args.home.absolute(), args.pilot.absolute(), args.ledger_id)
+    digests, times = rederive_digests(home, pilot, args.ledger_id)
     if profiler is not None:
         profiler.disable()
     report = {"schema": REPORT_SCHEMA, "mode": "rederive", "digests": digests,
@@ -557,6 +584,8 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--baseline-index", type=int, default=53)
     r.add_argument("--merge-every", type=int, default=10)
     r.add_argument("--seed", type=int, default=1)
+    r.add_argument("--profile-replay", action="store_true",
+                   help="profile the replay itself; its times then include the profiler")
     r.set_defaults(run=run)
     d = sub.add_parser("rederive", help="re-derive every position of an existing run's home, reading only")
     d.add_argument("--home", required=True, type=Path)
@@ -566,11 +595,16 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--profile", action="store_true")
     d.set_defaults(run=rederive)
     args = parser.parse_args(argv)
+    from ssds.ledger.qualification import HomeRefused
+
     try:
         return args.run(args)
-    except (Refused, OSError, ValueError) as why:
+    except (Refused, HomeRefused) as why:
         print(f"refused: {why}", file=sys.stderr)
         return 2
+    except (OSError, ValueError) as why:
+        print(f"failed: {why}", file=sys.stderr)
+        return 3
 
 
 if __name__ == "__main__":
