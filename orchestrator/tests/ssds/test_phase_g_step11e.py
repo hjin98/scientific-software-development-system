@@ -216,6 +216,13 @@ class FromScratch(Admitted):
         self.assertEqual(json.loads(self.summary_out.read_text())["work_only"]["differing_positions"],
                          [self.lines(self.second)[2]["position"]])
 
+    def test_a_blank_middle_line_is_refused(self) -> None:
+        header, records = self.second.read_bytes().split(b"\n", 1)
+        self.second.write_bytes(header + b"\n\n" + records)
+        self.assertEqual(self.summarize([self.first, self.second], self.rederived), 1, self.err)
+        self.assertIn("not a JSON-lines report", self.err)
+        self.assertFalse(self.summary_out.exists())
+
     def test_a_gap_an_overlap_and_an_uncovered_position_are_refused(self) -> None:
         self.assertEqual(self.summarize([self.second], self.rederived), 1, "the first report left out: a gap")
         self.assertIn("not at genesis", self.err)
@@ -659,6 +666,10 @@ class Stops(Admitted):
 
         with mock.patch.object(Admission, "distribute", distribute):
             self.stop_line(1, "ssds_refused", 2, True, self.replay(to=2))
+            before = self.state()
+            stopped = self.stop_line(1, "ssds_refused", 2, True, self.replay(to=2))
+            self.assertEqual(stopped["ledger_position"], 2)
+            self.assertEqual(self.state(), before)
         self.assertEqual(self.replay(to=2), 0, self.err)
         _, completion, end = self.lines()
         self.assertEqual((completion["position"], end["steps"], end["at_head"]), (2, 0, None))
@@ -702,6 +713,26 @@ class Stops(Admitted):
             end = self.stop_line(1, "not_held", len(self.line) - 1, True, self.replay())
         self.assertIn("held with no provisional entry", end["why"])
 
+    def test_final_held_stop_on_no_op_reports_the_observed_position(self) -> None:
+        self.assertEqual(self.replay(), 0, self.err)
+        last = len(self.line) - 1
+        real = pilot_run.ledger_state
+        reads = 0
+
+        def state(*args):
+            nonlocal reads
+            reads += 1
+            observed = real(*args)
+            if reads == 2:  # the final held read, after the start read
+                return {**observed, "current": False}
+            return observed
+
+        before = self.state()
+        with mock.patch.object(pilot_run, "ledger_state", state):
+            stopped = self.stop_line(1, "not_held", last, True, self.replay())
+        self.assertEqual(stopped["ledger_position"], last)
+        self.assertEqual(self.state(), before)
+
     def test_unbracketed_read_mutation(self) -> None:
         real = pilot_run.header_measures
 
@@ -730,6 +761,28 @@ class Stops(Admitted):
             self.stop_line(3, "pilot_changed", len(self.line) - 1, True, self.replay())
         self.assertEqual(self.branch(), self.line[-1])
         self.assertIn("file changed: refs/heads/pilot", self.lines()[-1]["why"])
+
+    def test_invocation_rejects_a_reflog_write_before_advance(self) -> None:
+        git(self.pilot, "config", "core.logAllRefUpdates", "true")
+        self.assertEqual(self.replay(to=1), 0, self.err)
+        reflog = self.pilot / "logs" / "refs" / "heads" / "pilot"
+        self.assertTrue(reflog.is_file())
+        real = pilot_run.ledger_state
+        reads = 0
+
+        def state(*args):
+            nonlocal reads
+            reads += 1
+            observed = real(*args)
+            if reads == 2:  # step 2's read before advance and before its first snapshot
+                with reflog.open("ab") as handle:
+                    handle.write(b"fixture reflog write\n")
+            return observed
+
+        with mock.patch.object(pilot_run, "ledger_state", state):
+            stopped = self.stop_line(3, "pilot_changed", 2, False, self.replay(to=2))
+        self.assertEqual(stopped["exit"], 3)
+        self.assertEqual(self.branch(), self.line[1])
 
     def test_start_read_mutation_takes_precedence_over_refusal(self) -> None:
         real = pilot_run.ledger_state

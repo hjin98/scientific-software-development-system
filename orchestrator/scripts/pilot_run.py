@@ -386,14 +386,6 @@ def at_head_counts(ledger_id: str, pilot: Path) -> dict:
         composition.close()
 
 
-def absorbed_at(args: argparse.Namespace, plan: dict, index: int) -> dict:
-    """The stop line's ``absorbed``: for a stop before any move (the header), nothing was to be absorbed."""
-
-    if index <= plan["here"]:
-        return {"absorbed": False}
-    return absorbed_now(args.ledger_id, args.pilot, plan["rows"][index]["pilot"])
-
-
 def replay(args: argparse.Namespace) -> int:
     args.pilot, args.map, args.report = args.pilot.absolute(), args.map.absolute(), args.report.absolute()
     try:
@@ -423,6 +415,7 @@ def replay(args: argparse.Namespace) -> int:
         return FAILED
 
     index = plan["here"]
+    header_written = False
     try:
         try:
             counters = perf_harness.Counters()
@@ -436,6 +429,7 @@ def replay(args: argparse.Namespace) -> int:
                               "start_index": index, "start_position": position, "start_digest": started["digest"],
                               "start_pilot": row["pilot"], "start_upstream": row["upstream"],
                               "branch_advanced": plan["advanced"], "to": plan["last"]})
+                header_written = True
                 skip = plan["advanced"]
                 if index == plan["last"] and plan["provisional"] is not None:
                     report.write(complete_final(args, index, row, position))
@@ -461,10 +455,14 @@ def replay(args: argparse.Namespace) -> int:
         else:
             problem = None
 
-        # The stop's absorption read is inside the invocation comparison (revision 102, SC2).
-        absorbed = absorbed_at(args, plan, index) if problem is not None else {"absorbed": index > plan["here"]}
-        if problem is None and absorbed["absorbed"]:
-            absorbed["ledger_position"] = position
+        # After the header, a stop can name an already observed commit even if no step advanced.
+        # Keep the stop's read inside the invocation comparison (revision 102, SC2).
+        if problem is None:
+            absorbed = {"absorbed": True, "ledger_position": position}  # require_held confirmed it
+        elif header_written:
+            absorbed = absorbed_now(args.ledger_id, args.pilot, plan["rows"][index]["pilot"])
+        else:
+            absorbed = {"absorbed": False}  # a headerless stop covers no step
         changed = boundary.changes()
         if changed and (problem is None or problem[0] != PILOT_CHANGED):
             why = "; ".join(changed[:20])
