@@ -813,9 +813,19 @@ digests stay in `<work>` (B2, N3, RN5) | SD-108 (the replay), SD-109 (home, key,
     `--to`, if given, a map index after the current one.
 - **GR60** *What each step records.* The report is JSON lines, created at the start and flushed after each line,
   so a stop keeps the steps done. A header names the tool's commit (`git rev-parse HEAD` of this repository, read
-  under GR41's environment), the ledger id, the map's header, the start position and that position's digest, so
-  `summarize` can join a run's reports from genesis (B2). A continuation's start position is the previous report's
-  last covered position, with an equal digest; that shared position is the join, not an overlap (RN2). One line per step: the map
+  under GR41's environment), the ledger id, the map's header, the start map index (the ledger's last observation,
+  read without side effects as in GR59), the start position and that position's digest, so `summarize` can join
+  a run's reports from genesis (B2). The reports must name one ledger and one map. A continuation starts either:
+  - at the previous report's last covered map index and position, with an equal digest; that shared position is
+    the join, not an overlap (RN2); or
+  - one map index and one position later, only when the previous report did not end `done` (a stop line, or no
+    last line: a killed process) and its stop line, if any, names that step and does not say the ledger did not
+    absorb it, nor name another position. The step's line was never written, but the continuation's own start read
+    shows the ledger observing that step's commit, and its header's digest is compared with the from-scratch one
+    like any step's. `summarize` counts these joins across a stop and discloses them (revision 101: build check B1,
+    re-check RB2, C1).
+  Inside a report each step is one map index and one position after the last. A report holding only a stop line
+  (stopped before its header) covers no position and is counted. One line per step: the map
   index, the pilot commit and its upstream commit (GR45: every report names both); the wall times of `advance`
   (or `"skipped"` for a resumed first step, RN1), the two snapshots and `serve`; `absorbed` and the new position; the digest of the derived snapshot at that
   position (13a's `digest_of`, on a new composition); the peak and current resident memory; the Git processes
@@ -824,24 +834,36 @@ digests stay in `<work>` (B2, N3, RN5) | SD-108 (the replay), SD-109 (home, key,
   row 11 asks for: subjects by mode and by reconstruction status; findings by code; obligations by kind, `INTAKE`
   among them; foreign changes; and the classifier's advisory proposals (step 3's query, `intake_proposals`,
   through `intake_object`'s `{"change": …}` branch, its one consumer) counted by content class and by proposed
-  disposition. Every count names no path. The report stays in `<work>`.
+  disposition. Every count names no path. A rerun at the line's end that has nothing to replay records them too, so
+  a stop in the counts is recovered (revision 101, re-check RN5). The report stays in `<work>`, since its header
+  holds the map's header (the copy's local path among it). `summarize --out` lies outside every repository and
+  working tree, the default homes and `SSDS_HOME`.
 - **GR61** *Stops.* Each ends the run at once; the report's last line names it; nothing is absorbed after it; and
   a later `replay`, in a later authorized window, resumes from where the ledger stands (GR59's branch check).
-  Every stop line also records whether the ledger absorbed that step (`true`, `false`, or `"unknown"` if that read
-  itself fails, RN4), read without side effects as in GR59,
+  Every stop line also records whether the ledger absorbed that step (`true` with the ledger's position, `false`,
+  or `"unknown"` if that read itself fails, RN4), read without side effects as in GR59, and the exception's type,
   since `commit` can raise after its append (`AdmissionHalted`, "appended but not yet held by a witness quorum").
   A resumed run reads the ledger, never the report.
-  - exit 2: a start check refused, a `ResourceExhausted` during the start checks included; nothing is written, no
-    report (RN4);
-  - exit 1: `serve` raised one of `cli.PASS_REFUSALS` (`Refused`, `HomeRefused`, `AdmissionHalted`,
-    `BoundaryRefused`, `EntryInvalid`, `AppendRefused`) or `ResourceExhausted` or `ObjectReadFailed` (the last two
-    `BaseException`s, caught by name only), or returned `absorbed` false after a move;
-  - exit 3: the pilot's snapshot differs around a `serve` (§8: a breach of the shadow boundary stops Stage D and
-    goes to the stakeholder);
+  - exit 2: a start check refused, a `ResourceExhausted`, `ObjectReadFailed` or `GitReadError` during the start
+    checks included; nothing is written, no report (RN4; revision 101, build check N6). A report file made between
+    the start checks and its exclusive creation is refused alike and not overwritten;
+  - exit 1: one of `cli.PASS_REFUSALS` (`Refused`, `HomeRefused`, `AdmissionHalted`, `BoundaryRefused`,
+    `EntryInvalid`, `AppendRefused`), `ResourceExhausted` or `ObjectReadFailed` (the last two `BaseException`s,
+    caught by name only) raised by SSDS anywhere in a step's bracket (its compositions, `serve`, the measure) or
+    in the header's or the at-head counts' reads (revision 101, build check B2); or `absorbed` false after a move,
+    another commit observed, or a measured position other than the pass's;
+  - exit 3: the pilot's snapshot differs around a step's SSDS reads: `serve` and the measure on a new composition,
+    each closed before the second snapshot (revision 101, build check N4, N5). Whatever stops the step inside
+    the bracket, the second snapshot is still taken, and a difference (or a refused second snapshot) is reported
+    first, naming the stop it interrupted (revision 101, re-check RB1). §8: a breach of the shadow boundary stops
+    Stage D and goes to the stakeholder. The ledger reads of the per-step re-check, the start, the header and the
+    at-head counts lie outside the step brackets;
   - exit 4: one of the tool's own checks refused after the report was created (the per-step branch re-check,
-    `advance`, the place check, `snapshot`); the report is kept;
-  - exit 5: any other exception, `KeyboardInterrupt` included: a `failed` line naming its type, then the exception
-    is raised again (B3).
+    a `Refused` or `HomeRefused` from its ledger read included, `advance`, the place check, the first `snapshot`,
+    the tool's commit read for the header); the report is kept, and its stop line names the refusal's type;
+  - exit 5: any other `Exception`: a `failed` line naming its type, the traceback, exit 5 (a re-raised exception
+    would end Python with status 1). A `KeyboardInterrupt` or `SystemExit` writes an `interrupted` line with no
+    exit status and is raised again (B3; revision 101, E2).
   - Not stops, but findings: quarantined keys, `ssds.unclassified` content, withheld assertions, findings and
     obligations. They are what the pilot is for, and the counts of GR60 report them.
 - **GR62** *The two windows.*

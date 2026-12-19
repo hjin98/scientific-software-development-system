@@ -187,6 +187,15 @@ def header_measures(ledger_id: str, pilot: Path, counters) -> dict:
     return {"position": found["position"], "digest": found["digest"]}
 
 
+def changed_since(pilot: Path, before: dict) -> list[str]:
+    """The pilot's differences from ``before``; a second snapshot that is refused is itself a difference."""
+
+    try:
+        return differences(before, snapshot(pilot))
+    except (Refused, OSError, ValueError) as why:
+        return [f"the second snapshot was refused: {why}"]
+
+
 def one_step(args: argparse.Namespace, plan: dict, index: int, skip_advance: bool, counters) -> dict:
     """One pilot commit: GR59's per-step check, ``advance``, the bracketed ``serve``, the step's record (GR60)."""
 
@@ -211,30 +220,35 @@ def one_step(args: argparse.Namespace, plan: dict, index: int, skip_advance: boo
         before = snapshot(args.pilot)
         step["snapshot_before_s"] = time.perf_counter() - started
     except (Refused, HomeRefused, OSError, ValueError) as why:
-        raise Stopped(TOOL_STOP, "tool_refused", str(why)) from None
+        raise Stopped(TOOL_STOP, "tool_refused", str(why)) from why
     # Inside the bracket: the serving composition, then the measure on a new one (GR60), each closed before the
-    # pilot's second snapshot, so every SSDS read of the pilot in the step is bracketed (review notes N4, N5).
-    # SSDS's own stops here (a pass refusal, a resource stop, an unreadable object) are classified by ``replay``.
-    composition = Composition(args.ledger_id, args.pilot)
+    # pilot's second snapshot (review N4, N5); the ledger reads of the re-check, the start, the header and the at-head
+    # counts lie outside the step brackets. SSDS's own stops here (a pass refusal, a resource stop, an unreadable
+    # object) are classified by ``replay``; whatever stops the step, the pilot is snapshotted again and a change
+    # is reported first, as exit 3 naming what it interrupted (re-check RB1).
     try:
-        started = time.perf_counter()
-        served = composition.serve(OBSERVED)
-        step["serve_s"] = time.perf_counter() - started
-    finally:
-        composition.close()
-    step["absorbed"], step["position"] = served["absorbed"], served["position"]
-    measuring = Composition(args.ledger_id, args.pilot)
-    try:
-        measured = perf_harness.position_measures(measuring, counters, reset)
-    finally:
-        measuring.close()
-    try:
-        started = time.perf_counter()
-        after = snapshot(args.pilot)
-        step["snapshot_after_s"] = time.perf_counter() - started
-    except (Refused, OSError, ValueError) as why:
-        raise Stopped(TOOL_STOP, "tool_refused", str(why)) from None
-    changed = differences(before, after)
+        composition = Composition(args.ledger_id, args.pilot)
+        try:
+            started = time.perf_counter()
+            served = composition.serve(OBSERVED)
+            step["serve_s"] = time.perf_counter() - started
+        finally:
+            composition.close()
+        step["absorbed"], step["position"] = served["absorbed"], served["position"]
+        measuring = Composition(args.ledger_id, args.pilot)
+        try:
+            measured = perf_harness.position_measures(measuring, counters, reset)
+        finally:
+            measuring.close()
+    except BaseException as why:
+        changed = changed_since(args.pilot, before)
+        if changed:
+            raise Stopped(PILOT_CHANGED, "pilot_changed", f"{'; '.join(changed[:20])} (the step was stopped by "
+                                                          f"{type(why).__name__}: {why})") from why
+        raise
+    started = time.perf_counter()
+    changed = changed_since(args.pilot, before)
+    step["snapshot_after_s"] = time.perf_counter() - started
     if changed:
         raise Stopped(PILOT_CHANGED, "pilot_changed", "; ".join(changed[:20]))
     if served["absorbed"] is not True or served["obs"] != row["pilot"]:
@@ -295,11 +309,12 @@ def absorbed_at(args: argparse.Namespace, plan: dict, index: int) -> dict:
 
 
 def stopped(report: Report, args: argparse.Namespace, plan: dict, index: int, kind: str, code: int,
-            why: BaseException | str) -> int:
+            why: BaseException | str, cause: BaseException | None = None) -> int:
     """The stop line (GR61): the outcome, the exit status, the step, why, the exception's type and the ledger's
     absorption of the step, read without side effects; nothing is written after it."""
 
-    named = {"type": type(why).__name__} if isinstance(why, BaseException) else {}
+    named = {"type": type(why).__name__} if isinstance(why, BaseException) else \
+        {"type": type(cause).__name__} if cause is not None else {}
     why = f"{type(why).__name__}: {why}" if isinstance(why, BaseException) else why
     report.write({"outcome": kind, "exit": code, "step": index, "why": why, **named, **absorbed_at(args, plan, index)})
     print(f"stopped at step {index}: {kind}: {why}", file=sys.stderr)
@@ -332,7 +347,9 @@ def replay(args: argparse.Namespace) -> int:
                           "start_position": started["position"], "start_digest": started["digest"],
                           "branch_advanced": plan["advanced"], "to": plan["last"]})
             if plan["here"] == plan["last"]:
-                report.write({"outcome": "done", "steps": 0, "note": "nothing to replay"})
+                report.write({"outcome": "done", "steps": 0, "note": "nothing to replay",
+                              "at_head": at_head_counts(args.ledger_id, args.pilot)
+                              if plan["last"] == len(plan["line"]) - 1 else None})  # re-check RN5
                 print("nothing to replay: the ledger is at the last pilot commit")
                 return DONE
             skip = plan["advanced"]
@@ -345,7 +362,7 @@ def replay(args: argparse.Namespace) -> int:
             print(f"replayed {plan['last'] - plan['here']} steps to index {plan['last']}")
             return DONE
     except Stopped as stop:
-        return stopped(report, args, plan, index, stop.kind, stop.code, str(stop))
+        return stopped(report, args, plan, index, stop.kind, stop.code, str(stop), stop.__cause__)
     except PASS_REFUSALS as why:
         return stopped(report, args, plan, index, "ssds_refused", SSDS_STOP, why)
     except (ResourceExhausted, ObjectReadFailed) as why:  # BaseExceptions, caught by name only (GR61)
@@ -374,22 +391,27 @@ def read_lines(path: Path) -> list[dict]:
 
 
 def joined(reports: list[Path]) -> dict:
-    """The reports joined from genesis by position (GR60). Each report's header gives its start position and digest,
-    then its steps one position each. A continuation starts where the reports before it end:
-    - at their last covered position with an equal digest (the join, not an overlap; RN2); or
-    - one position later, only when the report before ended with a stop whose step the ledger absorbed at exactly
-      that position (``absorbed`` true, ``ledger_position``): the step's record was never written, and the
-      continuation's header derives that position (a join across a stop, counted and disclosed; review B1).
-    Refused: a first report not at genesis, a gap, an overlap, a repeated or skipped position inside a report, and
-    reports of different ledgers or maps (review N2). A report may end with a stop or with no last line at all (a
-    killed process); the positions it covered still count."""
+    """The reports joined from genesis by position and map index (GR60, as revision 101 amends it). Each report's
+    header gives the map index the ledger observed at its start, read without side effects, with that position and
+    its digest; then its steps, each one index and one position after the last. A continuation starts:
+    - where the reports before it end, at the same index and position with an equal digest (RN2); or
+    - one index and one position later, only when the report before did not end ``done`` (a stop, or no last line:
+      a killed process) and its stop line, if any, does not say the step was not absorbed, nor name another
+      position. The continuation's own start read shows the ledger observing that step's commit, and its header's
+      digest is compared like any step's; counted as a join across a stop (build check B1, re-check RB2, C1).
+    Refused: a first report not at genesis, a gap, an overlap, an index or position out of step, and reports of
+    different ledgers or maps (N2). A report holding only a stop line (stopped before its header) covers nothing."""
 
     digests: dict[int, str] = {}
     steps: list[dict] = []
-    found = {"ends": [], "tool_commits": set(), "across_stops": 0, "unterminated": 0}
-    identity = absorbed_position = None
+    found = {"ends": [], "tool_commits": set(), "across_stops": 0, "unterminated": 0, "headerless": 0}
+    identity = last_index = previous_end = None
     for path in reports:
         lines = read_lines(path)
+        if len(lines) == 1 and lines[0].get("schema") is None and "outcome" in lines[0]:
+            found["headerless"] += 1  # stopped before its header: no position covered (re-check RN4)
+            found["ends"].append(lines[0])
+            continue
         if not lines or lines[0].get("schema") != REPORT_SCHEMA:
             raise Refused(f"{path} is not a replay report")
         header, *body = lines
@@ -401,38 +423,54 @@ def joined(reports: list[Path]) -> dict:
             identity = key
         elif key != identity:
             raise Refused(f"{path} is a report of another ledger or map than the reports before it")
-        position, digest = header["start_position"], header["start_digest"]
+        index, position, digest = header["start_index"], header["start_position"], header["start_digest"]
         if not digests:
-            if position != 0:
-                raise Refused(f"the first report starts at position {position}, not at genesis")
+            if (index, position) != (0, 0):
+                raise Refused(f"the first report starts at index {index}, position {position}, not at genesis")
         else:
             last = max(digests)
-            if position == last:
+            if (index, position) == (last_index, last):
                 if digests[last] != digest:
                     raise Refused(f"{path} starts at position {position} with another digest than the report "
                                   "before")
-            elif position == last + 1 and absorbed_position == position:
+            elif (index, position) == (last_index + 1, last + 1) and across(previous_end, index, position):
                 found["across_stops"] += 1
             else:
-                raise Refused(f"{path} starts at position {position}; the reports before it end at {last}: a gap "
-                              "or an overlap")
-        digests[position] = digest
+                raise Refused(f"{path} starts at index {index}, position {position}; the reports before it end at "
+                              f"index {last_index}, position {last}: a gap or an overlap")
+        digests[position], last_index = digest, index
         for step in body[:-1] if end is not None else body:
-            if step.get("position") != max(digests) + 1:
-                raise Refused(f"{path}: a step at position {step.get('position')} after {max(digests)}")
-            digests[step["position"]] = step["digest"]
+            if (step.get("index"), step.get("position")) != (last_index + 1, max(digests) + 1):
+                raise Refused(f"{path}: a step at index {step.get('index')}, position {step.get('position')} after "
+                              f"index {last_index}, position {max(digests)}")
+            digests[step["position"]], last_index = step["digest"], step["index"]
             steps.append(step)
-        absorbed_position = end.get("ledger_position") if end is not None and end.get("absorbed") is True \
-            and end["outcome"] != "done" else None
+        previous_end = end if end is not None else {"outcome": None}
         found["ends"].append(end)
         found["tool_commits"].add(header["tool_commit"])
     found.update(digests=digests, steps=steps)
     return found
 
 
+def across(end: dict | None, index: int, position: int) -> bool:
+    """Whether the report before, ending with ``end``, may be continued one step later: it did not end ``done``,
+    and its stop line, if it read the ledger, found that step absorbed at that position (or could not read)."""
+
+    if end is None or end.get("outcome") == "done":
+        return False
+    if "step" in end and end["step"] != index:
+        return False
+    if end.get("absorbed") is False:
+        return False
+    return end.get("absorbed") is not True or end.get("ledger_position") == position
+
+
 def summarize(args: argparse.Namespace) -> int:
     try:
-        check_report_place(args.out, [("the default home", d) for d in default_homes()])  # review N3
+        places = [("the default home", d) for d in default_homes()]  # review N3
+        if os.environ.get("SSDS_HOME"):
+            places.append(("SSDS_HOME", Path(os.environ["SSDS_HOME"])))  # re-check RN6
+        check_report_place(args.out, places)
         found = joined(args.replay)
         digests, steps = found["digests"], found["steps"]
         rederived = json.loads(args.rederive.read_text(encoding="utf-8"))
@@ -452,7 +490,7 @@ def summarize(args: argparse.Namespace) -> int:
     last = found["ends"][-1] or {}
     committed = {
         "reports": len(args.replay), "joins_across_stops": found["across_stops"],
-        "unterminated_reports": found["unterminated"],
+        "unterminated_reports": found["unterminated"], "headerless_reports": found["headerless"],
         "stops": dict(Counter(end["outcome"] for end in found["ends"] if end and end["outcome"] != "done")),
         "tool_commits": sorted(found["tool_commits"]),
         "positions": len(scratch), "positions_equal": len(scratch) - len(differing) - len(uncovered),
@@ -472,8 +510,12 @@ def summarize(args: argparse.Namespace) -> int:
     summary = {"schema": SUMMARY_SCHEMA, "committed": committed,
                "work_only": {"differing_positions": differing, "uncovered_positions": uncovered,
                              "unmatched_positions": extra, "reports": [str(p) for p in args.replay]}}
-    with args.out.open("x", encoding="utf-8") as handle:
-        handle.write(json.dumps(summary, indent=2, sort_keys=True) + "\n")
+    try:
+        with args.out.open("x", encoding="utf-8") as handle:
+            handle.write(json.dumps(summary, indent=2, sort_keys=True) + "\n")
+    except OSError as why:
+        print(f"refused: {why}", file=sys.stderr)
+        return 1
     print(json.dumps(committed, indent=2, sort_keys=True))
     if uncovered or extra or differing:
         print(f"from scratch differs: {len(differing)} positions differ, {len(uncovered)} uncovered, "
