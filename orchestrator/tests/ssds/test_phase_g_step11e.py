@@ -1361,6 +1361,36 @@ class GenesisStops(Admitted):
 
 
 class Structure(unittest.TestCase):
+    def test_every_workflow_obligation_kind_is_in_the_vocabulary(self) -> None:
+        """SD-345: a kind a producer can make but the vocabulary lacks would refuse the real pilot's summary
+        (revision 104, cross-family check XN1)."""
+
+        import importlib
+
+        from ssds.derivation import workflow
+
+        source = Path(workflow.__file__).resolve().parents[1]
+        calls = 0
+        for path in sorted(source.rglob("*.py")):
+            module = importlib.import_module("ssds." + ".".join(path.relative_to(source).with_suffix("").parts))
+            for node in ast.walk(ast.parse(path.read_text())):
+                if not (isinstance(node, ast.Call) and node.args and (
+                        (isinstance(node.func, ast.Name) and node.func.id == "make")
+                        or (isinstance(node.func, ast.Attribute) and node.func.attr == "make"))):
+                    continue
+                calls += 1
+                kind = node.args[0]
+                where = f"{path.name}:{node.lineno}"
+                if isinstance(kind, ast.Constant):
+                    self.assertIn(kind.value, workflow.OBLIGATION_KINDS, where)
+                elif isinstance(kind, ast.Name):
+                    self.assertIn(getattr(module, kind.id), workflow.OBLIGATION_KINDS, where)
+                elif ast.unparse(kind) == "self.item.kind":  # the plan grammar limits an item's kind
+                    self.assertLessEqual(workflow.ITEM_KINDS, workflow.OBLIGATION_KINDS, where)
+                else:
+                    self.fail(f"{where}: a make() kind this test cannot resolve: {ast.unparse(kind)}")
+        self.assertGreaterEqual(calls, 50, "the scan found the producers")
+
     def test_no_process_module(self) -> None:
         tree = ast.parse((SCRIPTS / "pilot_run.py").read_text())
         found = []
