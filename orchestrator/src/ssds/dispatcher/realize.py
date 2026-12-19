@@ -36,6 +36,7 @@ from typing import Any
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat
 
+from ssds.ledger import qualification as resources  # the home's resource limits (GR57, GR58)
 from ssds.admission.request import request_message
 from ssds.derivation import (Support, Workflow, derive, effective_bound_hours, execution_basis, frame_destination,
                              frame_state, frame_submission, icommit_spec, outcome_problems, run_configuration,
@@ -45,7 +46,7 @@ from ssds.ledger.qualification import Home
 from .home import DispatcherHome
 from .issue import _public_hex, key_id
 from .journal import Journal
-from .runner import MaterializeRefused, RunnerProvider, Sandbox, Workspaces
+from .runner import MaterializeRefused, RunnerProvider, Sandbox, Workspaces, tree_size
 
 RECORDED_AT = "1970-01-01T00:00:00Z"  # replaced by the composition root's clock
 
@@ -289,36 +290,65 @@ class Executor:
         view = at.s.view
         target = {"spec": {"unit": spec, "rev": view.rev(spec)}, "claim": [{"unit": c, "rev": view.rev(c)} for c in claims]}
         crashed = self._record(key, target, {**execution, "incomplete": "CRASHED"}, at, spec, None, run_id, frame=frame)
-        self.journal.attempt(o.id, self.wall(), hold=self._hold_key(o, spec, support))
-        self.journal.exec_intent(run_id, o.id, self._hold_key(o, spec, support), crashed)
-        try:
-            ws = self.workspaces.materialize(self.ledger_id, self.trees(basis["tree"]))
-        except MaterializeRefused:
-            record = self._record(key, target, {**execution, "incomplete": "FAILED_TO_START"}, at, spec, None, run_id, frame=frame)
-            return self._finish(run_id, "FAILED_TO_START", record, {})
-        self.journal.exec_started(run_id, ws.run_id)  # where a restart finds its outputs (review of cc7abfed, B2)
-        found = self.sandbox.execute(ws, self.trees(basis["tree"]), provider,
-                                     effective_bound_hours(declared, "DISPATCHER") * 3600)
-        # an exception above leaves the workspace and the open execution for recover, outputs and all
-        incomplete, outcome, objects = found.incomplete, found.outcome, {}
-        if incomplete is None and outcome_problems(declared, outcome):
-            incomplete, outcome = "MALFORMED_OUTPUT", None  # every declared output once, each canonical (§17.3)
-        refs = []
-        if incomplete is not None and found.raw is not None:
-            refs = [self._keep(found.raw)]  # a failing outcome written before the end stays visible (F114)
-        done = {**execution, "end": self._latest().n}
-        if incomplete is not None:
-            done["incomplete"] = incomplete
-        record = self._record(key, target, done, at, spec, outcome, run_id, refs, objects, frame=frame)
-        decision = self._finish(run_id, incomplete, record, objects)
-        self.workspaces.remove(ws)
-        return decision
+        # The run's one disk gate, before anything is journaled and before the execution tree is read for the
+        # workspace: nothing stops inside a run, so a limit never turns into a recorded INCOMPLETE CRASHED (Phase G
+        # GR58, UB1). The journal lines it counts are written ungated; from the attempt until EXEC_ENDED no memory
+        # check fires either (GR57; the build check's B1 and N1).
+        from ssds.core.api.v1 import canonical_json
 
-    def _finish(self, run_id: str, incomplete: str | None, record: dict[str, Any], objects: dict[str, str]) -> Any:
-        """The request journaled, then the execution ended, then the request sent (B1's order)."""
+        hold = self._hold_key(o, spec, support)
+        execution_tree = self.trees(basis["tree"])
+        resources.check_disk(self.home.root, tree_size(execution_tree) + 3 * len(canonical_json(crashed))
+                             + resources.APPEND_MARGIN, "a run")
+        with resources.suppressed():
+            self.journal.attempt(o.id, self.wall(), hold=hold, gated=False)
+            self.journal.exec_intent(run_id, o.id, hold, crashed, gated=False)
+            try:
+                ws = self.workspaces.materialize(self.ledger_id, execution_tree, gated=False)
+            except MaterializeRefused:
+                record = self._record(key, target, {**execution, "incomplete": "FAILED_TO_START"}, at, spec, None,
+                                      run_id, frame=frame)
+                signed, rid = self._complete(run_id, "FAILED_TO_START", record, {})
+            else:
+                self.journal.exec_started(run_id, ws.run_id)  # where a restart finds its outputs (cc7abfed, B2)
+                found = self.sandbox.execute(ws, execution_tree, provider,
+                                             effective_bound_hours(declared, "DISPATCHER") * 3600)
+                # an exception above leaves the workspace and the open execution for recover, outputs and all
+                incomplete, outcome, objects = found.incomplete, found.outcome, {}
+                if incomplete is None and outcome_problems(declared, outcome):
+                    incomplete, outcome = "MALFORMED_OUTPUT", None  # every declared output once, canonical (§17.3)
+                refs = []
+                if incomplete is not None and found.raw is not None:
+                    refs = [self._keep(found.raw)]  # a failing outcome written before the end stays visible (F114)
+                done = {**execution, "end": self._latest().n}
+                if incomplete is not None:
+                    done["incomplete"] = incomplete
+                record = self._record(key, target, done, at, spec, outcome, run_id, refs, objects, frame=frame)
+                signed, rid = self._complete(run_id, incomplete, record, objects, ws.run_id)
+        return self._send(signed, rid)
 
-        signed, rid = self._request(record, objects)
-        self.journal.exec_ended(run_id, incomplete)
+    def _complete(self, run_id: str, incomplete: str | None, record: dict[str, Any], objects: dict[str, str],
+                  workspace: str | None = None) -> tuple[dict[str, Any], str]:
+        """The request journaled, then the execution ended (B1's order); the caller then sends it. These writes
+        complete the run, so no disk gate refuses them and no memory check fires. The run's workspace goes after
+        ``exec_ended`` and before the request is sent, in a ``finally`` so no stop can skip it, and the home is
+        measured again: a task that wrote past the cap is then stopped at Admission's append gate, its request
+        undecided and resubmitted unchanged by ``recover`` (Phase G GR58, VB1; ``recover`` alike, the build check's
+        B2)."""
+
+        with resources.suppressed():
+            signed, rid = self._request(record, objects, gated=False)
+            try:
+                self.journal.exec_ended(run_id, incomplete)
+            finally:
+                if workspace is not None:
+                    self.workspaces.remove_run(self.ledger_id, workspace)
+                    resources.disk_gate(self.home.root).remeasure()
+        return signed, rid
+
+    def _finish(self, run_id: str, incomplete: str | None, record: dict[str, Any], objects: dict[str, str],
+                workspace: str | None = None) -> Any:
+        signed, rid = self._complete(run_id, incomplete, record, objects, workspace)
         return self._send(signed, rid)
 
     def _record(self, key: RunnerKey, target: dict[str, Any], execution: dict[str, Any], at: Any, spec: str,
@@ -343,11 +373,12 @@ class Executor:
 
     def _keep(self, raw: bytes) -> dict[str, Any]:
         digest = "sha256:" + hashlib.sha256(raw).hexdigest()
-        self.home.create_private(self.home.artifact_parts(self.ledger_id, digest), raw)
+        self.home.create_private(self.home.artifact_parts(self.ledger_id, digest), raw,
+                                 gated=False)  # a run's completion write (GR58, VN1)
         return {"store": "RUNNER", "digest": digest, "media_type": "application/json"}
 
     def _request(self, record: dict[str, Any], objects: dict[str, str] | None = None,
-                 key_class: str | None = None) -> tuple[dict[str, Any], str]:
+                 key_class: str | None = None, *, gated: bool = True) -> tuple[dict[str, Any], str]:
         """The record's request, signed by its runner key and journaled (``REQUEST``) before it is sent."""
 
         s = self._latest()
@@ -355,7 +386,7 @@ class Executor:
                    "candidates": [], "adopted_deltas": [], "records": [record], "objects": dict(objects or {})}
         key_class = key_class or record["fields"]["execution"]["runner"]["class"]
         signed = RunnerKey(self.home, self.ledger_id, key_class).sign(request)
-        return signed, self.journal.submitted(signed)
+        return signed, self.journal.submitted(signed, gated=gated)
 
     def report_availability(self, runner_class: str, digest: str, outcome: str) -> Any:
         """An ``AVAILABILITY`` record on ``digest``, signed by ``runner_class``'s key here, for a referenced artifact
@@ -419,9 +450,7 @@ class Executor:
             raw = self.workspaces.surviving_outputs(self.ledger_id, workspace) if workspace else None
             if raw is not None:
                 record = _with_id({**record, "refs": [*record.get("refs", []), self._keep(raw)]})
-            out.append(self._finish(run_id, "CRASHED", record, {}))
-            if workspace:
-                self.workspaces.remove_run(self.ledger_id, workspace)
+            out.append(self._finish(run_id, "CRASHED", record, {}, workspace or None))
         return out
 
 

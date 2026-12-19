@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, StrictFloat, StrictInt, StrictStr, ValidationError
 
 from . import errors as E
 from .digest import SCHEME_CONFIG, canonical_json_bytes, digest_canonical
@@ -62,6 +62,50 @@ class ProtocolSourceSection(_Closed):
     allow_remote: bool = False
     remote_repository: str | None = None
     remote_ref: str | None = None
+
+
+_SIZE_UNITS = {"": 1, "K": 1 << 10, "M": 1 << 20, "G": 1 << 30}
+
+
+def parse_size(value: Any) -> int:
+    """A byte count: a non-negative integer, or a string of digits with an optional ``K``, ``M`` or ``G`` suffix
+    (binary units)."""
+
+    if isinstance(value, bool):
+        raise ValueError("a size is a byte count, not a boolean")
+    if isinstance(value, int):
+        if value < 0:
+            raise ValueError("a size is non-negative")
+        return value
+    if isinstance(value, str):
+        text = value.strip()
+        unit = text[-1:].upper() if text[-1:].isalpha() else ""
+        digits = text[: len(text) - len(unit)] if unit else text
+        if unit in _SIZE_UNITS and digits.isdigit():
+            return int(digits) * _SIZE_UNITS[unit]
+    raise ValueError("a size is a byte count with an optional K, M or G suffix")
+
+
+class ResourcesSection(_Closed):
+    """``[resources]`` (Phase G GR58; SD-344): ``memory_ceiling`` a fraction of installed RAM in (0, 1] (a TOML
+    float) or a byte count; ``blob_budget``, ``disk_cap`` and ``disk_floor`` byte counts. Absent keys take the
+    defaults. It stays out of the configuration identity."""
+
+    memory_ceiling: StrictFloat | StrictInt | StrictStr | None = None
+    blob_budget: StrictInt | StrictStr | None = None
+    disk_cap: StrictInt | StrictStr | None = None
+    disk_floor: StrictInt | StrictStr | None = None
+
+    def model_post_init(self, _context: Any) -> None:
+        ceiling = self.memory_ceiling
+        if isinstance(ceiling, float):
+            if not 0.0 < ceiling <= 1.0:
+                raise ValueError("memory_ceiling as a fraction lies in (0, 1]")
+        elif ceiling is not None:
+            parse_size(ceiling)
+        for value in (self.blob_budget, self.disk_cap, self.disk_floor):
+            if value is not None:
+                parse_size(value)
 
 
 @dataclass(frozen=True)
@@ -244,7 +288,7 @@ def _identity(
 def parse_config(raw: Mapping[str, Any], path: Path | None = None) -> CoreConfig:
     _check_depth(raw)
 
-    known_top = {"schema_version", "core", "projects", "protocol_sources", "extensions"}
+    known_top = {"schema_version", "core", "projects", "protocol_sources", "extensions", "resources"}
     unknown = sorted(set(raw) - known_top)
     if unknown:
         E.fail(
@@ -266,6 +310,7 @@ def parse_config(raw: Mapping[str, Any], path: Path | None = None) -> CoreConfig
         core = CoreSection(**dict(raw.get("core") or {}))
     except ValidationError as exc:
         E.fail(E.CONFIG_INVALID, f"invalid [core] section -- {_validation_summary(exc)}")
+    _resources_section(raw.get("resources"))  # validated by the same model; not part of the identity (GR58)
 
     projects_raw = dict(raw.get("projects") or {})
     if len(projects_raw) > MAX_CONFIG_PROJECTS:
@@ -344,3 +389,44 @@ def parse_config(raw: Mapping[str, Any], path: Path | None = None) -> CoreConfig
         extension_namespaces=extension_namespaces,
         identity=_identity(core, projects, protocol_sources),
     )
+
+
+def _resources_section(value: Any) -> ResourcesSection:
+    if value is None:
+        return ResourcesSection()
+    if not isinstance(value, Mapping):
+        E.fail(E.CONFIG_INVALID, "[resources] must be a table")
+    try:
+        return ResourcesSection(**dict(value))
+    except (ValidationError, ValueError) as exc:
+        summary = _validation_summary(exc) if isinstance(exc, ValidationError) else "invalid value"
+        E.fail(E.CONFIG_INVALID, f"invalid [resources] section -- {summary}")
+
+
+def load_resources(home: Path) -> ResourcesSection:
+    """``[resources]`` of ``home``'s ``config.toml``, validating that section only, so an unrelated invalid section
+    does not stop an 8.0 command (Phase G GR58). A symlinked or non-regular file is refused, as the home's other
+    files are; a file over ``MAX_CONFIG_BYTES`` or not valid UTF-8 TOML still fails."""
+
+    import stat as _stat
+
+    path = Path(home) / CONFIG_FILENAME
+    try:
+        info = os.lstat(path)
+    except FileNotFoundError:
+        return ResourcesSection()
+    if not _stat.S_ISREG(info.st_mode):
+        E.fail(E.CONFIG_INVALID, "the SSDS home's config.toml is not a regular file", details={"path": str(path)})
+    if info.st_size > MAX_CONFIG_BYTES:
+        E.fail(E.CONFIG_INVALID, "configuration file exceeds the supported size bound",
+               details={"path": str(path), "bytes": info.st_size, "limit": MAX_CONFIG_BYTES})
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(descriptor, "rb") as handle:
+        data = handle.read(MAX_CONFIG_BYTES + 1)
+    if len(data) > MAX_CONFIG_BYTES:
+        E.fail(E.CONFIG_INVALID, "configuration file exceeds the supported size bound", details={"path": str(path)})
+    try:
+        raw = tomllib.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
+        E.fail(E.CONFIG_INVALID, f"configuration file is not valid UTF-8 TOML: {exc}", details={"path": str(path)})
+    return _resources_section(raw.get("resources"))

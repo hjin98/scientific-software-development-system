@@ -81,12 +81,132 @@ def create_ledger_repository(path: Path) -> Path:
     return path
 
 
-def import_commits(ledger_repo: Path, source_repo: Path, commits: Sequence[str]) -> None:
-    """Copy referenced content commits into a dedicated ledger repository so entries can keep them reachable."""
+def _missing(ledger_repo: Path, commits: Sequence[str]) -> list[str]:
+    # A commit counts as present only with its whole history: an earlier fetch that failed its completeness check
+    # may have left the commit object alone (revision 61's re-check, R-B1).
+    return [c for c in commits
+            if _git(ledger_repo, ["cat-file", "-e", c + "^{commit}"], check=False).returncode != 0
+            or _git(ledger_repo, ["rev-list", "--quiet", "--objects", c, "--not", "--all"], check=False).returncode != 0]
 
-    missing = [c for c in commits if _git(ledger_repo, ["cat-file", "-e", c + "^{commit}"], check=False).returncode != 0]
-    if missing:
-        _git(ledger_repo, ["fetch", "--quiet", "--no-tags", str(source_repo), *missing])
+
+def import_commits(ledger_repo: Path, source_repo: Path, commits: Sequence[str], *, home: Path | None = None) -> None:
+    """Copy referenced content commits into a dedicated ledger repository so entries can keep them reachable.
+
+    With ``home``, the SSDS home the ledger lies in, the import takes its disk gate first (Phase G GR58): the estimate
+    is :func:`import_estimate`, and after the import the home is measured again, an overrun of the cap or the floor
+    stopping the command before any entry is appended; the fetched objects stay unreferenced for 13c. Genesis takes
+    one gate for itself and imports without ``home``."""
+
+    missing = _missing(ledger_repo, commits)
+    if not missing:
+        return
+    if home is not None:
+        from . import resources
+
+        resources.check_disk(home, import_estimate(ledger_repo, source_repo, missing), "the object import")
+    _fetch_product(ledger_repo, source_repo, missing)
+    if home is not None:
+        resources.disk_gate(home).verify("the object import")
+
+
+def import_estimate(ledger_repo: Path | None, source_repo: Path, commits: Sequence[str]) -> int:
+    """An upper bound on what importing ``commits`` adds to the ledger repository (Phase G GR58, SN1): for the objects
+    the ledger lacks, their uncompressed sizes plus ``4 KB + size/8192`` each, for block rounding, loose-object
+    overhead and zlib's stored-block overhead on incompressible data. Objects come from ``rev-list --objects
+    --ignore-missing --stdin`` on the product side (the commits, and ``^<commit>`` for each commit the ledger holds,
+    which the product may lack), sized by ``cat-file --batch-check``, under GR41's hardening."""
+
+    held: list[str] = []
+    if ledger_repo is not None:
+        listed = _git(ledger_repo, ["rev-list", "--all"], check=False)
+        if listed.returncode == 0:
+            held = listed.stdout.decode("ascii", "replace").split()
+    revisions = "".join(f"{c}\n" for c in commits) + "".join(f"^{c}\n" for c in held)
+    objects = _product_git(source_repo, ["rev-list", "--objects", "--ignore-missing", "--stdin"],
+                           revisions.encode("ascii"))
+    if objects.returncode != 0:
+        raise AppendFailed(objects.stderr.decode("utf-8", "replace").strip())
+    oids = [line.split(b" ", 1)[0] for line in objects.stdout.splitlines() if line]
+    if not oids:
+        return 0
+    sizes = _product_git(source_repo, ["cat-file", "--batch-check=%(objectsize)"], b"\n".join(oids) + b"\n")
+    if sizes.returncode != 0:
+        raise AppendFailed(sizes.stderr.decode("utf-8", "replace").strip())
+    total = 0
+    for line in sizes.stdout.splitlines():
+        if not line.isdigit():
+            raise AppendFailed(f"an object of the import could not be sized: {line.decode('ascii', 'replace')}")
+        size = int(line)
+        total += size + 4096 + size // 8192
+    return total
+
+
+#: GR41's options for a Git process on the product side; a read with no transport adds ``protocol.allow=never``.
+_PRODUCT_HARDENED = ["-c", "core.hooksPath=" + os.devnull, "-c", "core.fsmonitor=", "-c", "core.useReplaceRefs=false",
+                     "-c", "core.commitGraph=false"]
+
+
+def _product_environment() -> dict[str, str]:
+    """GR41's environment: no user or system configuration, no terminal prompt, no replace objects, graft or shallow
+    file."""
+
+    keep = {name: value for name, value in os.environ.items() if name in ("PATH", "SYSTEMROOT")}
+    absent = os.path.join(os.devnull, "absent")
+    return {**keep, "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_CONFIG_GLOBAL": os.devnull, "GIT_NO_REPLACE_OBJECTS": "1", "GIT_GRAFT_FILE": absent,
+            "GIT_SHALLOW_FILE": absent}
+
+
+def _product_git(repo: Path, args: list[str], data: bytes | None = None) -> subprocess.CompletedProcess[bytes]:
+    """A read of the product repository under GR41's hardening: no user or system configuration, no hooks,
+    fsmonitor's empty value, no replace objects, grafts, shallow file or commit-graph, and no transport."""
+
+    try:
+        return subprocess.run(["git", *_PRODUCT_HARDENED, "-c", "protocol.allow=never",  # noqa: S603
+                               "-C", str(Path(repo).absolute()), *args],
+                              input=data, capture_output=True, check=False, env=_product_environment())
+    except OSError as exc:  # Git could not be started: operational, never an answer
+        raise AppendUnavailable(f"git could not run: {exc}") from None
+
+
+def _fetch_product(ledger_repo: Path, source_repo: Path, commits: Sequence[str]) -> None:
+    """The one read of the product repository here (Phase G GR41, F-G11-1). A local-path fetch starts
+    ``upload-pack`` inside the product repository. Git strips command-line ``-c`` values and the graft, shallow and
+    replace overrides before starting it, so only ``HOME``, ``GIT_CONFIG_GLOBAL`` and ``GIT_CONFIG_NOSYSTEM`` reach
+    that side: no user or system configuration, and with it no user-level ``packObjectsHook``. A product carrying a
+    ``shallow`` or ``info/grafts`` file is refused before the fetch, since ``upload-pack`` would walk the history
+    those files rewrite. After the fetch, every fetched commit's history must be complete in the ledger, read under
+    the ledger's own hardened environment; otherwise the fetch fails (revision 61's re-check, R-B1). The product
+    path is absolute and follows ``--``, so it is never read as an option or a ``host:path`` transport. The ledger
+    side keeps the durable object writes."""
+
+    env, hardened = _product_environment(), _PRODUCT_HARDENED
+    source = Path(source_repo).absolute()
+
+    def git(repo: Path, args: list[str], durable: bool = False) -> subprocess.CompletedProcess[bytes]:
+        try:
+            return subprocess.run(["git", *(_DURABLE if durable else []), *hardened, "-C", str(repo), *args],  # noqa: S603
+                                  capture_output=True, check=False, env=env)
+        except OSError as exc:  # Git could not be started: operational, never an answer
+            raise AppendUnavailable(f"git could not run: {exc}") from None
+
+    found = git(source, ["rev-parse", "--path-format=absolute", "--git-common-dir"])
+    if found.returncode != 0:
+        raise AppendFailed(found.stderr.decode("utf-8", "replace").strip())
+    common = Path(found.stdout.decode("utf-8", "replace").strip())
+    for name in ("shallow", "info/grafts"):
+        if os.path.lexists(common / name):
+            raise AppendFailed(f"the product repository carries {name}, which rewrites its history")
+    # No auto-gc in the ledger: Git's ``gc --auto`` after a fetch could briefly double pack space with no gate; 13c
+    # owns the controlled repack (Phase G GR58, RN5).
+    result = git(ledger_repo, ["-c", "gc.auto=0", "-c", "maintenance.auto=false", "fetch", "--quiet", "--no-tags",
+                               "--", str(source), *commits], durable=True)
+    if result.returncode != 0:
+        raise AppendFailed(result.stderr.decode("utf-8", "replace").strip())
+    complete = git(ledger_repo, ["rev-list", "--quiet", "--objects", *commits, "--not", "--all"])
+    if complete.returncode != 0:
+        raise AppendFailed("a fetched commit's history is incomplete in the ledger: "
+                           + complete.stderr.decode("utf-8", "replace").strip())
 
 
 def _blob(repo: Path, data: bytes) -> str:
@@ -210,5 +330,5 @@ def retain(folder: Path, name: str, data: bytes) -> None:
         os.close(directory)
 
 
-__all__ = ["AppendFailed", "AppendRefused", "AppendUnavailable", "Appended", "HostKey", "append_entry", "create_ledger_repository",
+__all__ = ["AppendFailed", "AppendRefused", "AppendUnavailable", "Appended", "HostKey", "append_entry", "create_ledger_repository", "import_estimate",
            "import_commits", "retain", "retirement_statement", "seal", "write_checkpoint", "write_retirement"]

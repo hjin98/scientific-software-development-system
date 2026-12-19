@@ -3,25 +3,98 @@
 A tree maps each tracked path to its entry: the entry mode and the blob bytes,
 a gitlink's bytes being the commit identity it records. Nothing is converted:
 no end-of-line, encoding, filter or sparse transformation.
+
+An entry also carries its Git blob identity and size (Phase G GR55). An entry
+read from Git is lazy: it holds the identity, the size and its reader, and asks
+the reader's blob store for the bytes each time, so no tree pins bytes. An
+entry built in memory computes its identity when it is made, so every blob
+entry has one. A gitlink carries no blob identity: its bytes are the commit it
+records, and it compares by them.
 """
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass
+from typing import Protocol
 
 #: Git entry modes and the entry type each denotes.
 MODES = {"100644": "regular", "100755": "executable", "120000": "link", "160000": "gitlink"}
+GITLINK = "160000"
 
 
-@dataclass(frozen=True)
+def blob_identity(data: bytes) -> str:
+    """Git's SHA-1 blob identity of ``data`` (GR41: one object format, SHA-1)."""
+
+    digest = hashlib.sha1(b"blob %d\0" % len(data))  # noqa: S324 - Git's object identity, not a security hash
+    digest.update(data)
+    return digest.hexdigest()
+
+
+class BlobSource(Protocol):
+    def blob(self, oid: str) -> bytes: ...
+
+
 class Entry:
-    mode: str
-    data: bytes
+    """One tree entry: ``mode`` and ``data`` as always, with ``oid`` (``None`` for a gitlink) and ``size``.
 
-    def __post_init__(self) -> None:
-        if self.mode not in MODES:
-            raise ValueError(f"unsupported Git entry mode {self.mode!r}")
+    Equality is on (mode, bytes): two blob entries are equal exactly when their modes and blob identities are
+    equal, which reads no bytes; a gitlink compares by the commit it records. Hashing uses the same key."""
+
+    __slots__ = ("mode", "oid", "size", "_data", "_source")
+
+    def __init__(self, mode: str, data: bytes) -> None:
+        if mode not in MODES:
+            raise ValueError(f"unsupported Git entry mode {mode!r}")
+        if not isinstance(data, bytes):
+            data = bytes(data)
+        _set = object.__setattr__
+        _set(self, "mode", mode)
+        _set(self, "_data", data)
+        _set(self, "_source", None)
+        _set(self, "size", len(data))
+        _set(self, "oid", None if mode == GITLINK else blob_identity(data))
+
+    @classmethod
+    def lazy(cls, mode: str, oid: str, size: int, source: BlobSource) -> Entry:
+        """A blob entry read from Git: its bytes come from ``source`` on each access, never kept here."""
+
+        if mode not in MODES or mode == GITLINK:
+            raise ValueError(f"unsupported lazy entry mode {mode!r}")
+        entry = cls.__new__(cls)
+        _set = object.__setattr__
+        _set(entry, "mode", mode)
+        _set(entry, "oid", oid)
+        _set(entry, "size", size)
+        _set(entry, "_data", None)
+        _set(entry, "_source", source)
+        return entry
+
+    def __setattr__(self, name: str, value: object) -> None:
+        raise AttributeError("Entry is immutable")
+
+    @property
+    def data(self) -> bytes:
+        if self._data is not None:
+            return self._data
+        assert self._source is not None and self.oid is not None
+        return self._source.blob(self.oid)
+
+    def _key(self) -> tuple[str, str | bytes]:
+        if self.mode == GITLINK:
+            return (self.mode, self.data)
+        return (self.mode, self.oid)  # type: ignore[return-value]
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Entry):
+            return NotImplemented
+        return self._key() == other._key()
+
+    def __hash__(self) -> int:
+        return hash(self._key())
+
+    def __repr__(self) -> str:
+        return f"Entry(mode={self.mode!r}, oid={self.oid!r}, size={self.size})"
 
     @property
     def type(self) -> str:
@@ -35,14 +108,19 @@ class Entry:
 
 
 class Tree(Mapping[str, Entry]):
-    """An immutable path -> entry map."""
+    """An immutable path -> entry map.
 
-    def __init__(self, entries: Mapping[str, Entry | bytes]) -> None:
+    Two trees are equal exactly when their (path, mode, blob identity) listings are equal (GR55). Equal tree
+    identities, when both trees were read from Git, are a shortcut to "equal"; unequal identities decide nothing,
+    since an empty subtree or a mode Git canonicalizes changes the identity but not the listing."""
+
+    def __init__(self, entries: Mapping[str, Entry | bytes], identity: str | None = None) -> None:
         normalized: dict[str, Entry] = {}
         for path, value in entries.items():
             check_path(path)
             normalized[path] = value if isinstance(value, Entry) else Entry("100644", value)
         self._entries = dict(sorted(normalized.items(), key=lambda item: item[0].encode("utf-8")))
+        self.identity = identity
 
     def __getitem__(self, path: str) -> Entry:
         return self._entries[path]
@@ -52,6 +130,20 @@ class Tree(Mapping[str, Entry]):
 
     def __len__(self) -> int:
         return len(self._entries)
+
+    def __contains__(self, path: object) -> bool:
+        return path in self._entries
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Mapping):
+            return NotImplemented
+        if isinstance(other, Tree):
+            if self.identity is not None and self.identity == other.identity:
+                return True
+            return self._entries == other._entries
+        return dict(self.items()) == dict(other.items())
+
+    __hash__ = None  # type: ignore[assignment]
 
     def __repr__(self) -> str:
         return f"Tree({len(self._entries)} entries)"

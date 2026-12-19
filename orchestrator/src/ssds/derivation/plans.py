@@ -83,7 +83,7 @@ def resolve(view: TreeView, entries: Iterable[str]) -> tuple[list[Atom], list[st
 
 def _length(view: TreeView, path: str) -> int | None:
     entry = view.tree.get(path)
-    return len(entry.data) if entry is not None else None
+    return entry.size if entry is not None else None
 
 
 def _within(view: TreeView, inner: Atom, outer: Atom) -> bool:

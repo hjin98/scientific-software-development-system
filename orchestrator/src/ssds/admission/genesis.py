@@ -31,9 +31,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from ssds.ledger import qualification as resources  # the home's resource limits (GR57, GR58)
 from ssds.core.api.v1 import canonical_json
 from ssds.derivation import Policy, baseline_structure, genesis_structure_problems, pem_root_problems
-from ssds.ledger.append import HostKey, append_entry, create_ledger_repository, import_commits, write_checkpoint
+from ssds.ledger.append import (HostKey, append_entry, create_ledger_repository, import_commits, import_estimate,
+                               write_checkpoint)
 from ssds.ledger.qualification import (
     FileWitness,
     HighWaterMark,
@@ -301,6 +303,7 @@ class AdmissionHome(Home):
 
     def write_workspace(self, ledger_id: str, name: str, data: bytes) -> Path:
         path = self.workspace_file(ledger_id, name)
+        resources.check_disk(self.root, len(data), f"writing the genesis draft {name}")  # GR58, SB1
         publish_private(path, data)  # never through an existing file
         return path
 
@@ -318,7 +321,9 @@ def host_key(home: "AdmissionHome", ledger_id: str) -> HostKey:
     if path.is_file():
         return HostKey.from_private_bytes(path.read_bytes())
     key = HostKey.generate()
-    _write_private(path, key.private_bytes())
+    data = key.private_bytes()
+    resources.check_disk(home.root, len(data), "writing the Admission host key")  # GR58: a retry reuses it
+    _write_private(path, data)
     return key
 
 
@@ -582,8 +587,15 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str, *,
         home.check(ledger_id)  # once more, immediately before the first Git write
     except HomeRefused as refused:
         raise GenesisRefused([str(refused)]) from None
+    # One gate for the whole genesis, before the ledger repository exists, so a refusal leaves no
+    # ledgers/<id>.git and a retry is not refused as "already exists" (Phase G GR58, RB3). The import inside
+    # takes no gate of its own and has no post-import stop (SN1).
+    baseline = genesis["fields"]["baseline_commit"]
+    estimate = (len(canonical_json(entry)) + len(policy) + len(analyzers) + resources.APPEND_MARGIN
+                + import_estimate(None, Path(source["product_repository"]), [baseline]))
+    resources.check_disk(home.root, estimate, "the genesis")
     create_ledger_repository(repository)
-    import_commits(repository, Path(source["product_repository"]), [genesis["fields"]["baseline_commit"]])
+    import_commits(repository, Path(source["product_repository"]), [baseline])
     appended = append_entry(repository, entry, key, None, objects={_digest(policy): policy, _digest(analyzers): analyzers},
                             referenced=[genesis["fields"]["baseline_commit"]])
     witness = FileWitness(home.witness_root)

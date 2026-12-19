@@ -17,6 +17,7 @@ import secrets
 import stat
 from pathlib import Path
 
+from ssds.ledger import qualification as resources  # the home's resource limits (GR57, GR58)
 from ssds.ledger.qualification import Home, HomeRefused, write_all
 
 
@@ -133,11 +134,15 @@ class DispatcherHome(Home):
         finally:
             os.close(directory)
 
-    def create_private(self, parts: tuple[str, ...], data: bytes) -> bool:
+    def create_private(self, parts: tuple[str, ...], data: bytes, *, gated: bool = True) -> bool:
         """Create the file with ``data`` unless it exists, atomically: a fresh private file is written whole, then
-        linked to the name, which fails if the name exists. Returns whether this call created it."""
+        linked to the name, which fails if the name exists. Returns whether this call created it. A gated write
+        (request workspaces, collection records, keys, artifacts) is refused before it starts when it would pass the
+        disk cap or floor (Phase G GR58, TB1); a run's own completion writes pass ``gated=False``."""
 
         self.path(parts)
+        if gated:
+            resources.check_disk(self.root, len(data), f"writing {'/'.join(parts)}")
         directory = self._directory(parts[:-1], create=True)
         temporary = f".{parts[-1]}.{secrets.token_hex(8)}.tmp"
         try:
@@ -161,16 +166,20 @@ class DispatcherHome(Home):
         finally:
             os.close(directory)
 
-    def append_line(self, parts: tuple[str, ...], line: bytes) -> None:
+    def append_line(self, parts: tuple[str, ...], line: bytes, *, gated: bool = True) -> None:
         """Append one newline-terminated line to the file, created private if absent, durable on return.
 
         An unterminated last line is a write a crash cut short, never acknowledged: it is dropped first, so no new
-        line is glued onto it (re-check a71cca2 N2). Appends hold an exclusive lock on the file.
+        line is glued onto it (re-check a71cca2 N2). Appends hold an exclusive lock on the file. A gated append is
+        refused before it starts when it would pass the disk cap or floor (Phase G GR58, SB1); ``observed-ref.jsonl``
+        and a run's own completion lines pass ``gated=False``.
         """
 
         if len(line) < 2 or not line.endswith(b"\n") or b"\n" in line[:-1]:
             raise ValueError("a journal line is one non-empty newline-terminated line")
         self.path(parts)
+        if gated:
+            resources.check_disk(self.root, len(line), f"appending to {'/'.join(parts)}")
         directory = self._directory(parts[:-1], create=True)
         try:
             descriptor = self._open(directory, parts[-1], os.O_RDWR | os.O_CREAT)

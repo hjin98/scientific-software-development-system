@@ -33,9 +33,9 @@ class Journal:
         self.parts = self.home.journal_parts(ledger_id)
         self.path = self.home.path(self.parts)
 
-    def _append(self, item: Mapping[str, Any]) -> None:
+    def _append(self, item: Mapping[str, Any], *, gated: bool = True) -> None:
         self.home.append_line(self.parts, (json.dumps(dict(item), sort_keys=True, separators=(",", ":")) + "\n")
-                              .encode("utf-8"))
+                              .encode("utf-8"), gated=gated)
 
     def entries(self) -> list[dict[str, Any]]:
         """Every acknowledged entry. An unterminated last line was cut short by a crash and never acknowledged, so
@@ -185,12 +185,13 @@ class Journal:
 
     # -- executions (step 9f-ii-iii; reading F114) ----------------------------------------------------------------
 
-    def exec_intent(self, run_id: str, obligation_id: str, hold: str, record: Mapping[str, Any]) -> None:
+    def exec_intent(self, run_id: str, obligation_id: str, hold: str, record: Mapping[str, Any], *,
+                    gated: bool = True) -> None:
         """Before anything runs: the run, its obligation, its hold key and the realization it would record if it
         ended now, so a restart can report it ``INCOMPLETE CRASHED`` (write-ahead; §6.9)."""
 
         self._append({"kind": "EXEC_INTENT", "run_id": run_id, "obligation_id": obligation_id, "hold": hold,
-                      "record": dict(record)})
+                      "record": dict(record)}, gated=gated)
 
     def check_intent(self, run_id: str, obligation_id: str, hold: str, tree: str, frame: Mapping[str, Any]) -> None:
         """R63/R68: a check attempt's intent is distinct from a realization; a lost check emits no record."""
@@ -201,19 +202,21 @@ class Journal:
     def exec_started(self, run_id: str, workspace: str) -> None:
         """The run's workspace exists: a restart finds its outputs there (review of cc7abfed, B2)."""
 
-        self._append({"kind": "EXEC_STARTED", "run_id": run_id, "workspace": workspace})
+        # inside a run, counted by its gate, so never refused (Phase G GR58; the build check's B1)
+        self._append({"kind": "EXEC_STARTED", "run_id": run_id, "workspace": workspace}, gated=False)
 
     def exec_ended(self, run_id: str, incomplete: str | None) -> None:
-        self._append({"kind": "EXEC_ENDED", "run_id": run_id, "incomplete": incomplete})
+        # it completes a run, so no disk gate refuses it (Phase G GR58)
+        self._append({"kind": "EXEC_ENDED", "run_id": run_id, "incomplete": incomplete}, gated=False)
 
     def attempt(self, obligation_id: str, at: float, *, bound_seconds: float | None = None,
-                hold: str | None = None) -> None:
+                hold: str | None = None, gated: bool = True) -> None:
         """One attempt, retaining the obligation, its configuration budget key (R61) and a check's wall bound (R68)
         (F95, F114)."""
 
         self._append({"kind": "ATTEMPT", "obligation_id": obligation_id, "at": at,
                       **({"bound_seconds": bound_seconds} if bound_seconds is not None else {}),
-                      **({"hold": hold} if hold is not None else {})})
+                      **({"hold": hold} if hold is not None else {})}, gated=gated)
 
     def open_executions(self) -> list[dict[str, Any]]:
         """Executions intended and never ended: running, or lost to a crash."""
@@ -236,9 +239,9 @@ class Journal:
     def closed_readings(self) -> frozenset[str]:
         return frozenset(e["obligation_id"] for e in self.entries() if e["kind"] == "READING_CLOSED")
 
-    def submitted(self, request: Mapping[str, Any]) -> str:
+    def submitted(self, request: Mapping[str, Any], *, gated: bool = True) -> str:
         rid = request_id(request)
-        self._append({"kind": "REQUEST", "request_id": rid, "request": dict(request)})
+        self._append({"kind": "REQUEST", "request_id": rid, "request": dict(request)}, gated=gated)
         return rid
 
     def decided(self, rid: str) -> None:

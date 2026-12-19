@@ -92,13 +92,16 @@ def prepare(args: argparse.Namespace) -> int:
     return 0
 
 
-def derivation_report(home: AdmissionHome, ledger_id: str, repository: Path) -> dict:
+def derivation_report(home: AdmissionHome, ledger_id: str, repository: Path, trees=None) -> dict:
     """The end-to-end derivation report. Qualification and the current assertion are the Interface's, the one
     owner of presenting anything as current (Phase E plan §2): it qualifies the chain against the declared
     witnesses, their retirement statements and the high-water mark, derives the qualified prefix through ``H*`` and
-    keeps ``H*`` as the high-water mark (Manual §23.4); with no current-qualified head, historical views only."""
+    keeps ``H*`` as the high-water mark (Manual §23.4); with no current-qualified head, historical views only.
+    ``trees`` reads the trees; by default the eager ``read_tree``, one whole tree per call. The pilot tools pass a
+    ``Composition``'s memoized lazy reader, so a long chain is not read the slow way (Phase G 11e, revision 100)."""
 
-    presented = present(HomeAccess(home, ledger_id), lambda commit: read_tree(repository, commit))
+    presented = present(HomeAccess(home, ledger_id),
+                        trees if trees is not None else (lambda commit: read_tree(repository, commit)))
     q = presented.qualification
     report: dict = {
         "ledger_id": ledger_id,
@@ -148,9 +151,9 @@ def admit(args: argparse.Namespace) -> int:
     return write_derivation(home, args.ledger_id, repository)
 
 
-def write_derivation(home: AdmissionHome, ledger_id: str, repository: Path) -> int:
+def write_derivation(home: AdmissionHome, ledger_id: str, repository: Path, trees=None) -> int:
     home.check(ledger_id)
-    report = derivation_report(home, ledger_id, repository)
+    report = derivation_report(home, ledger_id, repository, trees)
     path = home.write_workspace(ledger_id, "derivation.json",
                                 (json.dumps(report, indent=2, sort_keys=True) + "\n").encode("utf-8"))
     print(f"derivation report: {path}")

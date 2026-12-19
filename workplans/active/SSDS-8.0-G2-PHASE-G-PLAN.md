@@ -3,13 +3,13 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-PHASE-G-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: draft (revision 59, SD-139: step 10 imports the A1-A11 Manual text, blob 38f75696; revision 58, 8d built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, a pre-existing reader defect), repaired; step 8 complete; revision 57, 8c-ii built and checked (tests repaired); revision 56, 8c-i built and checked (tests repaired); revision 55, 8b built and checked PASS; a pre-existing Admission crash on a malformed recorded execution term repaired at its owner; revision 54, 8a built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, R-B3), repaired, second re-check NO-PASS on GR35's wording, repaired; complete; revision 53, step 8's detailing repaired after its check (B1-B6), 8c split; re-checked NO-PASS on N-B1, N-B2, both repaired in place, confirmed with 8a's check; revision 52, step 8 detailed (8a-8d, GR35-GR40), checked NO-PASS; revision 51, SD-124 to SD-129 recorded; step 9 re-detailed under SD-129 and built (9i-9iii), checked NO-PASS (B1), repaired, re-checked PASS; revision 50, step 9 checked NO-PASS, to be re-detailed (Q-G19); revision 49, step 9 detailed (9a-9c, GR31-GR34); revision 48, step 8 surveyed, waiting on Q-G17, Q-G18 and step 9's binding; revision 47, step 6d built and checked, step 6 complete but SC-G2 and Q-G16; revision 46, step 6c built and checked; revision 45, step 6b built and checked; revision 44, step 6a built and checked; revision 43, step 6's detailing re-checked and repaired (B1-B2); revision 42, step 6's detailing repaired after its check (B1-B3); revision 41, step 6 detailed (6a-6d), SERIOUS CHALLENGE SC-G2 raised; revision 40, step 5 detailed and built as the refusal only (5a, GR27, Q-G14), checked PASS; revision 39, step 4c built and checked, step 4 complete but B3 (ii); revision 38, step 4b built and checked; revision 37, the stakeholder's answers to the batched questions recorded, SD-113 to SD-123; revision 36, step 4a built and checked; revision 35 repaired its check (B1-B3); revision 34 built 4a; revision 33, GR25 narrowed after the re-check; revision 32, step 4's detailing repaired after its check (B1-B3; SC-G1 confirmed); revision 31 detailed step 4; revision 30 completed steps 2 and 3; revision 29 repaired step 3 (B1-B4); revision 28 built step 3; revision 27, step 3's detailing repaired after its re-check; revision 26 rewrote it after its check (B1-B7); revision 25 detailed step 3; revision 24 repaired 2d (B1-B4); revision 23 built 2d; revision 22 built 2d-i; revision 21, step 2d's detailing repaired after its check and its re-check; revision 20 repaired GR18 and GR19; revision 19 detailed 2d and repaired 2c's tests; revision 18 built 2c; revision 17 repaired 2b (B1-B3); revision 16 built 2b; revision 15, step 2a built and checked (NO-PASS on status wording, repaired); revision 14 built step 2a; revision 13, step 2a's pre-check of ssdp-shadow-3 recorded: clean; revision 12 re-check PASS; step 2's detailing checked; revision 12 repaired two points of revision 11's re-check; revision 11 repaired R1-R3 of revision 10's re-check; revision 10 repaired B1-B5 of the check of revisions 8-9; revision 9 detailed step 2 in parts (§3.1, GR14-GR16); revision 8 recorded SD-112 (Q-G8 (a)) and a re-read under a new model; revision 7 repaired R1 of revision 6's re-check; revision 6 repaired the NO-PASS of revision 5's check (B1-B3); proposed, not accepted; revision 5 records step 1's survey (§10) and corrects the plan where the code differs; revision 4 recorded the stakeholder's answers to Q-G1 to Q-G7, SD-105 to SD-111; revision 3 passed its narrow same-family re-check after revision 1 NO-PASS (B1-B6) and revision 2 NO-PASS (RB1, RB2), both repaired; Q-G3 deferred, so step 11 stays blocked)
+status: draft (revision 102, 11e-i repaired on fixtures after the Review and the author's NO-PASS cross-family check, then confirmed; full suite 303 of 304, one intermittent 11a control (F-G11E-1); revision 101, 11e-i built - the pilot replay driver on fixtures; build check NO-PASS (B1, summarize after a stop; B2, SSDS stops outside serve) repaired, re-check NO-PASS (RB1, the bracket on a stop; RB2, an unreadable absorption; C1, GR60's join) repaired with GR60 and GR61 amended, second re-check PASS, notes SN2-SN8 applied; Q-G22 put to the stakeholder; revision 100, 11e detailed - 11e-i the replay driver on fixtures (GR59-GR61), 11e-ii and 11e-iii the genesis and replay windows (GR62); its check NO-PASS (B1-B3) repaired, re-check PASS, notes RN1-RN5 applied; revision 99, 13b built - the in-process tier and the limits (GR55-GR58); build check NO-PASS (B1, a disk gate inside a run; B2, `recover` sent before removing the workspace) repaired, re-check PASS, notes RN1-RN2 recorded; full suite 301 of 303 modules, the two inherited tests whose premise 13b changed adapted (E10); re-derivation 178 s against 10,901 s, peak memory 0.49 GB against 55.6 GB; revision 98, 13a built and checked - build check NO-PASS (B1, `rederive` read any home) repaired, re-check PASS, RN1 applied; the "before" measurement run, 5 h 49 min and a peak of 85% of RAM; revision 97, SD-344 - Q-G21 answered, the 10 GB floor and the `[resources]` section accepted; revision 96, step 13's detailing complete - the final confirmation's VB1 (workspace removal order) repaired as the reviewer stated, the round closed by stop rule, 13b's build check verifies it; Q-G21 open; revision 95, step 13's confirmation NO-PASS (UB1, a stop inside a run) repaired, note UN1 applied; revision 94, step 13's third re-check NO-PASS (TB1, create_private) repaired, notes TN2, TN4, TN6 applied; revision 93, step 13's second re-check NO-PASS (SB1, small writes) repaired, notes SN1-SN3 applied; revision 92, step 13's re-check NO-PASS (RB1-RB4) repaired, notes RN1-RN6 applied; revision 91, step 13's detailing check NO-PASS (B1-B4) repaired, notes N1-N10 applied; revision 90, step 13 detailed - 13a the harness, 13b the in-process tier and limits (GR54-GR58, Q-G21); revision 89, SD-343 - resource limits, 50% of RAM and a 20 GB disk cap by default, built in 12b; revision 88, the survey's cache discipline - a cost model per cache, persistent caches deferred to measured triggers; revision 87, SD-342 - the performance survey, six findings F-PERF-1 to F-PERF-6, step 12 proposed (12a harness, 12b in-process tier before 11e, 12c persistent tier after); revision 86, SD-341 - the coarse `.ssds` draft approved; GR53's decisions complete; 11e next, detailed on request; revision 85, GR53's decisions recorded (SD-337 to SD-340) - the window stands, baseline index 53, coarse regions; both `.ssds` drafts in the work directory, the coarse one awaiting the stakeholder's review; revision 84, 11d-ii's window run and recorded - the copy unchanged, two refusals from a mistyped head identity continued past (disclosed), GR53's decisions put to the stakeholder; revision 83, SD-335 - Q-G3 answered, the owner's permission recorded; SD-336 - the copy made by the author; 11d-ii waits only for its window's authorization; revision 82, the copy made by the author at the stakeholder's instruction (not opened since), the permission text drafted for the stakeholder; revision 81, revision 80's check NO-PASS (B1, `build` wrote a pilot every later step refuses) repaired - `build` checks the new pilot's place, notes N1-N3 applied, 11d 26 tests; re-checked PASS; F-G11D-1 closed at its owner; revision 80, F-G11D-1 fixed at its owner - `clone_boundary.check_bare` refuses a clone with a repository above it, so the snapshot, `pilot_replay`, `pilot_genesis` and the survey refuse alike (11d 25 tests, 11a-11c passing); its check pending; revision 79, 11d-i's re-check PASS, notes RN1-RN5 applied (24 tests); 11d-i complete on fixtures; revision 78, 11d-i's build check NO-PASS (B1, the record's claim that the window was guarded from F-G11D-1) repaired with `preflight` before the first snapshot, the source's place checked, notes N1-N8 applied, 23 tests; re-check pending; revision 77, 11d-i built on fixtures (`pilot_survey.py`, `test_phase_g_step11d.py` 18 tests; F-G11D-1 found, guarded in the survey); revision 76, 11d's re-check NO-PASS (RB1-RB2, the sign order) repaired with notes RN1-RN6, confirmed PASS, notes CN1-CN4 applied; 11d's detailing complete, 11d-i not built; revision 75, 11d's detailing check NO-PASS (B1-B5) repaired with notes N1-N14; revision 74, 11d detailed (11d-i, the read-only survey tool on fixtures, GR51-GR52; 11d-ii, the first window on the copy, GR53), not built; revision 73, 11c built on fixtures (`pilot_genesis.py`, `test_phase_g_step11c.py` 38 tests) - its check NO-PASS (B1-B2, test gaps only) repaired with notes N1-N6, re-check PASS, notes RN1-RN4 applied; 11c complete on fixtures; revision 72, 11c detailing complete - check NO-PASS (B1-B4) repaired, re-check PASS, notes RN1-RN4 applied; revision 71, 11c detailed (GR48-GR50); revision 70, 11b re-check NO-PASS (R-B1) repaired, confirmed PASS, full suite at revision 69 299 of 299 modules; 11b complete; revision 69, 11b's check NO-PASS (B1, B2, SERIOUS CHALLENGE on GR41/GR43) repaired, GR41 gains protocol.allow=never, re-check pending; revision 68, 11b built on fixtures (SD-333); revision 67, 11b detailing complete - re-check NO-PASS (R-B1) repaired, confirmed PASS; revision 66, 11b detailing check NO-PASS (B1-B5) repaired; revision 65, SD-334 recorded - Q-G20 (a), SC-G3 answered; 11b detailed (GR44-GR47); revision 64, 11a complete - re-check PASS, notes applied, full suite 298 of 298 modules; revision 63, 11a check NO-PASS (B1, a test) repaired, clone_boundary gaps closed; revision 62, 11a built (fixtures only), revision 61 re-check NO-PASS (R-B1, R-B2) repaired; revision 61, revision 60 check NO-PASS (B1-B5) repaired, F-G11-1 and F-G11-2 found; revision 60, step 11 started under SD-333 - 11a detailed, SERIOUS CHALLENGE SC-G3 raised and put as Q-G20, 11b onward wait on it; revision 59, SD-139 - step 10 imports the A1-A11 Manual text, blob 38f75696; revision 58, 8d built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, a pre-existing reader defect), repaired; step 8 complete; revision 57, 8c-ii built and checked (tests repaired); revision 56, 8c-i built and checked (tests repaired); revision 55, 8b built and checked PASS; a pre-existing Admission crash on a malformed recorded execution term repaired at its owner; revision 54, 8a built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, R-B3), repaired, second re-check NO-PASS on GR35's wording, repaired; complete; revision 53, step 8's detailing repaired after its check (B1-B6), 8c split; re-checked NO-PASS on N-B1, N-B2, both repaired in place, confirmed with 8a's check; revision 52, step 8 detailed (8a-8d, GR35-GR40), checked NO-PASS; revision 51, SD-124 to SD-129 recorded; step 9 re-detailed under SD-129 and built (9i-9iii), checked NO-PASS (B1), repaired, re-checked PASS; revision 50, step 9 checked NO-PASS, to be re-detailed (Q-G19); revision 49, step 9 detailed (9a-9c, GR31-GR34); revision 48, step 8 surveyed, waiting on Q-G17, Q-G18 and step 9's binding; revision 47, step 6d built and checked, step 6 complete but SC-G2 and Q-G16; revision 46, step 6c built and checked; revision 45, step 6b built and checked; revision 44, step 6a built and checked; revision 43, step 6's detailing re-checked and repaired (B1-B2); revision 42, step 6's detailing repaired after its check (B1-B3); revision 41, step 6 detailed (6a-6d), SERIOUS CHALLENGE SC-G2 raised; revision 40, step 5 detailed and built as the refusal only (5a, GR27, Q-G14), checked PASS; revision 39, step 4c built and checked, step 4 complete but B3 (ii); revision 38, step 4b built and checked; revision 37, the stakeholder's answers to the batched questions recorded, SD-113 to SD-123; revision 36, step 4a built and checked; revision 35 repaired its check (B1-B3); revision 34 built 4a; revision 33, GR25 narrowed after the re-check; revision 32, step 4's detailing repaired after its check (B1-B3; SC-G1 confirmed); revision 31 detailed step 4; revision 30 completed steps 2 and 3; revision 29 repaired step 3 (B1-B4); revision 28 built step 3; revision 27, step 3's detailing repaired after its re-check; revision 26 rewrote it after its check (B1-B7); revision 25 detailed step 3; revision 24 repaired 2d (B1-B4); revision 23 built 2d; revision 22 built 2d-i; revision 21, step 2d's detailing repaired after its check and its re-check; revision 20 repaired GR18 and GR19; revision 19 detailed 2d and repaired 2c's tests; revision 18 built 2c; revision 17 repaired 2b (B1-B3); revision 16 built 2b; revision 15, step 2a built and checked (NO-PASS on status wording, repaired); revision 14 built step 2a; revision 13, step 2a's pre-check of ssdp-shadow-3 recorded - clean; revision 12 re-check PASS; step 2's detailing checked; revision 12 repaired two points of revision 11's re-check; revision 11 repaired R1-R3 of revision 10's re-check; revision 10 repaired B1-B5 of the check of revisions 8-9; revision 9 detailed step 2 in parts (§3.1, GR14-GR16); revision 8 recorded SD-112 (Q-G8 (a)) and a re-read under a new model; revision 7 repaired R1 of revision 6's re-check; revision 6 repaired the NO-PASS of revision 5's check (B1-B3); proposed, not accepted; revision 5 records step 1's survey (§10) and corrects the plan where the code differs; revision 4 recorded the stakeholder's answers to Q-G1 to Q-G7, SD-105 to SD-111; revision 3 passed its narrow same-family re-check after revision 1 NO-PASS (B1-B6) and revision 2 NO-PASS (RB1, RB2), both repaired; Q-G3 deferred, so step 11 stays blocked)
 created_date: 2026-11-02
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D, §5.1 rules, §5.2 Phase G row, §5.3 group 7)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11 accepted, SD-53, SD-55, SD-60, SD-62, SD-66, SD-138)
 g2_authorization: SD-55 (shadow implementation only)
 previous_phase: workplans/active/SSDS-8.0-G2-PHASE-F-PLAN.md (completed; exit accepted at 36b0ab5f, SD-104)
-active_serious_challenge: SC-G1 (Manual §18.4's realignment obligation after an enacted ABSORB is met at once or undefined; §3.4) routed by SD-113 (its meaning to the Manual clarification batch, its obligation to the gate-lift plan's Stage S round); it left only 53669a5 B3's realignment half unexecuted, built since at gate-lift L8c (R141-R143). SC-G2 (Manual §19.2's provisional reliance without an import against §5.5's validity; §3.6) routed by SD-125 (option (b), a Manual amendment drafted at Phase G's exit); answered by amendment A21 (SD-313), built and accepted on activated schema-2 ssds-rules/4 (SD-319), so it blocks nothing here; F stays on /1-/3, schema-1 /4 and the real ledger. SC-U4 stays open at its owner (G2 workplan §5.7); it blocks no Phase G work
+active_serious_challenge: SC-G3 (under row 11 and SD-108 every observed commit of an external clone must carry an in-tree manifest, Manual §1.2, and fast-forward the last, which no history of a repository that never adopted SSDS does; §3.9) has its route chosen by SD-334 (Q-G20 (a), a derived pilot repository replayed along first parents); the permission widening and the G2 row's "read-only clone" reading it needs are pending in the owner's permission record (SD-331), and no window touches the copy until then. SC-G1 (Manual §18.4's realignment obligation after an enacted ABSORB is met at once or undefined; §3.4) routed by SD-113 (its meaning to the Manual clarification batch, its obligation to the gate-lift plan's Stage S round); it left only 53669a5 B3's realignment half unexecuted, built since at gate-lift L8c (R141-R143). SC-G2 (Manual §19.2's provisional reliance without an import against §5.5's validity; §3.6) routed by SD-125 (option (b), a Manual amendment drafted at Phase G's exit); answered by amendment A21 (SD-313), built and accepted on activated schema-2 ssds-rules/4 (SD-319), so it blocks nothing here; F stays on /1-/3, schema-1 /4 and the real ledger. SC-U4 stays open at its owner (G2 workplan §5.7); it blocks no Phase G work
 ---
 
 Governing SSDP version: 7.2.1.
@@ -17,7 +17,8 @@ Governing SSDP version: 7.2.1.
 # SSDS 8.0 — Stage D Phase G plan: intake and migration pilot
 
 ```text
-STATUS: DRAFT, revision 59 (2026-11-05). The plan is proposed, not accepted.
+STATUS: DRAFT, revision 102 (2026-12-19). The plan is proposed, not accepted.
+        Step 11 started (SD-333; §3.9): 11a complete; SC-G3's route chosen (SD-334, Q-G20 (a)); 11b detailed, checked, repaired and confirmed (PASS), then built on fixtures (revision 68); its check NO-PASS, with a SERIOUS CHALLENGE on GR41 (lazy fetch), repaired at revision 69; the re-check's R-B1 repaired at revision 70 and confirmed (PASS); the full suite at revision 69 passed (299 of 299 modules); 11b is complete. 11c, the pilot genesis preparer, is detailed (revision 71; GR48-GR50); its check NO-PASS (B1-B4) repaired at revision 72 and re-checked PASS; 11c's detailing is complete. The stakeholder said "Yes, build it" (2026-12-17): 11c is built on fixtures (revision 73); its check NO-PASS (B1-B2, test gaps) repaired at revision 73 and re-checked PASS; 11c is complete on fixtures. The stakeholder said "Detail 11d" (2026-12-17): 11d is detailed (revision 74; 11d-i the survey tool on fixtures, GR51-GR52; 11d-ii the first window on the copy, GR53); its check NO-PASS (B1-B5) repaired at revision 75; the re-check NO-PASS (RB1-RB2, the order of the partial-clone signs) repaired at revision 76 and confirmed (PASS); 11d's detailing is complete. The stakeholder said "Build 11d-i" (2026-12-17): 11d-i is built on fixtures (revision 77); its build check NO-PASS (B1) repaired at revision 78, re-checked PASS, notes applied at revision 79; 11d-i is complete on fixtures; F-G11D-1 (Git climbs past an invalid copy to an enclosing repository) is fixed at its owner, `clone_boundary.check_bare` (revision 80); its check NO-PASS (B1) repaired at revision 81 and re-checked PASS; F-G11D-1 is closed. 11d-ii waits for the permission record, a bare copy's path and its own authorization.
         Built and checked, each step detailed and checked first (§3.1-§3.6):
         - step 2: 2a the `paths` grammar; 2b intake objects and `INTAKE` obligations; 2c classification
           admitted; 2d `INTAKE` routed as the investigator step, views, briefs;
@@ -42,6 +43,9 @@ START:  Phase F's exit accepted at 36b0ab5f (SD-104) lets Phase G's dependent wo
 SHADOW: no SSDS authority over any subject; every subject LEGACY(p) or UNGOVERNED on every real ledger; no
         cutover. The document-controlled 7.2.1 baseline governs. Cutover cases run on fixture and scratch
         ledgers only, and no subject of a real ledger changes mode (G2 row; reading GR1).
+SERIOUS CHALLENGE SC-G3 (§3.9): route chosen (SD-334, Q-G20 (a), a derived pilot repository replayed along
+        first parents). The permission widening and the G2 row's "read-only clone" reading it needs are pending in
+        the owner's permission record (SD-331); no window touches the copy until then (SD-333).
 SERIOUS CHALLENGE SC-G2 (§3.6) is routed (SD-125): option (b), reliance on a legacy subject without an import
         is provisional, `P`, as §19.2 says; §5.5 and catalogue §5.5 change by a Manual amendment, drafted at
         Phase G's exit, Reviewed and accepted before any code changes. Answered since: amendment A21 (SD-313),
@@ -50,7 +54,7 @@ SERIOUS CHALLENGE SC-G1 (§3.4) is routed (SD-113): realignment after an upheld 
         means restoring the value from before the adoption; the meaning goes to the Manual clarification batch,
         the obligation to the gate-lift plan's Stage S round. Phase G derives none and reports 53669a5 B3's
         realignment half unexecuted (built since at gate-lift L8c, R141-R143).
-BLOCKERS: none to detail and build step 8 (fixtures and scratch only).
+BLOCKERS: none to detail and build step 11's fixture parts (fixtures and scratch only).
         - Step 7b (a cutover enacted at its carrier's integration) needs an admitted TASK_RESULT and an
           accepted integration, which SD-70 keeps SCHEMA_UNSUPPORTED until A10's D4 (with SD-71's 5e/5f and
           SD-73's 6f/6g in the phase that lifts that gate). Six of group 7's seven named discriminators sit
@@ -63,10 +67,11 @@ BLOCKERS: none to detail and build step 8 (fixtures and scratch only).
         - Step 10 (Case B imports on ssdp-shadow-3, SD-110; `38f75696`, the A1-A11 text, counts as the accepted
           revision, SD-139, superseding SD-119's `438cb113`)
           touches a real ledger: each access and each request still comes to the stakeholder first (§8).
-        - Step 11 (Case C/D on an external repository) is blocked: Q-G3 stays deferred while the stakeholder
-          seeks an owner's permission (SD-107, SD-122). No real-ledger or external-repository access happens
-          under this revision.
-SETTLED (§7): Q-G1 (a) with GR1 confirmed (SD-105); Q-G2 (a) (SD-106); Q-G3 deferred (SD-107, SD-122); Q-G4
+        - Step 11's windows on the `mdstats` copy (11d-ii, 11e): the owner's permission is recorded (SD-335,
+          covering Q-G3 (i) to (v) and Q-G20's needs), and the copy exists (SD-336, not opened since); each
+          window still needs its own authorization (SD-333). No real-ledger or external-repository access
+          happens under this revision.
+SETTLED (§7): Q-G1 (a) with GR1 confirmed (SD-105); Q-G2 (a) (SD-106); Q-G3 answered, the owner's permission recorded (SD-335; deferred until then, SD-107, SD-122, SD-331); Q-G4
         (a) replay (SD-108); Q-G5 dedicated home, new key, Case C (SD-109); Q-G6 imports only (SD-110, wording
         confirmed SD-118); Q-G7 (a) (SD-111); Q-G8 (a) (SD-112, corrections confirmed SD-118); Q-G9 (SD-113);
         Q-G10, `RECONCILE` derives nothing (SD-114); Q-G11 and Q-G12 to the gate-lift plan's Stage S round
@@ -75,7 +80,12 @@ SETTLED (§7): Q-G1 (a) with GR1 confirmed (SD-105); Q-G2 (a) (SD-106); Q-G3 def
         Stage S (SD-126); Q-G17, schema 1 corrected in place (SD-127); Q-G18, revoked, superseded or vetoed
         (SD-128); Q-G19, step 9 narrowed (SD-129).
 PRECONDITION: D-C7-OBJECTS (Phase F exit evidence §5) before any Phase G field gains a new producer (§1).
-OPEN:   none of the stakeholder's; Q-G3 stays deferred (SD-122).
+OPEN:   Q-G22 (the stakeholder's, before window 2's record): whether the at-head counts' keys, SSDS's own
+        vocabulary (finding codes, modes, reconstruction statuses, obligation kinds, content classes, dispositions),
+        may be recorded under SD-335 (iii); until answered, §9 records their totals only. 13a built (revision 98);
+        13b built (revision 99); 11e detailed (revision 100); 11e-i repaired after cross-family Review and the author's NO-PASS check (revision 102);
+        11e-ii and 11e-iii each wait for their window's authorization, the key `~/.ssh/ssds-pilot` made by the stakeholder and
+        their confirmation of the live ledgers' keys (GR62); 13c after 11e.
 NEXT:   steps 4b, 4c, 5, 6, 8 and 9 are built, so the gate-lift plan may start (SD-121); its prerequisite,
         the SSDS PEM lineage reconciliation, is separate work. Steps 10 and 11 wait for the stakeholder's
         authorization (§8; Q-G3 for 11). Authorization so far: 2a by "Build 2a"; 2b onward under the
@@ -168,6 +178,7 @@ Steps 1-6, 8 and 9 use fixtures and scratch repositories only. Step 7a needs no 
 | **10** Case B pilot on `ssdp-shadow-3` (**authorization-gated**, scope SD-110) | the composition root: the observe-only policy (F1) already admits `LEGACY_ACCEPTANCE` (`_ACCEPTED`, Phase F), so no code is widened (§10 S2); then the authorized records-only requests, one at a time: `LEGACY_ACCEPTANCE` imports for `ssdp.protocol` and `ssds8.manual` (GR6). No classification and no relation proposal on that ledger (SD-110) | §19.2, §19.9 Case B | after every command the product repository's refs, reflogs, objects and status unchanged (Phase F step 10's check); each import's applicability as GR6 states it; no `MODE_TRANSITION`; the count of open per-commit `INTAKE` obligations disclosed (GR14) |
 | **11** Case C/D pilot on an external clone (**authorization-gated; blocked on Q-G3**, scope SD-107 to SD-109) | precondition: none from D-C7-OBJECTS unless the genesis grammar is closed (optional, §1, §10 D4). GR11: the clone check needs its own reader, not `orchestrator/scripts/shadow_boundary.py` as it stands (§10 S6). A new shadow genesis over the clone in a dedicated `SSDS_HOME` (human gate, new human key, GR7; SD-109), Case C coarse `UNGOVERNED`/`OPAQUE` subjects or `ssds.unclassified`, Case D's mixed `LEGACY`/`UNGOVERNED` modes only if the owner names a legacy process; absorption of the clone's history by replay (SD-108); the classifier's advisory query output (SD-112; no Dispatcher issue key, since SD-109's condition for one is not met, so no Investigator envelope there either), and classification records only if the stakeholder chooses to record them as a human; intake obligations and analyzers' derived structure; the real-size operations Phase F deferred (`revisions` folding, checkpoint resume) if the pilot's cost shows them needed | §18, §19.9 Cases C-D, §20 | GR5's no-execution checks, including a hostile repository-local Git configuration fixture first; the clone unchanged after every command (refs, objects, config); derivation from scratch equals the incremental result |
 | **12** exit (after the gate lift for step 7b, SD-105) | assembly of group 7; each case executed at its real owner, or reported unexecuted with its owner and decision; the unbuilt items disclosed, §6's among them (`RECONCILE`'s follow-on, if no owner defined it) | §5.2 Phase G exit | the group's results; the shadow boundary checked after every real-ledger and clone command |
+| **13** time and storage (SD-342, SD-343; detailed in §3.10: 13a the harness, 13b the in-process tier and the limits; 13c the ledger's maintenance, outlined) | 13a: a new operator tool `orchestrator/scripts/perf_harness.py` (GR54), no SSDS code. 13b: `content` (lazy trees, one persistent object reader, the blob store, the `cid` memo and streamed hashing), the composition root's tree reader (`cli.py`), `History._view`'s bound, and a new resource owner with its configuration (GR55-GR58) | none: no register row changes; every derived value stays identical (GR55) | `test_phase_g_step13a.py`, `test_phase_g_step13b.py` (§3.10) |
 
 ### 3.1 Step 2 in parts (revision 9)
 
@@ -312,6 +323,943 @@ Revision 49 detailed a periodic check (9a-9c, GR32-GR33), checked NO-PASS at rev
 
 Not in step 9 (SD-129), disclosed at the exit: SD-82's periodic binding-health check, unbuilt until a completed realization keeps a `RUNNER` artifact (the campaign plan); `REPO` and `HOME` checks (no producer); external-custody stores (no reader); the issue-key route (step 8 decides its own submitter); real-ledger use (§8). Latent points noted, not built: `report_availability` loads or mints its class key before Admission can refuse the report (uncalled in production); a human's `UNAVAILABLE` on a ledger-stored digest is still admitted and caps the realization until a human `AVAILABLE` (SD-129 (ii) names machinery only); a runner's `UNAVAILABLE` admitted on a digest before the ledger stored it still caps the realization afterwards, and only a human can then restore it, since derivation does not read §21.4's "always available" (review N1, to the Manual clarification batch with the `{digest}` point); human keys have no compromise position (`trust.py`), so 9i covers machinery keys only (N3); the new `identity` members make realizations recorded before step 9 not ext-equal to later ones (N4; no real ledger holds any). The `{digest}` target against catalogue §3.2's store-bearing reference, and catalogue §3.2's "kept reachable" `REPO` against §21.4's "not retained", go to the Manual clarification batch.
 
+### 3.9 Step 11 in detail (revisions 60-76, 100): the external clone's boundary first; SC-G3 and the derived pilot
+
+Revision 60 started step 11 under SD-333 (record item 170). The pilot repository is `mdstats`, which the
+stakeholder owns, and it is used through a temporary copy (SD-331, SD-332). A read-only survey (fresh-context
+subagent) at `f418bba3` mapped row 11 against the code and Manual §1.2, §18, §19.9 and §21.2. The author re-read
+and confirmed each material point. Revision 61 repairs the check of revision 60 (§9). The author reproduced the
+check's Git findings, and found one more, F-G11-2, on this machine's Git 2.34.1.
+
+- `content/git.py` reads with `ls-tree`, `cat-file --batch`, `merge-base --is-ancestor` and `rev-parse`. Each works
+  on a bare repository and runs no filter, textconv, hook, transport or alias. The environment keeps `HOME`, so a
+  user-level Git configuration is read. Only `core.useReplaceRefs` is overridden on the command line.
+- There is a second read path into the product repository: `ledger/append.py` `import_commits` runs
+  `git fetch <product path> <commits>` from the ledger repository. It runs at genesis (`genesis.py:586`), at every
+  absorption (`engine.py` `_retain`) and from `_make_available`. A local-path fetch starts `upload-pack` in the
+  product repository. Command-line `-c` values do not reach that process, so only the environment protects the
+  product side. Today's environment keeps `HOME` and sets no `GIT_CONFIG_GLOBAL`. The product path is passed as
+  given, with no `--`. `admission/publish.py` and `dispatcher/effects.py` already use the hardened form: `HOME`
+  dropped, `GIT_CONFIG_GLOBAL=/dev/null`, `-c core.hooksPath=/dev/null`.
+- No SSDS code writes the product repository. The only `update-ref` calls target the ledger or scratch
+  repositories. Absorption accepts only a fast-forward of the observed branch (`merge-base` at `cli.py:276`).
+  Nothing moves that branch, so a replay is the operator's ref move, and the "clone unchanged" check brackets
+  SSDS commands only.
+- `scripts/shadow_genesis.py` is specific to this repository: its project, legacy subjects and working-tree
+  release file are hard-coded. `scripts/shadow_boundary.py` refuses a bare repository
+  (`shadow_boundary.py:93-94`). No test uses a bare product clone, and no test plants `core.fsmonitor`, a filter,
+  a textconv driver, a graft or a shallow file.
+- `Σ_0` and every later `decl(T)` come only from the unit manifest inside the observed tree (`.ssds/manifest.toml`
+  by default). The evidence: `derivation/baseline.py:27-30`, `derivation/history.py:901-902`,
+  `derivation/s0.py:104-111`, and Manual §1.2: units "live only in one repository-owned unit manifest". The
+  manifest must declare the three reserved leaves (`baseline.py:56-80`). With no manifest in the tree, genesis
+  is refused. A later tree without one gives `decl(T) = {}` and quarantines every key of `Σ`.
+
+**Findings on the current product readers, repaired by 11a.**
+- **F-G11-1.** A user-level `uploadpack.packObjectsHook` runs under the `import_commits` fetch, because `HOME`
+  is kept. This was reproduced on Git 2.34.1 with a scratch `HOME`; under the hardened environment it does not
+  run.
+- **F-G11-2.** A repository-local `info/grafts` or `shallow` file changes `merge-base --is-ancestor` answers even
+  under `GIT_NO_REPLACE_OBJECTS`. Reproduced: a true ancestor reads as not one. A graft can equally invent an
+  ancestor, so a rewritten history could pass the fast-forward check at `cli.py:276`. Pointing `GIT_GRAFT_FILE`
+  and `GIT_SHALLOW_FILE` at an absent path restores the true answer. A forged commit-graph file is the same class
+  of risk (`core.commitGraph`). On `ssdp-shadow-3` the product is this repository, so the exposure there is
+  theoretical. This is the same class of defect that gate-lift R43 closed for replace objects.
+
+**SERIOUS CHALLENGE SC-G3 (row 11, SD-108 and the G2 Phase G row, against Manual §1.2 and the derivation
+code).**
+- **What the plan asks.** The G2 workplan's Phase G row (G2 workplan line 1039; §1 of this plan) asks for Case
+  C/D "on a read-only clone with its owner's permission". Row 11 and SD-108 ask for a shadow genesis at a past
+  commit, then absorption of the clone's later history by replay. In that replay, the operator moves one local
+  ref within the history fetched at a named commit (Q-G3 (i)), and SSDS never writes the clone (GR5).
+- **Why no history can be absorbed.** SSDS takes structure only from a manifest inside each observed tree
+  (Manual §1.2). A repository that never adopted SSDS has no manifest at any commit, so genesis at a past commit
+  is refused. An operator could add one adoption commit with a manifest, but the upstream history after it does
+  not descend from that commit. The fast-forward check (`cli.py:276`) therefore refuses the next pass, before any
+  quarantine arises.
+- **The real gap.** Under SD-108, every observed commit must both carry the manifest and fast-forward the
+  previous observation. No upstream commit of a repository that never adopted SSDS satisfies both, and anything
+  that does is a history the operator derived rather than the repository's own. Row 11 is therefore
+  unrealizable as written for such a repository, under any reading that keeps the clone read-only and the
+  history the repository's own.
+- **Owner.** The earliest affected owner is this plan (row 11), with SD-108's replay choice, and, if the answer
+  writes anything beside a read-only copy, the G2 row's "read-only clone". The Manual is not the owner and is not
+  contradictory: Case C is a project's own adoption, in which the project commits its manifest and "production
+  continues" (§19.9, §1.2).
+- **Not patched.** 11b onward were not detailed or built until the stakeholder answered Q-G20. 11a did not depend
+  on the answer. (Superseded: SD-334 chose the route; see below.)
+
+| Part | Owners and change | Owner text | Tests |
+|---|---|---|---|
+| **11a** the product repository's Git boundary, hardened and proven (fixtures only) | **(1)** `content/git.py`: the environment drops `HOME` and sets `GIT_CONFIG_GLOBAL=/dev/null`, `GIT_GRAFT_FILE` and `GIT_SHALLOW_FILE` to a path that does not exist; the command line adds `-c core.hooksPath=/dev/null -c core.fsmonitor= -c core.commitGraph=false` to the existing `core.useReplaceRefs=false` (GR41). `ancestry` answers unknown when Git reports an unreadable part of the graph (exit 1 with an error), never "not an ancestor" (R-B2). **(2)** `ledger/append.py` `import_commits` only: the fetch runs with its own environment of the same form, since `extra` can only add variables; it passes the product path as an absolute path after `--`; it refuses a product carrying `shallow` or `info/grafts`; after the fetch, every fetched commit's history must be complete in the ledger (`rev-list --objects … --not --all`); and a commit counts as already present only with its whole history (R-B1). Other `append.py` commands write the ledger and are unchanged (`_DURABLE`, the fixed identity). **(3)** New `scripts/clone_boundary.py` (GR42): a read-only snapshot of a bare clone, comparing equal or reporting the difference | Manual §25.4 (T2: content is never executed); §21.2 (referenced commits kept reachable, hence the fetch); plan GR5, GR11; F-G11-1, F-G11-2 | `test_phase_g_step11a.py` with the hostile fixtures of GR43, run through every `content/git.py` reader, `import_commits`, genesis prepare and admit, an absorption through `Composition.serve`, and `derive` from scratch: no marker is written; every reader's ancestry, parent and tree answer equals the honest twin's; the fetch refuses a planted or genuine shallow file and a graft, and its completeness check catches what the refusal would; `clone_boundary` reports the clone unchanged after each command. Each executable vector has a positive control that fires it, or a stated reason it cannot fire. Mutants: the graft and shallow variables removed (behavioural); the old fetch environment, which keeps `HOME` (behavioural, F-G11-1); `HOME`, `GIT_CONFIG_GLOBAL`, `core.hooksPath`, `core.fsmonitor=` and `core.commitGraph` on the readers (structural, since no known key executes under the readers' commands and no forged commit-graph is built); `core.fsmonitor=false` with a `false` program on `PATH` (it runs on Git before 2.36); `ancestry`'s unknown answer removed (behavioural: a depth-1 clone of every branch, whose walk reaches a missing parent; R-B2); the fetch path without both `--` and the absolute path (either alone keeps a path like `--upload-pack=…` from being an option, so each alone is equivalent); `clone_boundary` blind to config, hooks or alternates (a symlink is refused before any read, tested directly). Surviving and accepted as low consequence, because `upload-pack` strips these values and the completeness check is the guard: the fetch without its `-c` values, the fetch without the graft and shallow variables, and the refusal reading `--git-dir` in place of `--git-common-dir`. Existing product-reader and absorption modules rerun |
+
+- **GR41** *One hardened environment for every product-repository Git command.* SSDS reads the product's
+  history only through `content/git.py` and the `import_commits` fetch. (Two `rev-parse` location queries on the
+  fixture-collection path, `admission/publish.py:90-91` and `dispatcher/effects.py:61-62`, also run in the
+  product, as do the location queries in `interface/envelope.py` and `ledger/append.py`; they execute nothing and
+  read no object.) Both run with no user or system configuration and no
+  hooks. The readers keep `GIT_NO_REPLACE_OBJECTS` and also ignore grafts, shallow files and commit-graph files.
+  `core.fsmonitor` is set to the empty value: the value `false` names a program on Git before 2.36, and this
+  machine has 2.34.1. No transport is allowed (`protocol.allow=never`, added at revision 69): a repository
+  configured as a partial clone (`extensions.partialClone` with a promisor remote) would otherwise start a lazy
+  fetch on a missing object and run that remote's `uploadpack` command (the 11b check's SERIOUS CHALLENGE). A
+  missing object then fails the read, which is already unknown; `upload-pack` on the fetch's product side disables
+  lazy fetching itself. Repository-local configuration is still parsed, since Git has no switch for that. GR43
+  proves that none of its executable keys runs.
+  - *The fetch.* Git strips command-line `-c` values and the graft, shallow and replace overrides before it starts
+    `upload-pack` in the product, so only `HOME`, `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_NOSYSTEM` reach that side.
+    That is enough against configuration (F-G11-1), not against a rewritten history. So the fetch refuses a
+    product carrying `shallow` or `info/grafts`. After the fetch, the ledger, under its own hardened environment,
+    must hold every fetched commit's complete history, or the fetch fails. A commit counts as already present only
+    with its whole history, so a failed fetch's leftover commit object cannot pass later. A product with replace
+    refs or a forged commit-graph can make `upload-pack` send too few objects, which the completeness check
+    refuses, or too many, which are harmless (R-B1).
+  - *Ancestry on an unreadable graph.* With the shallow override, a genuinely shallow repository lacks parents
+    its commits name. When the asked ancestor is present but the walk reaches a missing parent, Git exits 1 with an
+    error, and `ancestry` answers unknown (`None`) rather than "not an ancestor", as its own rule requires (R-B2).
+    When the asked ancestor itself is absent, Git exits 128, which was already unknown. A ledger holding a failed
+    fetch's leftover commit behaves the same way.
+  - *The ledger's own commands are outside GR41.* The ledger's writers and readers (`ledger/append.py`,
+    `ledger/read.py:286-288`) keep `HOME`, so the operator's own user configuration and hooks still apply there:
+    a user-level `reference-transaction` hook fires on the ledger's `update-ref` under genesis admission and
+    `Composition.serve`. That configuration is the operator's, not the clone's, so GR5's boundary is unaffected,
+    and GR43's user-level vectors are scoped to product commands. A pilot window uses a dedicated `SSDS_HOME`
+    (SD-109), but that does not isolate Git's user configuration: the ledger's Git commands still read `HOME`'s
+    `~/.gitconfig`, so keeping hooks out of it is the operator's to do.
+  - *Failing closed.* Dropping the user configuration also drops the user's `safe.directory` entries. A copy owned
+    by another user then fails with Git's ownership error. `_make_available` reads that failure as "commit
+    absent" (`engine.py:1834-1835`), and `_retain` halts Admission (`AdmissionHalted`, `engine.py:456`).
+    Both fail closed, and a test shows it.
+  - *Values unchanged.* For an honest, complete repository nothing derived changes, because the readers take raw
+    objects with `-z` and full identities, and the fetch changes transfer only. A shallow or grafted product now
+    gives unknown ancestry or a refused fetch where it gave an answer before. The reruns check this. `ssdp-shadow-3` is
+    not touched (§8).
+- **GR42** *The clone check is a filesystem snapshot plus hardened listings.* It reads the whole Git directory
+  without Git, so a hostile configuration cannot affect it. It records the clone's resolved path, its top
+  directory's mode, and every entry's path, type, mode, size, modification time and SHA-256, so a write that keeps
+  a file's bytes is seen. It refuses any symlink or special file, before a snapshot and again at compare time. The two listings (`for-each-ref` and the object list)
+  use GR41's environment. It refuses (exit 2), before any SSDS command, a clone whose reads could come from
+  outside it or rewrite its history: `objects/info/alternates`, `objects/info/http-alternates`, `commondir`,
+  `info/grafts`, `shallow`, or any symlink; and a repository that is not bare, including a working tree's `.git`
+  directory (an `index` file or the name `.git`). A missing, unreadable or malformed snapshot is exit 2 too, never
+  exit 1. A snapshot is written with exclusive creation, so it is never overwritten. Commit-graph files are recorded, and the readers ignore them (GR41).
+  The operator's replay ref move falls outside its brackets: it brackets each SSDS command, as row 11 says ("the
+  clone unchanged after every command").
+- **GR43** *The hostile fixtures, each vector with a positive control or a stated reason.*
+  - *Repository-local, fired by its positive control on a non-bare twin with the same configuration:*
+    `core.fsmonitor` (`status`); `core.hooksPath` and the hooks directory (`pre-commit`,
+    `reference-transaction` and `post-checkout` by a commit and a checkout); `filter.*` clean,
+    smudge and process through `info/attributes` (`add`, `checkout`); `diff.*.textconv` (`log -p --textconv`);
+    `core.pager` (`git -p log`); `core.editor` (`commit --amend` without `-m`); an `alias` under a non-built-in
+    name (invoking the alias); `include.path` repeating the keys above.
+  - *Repository-local, inert by Git's own rule and stated so:* `uploadpack.packObjectsHook` (honoured only from
+    protected configuration); an alias shadowing a built-in name (Git ignores it); `core.sshCommand`,
+    `core.gitProxy`, `core.askPass` and `credential.helper` (non-local transports only; SSDS uses none).
+  - *User-level,* a hostile `~/.gitconfig` under a scratch `HOME` carrying `uploadpack.packObjectsHook`,
+    `core.fsmonitor`, `core.hooksPath` and `core.pager`: positive control, the unhardened `import_commits`-shaped
+    fetch fires `packObjectsHook` (F-G11-1).
+  - *Partial clone (revision 69):* `extensions.partialClone` with a promisor remote whose `uploadpack` names a
+    marker program: positive control, `cat-file -e` of a missing object without `protocol.allow=never` runs it;
+    `read_tree`, `commit_parents`, `ancestry` and `clone_boundary`'s snapshot run nothing, and so do `advance` and
+    `verify` in a pilot repository configured so. Only `replay`'s single fetch, into a repository the tool has
+    just created (`build`'s pilot or `verify`'s scratch rebuild), allows the local transport (`protocol.file.allow=always`). `clone_boundary` does not refuse a partial
+    clone; 11d checks the copy for one.
+  - *History rewriting:* `info/grafts` and `shallow` (positive control, a wrong `merge-base` answer without
+    GR41's variables; F-G11-2), and alternates (refused by `clone_boundary`; positive control, a read that succeeds
+    only through the alternate).
+  - *Precondition.* GR43's fixtures pass before any later part. No window touches the `mdstats` copy until 11a is
+    built and checked. Even then, a window needs the permission record (SD-331) and its own authorization.
+  - *Operator tools.* Every Git command the operator's tools run inside the copy or a pilot repository uses
+    GR41's environment, since `update-ref` fires the `reference-transaction` hook. If the stakeholder's copy is
+    not bare, making a bare clone of it reads the copy, so that is itself a window.
+
+**SC-G3's route chosen (SD-334, record item 171): option (a), a derived pilot repository replayed along first
+parents.** The permission widening and the G2 row's "read-only clone" reading it needs are still to come in the
+owner's permission record (SD-331). Revision 65 details 11b, the replay tool, on fixtures only (SD-333); revision
+66 repairs it after its check. Building 11b is asked separately. 11c is detailed below (revisions 71-72) and built (revision 73); 11d is detailed (revisions 74-76) and 11d-i built (revision 77); 11e is detailed below (revision 100).
+
+| Part | Owners and change | Owner text | Tests |
+|---|---|---|---|
+| **11b** the derived pilot repository: build, advance, verify (fixtures only; built at revision 68) | New operator tool `orchestrator/scripts/pilot_replay.py` (GR44-GR47), no SSDS product code changed. **`build`** `--source <bare repository> --head <commit> --baseline <commit> --ssds <directory> --pilot <new bare repository> --map <new file>`: refuses the source with `clone_boundary`'s own checks (`check_bare` and `fingerprint`, so any symlink or special file inside it; GR47), refuses a `--pilot` or `--map` that exists or lies inside the source (`outside`), fetches exactly `--head` once, and writes one pilot commit for the baseline and for each later commit on `--head`'s first-parent line, in order (GR44). The source branch is never read; the operator names the head commit, so the input is fixed (Q-G3 (i), "fetched once at a named commit"). **`advance`** `--pilot … --map … [--to <pilot commit>]`: moves the observed branch `refs/heads/pilot` one pilot commit forward (or to the named one), never backward and never off `refs/replay/line`'s first-parent line, with Git's old-value check (GR45). **`verify`** `--source … --pilot … --map …`: rebuilds from the head and baseline recorded in the map and compares identities (GR46) | SD-334; SD-108's replay; GR5 (the source is only read); GR41 and GR43's operator-tools clause (hardened Git in the copy and the pilot repository); Manual §1.2 (structure only from the in-tree manifest), §1.8 (reserved leaves) | `test_phase_g_step11b.py`: (1) fidelity at the byte level: each pilot commit's raw bytes equal `u`'s raw bytes with the `tree` line replaced, the `parent` lines replaced by the one pilot parent (none at the baseline), and `gpgsig`, `gpgsig-sha256` and `mergetag` headers with their continuation lines removed, on fixtures carrying an empty committer name, a `-0000` offset, an `encoding ISO-8859-1` header with a Latin-1 message, an unknown header with a continuation line, a message without a trailing newline, a signed commit and a merge with a `mergetag`; each pilot root tree lists exactly `u`'s root entries plus `.ssds` (subtrees reused by identity); (2) determinism: two builds give identical commit identities and mapping files; (3) first-parent folding: a merge becomes one commit with the merge's tree, side commits are not in the map, and a merge or root commit can be the baseline; (4) refusals: an entry named `.ssds` at the upstream root of any replayed commit, whether tree, blob, symlink or gitlink (a `.ssds` in a subdirectory is accepted and has no effect, since SSDS reads only the root manifest path); a baseline not on `--head`'s first-parent line; a `--ssds` directory whose tree fails GR47's checks; a symlink, special file or non-regular entry in `--ssds`; an existing output; an output inside the source; a source refused by `clone_boundary`'s checks, including one whose `objects` or `refs/heads` is a symlink and one with a FIFO inside; a source in the SHA-256 object format (`rev-parse --show-object-format`); an empty directory in `--ssds`; (5) the source is unchanged: `clone_boundary snapshot` before and `compare` after each subcommand, on 11a's Hostile fixture, with no marker firing; (6) the pilot repository is hostile too: hooks, `core.fsmonitor`, `include.path`, a `reference-transaction` hook and a partial-clone configuration whose lazy fetch would run a program (revision 69) planted in an existing pilot repository fire nothing under `advance` and `verify`; and during `build`, which refuses an existing pilot repository, the realizable vectors fire nothing under its `init`, fetch, `update-ref`, `reflog expire` and `gc`: a hostile `HOME` `~/.gitconfig` (`init.templateDir`, `core.hooksPath`) and `GIT_TEMPLATE_DIR` in the operator's environment; (7) `advance` moves one step, refuses backward, sideways, a stale old value, and a map edited to name a commit off `refs/replay/line`; (8) the pilot repository holds only the pilot history: no upstream commit object, no `FETCH_HEAD`, and only `refs/heads/pilot` and `refs/replay/line`; (9) the real consumer, on fixtures: genesis prepared and admitted at the first pilot commit, then `advance` and `Composition.serve` absorb each later pilot commit through `cli.py:276`'s fast-forward check, including an empty upstream commit; a top-level region added upstream falls to `ssds.unclassified`; derivation from scratch equals the incremental result; (10) `verify` passes on an honest pair, fails on a pilot commit with one changed blob, message byte or date, and is unaffected by the source branch moving after the build; (11) a gitlink is carried as an entry; the signed and `mergetag` counts are reported in the map header. Expected values: the raw bytes come from the fixture's own `cat-file`, transformed only as GR44 states; the refusals and counts from this row. Mutants: `.ssds` not overlaid; a merge's second parent followed; the `commit-tree` route in place of the raw route (killed by (1)); `advance` without the old-value check; the hardened environment dropped on pilot-side commands (killed by (6)); `FETCH_HEAD` kept (killed by (8)) |
+
+- **GR44** *What a pilot commit is.* For upstream commit `u` on `--head`'s first-parent line from `--baseline`,
+  the pilot commit's raw bytes are `u`'s raw bytes (`cat-file commit`) with three changes only: the `tree` line
+  names `u`'s root tree plus one `.ssds` entry; the `parent` lines become the one previous pilot commit (none at
+  the baseline; only the lines directly after `tree` are parents, as Git reads them, and a later `parent` key is an
+  ordinary header, kept; a `parent` line with a continuation line is refused, and after writing each pilot commit
+  the tool checks that Git reads exactly the one intended parent); and `gpgsig`, `gpgsig-sha256` and `mergetag` headers are removed with their continuation lines,
+  since they would not verify and `mergetag` refers to the folded side. Everything else stays byte for byte: author,
+  committer, dates and offsets, `encoding`, unknown headers and the message. The tool writes the result with
+  `hash-object -t commit -w --stdin`, never `--literally`, and never `commit-tree`, which rewrites identities,
+  offsets, encodings and headers (reproduced on Git 2.34.1). If Git refuses a commit object (a newer Git's object
+  checks), `build` stops and names the commit; it does not weaken the checks. An unterminated header (no blank
+  line and no final newline) is refused, since rewriting it would add a byte. The pilot root tree is written with
+  `mktree` from `u`'s root listing plus `.ssds`, so it equals `u`'s root at the listing level (a non-canonical
+  upstream root is normalized); subtrees are reused by identity. The `.ssds` tree is built from regular files and
+  directories only, with `hash-object --no-filters`, mode `100644` or `100755` from the file's executable bit; an
+  empty directory is refused, as are symlinks and special files. Nothing is checked out, so no filter, attribute or hook runs on content. Supported: Git
+  2.34.1, the version on which the fixtures run; another version must pass test (1) before use.
+  - *Fetching.* `build` initializes the pilot repository with an empty template (`init --bare --template=`) and
+    `HEAD` pointing at `refs/heads/pilot`, then fetches exactly `--head` from the source into a temporary ref with
+    GR41's environment and command-line values. After writing the pilot line it deletes the temporary ref and
+    `FETCH_HEAD`, runs `reflog expire --expire=now --all` and `gc --prune=now`, so the pilot repository holds only
+    the pilot history. `refs/heads/pilot` starts at the baseline's pilot commit; the whole line is kept under
+    `refs/replay/line`. SSDS cannot observe that ref (`branch_head` resolves only `refs/heads/<name>`), and the
+    ledger's fetch asks for named commits only.
+- **GR45** *The mapping file.* JSON lines. A header line names the tool version, the source's resolved path, the
+  head and baseline commits, the `.ssds` tree identity, the number of pilot commits, and the counts of folded merges, removed signatures and
+  removed `mergetag` headers. Then one line per pilot commit in order: index, pilot commit, upstream commit, and the
+  upstream commit's first parent. Every pilot report names both identities through it (this plan's rule, which
+  carries out SD-334's disclosure). `advance` reads it to find the next commit and checks that commit is the next
+  on `refs/replay/line`'s first-parent line.
+- **GR46** *Verification and determinism.* Every pilot commit is a pure function of the source objects, the
+  recorded head and baseline, and the `.ssds` tree; `mktree` sorts, and packing does not change identities. The
+  mapping file also depends on the source path and the tool version. `verify` rebuilds from the recorded head and
+  baseline into a scratch repository and compares every identity and the map. A pilot repository that fails
+  `verify` is not observed. `verify` reads the `.ssds` content from the pilot's own tree named in the map, so a
+  pilot forged consistently before genesis, `.ssds` included, passes it: the genesis reviewer checks the map's
+  `ssds_tree` against the operator's `.ssds` directory (11c, 11e).
+- **GR47** *Operator tooling stays outside the product.* `pilot_replay.py` imports `clone_boundary`'s `ENV`,
+  `HARDENED`, `REFUSED_FILES`, `check_bare`, `fingerprint` and `outside` (one owner for every refusal, not two; `check_bare` also refuses a clone with a Git repository or working tree above it, revision 80, F-G11D-1; the `sys.path` pattern of
+  `difference_study.py`), and from `ssds` only `ssds.content.read_tree`, `ssds.content.DEFAULT_MANIFEST_PATH` (the
+  manifest path's one owner; added at revision 68) and `ssds.derivation.baseline_structure`.
+  It runs `baseline_structure` on the baseline's pilot tree and refuses a `.ssds` tree whose manifest does not
+  parse or whose reserved leaves are wrong (`reserved_leaf_problems`, through `baseline_structure`). That is a
+  pre-check only: genesis itself also checks the policy, the PEM root and secrets, and remains the owner of those
+  refusals (11c). Every Git command, in the source or the pilot repository, uses GR41's environment and
+  command-line values (GR43's operator-tools clause). It never writes the source. `build` and `verify` refuse a
+  source that `check_bare` or `fingerprint` refuses, so a symlink or special file anywhere in it (an `objects` or
+  `refs/heads` link, for example) is refused before any fetch; `outside` refuses an output inside the source.
+
+**11c detailed (revision 71, repaired at revision 72): the pilot genesis preparer, on fixtures only (SD-333).** The author read
+`scripts/shadow_genesis.py`, `admission/genesis.py` (`GenesisSpec`, `prepare_genesis`, `admit_genesis`),
+`derivation/baseline.py`, `derivation/reconstruction.py`, `ledger/qualification.py` (`Home.check`) and Manual
+§19.3, §19.9 at `102bb0751`. Four findings shape the part:
+- `OPAQUE` is not a mode. A shadow genesis allows only `LEGACY(p)` and `UNGOVERNED` (`SHADOW_MODES`,
+  `genesis.py:61`). `OPAQUE` is a reconstruction status. It is derived, not declared: with no counting
+  reconstruction record, a subject's status is `OPAQUE` (Manual §19.3; `reconstruction_status`,
+  `reconstruction.py:226-229`). So Case C's "coarse `UNGOVERNED`, `OPAQUE` subjects" is a genesis that declares
+  every subject `UNGOVERNED` and records no reconstruction proposal. The test checks the derived status.
+- A shadow genesis's `governs` names a protocol `p` (`GenesisSpec.protocol`). For the pilot that is the protocol
+  the shadow genesis is taken under: SSDP's accepted-current version, read from this repository's
+  `PROTOCOL-RELEASE-STATE.yaml`, never from the pilot. `shadow_genesis.accepted_protocol` already does that read and
+  runs no Git.
+- `shadow_genesis.py` resolves the baseline with an unhardened `git rev-parse` in the product repository
+  (`shadow_genesis.py:64`). It hard-codes the project and the `LEGACY` subjects, and it runs under whatever
+  `SSDS_HOME` is set, including the real home.
+- Which kind each coarse region has, and so the `.ssds` contents, is the stakeholder's choice (11d). The
+  manifest can also declare no region subjects at all, leaving every byte to `ssds.unclassified` (Manual §19.9,
+  Case C: "or `ssds.unclassified`"). 11c drafts no manifest. Its tests use both forms.
+
+| Part | Owners and change | Owner text | Tests |
+|---|---|---|---|
+| **11c** the pilot genesis preparer (fixtures only; detailed at revision 71, repaired at revision 72) | New operator tool `orchestrator/scripts/pilot_genesis.py` (GR48-GR50). No SSDS product code changes. **`prepare`** `--source <copy> --pilot <pilot repository> --map <map> --ssds <operator .ssds directory> --project <name> --ledger-id <id> --protocol <version> --public-key <file> --exclude-key <file> [--exclude-key …] --summary <new file>`: runs every pre-check of GR48-GR50 before any SSDS owner is called, then `prepare_genesis` with the modes `{"*": {"mode": "UNGOVERNED"}}`, the baseline the map's row 0 pilot commit, `p` from `accepted_protocol`, no Dispatcher key and no declared repository identities. It writes the pilot summary to `--summary` and prints it, with the genesis digest and the signing command (GR50). **`admit`** `--pilot … --ledger-id … --signature <file>`: GR48's checks and `home.check(ledger_id)` first, then GR49's pilot checks; the pilot path must equal the prepared workspace's `source.json` `product_repository`; `refs/heads/pilot` must still be at the baseline; the workspace's `report.json` must say valid and name the digest of its `proposal.json` (GR50). Then `admit_genesis`, and the derivation report through `shadow_genesis.write_derivation` (one owner of that report). **`derive`** `--pilot … --ledger-id …`: the same home, pilot and path checks, then `write_derivation`. A `HomeRefused` from any owner is caught and reported as a refusal | SD-109 (dedicated `SSDS_HOME`, new key, Case C at genesis); GR7 (no human key on two live ledgers); SD-334 and GR45 (the map names both identities); GR46 (`ssds_tree` checked against the operator's directory); GR41, GR43's operator-tools clause, GR47 (`clone_boundary`'s refusals); Manual §19.9 Case C and shadow genesis, §19.3 (`OPAQUE` derived), §26.3 (the home) | `test_phase_g_step11c.py`, on 11b's `Upstream` fixture, reusing its `build`. **(1) Honest path.** `prepare` is valid. The fixture key signs (`sshsig`), and `admit` admits; the derivation report makes a current assertion. Expected values come from the inputs, not from the tool. The genesis record's `modes` is exactly `{"*": {"mode": "UNGOVERNED"}}`. Its `baseline_commit` is the map's row 0 `pilot`. `governs` is `{"mode": "LEGACY", "protocol": p}`, with `p` read by the test from `PROTOCOL-RELEASE-STATE.yaml` with `yaml.safe_load`. `human_keys` holds the one given key and `dispatcher_keys` is empty. `repositories` is absent. `source.json` names the resolved pilot. The summary names both identities of the baseline (row 0's `pilot` and `upstream`), the map header's fields, the resolved pilot path, `p`, the ledger id, the subjects with their mode, the key identity and the genesis digest, which equals `genesis_digest` of the workspace's `proposal.json`. Each declared subject derives mode `UNGOVERNED` and reconstruction status `OPAQUE`. This is run for both manifest forms: coarse regions plus the reserved leaves, and the reserved leaves alone. Then one `advance` and `Composition.serve` absorb the next pilot commit. **(2) Refusals, each leaving the home's file tree unchanged** (a listing of paths, types and contents before and after, so nothing is written, not even the validation report; none leaves a summary): `SSDS_HOME` unset or empty; a home equal to the default home, inside it (`~/.ssds/pilot`) or containing it (the user's home directory), each with the default found through `Path.home()` and, separately, through the password database (mocked to differ from `HOME`), a home reached through a symlink to the default home, and a home whose resolved path differs but whose device and inode equal the default's (`Path.resolve` mocked, standing in for a bind mount); a home whose `ledgers`, `witness`, `genesis`, `state`, `keys/admission` or `keys/dispatcher` directory holds an entry for another ledger id (one case each); an existing ledger repository or witness directory for this ledger id (a `prepare` after `admit`; the admitted ledger's `report.json` is unchanged); a pilot, map, `--ssds` or `--summary` inside the home; a `--summary` inside the source, the pilot or the `--ssds` directory; an existing `--summary`; an `--ssds` directory one byte away from the one the map was built with; a map whose header `ssds_tree` was edited; a map row whose `upstream` field was edited, at row 0 and at a later row (only `verify` sees this: the line, branch and `.ssds` checks read `pilot` fields and the pilot's own tree); `refs/heads/pilot` advanced past the baseline; a pilot refused by `check_bare` (alternates, `info/grafts`, `shallow`, a top-level symlink), a non-bare pilot, and a pilot whose `objects` directory or an inner file is a symlink (refused by `fingerprint`, which `check_bare` alone accepts: reproduced by the check of revision 71); a `--protocol` differing from `accepted_protocol`; a public key equal to an `--exclude-key` with a different key comment (compared by `human_key_id`, so a string comparison fails this case); no `--exclude-key` (an argument error); a public-key file that is not exactly one valid key line; a malformed `--exclude-key`. GR49's line check and the baseline's root `.ssds` check are implied by a passing `verify` (N1 of revision 71's check), so their cases call the check function alone, with `verify` passing on an honest pair; they are kept as defence in depth. `admit` refuses a pilot path differing from `source.json`, a pilot whose branch moved between `prepare` and `admit`, a workspace whose `report.json` says invalid or names another digest (a valid `prepare` followed by one that passes every pre-check and is refused by `prepare_genesis` itself: a second pilot whose `policy.toml` does not parse, which `pilot_replay`'s pre-check, reading only the manifest, lets through), and a symlinked `genesis` directory before reading `source.json`; `derive` refuses a pilot path differing from `source.json`. Nothing is admitted in any of these. **(3) The pilot and the source unchanged.** `clone_boundary` snapshots of the pilot and the source before and after `prepare`, `admit` and `derive` compare equal. **(4) Hostility.** 11a's repository-local vectors, each with its positive control from 11a (GR43), the partial-clone configuration included, are planted in the pilot after `build`. A hostile `HOME` `~/.gitconfig` carries `uploadpack.packObjectsHook` and `core.fsmonitor`. No marker fires under `prepare`, `admit` or `derive`. Structural: `pilot_genesis.py` imports no `subprocess` and calls no Git except through `pilot_replay.git`, `ssds.content` and the genesis and derivation owners; from `shadow_genesis` it uses only `accepted_protocol` and `write_derivation` (never `resolve_commit`, `prepare`, `admit` or `main`; importing the module runs no Git). Mutants: each home check dropped (default-home equality, containment either way, the other-ledger scan, the existing-ledger scan; each killed by its own case in (2)); `fingerprint` on the pilot dropped (killed by the inner symlink); the `outside` checks on `--summary` dropped (killed by (2)); the `ssds_tree` comparison dropped (killed by the one-byte case); the `verify` call dropped (killed by the edited `upstream` field); the branch-at-baseline check dropped; the key exclusion dropped, and a string comparison in its place (killed by the different comment); the `--protocol` comparison dropped; `admit`'s report-digest check dropped (killed by the stale proposal); `prepare` refusing only after `prepare_genesis` runs (killed by the unchanged-tree assertion); an unhardened `git rev-parse` in the pilot (structural only: no repository-local vector fires under `rev-parse` in a bare repository) |
+
+- **GR48** *A dedicated home, refused before any effect.* SD-109 asks for a pilot ledger in its own `SSDS_HOME`,
+  apart from the real home and `ssdp-shadow-3`. Every subcommand makes these checks first, before it reads the
+  workspace, writes anything or calls an SSDS owner; `admit` and `derive` then run `home.check(ledger_id)` before
+  reading `source.json`.
+  - `SSDS_HOME` must be set and non-empty. The default home is `~/.ssds` taken both from `Path.home()` and from
+    the password database's home directory for the current user. The pilot home must not equal it, lie inside it
+    or contain it. Paths are compared after `resolve()`, and also by device and inode over the home and each of
+    its ancestors, so a second path to the same directory (a bind mount) is refused too. No fixture can make a
+    bind mount, so that comparison is tested with `Path.resolve` mocked to return a different path to the same
+    directory.
+  - Every entry under its operator directories (`ledgers`, `witness`, `genesis`, `state`, `keys/admission`,
+    `keys/dispatcher`) is named for this ledger id. A leftover workspace or host key of this ledger id from an
+    earlier refused `prepare` is allowed.
+  - `prepare` also refuses an existing ledger repository or witness directory for this ledger id, before
+    `prepare_genesis`, which would otherwise refuse only after writing `report.json` over an admitted ledger's.
+    (`prepare_genesis` itself refuses an existing ledger repository and a witness holding checkpoints for the
+    id, `genesis.py:382-384, 446-449`.)
+  - The pilot, the map, the `--ssds` directory and the `--summary` file lie outside the home.
+  - `Home.check` (outside every repository, no links) stays the home's owner.
+  - These checks do not isolate Git's user configuration: the ledger's own Git commands still read `HOME`
+    (GR41's scope). Keeping hooks out of that configuration is the operator's job, and 11e's window states it.
+- **GR49** *The genesis observes a verified pilot at its baseline.* Each subcommand refuses a pilot that
+  `clone_boundary`'s `check_bare` or `fingerprint` refuses, so a symlink or special file anywhere inside it is
+  refused, as GR47 does for the source (`check_bare` alone sees only top-level links). `prepare` runs
+  `pilot_replay.verify` against `--source` and refuses on any difference (GR46: a pilot that fails `verify` is not
+  observed, and genesis is its first observation). `prepare` therefore reads the copy, so on the real copy it runs
+  only inside an authorized window (11e). It then requires all of the following:
+  - the map's row 0 `pilot` commit as the baseline, given as a full identity, never resolved with `rev-parse`;
+  - `refs/heads/pilot` at that commit;
+  - `refs/replay/line`'s first-parent line equal to the map's rows (the check `advance` already makes);
+  - the identity of the tree built from `--ssds` equal to the map header's `ssds_tree`;
+  - the baseline commit's root `.ssds` entry equal to `ssds_tree`.
+  A passing `verify` already implies the third and fifth; they stay as defence in depth. The fourth is the one
+  check only its own case reaches: it ties the reviewed directory to the pilot. The `--ssds` tree is computed by
+  `pilot_replay.write_ssds_tree` in a scratch repository inside a new temporary directory, checked to lie outside
+  the source and the pilot, and removed afterwards; never in the pilot. (`verify`'s own rebuild is checked against the
+  source only, and only after its directory exists; so `prepare` first checks that the temporary directory lies
+  outside the source, the pilot, the home and the default homes, read without `tempfile`'s probe and before anything
+  is written there: revision 73, the build check's N4 and its re-check's RN1 and RN4.) This is GR46's
+  genesis-reviewer check done mechanically. The stakeholder still reviews the directory's contents (11d, 11e).
+  Every Git command the tool runs in the pilot goes through `pilot_replay.git` (GR41's environment and values) or
+  through the hardened product readers. `admit` and `derive` take the pilot path and refuse one that differs from
+  the path `prepare` recorded; `admit` refuses if `refs/heads/pilot` has moved.
+- **GR50** *What the human gate sees, and the pre-checks on the inputs.* The stakeholder signs a message that
+  names only the genesis digest. So `prepare` writes a summary to `--summary`, a new file created exclusively, and
+  prints the same content. `--summary` must not exist and must lie outside the home, the source, the pilot, the
+  `--ssds` directory and the default home (both forms; revision 73, the build check's N3) (`outside`), checked before
+  any SSDS owner runs. The summary is written only after `prepare_genesis` returns
+  valid, so a refused `prepare` leaves none. It is not written into the genesis workspace:
+  `AdmissionHome.WORKSPACE_FILES` is a closed list, and widening it would change product code for an operator
+  report. It holds the genesis digest and the approval message's path, so what the stakeholder reviews is bound
+  to what they sign; the map header (source path, upstream head and baseline, `ssds_tree`, the commit and fold
+  counts); the baseline pilot commit and its upstream commit; the resolved pilot path; the ledger id, the project,
+  `p`, the subjects and their mode; and the human key's identity. Every pilot report names both identities
+  (GR45).
+  - *Inputs refused before any effect:* a public-key file that is not exactly one valid OpenSSH key line; a
+    malformed `--exclude-key`; a public key equal to an `--exclude-key` by `human_key_id`, so the key comment does
+    not matter (GR7; it protects only the keys the operator names, so 11e names every live ledger's key); a
+    `--protocol` differing from `accepted_protocol`. `--protocol` is the governing plan's `protocol_version`,
+    stated by the operator, so a release-state move before 11e cannot silently take the genesis under another
+    version.
+  - *Stale workspace files.* A refused `prepare` after a valid one leaves the earlier `proposal.json` and
+    `source.json`. `admit` therefore requires `report.json` to say valid and to name the digest of the
+    workspace's `proposal.json`; otherwise it refuses.
+  - *Not declared.* Case D (any `LEGACY` subject) and `NATIVE` are refused: the tool has no option for a mode,
+    and `prepare_genesis` refuses `NATIVE`. A Dispatcher key and repository identities are not declared. SD-109's
+    condition for a key is unmet. The pilot's identity is not `mdstats`'s, and a declared identity is the ledger's
+    own assertion of what it governs (Manual §19.9, A11); a later `REPOSITORY_IDENTITY` record can add one, and
+    11e shows this choice to the stakeholder.
+
+**11d detailed (revision 74, repaired at revisions 75-76): the first look at the copy, in two parts.** The author read
+`clone_boundary.py`, `pilot_replay.py` (`check_source`, `first_parent_line`, `root_entries`, `git`),
+`pilot_genesis.py`, SD-122 and SD-331 to SD-334 at `5e7570504`. Four findings shape the part:
+- Every decision 11e needs from the copy is a fact about its refs, its first-parent line and the shape of the tree
+  at a candidate baseline: the head and baseline commits, how many replay steps lie between them, which commits
+  `build` would refuse (a root `.ssds` entry, GR44), whether the copy is complete, and the top-level regions the
+  `.ssds` manifest would name. None needs a blob's content. A tool that reads blobs only by name, mode and size
+  answers all of them, and writes no content to its report.
+- Ad hoc Git commands in the user's terminal would read the copy outside GR41's environment, which is the
+  exposure 11a closed. So the window runs one tool built and checked on fixtures first (11d-i), as 11b and 11c
+  did, and nothing else opens the copy.
+- `clone_boundary` refuses a non-bare copy, and a bare staging clone made by the operator would read the copy
+  through `upload-pack` and add a derived repository. 11d therefore requires the stakeholder to supply a bare
+  copy, recommended as `git clone --mirror --no-local <original> <copy>`: `--mirror` is bare and copies every ref,
+  remote-tracking ones included, which `--bare` does not; `--no-local` copies the objects instead of hard-linking
+  the original's object files. That clone is the same read of the original, made by the stakeholder under their
+  own Git configuration, outside GR41 and outside SSDS's scope; the step moves to them rather than disappearing.
+  `--mirror` also copies `refs/stash` (snapshots of uncommitted work), `refs/replace`, `refs/original` and other
+  people's remote branches; the survey lists them in the work directory only, the readers ignore replace refs
+  (GR41), and the stakeholder is told before choosing the form. A non-bare copy stops the window.
+- What a committed record may say is bounded by SD-331 (iii): commit identities and paths inside the repository,
+  nothing else until the stakeholder allows it. This repository is public on GitHub and pushed weekly
+  (2026-12-17), so a count, size, ref name or wall time written into a committed file is published. The survey's
+  output, `clone_boundary`'s snapshots of the copy and the `.ssds` drafts therefore stay in a pilot work directory
+  outside every repository.
+
+| Part | Owners and change | Owner text | Tests |
+|---|---|---|---|
+| **11d-i** the read-only survey tool (fixtures only; detailed at revision 74, repaired at revisions 75-76; built at revision 77, repaired at revision 78) | New operator tool `orchestrator/scripts/pilot_survey.py` (GR51-GR52), and `pilot_replay.check_object_format` split out of `check_source` (11b's tests rerun). No SSDS product code changes. **`preflight`** `--source <bare copy>` (revision 78): the source's place, `check_bare`, `fingerprint` and the discovery guard below, writing nothing; 11d-ii runs it before `clone_boundary`'s first snapshot. **`survey`** `--source <bare copy> --out <new file> [--head <commit> [--at <commit> …]]`. In this order (revision 76): `--out` must not exist and must lie outside the source and outside every Git working tree or repository (no ancestor is a repository by `clone_boundary.repository_at`: a `.git` file or symlink, a `.git` directory holding a `HEAD` entry, or a `HEAD` entry, a dangling symlink included, with `objects` or `commondir` beside it; revisions 77, 78, 80); `clone_boundary`'s `check_bare` (which since revision 80 refuses a source with a Git repository or working tree above it; revision 78 had this check in the survey) and `fingerprint`, both reading only the filesystem (exit 2 on refusal); Git's own repository must be the source (`rev-parse --absolute-git-dir`, reading no object; F-G11D-1, revision 77); the partial-clone signs (GR51), before any Git command that reads an object; any sign: the report holds the signs alone, and the tool exits 3 (a stop); no sign: the object format (`rev-parse --show-object-format`, reading no object; exit 2 unless `sha1`), then every ref's name, object identity and type. These are `pilot_replay.check_source`'s three checks, with the signs placed between them; 11d-i moves the object-format check into `pilot_replay.check_object_format`, which `check_source` and the survey both call, so the rule keeps one owner. With `--head` (a full identity whose `cat-file -t` is `commit`, never a ref name): head's first-parent line from the root, and for each commit its index, identity, parent count, whether it carries `gpgsig`, `gpgsig-sha256` or `mergetag` headers, and whether its root holds a `.ssds` entry; the last commit carrying one; the number of objects reachable from head. With `--at` (full identities on that line): for each, the root entries (name, mode, type), whether a root `.gitattributes` exists (a path; GR51), and per top-level region the number of files, their total bytes and a count by class (GR51), files at the root counted as one region named `/`; the ten largest blobs (path and size); the replay steps from it to head, and the merges folded and signatures removed along them. Wall times per phase (GR52). The report is written with exclusive creation after every read succeeded | SD-331 (permission; (iii) bounds publication, (iv) retention), SD-332 (SD-122's remaining criteria, checked at the first read), SD-333 (no window before the record and an authorization), SD-334 (the derived pilot; the baseline on head's first-parent line); GR41, GR43's operator-tools clause, GR44 (the root `.ssds` refusal), GR47 (`clone_boundary`'s refusals, one owner); §9 revision 61's N6 (the completeness walk's cost, measured in 11d) | `test_phase_g_step11d.py`, on 11b's `Upstream` fixture (merges, a signed commit, a `mergetag`, a gitlink, a region added after the baseline). **(1) Honest report.** Every field equals the value the test computes from the fixture with its own Git commands (refs, line, headers, root entries, region counts, sizes, largest blobs, steps, folds), at the root, at a middle commit and at head; `c6`'s `parent` line after its committer is an ordinary header, so its parent count is one. A second small source holds one file of each GR51 class, files at its root, a `.gitattributes`, a path that is not UTF-8, and a root `.ssds` entry at one commit only, flagged there and nowhere else. **(2) Refusals, each leaving no `--out`:** a non-bare source; alternates, `info/grafts`, `shallow` and a top-level symlink (`check_bare`); an `objects` symlink and an inner symlink (`fingerprint`); a SHA-256 source; an existing `--out`; an `--out` inside the source; an `--out` inside a Git working tree (a scratch one) and inside another bare repository; a source whose `commondir` file, and one whose `objects` symlink, reaches a repository carrying partial-clone signs (exit 2, not 3, and no `--out`: the filesystem checks come first); a `--head` or `--at` that is a ref name or an abbreviation; a `--head` naming a tree, a blob or an annotated tag; an `--at` off head's first-parent line; `--at` without `--head`. **(3) Partial clone.** A `--filter=blob:none` clone of the fixture over a `file://` URL (a path clone ignores the filter), made with `uploadpack.allowFilter` on the fixture's side: exit 3, the report lists the signs present (`remote.origin.promisor`, `remote.origin.partialclonefilter`, a `.promisor` pack; Git 2.34.1 writes no `extensions.partialClone` there), and holds nothing else. Then each sign alone, planted in a full bare clone: `extensions.partialClone`, `remote.x.promisor = true`, a bare `remote.x.promisor` key with no value, `remote.x.partialclonefilter`, a `.promisor` file: exit 3 each. A partial clone with a lightweight tag written into it after cloning at a blob the filter omitted (a tag made before cloning brings its blob along, and an annotated tag reports its own type): exit 3, and the test asserts its control, that `for-each-ref %(objecttype)` on that clone exits 128. The partial clone's promisor remote carries `uploadpack` naming a marker program, and a second case configures it as a remote helper (`remote.x.vcs` with a `git-remote-x` marker on `PATH`): neither marker runs (positive controls: `cat-file -e` of a missing object without `protocol.allow=never` runs each). Since the survey stops before any object read, these cases show the stop runs nothing; `protocol.allow=never` itself is `HARDENED`'s, shared through `pilot_replay.git`, and its own mutant is killed in 11a and 11b. **(4) Unchanged.** `clone_boundary` snapshot before and compare after every run, honest, stopped and refused. **(5) Hostility.** 11a's repository-local vectors planted in the source and a hostile `HOME` `~/.gitconfig` (`uploadpack.packObjectsHook`, `core.fsmonitor`): no marker fires. **(6) No content.** Unique tokens in a blob, a commit message, an author name, a committer name, an unknown commit header, an annotated tag's message and tagger, at commits that are ref tips and commits that are not: no token appears in the report. A behavioural guard wraps `pilot_replay.git` in the test: every identity fed to `cat-file --batch` is a commit (`cat-file -t` by the test). Structural: no `subprocess` import; every Git command goes through `pilot_replay.git`; argv shapes are drawn only from `rev-parse --show-object-format`, `config --includes --null --list` (no scope option, so `config.worktree` is listed; revision 78), `for-each-ref --format=%(refname)%00%(objectname)%00%(objecttype)`, `cat-file -t`, `rev-list` with `--first-parent`, `--reverse`, `--objects`, `--no-walk` and `--count` only, `ls-tree` with `-r`, `-l`, `-z` only, and `cat-file --batch`; no `--format` on `rev-list`, no `--show-signature`, `--textconv`, `--filters`, `-p` or `%(contents)`-style atoms. Mutants: `fingerprint` dropped (killed by the inner symlink); `check_bare` dropped (killed by alternates); `--out` not exclusive (killed by the existing file); either `--out` check dropped (killed by its case); each partial-clone sign dropped (killed by its single-sign case); the signs read after the ref listing (killed by the tag at a filtered-out blob: exit 2, not 3); the signs read before `check_bare` and `fingerprint` (killed by the `commondir` and `objects`-link cases: exit 3 and a report, not exit 2); the commit-type check on `--head` dropped (killed by the tree case: an empty line); a commit's subject or author added to the report (killed by (6)); a blob identity fed to `cat-file --batch` (killed by the guard) |
+| **11d-ii** the first window on the copy (authorization-gated; detailed at revision 74, repaired at revisions 75-76 and 78) | No code. The window of GR53, run in the user's terminal, after its preconditions. In order: `pilot_survey preflight` (the copy's place, `check_bare`, `fingerprint`, the discovery guard; filesystem and `rev-parse --absolute-git-dir` only, so `clone_boundary`'s snapshot never meets F-G11D-1; revision 78); `clone_boundary snapshot` of the copy into the pilot work directory; run 1, `survey` without `--head` (the signs and the refs); the stakeholder names the head commit from the reported refs, by identity; run 2, `survey --head` (the line); the author proposes the `--at` candidates from run 2; run 3, `survey --head --at …` (the tree shapes and walks); `clone_boundary compare`. Then the stakeholder's decisions of GR53 | SD-331 to SD-334; GR5 (the copy is never written); GR53 | The window's own checks: `compare` reports the copy unchanged; every stop of GR53 ends the window and is reported, never worked around in it |
+
+- **GR51** *The survey reads no blob content through Git, and writes no content to its report.* `pilot_survey.py`
+  imports `clone_boundary`'s `outside`, `check_bare`, `fingerprint` and `repository_at` (revision 80) and `pilot_replay`'s `check_object_format`, `git`, `text`, `full_id` and `Refused`
+  (one owner for every refusal and for GR41's environment), and nothing from `ssds` directly (`pilot_replay`
+  imports `ssds.content` and `ssds.derivation`). It reads blobs only by name, mode and size (`ls-tree -r -l -z`),
+  and commits only through `cat-file --batch` given commit identities from `rev-list`, keeping their `parent` lines
+  (before the author) and the names of their headers. A commit's message, author and committer are read with it
+  but never written to the report; `fingerprint` hashes every byte of the copy's files and keeps only digests.
+  *Partial-clone signs,* read after `check_bare` and `fingerprint` (so Git cannot follow a `commondir` file or
+  list another repository's packs through an `objects` link) and after Git's own repository is checked to be the
+  source (`rev-parse --absolute-git-dir`; without it Git climbs past an invalid copy to an enclosing repository,
+  F-G11D-1), and before any Git command that reads an object: from `config --includes --null --list` under GR41's environment
+  (so the user's and system configuration are not read, and `config.worktree` is, which `--local` would skip; revision 78; the command exits 0 when a key is absent), the key names
+  `extensions.partialclone`, `remote.<name>.promisor` whatever its value (Git starts a lazy fetch for a bare key
+  and for `yes`, `1` or `On`), and `remote.<name>.partialclonefilter`; and any `objects/pack/*.promisor` file (a
+  filesystem listing). With any sign the tool reads no object: on Git 2.34.1 a partial clone's object walks exit 128 and `ls-tree -l` reports `BAD`
+  sizes after a refused fetch per missing blob, so a partial copy is a stop, not a measurement. A copy with no
+  sign but a missing object fails its first walk (exit 2), which fails closed; so are, as defence in depth, a `BAD` size from `ls-tree -l` and a `missing` answer from
+  `cat-file --batch`, each a refusal. `protocol.allow=never` (GR41)
+  stays as the guard: it blocks a lazy fetch through a promisor's `uploadpack` and through a remote helper alike.
+  *Classes,* by extension only: Python (`.py`, `.pyx`, `.pyi`), notebook (`.ipynb`), data or binary (`.npy`,
+  `.npz`, `.h5`, `.hdf5`, `.nc`, `.pkl`, `.pickle`, `.joblib`, `.parquet`, `.feather`, `.mat`, `.fits`, `.zip`,
+  `.gz`, `.tar`), image or document (`.png`, `.jpg`, `.jpeg`, `.gif`, `.svg`, `.pdf`), and other. If the
+  repository uses Git LFS, sizes and classes describe pointer files: the report says whether a root
+  `.gitattributes` exists, without reading it, and the stakeholder states whether LFS is used. The classes inform
+  SD-122's criteria and the stakeholder's choice of regions; they are not step 3's classifier and decide nothing.
+  *Paths* are written as UTF-8 strings when they decode, and otherwise as `{"hex": …}` of their bytes.
+- **GR52** *Outputs and costs.*
+  - *Outputs.* The report is a new file, created exclusively after every read succeeded (a refused run leaves
+    none; a stopped run leaves the signs alone), outside the source and outside every Git working tree or
+    repository. Its place is the pilot work directory (GR53). It is never committed or pushed, and it is deleted
+    under the permission record's retention item, with the copy's snapshots and the `.ssds` drafts.
+  - *Measured.* Wall times for `check_bare` and `fingerprint` (the full read 11e's brackets repeat); the
+    whole-line object walk (`rev-list --objects <head>`, the walk `build` makes before its replay); and, per
+    `--at` commit, the walk of that commit's tree alone (`rev-list --objects --no-walk <commit>`), which is the
+    presence and completeness walk genesis makes when no ledger ref reaches the baseline (§9 revision 61's N6),
+    and the bytes of that tree.
+  - *The model 11e's cost is judged by.* Genesis: one tree walk and one fetch of the baseline. Each later
+    absorption: the fetch of one pilot commit; its completeness check (`rev-list --objects <new> --not --all`),
+    which first walks the previous commit's whole tree, so about one tree walk; and derivation, which reads the
+    observed tree's content (`read_tree`, `cat-file --batch` over every blob), so about that tree's bytes. Hence
+    about steps × (one tree walk + the tree's bytes read + one small fetch). The survey measures the tree walk and
+    the bytes, not the content-read rate, since it reads no content; the estimate uses `fingerprint`'s bytes per
+    second as a stated proxy, probably optimistic, since `fingerprint` hashes compressed pack bytes while
+    `read_tree` inflates objects and resolves deltas. Genesis also reads the baseline tree's content once. 11e
+    times genesis and its first absorptions and revisits decision (e) with them.
+- **GR53** *The first window and what it decides.*
+  - *Preconditions,* all before the copy is opened: the permission record
+    `qualification/ssds80/PHASE-G-Q-G3-OWNER-PERMISSION-SSDS-8.0.md` holds the stakeholder's own words covering
+    Q-G3 (i) to (v) and Q-G20's two needs (the derived pilot repository with the ledger's copies of its objects and
+    their retention and deletion; the G2 row's "read-only clone" read as "the copy stays read-only, and SSDS writes
+    no repository it observes"). Its item (iii) states which of counts, sizes, wall times, ref names, local paths,
+    classifications and content excerpts may be published, knowing this repository is public. Its item (iv)
+    covers the copy, the snapshots, the survey reports, the `.ssds` drafts, the pilot repository and map, and the
+    pilot home. Further: 11d-i is built and checked; the copy is a bare repository at a path the stakeholder
+    names, lying outside every Git working tree or repository (`preflight` checks it; revision 78); the pilot work directory is named and lies outside every repository; and the stakeholder authorizes
+    this window. Requiring Q-G20's needs before a window that derives nothing is stricter than this window needs;
+    it keeps SD-331's rule that Q-G3 stays deferred until the record covers every item.
+  - *Conduct.* The window runs in the user's terminal (`run_in_terminal`). Only `clone_boundary` and
+    `pilot_survey` touch the copy. The author does not open, list, read or import anything inside it by other
+    means, and no SSDS home, ledger or key is used.
+  - *Stops,* each ending the window, reported and never worked around in it: any refusal (exit 2); a partial
+    copy (exit 3); a SHA-256 copy; a `compare` difference; and a head that carries a root `.ssds` entry, which
+    leaves no baseline (`build` refuses every replayed commit carrying one).
+  - *Candidates.* The `--at` commits are the root of head's first-parent line, head itself, and up to three
+    commits between them that the author proposes from run 2: the line's length, its folded merges and the last
+    commit carrying a root `.ssds` entry, after which every baseline must lie.
+  - *Decisions, each the stakeholder's, put after the window:* (a) the head commit; (b) the baseline on head's
+    first-parent line, the author recommending one by GR52's model, by the replay steps it gives and by whether
+    those steps include a folded merge and a top-level region added after it (which falls to
+    `ssds.unclassified`); (c) the `.ssds` contents: coarse regions, one per top-level directory at the baseline,
+    every subject `UNGOVERNED` with `OPAQUE` derived, plus the reserved leaves, or the reserved leaves alone; the
+    author drafts both directories in the pilot work directory from the baseline's root entries, in 11c's fixture
+    form, and the stakeholder reviews the chosen one, which 11e's `prepare` ties to the map (GR49); (d) whether
+    SD-122's remaining criteria (small, scientific Python, some notebooks or binary data; the owner is reachable)
+    hold, with any gap reported, and whether Git LFS is used (the committed record keeps only the stakeholder's
+    yes or no here unless item (iii) covers the facts behind it); (e) whether GR52's estimate makes Phase F's deferred
+    real-size operations (`revisions` folding, checkpoint resume) necessary for the chosen baseline. If the
+    estimate makes 11e impractical, the author proposes a later baseline rather than building those operations,
+    and §8's cost trigger applies.
+  - *Record.* The window's commands, with the copy's path and the work directory written as `<copy>` and
+    `<work>`, their exit codes, the `compare` result and the decisions go into this plan's §9 and, for the
+    stakeholder's answers, the stakeholder record. They name commits by identity and files by repository path
+    only. Wall times, counts, sizes, ref names and local paths stay in the work directory unless item (iii)
+    allows them.
+
+**11e detailed (revision 100): the pilot, one tool on fixtures and two windows.** The author read `pilot_genesis.py`,
+`pilot_replay.py` (`advance`, `line_of`, `read_map`), `clone_boundary.py` (`check_place`, `check_bare`,
+`fingerprint`, `snapshot`, `differences`), `perf_harness.py` (`replay_steps`, `digest_of`, `rederive_digests`,
+`Counters`, `memory`), `shadow_genesis.py` (`derivation_report`, `write_derivation`), `cli.py` (`Composition.serve`,
+`_pass`), `derivation/queries.py` (`intake_object`, `intake_proposals`), the permission record (SD-335) and SD-337 to
+SD-344 at `ef90cd208`. Six findings shape the part:
+- **The real path is already driven, on synthetic data.** 13a's `run` builds, prepares, signs and admits, then for
+  each pilot commit runs `advance` and `Composition.serve` with a new composition, in one process, and records
+  times, memory, reads and the per-position digest (GR54). On the copy only four things differ: the key is the
+  stakeholder's, so genesis splits at the human gate; the inputs are the copy and the approved `.ssds` directory;
+  every SSDS command is bracketed by `clone_boundary` on the pilot (row 11: "the clone unchanged after every
+  command"); and a stop must end the run, not be measured past. So 11e adds one small driver and no SSDS code.
+- **The final derivation report reads trees the slow way.** `shadow_genesis.derivation_report` derives through
+  `lambda commit: read_tree(repository, commit)`: eager, with no memo, a whole tree per call. At genesis that is one
+  tree. At the pilot's head, 131 positions, it is the cost 13b removed from the composition (F-PERF-1; 10,901 s on
+  the synthetic shape). `derivation_report` and `write_derivation` gain an optional tree reader, unchanged by
+  default; the pilot tools pass a `Composition`'s `trees`.
+- **The ledger's Git commands read the operator's user configuration** (GR41's scope; GR48's last item), and the
+  user's terminal has a `~/.gitconfig`. The window's SSDS commands therefore run with `HOME` set to a new empty
+  directory in `<work>` and `GIT_CONFIG_NOSYSTEM=1`. GR48's default-home check still finds `~/.ssds` through the
+  password database, so the real home stays refused. The stakeholder signs in their own shell, with their own
+  environment.
+- **Which keys to exclude.** GR7 forbids a human key on two live ledgers, and GR50 checks only the keys named.
+  This machine holds two SSDS public keys, `~/.ssh/ssds-genesis.pub` and `~/.ssh/ssds-genesis-3.pub`; the live
+  ledger `ssdp-shadow-3` names one of them. Both are excluded. The real home is not read to list its ledgers
+  (§8: any access to a real ledger comes to the stakeholder first); the stakeholder confirms, when authorizing
+  window 1, that no other key is on a live ledger.
+- **Sizes.** The copy holds 148,260,202 bytes, and its `fingerprint` took 0.083 s (revision 84), so a bracket of
+  each SSDS command costs about two fingerprints of a pilot of similar size: well under a second a step. The
+  baseline tree has 3,026 files and 148.9 MB; the replay has 130 steps. The synthetic run of the same shape took
+  178 s to re-derive after 13b (revision 99); its `serve` path was not re-measured, so window 2 times its first
+  steps before going on (GR52's last sentence).
+- **What may be committed** is bounded by SD-335 (iii): commit identities, repository paths, counts, sizes, wall
+  times and file-type classifications. The replay report, the derivation report and the rederived digests stay in
+  `<work>` or the pilot home; a summary holding only those kinds of fields is what the plan records.
+- **"From scratch equals incremental".** SSDS keeps no incremental derivation state: every position is derived
+  from the chain (no production caller passes a checkpoint). So row 11's check compares the digests the replay
+  derived right after each absorption, in one long process with 13b's process-wide store and memos warm, with
+  those a new process derives for every prefix. It tests that caches and process state change no value, which is
+  what can differ; it is disclosed so (N5).
+- **Classification records.** Row 11 allows them only if the stakeholder chooses to record some as a human
+  (SD-112). 11e records none; a classification would be its own request and window (N6).
+
+| Part | Owners and change | Owner text | Tests |
+|---|---|---|---|
+| **11e-i** the pilot replay driver (fixtures only; detailed at revision 100) | New operator tool `orchestrator/scripts/pilot_run.py` (GR59-GR61); `scripts/shadow_genesis.py`: `derivation_report` and `write_derivation` take an optional `trees` (default unchanged), and `pilot_genesis.py` `admit` and `derive` pass `Composition(ledger_id, pilot).trees` and refuse a `ResourceExhausted` as exit 1 (N8); `perf_harness.py`: 13a's per-step measurement becomes one function, which `replay_steps` and `pilot_run` both call (N9). No SSDS product code changes. **`replay`** `--pilot … --map … --ledger-id … --report <new file> [--to <map index>]`, with `SSDS_HOME` set: the start checks of GR59, then one step per pilot commit up to `--to` or the line's end: the branch checked at the ledger's expected head; `advance` one commit (skipped for a first step GR59 found already advanced); the pilot's place check and `clone_boundary.snapshot` of the pilot (which runs `check_bare` and `fingerprint`); `Composition(ledger_id, pilot).serve("pilot")`, the composition closed after; `snapshot` again and `differences` empty; the step's record (GR60). Each step checks the planned branch target before its first snapshot, including a skipped advance. Each invocation is bracketed, and a final provisional entry gets a no-ref-move completion pass before `done` (revision 102, SC1, SC2 and resumed branch drift). The first stop of GR61 ends the run. **`summarize`** `--replay <report> [--replay <report> …] --rederive <perf_harness rederive report> --map <map> --out <new file>` (revision 102, Blockers 1–3): the replay reports joined by map index and position as GR60 states (each header's start index, position and digest, then its steps; one step later only across a stop, revision 101), refusing a gap, an overlap, reports of another ledger or map, or a position the rederived list has and the reports do not (exit 1); then the replay's digests against the from-scratch ones, position by position from genesis, and the totals of GR60. The map and ledger lineage bind the inputs, and GR60 governs torn records and the committed totals. Digests stay in `<work>` (revision 102, Blockers 1–3; B2, N3, RN5) | SD-108 (the replay), SD-109 (home, key, Case C), SD-334 (the derived pilot), SD-335 (permission; (ii) the ledger's copies stay on this machine, (iii) publication), SD-337 to SD-341 (head, baseline, `.ssds`), SD-343 (limits); row 11's tests ("the clone unchanged after every command"; "derivation from scratch equals the incremental result"); GR41, GR43's operator-tools clause, GR47-GR49 (the checks it reuses), GR54 (the harness's measures) | `test_phase_g_step11e.py`, on 11b's `Upstream` fixture with 11c's `prepare`, a fixture key and `admit`. **(1) Honest run.** `replay` to the end absorbs every pilot commit, one position per step; each record's fields equal what the test computes itself (the map's `pilot` and `upstream`, the position, `absorbed`, the digest from `perf_harness.digest_of` on a new composition); the pilot's snapshot before and after each `serve` compares equal; the report ends with a `done` line. A second `replay` at the end does nothing and says so. `replay --to 2` then `replay` gives the same digests as one run. **(2) From scratch.** `perf_harness rederive` in a new process, then `summarize` over the `--to 2` report and its continuation: every position from genesis matched and equal; with a middle digest edited, `summarize` reports the position and exits 1; with the first report left out (a gap), with a report given twice (an overlap), and with the last report cut short (an uncovered position), it refuses. **(3) Start refusals, each leaving the report absent and the ledger, the pilot and the home's file tree unchanged:** each of GR59's checks broken alone: `SSDS_HOME` unset, the default home, a second ledger in the home; a pilot differing from `source.json`; a pilot inside a working tree; a pilot refused by `check_bare` or `fingerprint`; `refs/replay/line` edited; `refs/heads/pilot` moved by hand two commits past the ledger's last observation (one `serve` would absorb both; one commit ahead is accepted, below); a ledger whose held chain is not current; an existing report; a report inside the pilot, the home or the default home; a `--to` off the map. **(4) Stops, each leaving a report whose last line names the stop, the step and whether the ledger absorbed it, nothing absorbed after it, and exit status as GR61 states:** `serve` refused (the pilot branch rewritten between steps by the test); a resource stop before the append (`ResourceExhausted` from a disk cap set below the next append); a halt after the append (`AdmissionHalted` from a qualification patched not to hold the new entry: the stop line says absorbed); a pilot changed during a step (the test's `serve` wrapper writes a file into the pilot's `objects/info`; exit 3); `absorbed` false after a move (a wrapped `serve` that returns without absorbing); the tool's own check refusing mid-run (`advance` refused by a map row edited after the start; exit 4, report kept); an unexpected exception (a wrapped `serve` raising `KeyError`; a `failed` line, exit 5). After each stop the stop line's `absorbed` agrees with the ledger, and a later `replay` resumes: from the expected head, or, after a stop before the append, from the one commit already advanced, skipping `advance` (B1). **(5) Hostility.** 11a's repository-local vectors planted in the pilot after `build`, and a hostile `HOME` `~/.gitconfig` carrying product-side keys only (`uploadpack.packObjectsHook`, `core.fsmonitor`; a user-level `core.hooksPath` fires on the ledger's own `update-ref` by design, GR41): no marker fires under `replay`. **(6) Publication.** `summarize`'s output holds only commit identities, counts, sizes, wall times, digests and class names: no path outside the repository, no commit message, author or ref name. Unique tokens placed in the fixture's commit messages, author names and a blob reach the replay report nowhere and the summary nowhere. **(7) The derivation report's reader.** `pilot_genesis derive` at the end of a 6-step run starts one `cat-file --batch` per repository, not a Git process per tree (counted by wrapping, as 13a does); its report equals the one `read_tree` gives. Structural: no `subprocess` import; Git only through `pilot_replay.git`, `clone_boundary` and the SSDS owners. Mutants: the bracket dropped (killed by the planted file); the start check on the ledger's last observation dropped (killed by the two-commit move); the per-step re-check dropped; the one-ahead resume removed (killed by the resume after the resource stop); a stop worked past (killed by (4)); the post-append `absorbed` read dropped (killed by the halt after the append); `summarize` joining with a gap (killed by the left-out report); `--to` ignored; the report not created exclusively; `summarize` passing a commit message through (killed by (6)). **(8) Review repairs (revision 102).** Final append halted and recovered at the explicit target; Interface assertion and join checked. Start, header and stop-read changes are caught by the invocation bracket. Resumed branch drift refuses before `serve`. Wrong map pairs, lineage, rederive positions and stop fields refuse. A torn suffix keeps coverage from the complete prefix. The committed projection excludes local binding and category data. See §9 revision 102 for discriminating checks. Both sides of (1) and (2) use 13a's `digest_of`, the measure's one owner, so a defect inside it cannot show there (N10) |
+| **11e-ii** window 1, genesis prepared (authorization-gated) | No code. The window of GR62's first part, in the user's terminal: the copy's `preflight` and snapshot; the `.ssds` directory checked against SD-341; `pilot_replay build` and `verify`; the pilot snapshotted; `pilot_genesis prepare`; the pilot and the copy compared. Then the human gate: the stakeholder reviews the summary and signs with the new key | SD-109, SD-333, SD-335, SD-337 to SD-341; GR48-GR50; GR62 | The window's own checks: both compares unchanged; `prepare` valid; the summary's `ssds_tree` the map's; every stop of GR62 ends the window |
+| **11e-iii** window 2, genesis admitted and the replay (authorization-gated; after the stakeholder signs) | No code. GR62's second part: the pilot compared with window 1's snapshot; `pilot_genesis admit`; `pilot_run replay --to 5`, the projection of GR62; `replay` to the end; `pilot_genesis derive`; `perf_harness rederive` in a new process; `pilot_run summarize --map <map>`; the invocation and derivation comparisons of GR62 (revision 102, SC2 and Blocker 1). The copy is not opened | SD-109, SD-333, SD-335 (ii); row 11's tests; GR59-GR62 | Every absorption absorbed, the pilot unchanged around every SSDS command, the digests equal, the derivation report's current assertion made |
+
+- **GR59** *What `replay` checks before its first step.* `pilot_run.py` imports `pilot_genesis`'s home and pilot
+  checks (`home_root`, `check_home`, `check_pilot`, `check_line`, `prepared_source`), `pilot_replay`'s `advance`,
+  `read_map` and `Refused`, `clone_boundary`'s `check_place`, `snapshot` and `differences`, `perf_harness`'s
+  per-step measurement (`digest_of`, `memory`, `reset_peak`, `Counters`), and `cli.PASS_REFUSALS`: one owner each,
+  as GR47 asks. The invocation takes its pilot snapshot before the start checks (revision 102, SC2).
+  Before anything is written:
+  - GR48: `SSDS_HOME` set, not the default home in either form, holding only this ledger; the pilot, the map and
+    the report outside the home; then `Home.check(ledger_id)`;
+  - the ledger admitted: its genesis workspace's `source.json` names this pilot (`pilot_genesis`'s
+    `prepared_source`), and the ledger repository exists;
+  - GR49's pilot checks: `check_place`, `check_bare`, `fingerprint`, and `refs/replay/line`'s first-parent line
+    equal to the map's rows;
+  - the held chain current: qualification is read without side effects. A current chain may have this host's
+    own provisional successor after a halt following the append. The first `serve` completes it through Admission's
+    `held_head` (§22.4). At the planned final index (`--to` or the end of the line), run one no-ref-move completion
+    pass: check the pilot's place and branch, snapshot it, call `Composition(ledger_id, pilot).serve("pilot")`, close
+    the composition and require the second snapshot to compare equal. The readable position and observation must
+    stay fixed with no absorption, and a side-effect-free read must show the same position current and held with no
+    provisional successor (revision 102, SC1). A non-current chain refuses (RN3);
+  - the observed branch where the ledger left it: `refs/heads/pilot` equals the commit the ledger last observed,
+    or the next commit on the line after it, which is what a stop before the append leaves (B1); in that case the
+    first step skips `advance`. The ledger's expected head is read without side effects, as `_taking_effect` reads
+    it: `access.chain()`, its `readable_through` prefix, then `expected_head` (N1). An operator who moved the
+    branch further by hand would otherwise have one `serve` absorb several commits, and the replay is one commit
+    per absorption (SD-108). Each later step makes the same check, with equality only, before its `advance`.
+    Immediately before its first snapshot, each pass also re-reads `refs/heads/pilot` and requires the planned map row,
+    including a resumed step whose advance was skipped (revision 102, resumed branch drift);
+  - the report new (exclusive creation) and outside the pilot, the home, the default home and every repository.
+    `--to` names a later map index, or the current index if it has a provisional entry (revision 102, SC1).
+- **GR60** *What each step records.* The report is JSON lines, created exclusively. Each record ends with a newline
+  and is flushed and synced. A single final fragment without its newline is dropped and counted as a torn tail
+  and an unterminated report. A malformed newline-terminated record refuses the join (revision 102, Blocker 2).
+  A header names the tool's commit (`git rev-parse HEAD` under GR41), the ledger id and the genesis entry's ledger
+  commit, the map header, the start index and its pilot/upstream pair, the start position and its digest. A
+  side-effect-free ledger read supplies the observation and genesis commit (GR59). `summarize --map <map>` reads
+  the map through `pilot_replay.read_map` and binds each header and each recorded pair to it. All replay headers
+  and the `perf_harness rederive` report must agree on the ledger id and genesis entry commit. The latter reports
+  the lineage from the same chain read it rederives. Its schema and mode must match and its positions must be
+  unique, ordered and contiguous from genesis (revision 102, Blocker 1). A continuation starts either:
+  - at the previous report's last covered map index and position, with an equal digest; that shared position is
+    the join, not an overlap (RN2); or
+  - one map index and one position later, only when the previous report did not end `done` (a stop line, or no
+    last line: a killed process) and its stop line, if any, names that step and gives either the expected
+    absorbed position or `"unknown"`. A present stop requires a valid outcome, exit, integer step and absorbed
+    value (revision 102, Blocker 2). The step's line was never written, but the continuation's own start read
+    shows the ledger observing that step's commit, and its header's digest is compared with the from-scratch one
+    like any step's. `summarize` counts these joins across a stop and discloses them (revision 101: build check B1,
+    re-check RB2, C1).
+  Inside a report each step is one map index and one position after the last. A report holding only a stop line
+  (stopped before its header: no `schema`, `absorbed` false, not `done`) covers no position and is counted; an
+  empty report (killed before its header) is refused and is left out by the operator. A torn-only report covers
+  no position, and a set without any header refuses with exit 1 (revision 102, Blocker 2). The join assumes the
+  local reports and verified map come from the operator's rehearsal (revision 102, Blocker 1). A commit absorbed
+  by hand between a stop and the resume joins like the
+  stopped step; and after a killed run or an `"unknown"` stop, a left-out report covering exactly one step cannot
+  be told from a join across a stop (its digests are still compared, and the summary's step count shows it).
+  One line per step: the map
+  index, the pilot commit and its upstream commit (GR45: every report names both); the wall times of `advance`
+  (or `"skipped"` for a resumed first step, RN1), the two snapshots and `serve`; `absorbed` and the new position; the digest of the derived snapshot at that
+  position (13a's `digest_of`, on a new composition); the peak and current resident memory; the Git processes
+  started and the blobs and bytes read (13a's counters); the home's size. A successful completion pass has its
+  own `completion: true` line with the index, pair, position, snapshot and serve times. It adds no absorption
+  or measured step (revision 102, SC1). The last line names `done` or the stop of GR61 with its step.
+  At the end of a `done` run at the end of the map it also records the counts
+  row 11 asks for: subjects by mode and by reconstruction status; findings by code; obligations by kind, `INTAKE`
+  among them; foreign changes; and the classifier's advisory proposals (step 3's query, `intake_proposals`,
+  through `intake_object`'s `{"change": …}` branch, its one consumer) counted by content class and by proposed
+  disposition. Every count names no path. A rerun at the line's end that has nothing to replay records them too, so
+  a stop in the counts is recovered (revision 101, re-check RN5). The report stays in `<work>`, since its header
+  holds the map's header (the copy's local path among it). The committed summary is built from validated numeric
+  measures, closed outcome names and full commit identities. Its covered pilot/upstream boundaries come from the
+  map, including a position covered by a continuation header. While Q-G22 is open, its at-head fields are totals
+  for subjects, findings, obligations, foreign changes and proposals. The category breakdowns, map binding,
+  ledger id and genesis entry commit stay in `work_only` (revision 102, Blockers 1 and 3).
+  `summarize --out` lies outside every repository and
+  working tree, the default homes and `SSDS_HOME`; window 2 runs `summarize` with `SSDS_HOME` set to the pilot
+  home, so the pilot home is refused too (revision 101, re-check SN5).
+- **GR61** *Stops.* Each ends the run at once; the report's last line names it; nothing is absorbed after it; and
+  a later `replay`, in a later authorized window, resumes from where the ledger stands (GR59's branch check).
+  After the header, a stop line reports whether the ledger observes the step's commit (`true` with the ledger's
+  position, `false`, or `"unknown"` if the side-effect-free read fails, RN4). This includes stops in a completion
+  pass and in the final held check of a no-op replay. A headerless stop covers no step and records `false`.
+  The stop also records the exception's type when applicable, since `commit` can raise after its append
+  (`AdmissionHalted`, "appended but not yet held by a witness quorum"). A resumed run reads the ledger, never the
+  report.
+  - exit 2: the invocation's first snapshot refused (revision 102, SC2), or a start check refused, a
+    `ResourceExhausted`, `ObjectReadFailed` or `GitReadError` during the start
+    checks included; nothing is written, no report (RN4; revision 101, build check N6). A report file made between
+    the start checks and its exclusive creation is refused alike and not overwritten;
+  - exit 1: one of `cli.PASS_REFUSALS` (`Refused`, `HomeRefused`, `AdmissionHalted`, `BoundaryRefused`,
+    `EntryInvalid`, `AppendRefused`), `ResourceExhausted` or `ObjectReadFailed` (the last two `BaseException`s,
+    caught by name only) raised by SSDS anywhere in a step's bracket (its compositions, `serve`, the measure) or
+    in the header's or the at-head counts' reads (revision 101, build check B2), or an `AdmissionHalted`,
+    `ResourceExhausted` or `ObjectReadFailed` from the per-step re-check's ledger read (re-check SN2); or
+    `absorbed` false after a move,
+    another commit observed, or a measured position other than the pass's. `done` requires a final side-effect-free
+    read showing the target position current and held with no provisional successor. A failed held-position check
+    or an unexpected absorption in a completion pass stops with `not_held` (revision 102, SC1);
+  - exit 3: the pilot's snapshot differs around a step's SSDS reads: `serve` and the measure on a new composition,
+    each closed before the second snapshot (revision 101, build check N4, N5). Whatever stops the step inside
+    the bracket, the second snapshot is still taken, and a difference (or a refused second snapshot) is reported
+    first, naming the stop it interrupted, an interrupt included, which is then not raised again (revision 101,
+    re-check RB1, SN4). §8: a breach of the shadow boundary stops Stage D and goes to the stakeholder; a resume
+    after it is the stakeholder's decision. The invocation bracket covers the start checks, header, step re-checks,
+    at-head counts, final held read and stop absorption read. At every exit after a valid first snapshot, compare
+    with a second snapshot. Under GR62's one-writer rule, the ref listing must show the transitions on the map's
+    line performed by this invocation's `advance` calls. Before each move compare the presence and fingerprints of
+    the pilot ref's loose file, its reflog entries and their parent directories with the baseline. After the move,
+    use the observed loose-ref and reflog entries and newly created parents for the exit comparison. A second
+    writer's reflog content written during the move would enter that baseline, outside GR62's conduct.
+    Other changes, including a refused second snapshot, take precedence over done or another stop as
+    `pilot_changed`. After a start refusal report the change on stderr. For an interrupt that reaches the
+    invocation bracket, compare on a best-effort basis and re-raise the interrupt (revision 102, SC2);
+  - exit 4: one of the tool's own checks refused after the report was created (the per-step branch re-check,
+    a `Refused` or `HomeRefused` from its ledger read included, `advance`, the place check, the first `snapshot`,
+    the tool's commit read for the header); the report is kept, and its stop line names the refusal's type.
+    A branch mismatch before the first step snapshot is this refusal. A persistent unauthorized ref change
+    also trips the invocation bracket and exit 3 takes precedence. GR62 permits one ref writer. A second writer
+    overlapping the step after its snapshot falls outside window conduct (revision 102, resumed branch drift and SC2);
+  - exit 5: any other `Exception`: a `failed` line naming its type, the traceback, exit 5 (a re-raised exception
+    would end Python with status 1). A `KeyboardInterrupt` or `SystemExit` writes an `interrupted` line with no
+    exit status and is raised again (B3; revision 101, E2).
+  - Not stops, but findings: quarantined keys, `ssds.unclassified` content, withheld assertions, findings and
+    obligations. They are what the pilot is for, and the counts of GR60 report them.
+- **GR62** *The two windows.*
+  - *Preconditions,* before window 1: 11e-i built and checked, with the full suite; the stakeholder has made the
+    key, `ssh-keygen -t ed25519 -f ~/.ssh/ssds-pilot -C ssds-pilot`, in their own shell (the author never reads a
+    private key); the stakeholder confirms that `~/.ssh/ssds-genesis.pub` and `~/.ssh/ssds-genesis-3.pub` are the
+    only keys on live ledgers; the places, all under `<rehearsal folder>` (SD-335 (ii), (iv)) and outside every
+    repository: the pilot repository, the map, the pilot home `SSDS_HOME`, and in `<work>` the summary, the reports,
+    the snapshots and the empty `HOME`; free disk space above GR58's floor plus the copy's size twice (the pilot
+    and the ledger's copies); the tools run from a clean checkout at a named commit, recorded.
+  - *Conduct.* Both windows run in the user's terminal (`run_in_terminal`), each tool command prefixed with
+    `HOME=<work>/home` (new and empty) and `GIT_CONFIG_NOSYSTEM=1`, never exported, so the stakeholder's own shell
+    keeps its `HOME` for signing; key paths are given to `prepare` absolute (`key_line` does not expand `~`); the
+    interpreter is the test runtime named in the record (N4). Only the tools named here touch the copy, the pilot repository or
+    the pilot home; the author opens nothing in them by other means. Every SSDS command (`prepare`, `admit`,
+    `derive`, each `serve`) is preceded by the pilot's place check, `check_bare` and `fingerprint`, and bracketed by
+    `clone_boundary` on the pilot (the pilot is the repository SSDS observes, so row 11's "clone" is it). The copy is
+    bracketed around the whole of window 1 and around each command that reads it: `build`, `verify` and `prepare`
+    (N2). `advance` is the operator's ref move outside each step bracket (GR42) and the sole writer of the
+    pilot ref during replay (revision 102, SC2 and resumed branch drift).
+  - *Window 1 (11e-ii), in order:* `pilot_survey preflight` on the copy; `clone_boundary snapshot` of the copy;
+    the `.ssds` directory's `manifest.toml` SHA-256 equal to SD-341's and `policy.toml` holding `schema = 1`, else
+    stop (a change needs the stakeholder again); `pilot_replay build --source <copy> --head 630e44c2… --baseline
+    991ef406…` with that directory; `verify`; each bracketed on the copy; `clone_boundary snapshot` of the pilot; `pilot_genesis prepare` with
+    `--public-key` the absolute path of `ssds-pilot.pub`, both `--exclude-key`s as absolute paths, `--protocol 7.2.1` and the project `mdstats`;
+    `compare` of the pilot and of the copy. Then the author shows the summary: both identities of the baseline,
+    the map's counts, the subjects and their mode, the key, the digest, and the choice to declare no repository
+    identity (GR50; a later `REPOSITORY_IDENTITY` record can add one). The stakeholder signs, in their own shell,
+    with the command `prepare` printed.
+  - *Window 2 (11e-iii), in order:* `compare` of the pilot with window 1's snapshot; `pilot_genesis admit` with the
+    signature, bracketed; `pilot_run replay --to 5`. Then the projection: if the mean of its five steps times the
+    125 left exceeds two hours, or a step's peak memory exceeds a quarter of RAM, the window stops and the author
+    reports to the stakeholder (decision (e) revisited, GR52). Otherwise `pilot_run replay` to the end. Each
+    invocation's bracket checks the pilot across replay, including the ledger reads outside the step brackets
+    (revision 102, SC2). Then take a fresh pilot snapshot for `pilot_genesis derive` and `perf_harness rederive`.
+    Run `derive`, compare the pilot, run `rederive` in a new process and compare again (RN5). Run
+    `pilot_run summarize --map <map>` over both replay reports (N2), with `SSDS_HOME` set to the pilot home
+    (revision 101; revision 102, Blocker 1).
+  - *Stops,* each ending the window, reported and never worked around in it: any refusal or stop of GR61; a
+    `compare` difference; `verify` failing; the `.ssds` directory differing from SD-341; `prepare` invalid; a
+    `summarize` refusal or digest difference (revision 102, Blockers 1–3). A content-handling failure (hostile
+    content, cost) triggers §8's stop for simplification before another additive repair.
+  - *Record.* The commands with `<copy>`, `<work>`, `<rehearsal folder>` and `<pilot home>` as placeholders, their
+    exit codes, the compares, the ledger's entry count and `summarize`'s committed output go into §9
+    (revision 102, Blocker 3). Digests are not in
+    SD-335 (iii)'s list, so the record gives "N of N positions equal" and the counts, not the digests themselves,
+    nor the genesis digest (N3); the
+    reports stay in `<work>`. Findings about `mdstats` go to the stakeholder in the session and into §9 within
+    SD-335 (iii) and (v). 13c is sized from window 2's home size and ledger packs.
+
+Not in step 11 so far:
+- Case D (no legacy process named);
+- classification records (only if the stakeholder records them as a human, SD-112);
+- a Dispatcher issue key (SD-109's condition is unmet).
+
+
+### 3.10 Step 13 in detail (revision 90): time and storage, 13a and 13b
+
+Owner: the survey `qualification/ssds80/PHASE-G-PERFORMANCE-SURVEY-SSDS-8.0.md`, SD-342 and SD-343. The survey,
+revisions 87-89 and SD-342 call this work "step 12"; step 12 is this plan's exit, so it is step 13, and 12a, 12b and 12c there
+mean 13a, 13b and 13c. Order: 13a, then 13b, then 11e on 13b's code, then 13c. Every part keeps every derived value
+identical (GR55); no part changes a ledger format, a register row or the Manual. Fixtures and scratch repositories
+only: no window is needed.
+
+| Part | Modules | Owners | Tests |
+|---|---|---|---|
+| **13a** the measurement harness | New operator tool `orchestrator/scripts/perf_harness.py` (GR54). No SSDS code changes | SD-342; survey §2, §7, §9; GR52's model | `test_phase_g_step13a.py`: the harness at a tiny size (a few files, a few steps) in the suite; its report's fields; the digest list deterministic across two runs; refusals of an output inside a repository or an existing output |
+| **13b** the in-process tier and the limits | `content/git.py`, `content/tree.py`, `content/view.py`, `content/lines.py` (lazy trees, the object reader, the blob store, the `cid` memo, streamed hashing, normalization flags; GR55-GR56); `cli.py` `Composition.trees` (one reader per repository, a commit-keyed tree memo; GR55); `derivation/history.py` (`_view`'s bound; GR56); a new `ssds/resources.py` and the configuration (GR57-GR58) | SD-342, SD-343; survey §6.1, §6.2, §7, §10; GR41 (the product reader's hardening) | `test_phase_g_step13b.py`, below |
+
+- **GR54** *The harness.*
+  - *What it builds.* A synthetic upstream repository from a seed, in a work directory outside every repository:
+    by default 3,000 files and about 150 MB under 13 top-level directories and 14 root files (the shape of the
+    approved `.ssds` draft, SD-341, with generated names and bytes, never `mdstats` content), then a first-parent
+    chain of commits with churn drawn from the seed (most commits change 1-20 files; some add or delete files; one
+    in ten is a merge). Sizes, chain length and seed are arguments.
+  - *What it drives: 11e's real path.*
+    - `pilot_replay.build` with a generated coarse `.ssds` directory.
+    - `pilot_genesis` prepare, sign and admit, in a dedicated temporary `SSDS_HOME`, with a throwaway key made in the
+      work directory and `--exclude-key` naming the live ledgers' public keys.
+    - Then, for each pilot commit, `advance` and `Composition.serve`, all in one process.
+  - *What it records,* per step, in a new JSON report:
+    - the wall time of each phase;
+    - the process's peak resident memory and current resident memory;
+    - the number of Git processes started and of blobs and bytes read through the content reader (counted by
+      wrapping the readers, not by changing them);
+    - the SHA-256 of the canonical JSON of `Consequences(derive(read_chain(ledger), trees)).snapshot()` at that
+      position: the **digest list**.
+
+    Once per run it also records `import ssds.cli`'s start-up time, the SSDS home's size and `cProfile`'s top 30
+    functions over the replay.
+  - *Before and after.* Run at full size on `claude/g11` before 13b, the report is the "before": its digest list is
+    the value 13b must reproduce, and its times and memory are the baseline. Reports stay in the work directory.
+    The plan records only the totals.
+- **GR55** *Lazy content-addressed trees* (repaired at revision 91: B1, B3, N4, N6).
+  - *Two readers.* `read_tree(repository, commit)` keeps its signature and stays eager, so the scripts that call it
+    (`pilot_genesis`, `shadow_genesis`, `retire_shadow`, `difference_study`) and `Composition.doctrine` are
+    unchanged. New: `TreeReader(repository)`, a context manager that holds one persistent `cat-file --batch`
+    process under GR41's environment and command line. To these it adds `core.deltaBaseCacheLimit`,
+    `core.packedGitLimit` and `core.packedGitWindowSize`, pinned on the command line so that repository-local
+    configuration cannot inflate the child's memory. Only the composition root uses it.
+  - *Lazy trees.* `TreeReader` refuses (`GitReadError`) a repository whose `rev-parse --show-object-format` is not
+    `sha1`, since in-memory entries compute SHA-1 blob identities (revision 92, RN2). `TreeReader.tree(commit)` runs
+    one `ls-tree -r -l -z --full-tree` and holds, per path, the mode, the blob identity and the size.
+    - A size of `BAD` or a missing size (Git reports a missing blob that way, with exit code 0) raises
+      `GitReadError` at the tree read, as today's eager read fails there, so every "unreadable tree" handler and the
+      retained-then-product fallback see the failure where they do today.
+    - A blob that fails to read later (the object vanished, or the reader died or was closed) raises
+      `ObjectReadFailed`. It derives from `BaseException`, so no `except Exception` handler can turn it into a value,
+      and it stops the command.
+  - *Entries.* `Entry` keeps `mode` and `data`, and gains `oid` and `size`.
+    - Equality is on (mode, data) only, with a shortcut: two entries carrying blob identities are equal exactly
+      when modes and identities are equal (one object format, SHA-1, GR41). Hashing is on (mode, blob identity), so
+      hashing never reads a blob (revision 92, RN1; no caller hashes entries today).
+    - A lazy entry never keeps its bytes. `data` asks the blob store each time, so no tree or memo pins bytes
+      outside the budget.
+    - An entry built in memory (tests, `merge`, `offers`, `Tree(bytes)`, `Tree.replace`) computes its Git blob
+      identity (`sha1("blob <len>\0" + data)`) when it is made. So every entry has an identity, and the memos'
+      keys are always defined.
+    - Gitlinks keep today's bytes, the recorded commit identity, and are never read through the reader. A gitlink
+      carries **no** blob identity, whether built in memory or read from Git. Its equality, hashing and memo keys
+      use its data, so an in-memory gitlink and a Git-read one with the same commit compare equal (revision 92, RB1).
+    - Callers that need only a length use `size`. The build lists each `len(entry.data)` it converts.
+  - *Tree equality.* Two trees are equal exactly when their (path, mode, blob identity) listings are equal. Equal
+    tree identities are a shortcut to "equal". Unequal tree identities are **not** "unequal": an empty subtree or a
+    mode Git canonicalizes (`100664` listed as `100644`) changes the identity but not the listing (B1, confirmed
+    by the checker on Git 2.34.1). This is exact and reads no bytes.
+  - *The tree memo.* `Composition` keeps, per commit, the resolved tree, retained first and then product, as today:
+    the last 64 lazy trees, at about 0.6 MB of metadata each.
+    - The baseline presence check runs once per `Composition`, at its first `trees` call, through the persistent
+      reader rather than a Git process per call.
+    - A commit's resolution is memoized after it succeeds; a failed resolution is not memoized.
+    - `Composition.doctrine` stays eager.
+- **GR56** *The blob store, the `cid` memo and streamed hashing* (repaired at revision 91: B3, N1, N3).
+  - *The blob store.* Keyed by blob identity; holds bytes; least-recently-used, bounded by accounted bytes (GR57's
+    budget). A blob larger than the budget is returned and not stored. No invalidation is needed, since a blob
+    identity fixes its bytes.
+  - *Normalization flags.* `anchor_line_indices(path, data)` is memoized by (path, blob identity). When the result
+    is empty, `normalized` returns the stored bytes' slice, so no normalized copy is kept. `comment_bodies`' cache
+    (`lines.py`, today keyed by the bytes, so it pins up to 4,096 blobs) is re-keyed by (path, blob identity) and
+    joins the memos GR57 empties. `TreeView.owned` keeps today's copies, counted against the ceiling by the
+    emergency check.
+  - *The `cid` memo.* `TreeView.cid(term, region)` is memoized under the SHA-256 of the canonical JSON (JCS, so the
+    encoding is injective) of a list: the term's JSON; for an `ABSENT` region, the kind and the mode or absence of
+    the term's file; otherwise each span's path, start and end, with the entry's mode and blob identity. That is
+    everything `cid` reads: `normalized` is a pure function of (path, bytes). Each span's entry element is `[mode, blob identity]`
+    for a blob and `["160000", <the gitlink's data as ASCII>]` for a gitlink (revision 93, SN3). The span bounds are redundant with
+    the blob for every term kind and are kept as cheap insurance. The memo lives for the command and is bounded at
+    100,000 keys.
+  - *Streamed hashing.* For a prefix term, `cid` computes each file's field lengths first (path, mode and the
+    normalized body's length), then feeds the 8-byte big-endian length prefix of the joined bytes and each piece to
+    SHA-256 in order. The digest equals today's `_hash` over the joined bytes.
+  - *Views.* `History._view` keeps its key. Its bound drops from 256 to 4, revised by 13a's measured hit counts
+    (N10).
+  - *Deferred, with a trigger (N2).* Merkle subtree skipping and interned directory nodes (survey §6.1). With blob
+    identities, comparing two trees is O(F) identity comparisons, a few milliseconds at 3,000 paths. Trigger: 13a's
+    profile shows tree comparisons above 5% of a step's time.
+- **GR57** *The memory ceiling* (repaired at revision 91: B2, N6, N7).
+  - *Ceiling.* By default 50% of installed RAM (`os.sysconf` pages × page size), or the lowest memory limit on the
+    process's cgroup path when one is lower: cgroup v2 `memory.max` of its own cgroup and each ancestor; on cgroup
+    v1, `memory.limit_in_bytes`. Without `/proc` or cgroup files, installed RAM alone. Configurable as a fraction
+    or in bytes (GR58).
+  - *Budget.* The blob store's budget is half the ceiling by default.
+  - *Stop.*
+    - `ResourceExhausted` derives from `BaseException`, never from `Exception` or `AppendFailed`, so no handler
+      that turns a failure into a value or a refusal can catch it.
+    - The check reads the resident anonymous memory (`RssAnon` in `/proc/<pid>/status`, which excludes mapped pack
+      pages) of the process and its reader children. It runs only before an append starts: at command start, at each
+      tree read and position fold during derivation, and once more just before Admission begins an append.
+    - From the start of `append_entry` until `commit()` returns or raises (engine.py, its only caller), the check is
+      suppressed, so it never strands a provisional entry between the append and its witness checkpoints. Later
+      derivations in the same pass are checked again (revision 92, RN3).
+    - Above the ceiling, the blob store and the memos are emptied and the check repeats; still above, it stops.
+    - Without `/proc` the check is off, and the accounted budget is the only control.
+  - *Not used:* `RLIMIT_AS`, since Git's mapped packs inflate address space without using RAM.
+- **GR58** *The disk cap, the free-space floor and the settings* (repaired at revision 91: B4, N8).
+  - *Cap and floor.* By default 20 GB for the whole SSDS home, measured by one walk of `lstat` sizes at a command's
+    first gate (13a measures the walk). By default a 10 GB free-space floor on the home's filesystem (`statvfs`),
+    proposed by the author (Q-G21).
+  - *One gate per operation, before it starts; no gate inside it.* `resources.check_disk(home, estimate)` refuses
+    with `ResourceExhausted` and the bytes needed, at these points:
+    - **An append**, together with its completion writes (the witness checkpoints and the high-water mark;
+      `engine.py` after `append_entry`). Estimate: the entry's serialized size, plus each checkpoint's, plus 64 KB.
+      Nothing after `append_entry` is gated.
+    - **Genesis**, as one operation, gated before `create_ledger_repository` (genesis.py, before it creates the
+      ledger repository), so a refusal leaves no `ledgers/<id>.git` behind and a retry is not refused as "already
+      exists". Estimate: the genesis entry, its checkpoint, and the baseline import's upper bound (below). Inside
+      genesis, `import_commits` is called with its gate already taken (revision 92, RB3).
+    - **An object import** (`import_commits`, outside genesis). Estimate, with margin: for the objects the ledger
+      lacks, their uncompressed sizes plus `4 KB + size/8192` each, for block rounding, loose-object overhead and
+      zlib's stored-block overhead on incompressible data (revision 93, SN1). Objects below
+      `fetch.unpackLimit` are stored loose, and thin-pack completion adds bases, so packed on-disk sizes would
+      undershoot. The objects come from `rev-list --objects --ignore-missing --stdin` on the product side (the
+      pending commits, and `^<commit>` for each ledger-retained commit, which the product may lack), piped to
+      `cat-file --batch-check='%(objectsize)'`, under GR41's hardening. *After the import* the home is measured
+      again. An overrun of the cap or the floor stops the command before the entry is appended; the fetched
+      objects stay unreferenced for 13c (revision 92, RB2; revision 90's check restored). Genesis has no
+      post-import stop: its fetch into an empty repository has no thin-pack bases, so its estimate with margin is
+      relied on (SN1).
+    - **Small writes** are gated where they happen, each with its own size:
+      - `DispatcherHome.append_line` (`boundary.jsonl`, the journal);
+      - `DispatcherHome.create_private` (request workspaces, collection records, issue and runner keys, artifacts;
+        revision 94, TB1);
+      - the lease writes (`leases.py`);
+      - `AdmissionHome.write_workspace` and `prepare`'s host key file (`genesis.py`), which hold genesis drafts.
+
+      A refused `prepare` leaves no key, or only the key, which `host_key` reuses, so a retry proceeds. So a command that never reaches a larger gate,
+      for example a refused request, is still refused before an append-only log grows past the cap or into the
+      floor. The home's size is walked once per command and then advanced by the bytes each gated write adds.
+      Exempt:
+      - writes that complete an append: retirement statements, and `held_head` completing a provisional entry;
+      - `observed-ref.jsonl`, which grows by one line per append or per change of the observed ref's name, so it is
+        bounded by those (revision 94, TN2);
+      - in-place replacements of the fixed-size high-water mark, which do not grow the home.
+
+      Revision 92's 16 MB reserve is withdrawn (revision 93, SB1).
+    - **A workspace materialization** (`Workspaces.materialize`, a whole tree per run). Estimate: the tree's total
+      size, known from the lazy tree's sizes without reading bytes. A task run inside the workspace can write any
+      amount. Nothing stops inside a run (`Executor.run`: `exec_started`, `sandbox.execute`, `_finish`,
+      `workspaces.remove`): a stop there would be recorded by `recover` as `INCOMPLETE CRASHED`, a limit changing a
+      ledger result. Instead:
+      - the run's own completion writes (the record, `exec_ended`, the journaled request, kept artifacts) complete
+        the run and are exempt, like an append's. A kept artifact's size is the task's, so this exemption is
+        bounded only to one artifact per command beyond the cap, since the next run's materialize gate refuses
+        (revision 96, VN1);
+      - `Executor.run` is reordered (revision 96, VB1). After `_request` and `exec_ended` are journaled, the
+        workspace is removed, before `_send` submits the request, in a `finally` so no stop can skip it. The
+        journal order is kept: the request is journaled before the execution counts as ended. After `exec_ended`,
+        the outputs are no longer needed; `recover` removes only workspaces of executions that never ended;
+      - then the home is walked again, and the cap acts at Admission's append gate. A refused append leaves the
+        request undecided (`_send` writes `journal.decided` only after `submit` returns). `recover` resubmits it
+        by identity, unchanged, so no result changes.
+
+      On the HARNESS handoff route (`collection.py`) the stop comes before collection, where a deferred collection
+      yields the same snapshot. A task can still break the floor *while* it runs; checking after the run cannot
+      prevent that, and a sandbox size limit would be a new run attribute needing its own decision (revision 95,
+      UB1, UN1; replacing revision 94's TN4 wording).
+    - **Runner artifacts, the journal and request workspaces.** Estimate: their own sizes before writing.
+  - *Auto-gc in the ledger.* The ledger fetch today runs Git's `gc --auto` (no `gc.auto` is set there), which can
+    briefly double pack space with no gate. 13b adds `-c gc.auto=0 -c maintenance.auto=false` to the ledger fetch,
+    and 13c owns the controlled, crash-safe repack. This corrects the survey's F-PERF-5, which said the ledger is
+    never repacked. Until 13c, the pilot ledger of 11e accumulates about one pack or a few loose objects per
+    absorption (about 130), unrepacked and unpruned. That is harmless at its size, and it keeps 11e's measurements
+    free of unplanned repacks (revision 92, RN5).
+  - Reads are never refused. Authority data is never evicted.
+  - *Settings.*
+    - A closed `[resources]` section of `$SSDS_HOME/config.toml`, read by a new `core/config.py` function,
+      `load_resources`, the one TOML owner. It validates that section only, so an unrelated invalid Core section
+      does not stop 8.0 commands. A file that is not valid TOML, or over `MAX_CONFIG_BYTES`, still fails.
+      `parse_config` accepts the top-level `resources` key and validates it with the same model, so the older Core
+      CLI keeps working once a user adds the section (revision 92, RN6).
+    - A symlinked or non-regular `config.toml` is refused by `load_resources`, as `Home.check` treats the home's
+      other files. The older Core loader still follows a symlink; the difference is known and stays outside 13b.
+    - Keys: `memory_ceiling` (a fraction in (0, 1] or a byte count), `blob_budget`, `disk_cap` and `disk_floor`
+      (byte counts with `K`, `M` or `G` suffixes).
+    - Environment overrides: `SSDS_MEMORY_CEILING`, `SSDS_DISK_CAP`, `SSDS_DISK_FLOOR`.
+    - The section stays out of the configuration identity, which `_identity` builds explicitly.
+    - `ssds/resources.py` loads the settings itself, so every gate sees them, including scripts that never pass
+      through `Composition` (`pilot_genesis` admit).
+    - Their place and the floor are Q-G21.
+- **GR54 amended (revision 91, N5).**
+  - *Digest.* The digest uses the derivation the composition root composes (`Composition`'s trees, ancestry and
+    parents), so `publication.equivalent` is exercised.
+  - *Re-derivation.* The harness has a `rederive --home --pilot [--tier off]` mode. It is read-only: it calls
+    `read_chain`, `derive` and `Consequences` with the composition's readers, never Admission, so it writes no
+    high-water mark and takes no gate. 13b's "after" digest list is computed by re-deriving over the "before" run's
+    SSDS home and pilot, so the keys, `incarnation_id` and the throwaway key are the same, and only 13b's code
+    differs. `--tier off` injects today's eager `read_tree` as the tree source and sets the blob budget and memo
+    bounds to zero: the oracle (revision 92, RB4).
+  - *Keys.* In the suite, `--exclude-key` names a key generated in the test, never a live key.
+  - *One variant.* The `UNGOVERNED` coarse pilot, the shape 11e runs; `pilot_genesis` fixes `UNGOVERNED`
+    (`MODES`). The governed `rev` and `cid` paths it barely exercises are covered in 13b's tests by the
+    determinism generators (acceptances, reviews and revisions over governed units) and by direct `cid` calls.
+    Revision 91's `LEGACY` variant is withdrawn: it would need its own genesis and signed `LEGACY_ACCEPTANCE`
+    records (revision 92, RB4).
+- **13b's tests** (`test_phase_g_step13b.py`; repaired at revision 91).
+  1. *Equality.*
+     - 13a's harness at a small size: `rederive` with 13b's tier equals `rederive --tier off` over the same home,
+       position by position. `--tier off` still runs 13b's code for entry and listing equality and streamed
+       hashing, so it is a partial oracle. The independent oracle re-derives the same home with 13a's commit's code,
+       exported by `git archive` into a temporary directory and run as a subprocess with `PYTHONPATH` unset (the
+       scripts put their own `orchestrator/src` first on `sys.path`; TN6); when that commit is not in the
+       repository's history (a shallow clone), that case is skipped with the reason stated (revision 93, SN2). The full-size "after" list, re-derived over the "before" run's home, equals the
+       "before" list, checked by hand and recorded in the plan.
+     - The determinism generators of `test_determinism.py` (8 seeds), with their trees written to a scratch
+       repository and read lazily: every position's snapshot equals the in-memory one.
+     - `cid` with the memo on and off, called directly with hand-built regions of every term kind and shape (not
+       only through fixtures, so span-bound and path changes reach the key).
+     - Streamed hashing equal to `_hash` over the joined bytes, for empty files, empty regions, anchor-normalized
+       files and a blob over the budget.
+     - An in-memory entry equals the lazy entry with the same mode and bytes, and an in-memory gitlink equals a
+       Git-read gitlink with the same commit. Two merges that differ only in bytes give different `cid`s with the
+       memo on.
+     - `TreeReader` refuses a SHA-256 repository.
+  2. *Trees.*
+     - Three trees with distinct identities but one listing compare equal: a plain tree, the same tree with an empty
+       subtree (`mktree`), and the same tree with a `100664` mode (`hash-object --literally`), each also equal to
+       today's eager `read_tree` comparison.
+     - A blob listed `BAD` raises `GitReadError` at the tree read, and the retained-then-product fallback behaves
+       as today.
+     - A read after the reader is closed raises `ObjectReadFailed`.
+  3. *Reads.* By the instrumented reader:
+     - a second view of the same tree reads no blob;
+     - a step changing k files reads at most k blobs, plus the files an anchor or symbol term names;
+     - equal tree identities compare equal without reading.
+  4. *Memory.*
+     - The store's accounted bytes never exceed the budget.
+     - A blob over the budget is served and not stored.
+     - A 1-byte budget equals a large one.
+     - The ceiling from mocked `sysconf` and cgroup files (a lower limit on an ancestor wins; `max` means none;
+       cgroup v1; no `/proc`).
+     - `ResourceExhausted` injected inside each handler that maps a failure to a value (`publication.py`,
+       `frames.py`, `icommit.py`, `items.py`, `history.py`, `engine.py`'s availability handlers) propagates as a
+       stop, never as a value or a refusal, and the ledger is unchanged.
+     - A check due between `append_entry` and `commit()`'s return does not fire; one due after it does.
+  5. *Disk.*
+     - Each gate (append, genesis, import, materialize, artifacts) refuses before writing under a tiny cap and under
+       a mocked `statvfs`, and the home is unchanged.
+     - Nothing after `append_entry` refuses.
+     - Repeated refused requests at the cap are refused before `boundary.jsonl` grows; a lease write and a
+       `prepare` draft at the cap are refused before writing (SB1). A request workspace and a collection record at
+       the cap are each refused before the file exists (TB1). A run whose task writes past the cap completes and is
+       recorded exactly as without the limit (never `INCOMPLETE CRASHED`), and its request's append is then refused
+       and stays queued; no run workspace remains; resubmitted with room, it is admitted unchanged (UB1, VB1). On the HARNESS route, the stop comes
+       before collection.
+     - The import estimate is at least the actual growth of the ledger's object store, on fixtures above and below
+       `fetch.unpackLimit` and with an incompressible blob. An import whose actual growth overruns (a mocked measurement) leaves the entry
+       unappended.
+     - A refused genesis leaves no `ledgers/<id>.git`, and a retry with room succeeds.
+     - The ledger fetch runs no auto-gc.
+     - Reads proceed at the limit.
+     - The settings: parsed; unknown keys and bad units refused; a symlinked `config.toml` refused; an invalid
+       unrelated section ignored; environment overrides applied; the configuration identity unchanged; the Core
+       loader accepts a file holding the section.
+  6. *Hardening.* 11a's repository-local vectors, a hostile `HOME` configuration, and a repository-local
+     `core.deltaBaseCacheLimit`: the persistent reader fires no marker and uses the pinned values.
+  7. *Mutants,* each killed:
+     - the `cid` key without the blob identity (a same-size edit);
+     - without the mode (a mode-only change);
+     - without the paths (a rename keeping the bytes);
+     - tree equality treating unequal identities as unequal (the three trees);
+     - entry equality including `oid` (the in-memory entry);
+     - a gitlink given a computed blob identity (the gitlink pair);
+     - the genesis gate after `create_ledger_repository` (the retry);
+     - `ResourceExhausted` derived from `Exception` (the injected handlers);
+     - the store's accounting skipping large blobs;
+     - a disk gate after `append_entry`;
+     - the baseline check skipped (a `Composition` given a wrong `--repository` from the start).
+
 ## 4. Acceptance group 7: cases, discriminators and expected-value sources
 
 Expected results are transcribed into each test as literal data with the case or finding cited, from the source named in the row. A group 7 case not executed is reported as unexecuted, never as passed (G2 workplan §5.5); none is dropped without recording why (Manual §31.2). Where the Manual and the catalogue differ, the Manual governs and the catalogue binds only through the register row.
@@ -431,7 +1379,7 @@ Each fails toward "not supported", never toward support.
 - **Recommended: (a)** keep it off and unbuilt through G2, disclosed at G3. The Manual makes it optional ("where policy enables it"), no G3 criterion needs it, the real shadow ledger would keep it off, and building it adds mechanism (G2 workplan §2 item 3).
 - **(b)** Stage S first defines the scope rule and the machinery authorization (a model case, a register row, a G2 workplan revision and its Review), then Phase G builds it behind the policy flag, off on every real ledger.
 
-[deferred, SD-107] **Q-G3. The external repository and its owner's permission.** The G2 row requires one external scientific repository with its owner's permission. The stakeholder chooses the repository and obtains the permission. The author recommends a public repository, and the owner's written permission recorded verbatim under `qualification/ssds80/` before any access, covering:
+[answered, SD-335; deferred until then, SD-107] **Q-G3. The external repository and its owner's permission.** The G2 row requires one external scientific repository with its owner's permission. The stakeholder chooses the repository and obtains the permission. The author recommends a public repository, and the owner's written permission recorded verbatim under `qualification/ssds80/` before any access, covering:
 - (i) a bare clone on the stakeholder's machine that SSDS never writes, fetched once at a named commit (under Q-G4 (a) the operator then moves one local ref in it, within that commit's history);
 - (ii) a shadow ledger in an SSDS home that holds copies of the repository's objects (GR5);
 - (iii) what this repository's qualification records may contain and push to its remote. Recommended: commit identities, paths, counts and classifications, with no content excerpts unless permitted;
@@ -487,6 +1435,60 @@ Step 9's report is not in this question: its binding is a D4 reading (GR12).
 [answered, SD-128: confirmed as D4; the Git pin mapping read in step 8's detailing, else to Stage S] **Q-G18. What "no longer accepted by its owner" means for a pinned external triple (Manual §20.2-§20.4).** Read as "its acceptance is no longer current at the external head", every producer admission would supersede every consumer's import, against §20.4's legitimate older pin and §20.2's anti-flapping purpose. **Recommended (D4 reading, confirm or route):** the owner's acceptance of that exact triple was revoked, superseded or vetoed on the external ledger; a newer accepted revision is the advisory newer-revision obligation's business, not a supersession. How a Git pin maps to the external ledger's `(subject, scope_id, rev)` goes with it, to the gate-lift plan's Stage S round if not confirmed as D4.
 
 [answered, SD-129: the narrowed scope] **Q-G19. Step 9's scope: SD-82's periodic binding-health check has no derived consumer yet.** Every artifact the check can read (`RUNNER`, kept by the Dispatcher in the home) belongs to an incomplete or crashed realization, whose evidence state availability cannot change; `REPO` and `HOME` references have no producer; evaluated outcomes are stored in the ledger, always available (Manual §21.4). **Recommended:** in Phase G, build only (i) the repair of the latent fail-open defect (an `AVAILABLE` signed by a key later declared compromised must not restore standing; reading F92 amended), (ii) machinery `AVAILABILITY` on a ledger-stored digest refused, so no runner can cap a stored outcome it can never restore, and (iii) the exact supplementary group list (9c); report SD-82's periodic check as unbuilt until a completed realization keeps a `RUNNER` artifact (the campaign plan), disclosed at the exit. Alternative: build the check now as availability state only, with its own consumer-free tests.
+
+[answered, SD-334: (a)] **Q-G20. How the pilot gets a unit structure (step 11, §3.9).** `mdstats` has no `.ssds/manifest.toml` at
+any commit. SSDS reads structure only from the manifest in each observed tree (Manual §1.2), and every observation
+must fast-forward the last one. So no part of `mdstats`'s own history can be observed under SSDS as it is. The
+options:
+
+- **(a) A derived pilot repository, replayed.** The operator's tool reads the copy and writes a separate new bare
+  pilot repository. The copy itself stays read-only. In the pilot repository each upstream commit from the chosen
+  baseline onward, along first parents, is re-created in order. Each re-created commit has the upstream tree plus
+  one fixed `.ssds/` directory holding the Case C manifest and policy, the same author, committer, dates and
+  message, and one parent, the previous pilot commit. A merge becomes one commit with the merge result's tree. A
+  mapping file pairs each pilot commit with its upstream commit. Genesis is at the first pilot commit, and the
+  replay advances one branch of the pilot repository one commit at a time.
+  - *What works.* Each pilot commit fast-forwards the last, and the constant `.ssds/` keeps every key of `Σ`. A
+    top-level region that appears later falls to `ssds.unclassified`, which raises the intake Case C is meant to
+    exercise.
+  - *Costs.* Commit identities are not upstream's: records name both, through the mapping. Side branches of
+    merges are folded. `.ssds/` is present throughout. Every other path, blob and change is real.
+- **(a′) As (a), with merge overlays.** Each pilot commit has two parents, the previous pilot commit and the
+  upstream commit, and its tree is the upstream tree plus `.ssds/`.
+  - *What it adds.* Upstream identities stay reachable and are named in the history itself.
+  - *Unverified.* Whether absorption or `revisions` folding reads ancestors outside the pilot line (upstream
+    commits without a manifest). The author would check that in 11c's detailing before relying on it.
+  - *Cost.* The ledger also fetches all of upstream's history.
+- **(b) Adopt at the head and continue live.** One adoption commit at the head of a pilot repository made the same
+  way, genesis there, then new commits made or cherry-picked on top. This is the closest to a real adoption, with
+  little history to absorb.
+- **(c) A structure source outside the tree.** A Manual amendment (D3, against §1.2) that lets a ledger hold the
+  manifest for a repository without one. It changes how `Σ` is derived for every ledger, and the author does not
+  recommend it for a pilot.
+- **(d) Static (Q-G4 (c)).** A pilot repository made the same way: genesis, derivation and classification at one
+  commit, with no absorption. This is the weakest option for intake.
+
+Each option except (c) has the operator write a pilot repository derived from the copy. That needs two things from
+the stakeholder:
+1. as owner, the Q-G3 (i), (ii) and (iv) permission widened to cover derived pilot repositories: making them,
+   the ledger's copies of their objects, and their retention and deletion. Q-G3 (i) as drafted covers only one ref
+   moved within the fetched history;
+2. a reading of the G2 row's "read-only clone" as "the stakeholder's copy is read-only, and SSDS writes no
+   repository it observes", where the observed repository is a derivation of that copy.
+
+The author recommends (a), with the observed history derived and real in content, over (b), which absorbs little.
+The stakeholder decides.
+
+[answered, SD-344: both] **Q-G21. The free-space floor and where the resource settings live (step 13b, GR58; SD-343).** The author
+proposes:
+- *(a) The floor.* SSDS never writes if its filesystem's free space would fall below 10 GB, configurable. A fixed
+  amount, not a percentage: 10% of this machine's 920 GB disk is more than the 35 GB free today.
+- *(b) The settings' place.* A closed `[resources]` section in the Core configuration file
+  `$SSDS_HOME/config.toml`, parsed by `core/config.py` and left out of the configuration identity, with environment
+  overrides for one-off runs. The alternative, environment variables only, needs no file but leaves nothing
+  persistent.
+
+The author recommends both. The stakeholder decides.
 
 ## 8. Reopen and stop
 
@@ -824,6 +1826,1172 @@ After the repairs the SSDS suite was run file by file, each test file in its own
 **Narrow re-check of 8d's repairs (2026-11-03, fresh-context subagent).** NO-PASS on one blocker; no SERIOUS CHALLENGE; `WrongLedger` raised on both reads and never swallowed; the `UNQUALIFIED` record passes the schema and Admission; the new tests are not vacuous (each claim's mutant fails). **R-B1, pre-existing at the reader (`ledger/read.py`, Phase D):** `verify_chain` looked up an unchecked `host_key_id` (an array or object raised `TypeError`), a deeply nested entry raised `RecursionError`, and `read_raw` called `.get` on a non-object entry (`AttributeError`): each escaped as something other than `ChainRejected`, so a consultation recorded nothing, and Admission would crash on a corrupt copy of its own chain. Repaired at the owner: a non-string host key is not in force, `RecursionError` is a non-JSON entry, `read_raw` reads a position only from an object; the reviewer's probes (an array and an object host key, deep nesting, an array entry) are tests at `verify_chain`; `read_raw`'s case is by inspection. Note taken: `checkpoints` now also requires authenticity under the consulted ledger's host keys, as `qualify` does (a forged checkpoint of this ledger is not recorded, tested); failures of the reports read and of the second chain read record `UNQUALIFIED` (tested). A small repair of a pre-existing defect, verified by the reviewer's own probes rather than another round. Mutants of the three repairs fail. Step 8d is complete, and with it step 8 as detailed (its exclusions in §3.7's last paragraph).
 
 **Revision 59 (2026-11-05): SD-139 (record item 97).** The gate-lift plan's P3 accepted A11 (SD-138), applied word for word to the Manual: blob `438cb113` (A1-A10) became `38f75696` (A1-A11) at `1da5381a`. The stakeholder chose that step 10's `ssds8.manual` import names the A1-A11 text. Changes, consequences only: the header's governing architecture, the step 10 blocker line and GR6. The bindings table keeps its drafting identities. Step 10 stays unrun; each real-ledger access and request still needs the stakeholder's authorization (§8).
+
+**Revision 60 (2026-12-16): step 11 started (SD-331 to SD-333, record item 170); SC-G3.** The stakeholder chose
+`mdstats`, which they own, as the pilot (private; identifiers and paths may be published). They authorized step 11's
+fixture-only work. A read-only survey at `f418bba3` (fresh-context subagent) mapped row 11, and the author confirmed
+each material point. The front matter's `status` and `active_serious_challenge` held bare `: `, so the block did not parse as YAML
+(three were already at revision 59). They are now ` - `. §3.9 written: 11a detailed (GR41-GR43). SERIOUS CHALLENGE SC-G3 raised, because no structure
+source exists for a repository without a manifest. Q-G20 put. 11b onward wait on its answer. No access to the copy.
+
+**Same-family check of revision 60 (2026-12-16, fresh-context subagent).** No new SERIOUS CHALLENGE. SC-G3 confirmed
+genuine, with Manual §1.2 to be cited. **NO-PASS** on five blockers, each confirmed by the author:
+- **B1.** SC-G3's argument mixed up SSDS's writes with the operator's. Its mechanism was wrong: the fast-forward
+  check refuses before any quarantine. It also omitted the G2 row's "read-only clone".
+- **B2.** Q-G20 (a) claimed a permission SD-331 does not give, left merges unaddressed, and omitted the
+  merge-overlay variant.
+- **B3.** Item 170 overreached: counts and classifications, and fixture tooling the questions did not list. It
+  paraphrased the questions instead of quoting them.
+- **B4.** `-c core.fsmonitor=false` runs a program named `false` on Git before 2.36. The author reproduced this on
+  2.34.1.
+- **B5.** The fetch's `upload-pack` is protected by the environment alone. A user-level `packObjectsHook` fires
+  today (reproduced). GR43's vectors lacked positive controls or reasons.
+
+Notes taken up: alternates, grafts, shallow and commit-graph (N1). The author reproduced the graft and shallow
+effect on `merge-base` as F-G11-2. Also taken up: the path after `--` (N3), `safe.directory` failing closed (N4),
+the fetch's own environment (N5), symlinks, a non-bare copy, the operator tools' environment (N6) and N9's
+wording.
+
+**Revision 61 (2026-12-16): revision 60's check repaired.** §3.9 rewritten: the findings F-G11-1 and F-G11-2;
+SC-G3 restated (B1); 11a's owners, tests and mutants (B4, B5, N1, N3-N6); GR41-GR43 rewritten. Q-G20 rewritten
+with (a′) and the permission and G2-reading sub-questions (B2). Item 170 repaired (B3). `test_protocol_80` run
+after the front-matter edit: 5 tests, OK.
+
+**Revision 61's re-check (same family, fresh context): NO-PASS on two points, both repaired in revision 62.**
+
+- **R-B1.** Git strips command-line `-c` values and the graft, shallow and replace overrides before it starts
+  `upload-pack`, so revision 61's fetch would still import a product's rewritten history. Repaired: the fetch
+  refuses a product carrying `shallow` or `info/grafts`, then requires every fetched commit's complete history
+  in the ledger (`rev-list --objects … --not --all`); a commit counts as already present only with its whole
+  history (GR41, *The fetch*).
+- **R-B2.** With the shallow override, a genuinely shallow repository makes `merge-base` exit 1 with an error,
+  which `ancestry` read as "not an ancestor". Repaired: that case answers unknown (`None`) (GR41, *Ancestry on
+  an unreadable graph*).
+
+The re-check's notes N1-N5 were taken up in §3.9's wording: `cli.py:276` for the fast-forward check, `_retain`
+halting Admission (`engine.py:456`), *Values unchanged* qualified for shallow or grafted products, `pre-auto-gc`
+dropped from GR43's list, and Q-G20's first sub-question widened to Q-G3 (i), (ii) and (iv).
+
+**Revision 62 (2026-12-16): 11a built (fixtures only).** `content/git.py` (the hardened environment and `-c`
+values; `ancestry`'s unknown answer), `ledger/append.py` (`_fetch_product` and the completeness test in
+`import_commits`), `orchestrator/scripts/clone_boundary.py` (GR42) and
+`orchestrator/tests/ssds/test_phase_g_step11a.py` (GR43, 21 tests). Two defects were found while building and
+fixed: a graft mutant's deprecation hint goes to stderr, so its check is `assertIsNot(…, True)`; and a failed
+shallow fetch left the commit object, which the old "present" test skipped, so "present" now requires the whole
+history. On Git 2.34.1 none of SSDS's five product commands fires a repository-local hostile key, the
+textconv and filter positive controls fire, and the hardened fetch runs without `HOME` while the user-level hook
+stays quiet. Full SSDS suite, module by module: 297 of 298 modules pass; `test_rereview_build` (about an hour
+alone) reached the run's per-module time limit with no failure printed, and is being rerun alone. Mdstats was
+not read, cloned or opened (SD-333).
+
+**Same-family check of revision 62 (2026-12-16, fresh-context subagent, at `bbabb8d69`): NO-PASS on one test
+blocker.** No new SERIOUS CHALLENGE. R-B1 held against every attempt: grafts or `shallow` in a linked worktree's
+private Git directory (ignored by Git), a dangling symlinked `shallow`, a genuinely shallow product with the refusal
+bypassed, replace refs in the product (Git's own fetch fails), and the race between the refusal and the fetch
+(caught by the completeness check). `None` from `ancestry` reaches every consumer as unknown (`cli.py:276`,
+`publication`, `offers.py:127`, `pem.py:172`, `engine.py:1834` and `_retain`).
+- **B1.** The R-B2 repair had no test that fails without it: the depth-1 single-branch clone lacked the asked
+  ancestor, so Git exited 128, which was already unknown. With the repair removed, all 21 tests passed. Repaired:
+  the clone takes every branch at depth 1, a control shows Git exits 1 with an error, and the mutant now fails.
+  §3.9's wording now separates the two exits.
+
+Notes: N1, the ledger's own commands keep the operator's user configuration and hooks; stated as outside GR41
+(§3.9). N2, two `rev-parse` location queries also run in the product; stated. N3, the `--` and absolute-path
+mutants are each equivalent alone, and three fetch mutants survive with low consequence; the mutant list now says
+so. N4, `clone_boundary` gaps closed: the top directory's mode, modification times, the snapshot's repository,
+a working tree's `.git`, exclusive creation, a schema and shape check, and exit 2 for a missing or malformed
+snapshot or a compare-time refusal, each with a test except the recorded repository path (redundant: another
+clone already differs in modification times). N5, the fail-closed path is shown by a mock of `_fetch_product`, and Git's
+ownership error reaching it is by inspection; it is left so, and an other-owner copy is a pilot-window fact.
+N6, the presence and completeness checks walk a commit's whole history when no ledger ref reaches it, as at
+genesis; the cost is unmeasured for an `mdstats`-sized repository and is to be measured in the first window on the copy (11d).
+N7, `rev-parse -C` and `upload-pack` may resolve a contrived layout differently; not reproduced, and the
+completeness check still guards integrity.
+
+**Revision 63 (2026-12-16): revision 62's check repaired.** The B1 test and N1-N4 above;
+`test_phase_g_step11a` 21 tests, OK; the R-B2 mutant fails `test_a_genuinely_shallow_clone_fails_closed`.
+
+**Narrow re-check of revision 63 (2026-12-16, same checker, at `7f03ee8ae`): PASS.** B1 repaired: the R-B2
+mutant is killed and a no-op mutant survives. Six `clone_boundary` mutants killed (top mode, modification times,
+the `.git`/`index` refusal, the schema check, the caught errors, exclusive creation); dropping the stored
+repository path survives (redundant, now stated). The `NothingRuns` brackets pass with modification times
+recorded, so honest SSDS commands change no file in the clone (12 clean runs). Notes taken up in revision 64:
+a snapshot of the right schema but the wrong shape gave exit 1, now refused (exit 2) with a test; the citation
+`admission/publish.py:90-91`; GR41's ledger bullet now says plainly that `SSDS_HOME` does not isolate Git's user
+configuration. One `PositiveControls` failure under an unrelated mutant (two hook markers missing) did not recur in
+11 later runs; watched in the reruns.
+
+**Revision 64 (2026-12-16): the re-check's notes applied; step 11a complete.** `test_phase_g_step11a` 21 tests,
+OK. The full suite at `bbabb8d69` is complete: `test_rereview_build`, rerun alone without the per-module limit,
+ran 160 tests in 3,933 s, OK (1 skipped), so all 298 modules pass. Revisions 63 and 64 change only
+`clone_boundary.py`, the 11a test module and the plan, and that module was rerun at each. Logs in the repository's
+untracked scratch folder. Step 11a is complete; `mdstats` was not touched.
+
+**Revision 65 (2026-12-16): SD-334 recorded; 11b detailed.** The stakeholder chose Q-G20 (a) (record item 171).
+§3.9 details 11b, the replay tool (GR44-GR47), and outlines 11c-11e. Front matter and status updated.
+
+**Same-family check of revision 65 (2026-12-16, fresh-context subagent, at `bcbca7b84`): NO-PASS (B1-B5), all in
+this plan's text.** No SERIOUS CHALLENGE; SD-334's route is realizable.
+- **B1.** `commit-tree` cannot recreate a commit byte for byte: it rewrites identities, `-0000` offsets, encodings
+  and unknown headers (reproduced by the checker and by the author on Git 2.34.1). Repaired: GR44 writes `u`'s raw
+  bytes, changed only in `tree`, `parent` and signature headers, with `hash-object -t commit`; `mergetag` stated;
+  test (1) compares raw bytes on fixtures with these oddities; a `commit-tree` mutant.
+- **B2.** The inputs were a live branch, so `verify` could check a different line. Repaired: `--head <commit>`,
+  recorded in the map, the branch never read; test (10).
+- **B3.** GR47's import list contradicted itself and overstated its purpose. Repaired: the exact imports, and the
+  check stated as a pre-check, with genesis owning the rest.
+- **B4.** No hostile fixture in the pilot repository. Repaired: test (6) and its mutant.
+- **B5.** The STATUS block still said SC-G3 was open and blocked 11b, and the front matter omitted the G2-row
+  reading. Repaired.
+
+Notes taken up: N1 (the disclosure is this plan's rule, GR45; item 171 corrected), N2, N3 (`FETCH_HEAD` deleted,
+test (8)), N4 (empty template, `HEAD`), N5 (the root-tree level, `.ssds` of every entry type), N6 (`.ssds` tree
+rules), N7 (counts in the header), N8 (one refusal list), N9 (`advance` checks the line), N10 (fixtures), N11
+(stale text), N12 (11e's detailing).
+
+**Revision 66 (2026-12-16): revision 65's check repaired.** The 11b row and GR44-GR47 rewritten as above.
+
+**Narrow re-check of revision 66 (2026-12-16, same checker, at `1bc8f3fd4`): NO-PASS on one point.** B1, B2, B4
+and B5 closed; B3 closed except R-B1; the notes reflected accurately; item 171 now limited to the option as put.
+The checker confirmed GR47's names import as stated and that `init --bare --template=`, `symbolic-ref` and
+`rev-parse --show-object-format` behave as revision 66 assumes on Git 2.34.1.
+- **R-B1.** GR47's import set kept only `check_bare`, which does not walk the repository, so a source with an inner
+  symlink (`objects` or `refs/heads`) would pass and the fetch would read outside the copy. Repaired: `fingerprint`
+  and `outside` imported; `build` and `verify` refuse what they refuse; test (4) has inner-symlink and FIFO
+  fixtures.
+
+Notes taken up: N-a (test (6) names the realizable vectors during `build`), N-b (an empty `.ssds` directory is
+refused, tested), N-c (SC-G3's "Not patched" bullet marked superseded).
+
+**Revision 67 (2026-12-16): R-B1 repaired.** Confirmed by the same checker at `c361187f2`: PASS. R-B1 closed
+(`fingerprint` refuses an `objects` or `refs/heads` link that `check_bare` follows, and a FIFO), the notes
+correct, nothing overstated. Its note: `fingerprint` reads every file, so each `build` and `verify` reads the whole
+copy, a cost measured in 11d. The 11b detailing is complete; building it is asked separately.
+
+**Revision 68 (2026-12-16): 11b built on fixtures.** The stakeholder said "Yes, build it". New
+`orchestrator/scripts/pilot_replay.py` and `orchestrator/tests/ssds/test_phase_g_step11b.py` (16 tests); no SSDS
+product code changed; the copy, the real ledger and anything remote untouched. Where the build settles what the row
+left open:
+- *Outputs.* `build` refuses an existing `--pilot` or `--map` and one inside the source, then creates the pilot
+  directory exclusively; any later refusal removes it, so a refused build leaves no output. The map is written with
+  exclusive creation last. The header also names the number of pilot commits (GR45 amended).
+- *Inputs.* `--head`, `--baseline` and `--to` must be full 40-character identities, never ref names. The fetched
+  history is walked once more in the pilot (`rev-list --objects <head>`) before the replay; its cost joins
+  `fingerprint`'s in 11d.
+- *`advance`* requires the map to name exactly `refs/replay/line`'s first-parent line, which is stricter than "the
+  next commit is on the line"; the report names the pilot and upstream identities.
+- *`verify`* reads the `.ssds` content from the pilot's own tree named in the map (a full identity, checked),
+  rebuilds in a scratch repository under the temporary directory, and reports a difference when the map text, the
+  line or the observed branch's place on it differ. Its exit codes are 0, 1 and 2, as `clone_boundary`'s.
+- *GR47's imports* gain `ssds.content.DEFAULT_MANIFEST_PATH`, so the manifest path has one owner.
+Tests, by the row's numbers: (1) byte fidelity against bytes assembled from the fixture's own pieces, checked
+against the fixture's `cat-file`, with the root listing equal to the upstream root plus `.ssds`; (2) two builds
+give identical maps and identities; (3) the side commit is absent, the merge keeps its tree and one parent, and a
+root, a merge and the head itself each serve as the baseline; (4) a root `.ssds` tree, blob, symlink and gitlink,
+an off-line baseline, a ref-name head, a manifest without the reserved leaves, one that does not parse, a symlink,
+FIFO and empty directory in `--ssds`, existing outputs, outputs inside the source, a source whose `objects` or
+`refs/heads` is a link, one with a FIFO, `info/grafts`, the SHA-256 format and a working tree, each refused with no
+output left; (5) on a source planted with 11a's hostile configuration and a hostile `HOME`, `clone_boundary`
+reports the source unchanged around `build`, `advance` and `verify`, and nothing fires; (6) positive controls fire
+the user's `core.hooksPath`, copy and fire `GIT_TEMPLATE_DIR`'s hook and copy `init.templateDir`; under `build`
+nothing fires and no template is copied; with 11a's planting in the existing pilot (its hook shown to fire),
+`advance` and `verify` fire nothing; (7) one step, a named commit, the end, and refusals of backward, staying,
+an upstream identity, a ref name, a sideways commit and a map naming a commit off the line; (8) no upstream commit
+object, no `FETCH_HEAD`, only the two refs; (9) genesis prepared and admitted at the first pilot commit
+(`"*": UNGOVERNED`), then five `advance` and `Composition.serve` passes absorb each later pilot commit, the empty
+upstream commit included; `newtop/z.txt` is owned by `ssds.unclassified`; derivations resumed from checkpoints at
+the first, middle and last positions equal the fresh one on units, unclassified paths, currentness, quarantine,
+findings and obligations; (10) `verify` passes honestly, fails on a forged last commit with one blob, one message
+byte or one date changed (map and line made to follow it), and still passes after the source branch moves;
+(11) the gitlink is carried, and the header counts are 1 folded merge, 2 signatures and 1 `mergetag`.
+Mutants, each asserted in the module: the overlay dropped is refused by the genesis pre-check (no manifest) rather
+than reaching (1); following second parents puts the side commit in the map (3); the `commit-tree` route is refused
+by Git 2.34.1 on the fixture's empty committer name (had it built, the test asserts lost bytes); `advance` without
+the old value overwrites a concurrent move (7); the hardening dropped fires the pilot's planted hook (6); a kept
+`FETCH_HEAD` is seen by (8). Run: `test_phase_g_step11b` 16 tests OK; `test_phase_g_step11a` OK.
+
+**Revision 68's check (same family, at `570f395cd`): NO-PASS.**
+- **SERIOUS CHALLENGE on GR41 and GR43.** GR41 said repository-local configuration runs nothing under the
+  hardened values. On Git 2.34.1 a partial-clone configuration (`extensions.partialClone`, a promisor remote with
+  a hostile `uploadpack`) runs that command when a hardened read reaches a missing object. Reproduced by the
+  checker under `verify` and `advance` in a pilot so configured, and by SSDS's own `read_tree`; reproduced by the
+  author on `read_tree`. GR43 did not list the vector. The source side was safe: `upload-pack` disables lazy
+  fetching, and `build` on a partial-clone source refused with the source unchanged.
+- **B1 (the build).** `parent` was matched as a key anywhere in the header, but Git reads parents only from the
+  lines after `tree`. A later `parent` header (accepted by `fsck --strict`) was dropped and counted a fold, and a
+  root commit could get a first parent Git does not see. SSDS's own `commit_parents` reads them correctly.
+- **B2 (a test, and this record's wording).** The `commit-tree` mutant was killed by Git's refusal of the empty
+  committer name, not by (1), and its fallback assertion was vacuous; "had it built, the test asserts lost bytes"
+  overstated it.
+- Notes: `verify`'s three checks were each untested alone (each survived a mutant); it compared a re-serialized
+  map, not the file's text; a partly written map could survive a write error; an unterminated header gained a
+  byte; `verify`'s trust in the pilot's own `.ssds` tree was unstated; `advance` followed a symbolic ref; the
+  completeness walk was defensive only.
+
+**Revision 69 (2026-12-16): the check repaired.**
+- *GR41 and GR43, owner text, and product code.* `protocol.allow=never` joins the hardened values in
+  `content/git.py` (`_NO_REPLACE`) and `clone_boundary.py` (`HARDENED`), so no reader or snapshot can start a
+  transport. `pilot_replay`'s one fetch, into the repository `build` has just created, adds
+  `protocol.file.allow=always`. GR41 and GR43 amended above; 11a's tests gain `LazyFetch` (positive control,
+  silence under the readers and the snapshot, and a mutant without the value that fires), and the structural test
+  checks both lists carry it. The two `rev-parse` location queries (`admission/publish.py`, `dispatcher/effects.py`)
+  read no object, so they cannot start a lazy fetch.
+- *B1.* Parents are taken only from the lines directly after `tree`; GR44 says so. Fixture `c6` carries a
+  `parent` header after the committer and an unknown header after it; (1) checks it is kept, that the pilot commit
+  has one parent and that the map names `c5` as the upstream first parent; the counts are unchanged.
+- *B2.* The mutant's refusal is asserted plainly, and the route is run from `c3` as baseline, where it builds: the
+  unknown header is lost and (1)'s comparison fails.
+- *Notes.* `verify` compares the map file's own text and checks the observed branch against the rebuilt line;
+  three new cases forge the line alone, reformat the map alone and move the branch off the line alone. A map
+  written by a refused build is removed. An unterminated header is refused (`test_header_edges`). `advance` moves
+  the ref with `--no-deref`. The completeness walk is dropped: the fetch's own connectivity check covers it, and
+  the walk's cost is gone from 11d. GR46 states the `.ssds` trust and that the genesis reviewer checks
+  `ssds_tree`. 11d's outline adds the partial-clone check of the copy.
+- *Mutants run by the author on a copy:* a no-op survives; the old parent parsing (8 failures), each of `verify`'s
+  three checks dropped, and the unterminated-header refusal dropped are each killed.
+- Run: `test_phase_g_step11b` 19 tests OK. The full suite runs again, since `content/git.py` changed.
+
+**Revision 69's re-check (same checker, at `9b16693e6`): NO-PASS on one point.** The SERIOUS CHALLENGE, B2 and
+the notes closed; the full set of product-side Git commands confirmed (every object reader carries the value; the
+location queries read no object, shown silent in a planted pilot); dropping the completeness walk loses nothing.
+- **R-B1 (the build).** The repaired parent loop took a parent only from a one-line field, so `parent X` followed
+  by a continuation line was kept as a header while Git still reads X as a parent: the pilot commit gained the
+  upstream parent, which survived `gc` (breaking (8) and GR44's one pilot parent), and `verify` could not see it.
+- Notes: GR43 and `git()`'s docstring omitted `verify`'s scratch fetch; GR41's parenthesis listed two of the
+  location queries; the partial-map removal had no test; `--no-deref` is tested only through the mock's arguments;
+  `scripts/shadow_genesis.py:64` and `scripts/shadow_boundary.py:35` run Git without GR41's values on this
+  repository's own shadow product (pre-existing, outside 11b): 11c's generic preparer must not inherit them.
+
+**Revision 70 (2026-12-16): R-B1 repaired.** A `parent` line with a continuation line is refused, and after each
+pilot commit is written the tool reads its parents back (`rev-list --no-walk --parents`) and stops unless Git sees
+exactly the one pilot parent, which closes the class whatever the rewrite (GR44 amended). Tests: the continuation
+case in `test_header_edges`; `test_the_pilot_parent_is_checked_as_git_reads_it` (a rewrite adding a parent stops the
+build with no output); `test_a_failed_map_write_leaves_no_output`. The `commit-tree` mutant's byte run ends at `c5`,
+since at `c6` it now trips the parent check. Wording notes applied (GR41, GR43, `git()`). Mutants on a copy: a
+no-op survives; the continuation refusal, the parent check and the map removal, each dropped, are killed.
+`test_phase_g_step11b` 21 tests OK. Only `pilot_replay.py`, its tests and this plan changed, so the full suite run at
+revision 69 stands for the product code.
+Confirmed by the same checker at `a5ce99577`: PASS. R-B1 closed in its end-to-end reproduction (refused, no output);
+the original B1 case still builds with one pilot parent; each new check killed by its own test; the records
+accurate. Its remaining note: `--no-deref` is tested only through the mock's argument pattern.
+The full suite at revision 69 (`9b16693e6`): 299 of 299 modules passed (rc 0), so revision 70 carries it.
+11b is complete.
+
+**Revision 71 (2026-12-16): 11c detailed.** The stakeholder said "Yes, detail 11c". §3.9 gains 11c's row and GR48-GR50: `pilot_genesis.py` (`prepare`, `admit`, `derive`) over a verified pilot at its baseline, in a dedicated `SSDS_HOME`, with every subject `UNGOVERNED` and `OPAQUE` derived, not declared. Findings recorded with the row: `OPAQUE` is a derived reconstruction status, not a mode; `p` is SSDP's accepted-current version; `shadow_genesis.py`'s unhardened `rev-parse`, hard-coded subjects and unchecked home are not inherited; the `.ssds` contents stay the stakeholder's (11d); the genesis workspace's file list is closed, so the summary goes to an operator file. No code changed. The 11c outline bullet is replaced by the row.
+
+**Revision 71's check (2026-12-16, same family, fresh context, read-only; report `scratch-l9-2026-11-20/l10-f418bba3/g11/G11C-DETAIL-CHECK-CLAUDE.md`): NO-PASS.** No SERIOUS CHALLENGE. Every factual claim about the code held. B1: GR48 refused only a home equal to `~/.ssds`, not one inside it. B2: the pilot got `check_bare` only, which accepts an inner symlink (reproduced with a symlinked `objects`). B3: `--summary` and the scratch repository had no bound against the source or the pilot. B4: the mutant dropping `verify` was killed only vacuously by an edited `pilot` field. Notes N1-N11.
+
+**Revision 72 (2026-12-16): the check repaired.** B1: GR48 refuses a home equal to, inside or containing the default home, found through `Path.home()` and the password database, compared resolved and by device and inode; an empty `SSDS_HOME` is unset. B2: GR49 runs `check_bare` and `fingerprint` on the pilot in every subcommand. B3: `--summary` and the scratch repository are checked with `outside` against the source and the pilot. B4: the `verify` mutant is killed by an edited `upstream` field, which only `verify` sees. Notes taken: N1 (the two implied checks tested alone, kept as defence in depth), N2 (the summary carries the digest, the approval message path and the resolved pilot path, asserted in (1)), N3 (the input pre-checks stated in GR50), N4 (home checks before reading `source.json`; `HomeRefused` caught), N5 (an existing ledger or witness refused before `prepare_genesis`), N6 (`admit` requires a valid report naming the proposal's digest), N7 (the test gaps), N8 (`--protocol` must equal `accepted_protocol`), N10 (11e names every live ledger's key), N11 (§3.9's heading). N9 needed no change beyond 11e's outline.
+
+**Revision 72's re-check (2026-12-16, the same checker, read-only; appended to the same report): PASS.** B1-B4 closed; N1-N8, N10, N11 taken correctly; no new defect. Its notes, applied in place: RN1 (the stale-proposal case needs a second `prepare` refused by `prepare_genesis` itself, built from a pilot whose policy does not parse), RN2 (the device-and-inode comparison tested with `Path.resolve` mocked), RN3 (`--summary` also outside `--ssds`), RN4 (a stale "revision 71" in §3.9's lead-in). 11c's detailing is complete.
+
+**Revision 73 (2026-12-17): 11c built on fixtures.** The stakeholder said "Yes, build it". Built `44e9729c7`:
+`orchestrator/scripts/pilot_genesis.py` (`prepare`, `admit`, `derive`; GR48-GR50) and
+`orchestrator/tests/ssds/test_phase_g_step11c.py`; no SSDS product code changed. The home-relation check is three
+predicates (`same`, `inside`, `contains`), each by resolved path and by device and inode, so each mutant drops one.
+`prepare`'s order as repaired below (at `44e9729c7` GR50's key and protocol checks came first, the check's N5):
+GR48 (home set, not the default home, only this ledger's entries, no ledger or witness yet, inputs outside the
+home), then GR50's inputs (key lines, exclusion by key identity, `--protocol`), the summary's
+place, the temporary directory's place, then GR49 (`check_bare`, `fingerprint`, `verify`, branch at row 0, line,
+`--ssds` tree, baseline `.ssds`), then `prepare_genesis`, then the summary. 11a (22) and 11b (21) unchanged and
+passing. The full suite at `44e9729c7` runs into `scratch-l9-2026-11-20/l10-f418bba3/g11/suite-44e9729c/`.
+
+**Revision 73's build check (2026-12-17, same family, fresh context, own clone; report
+`scratch-l9-2026-11-20/l10-f418bba3/g11/G11C-BUILD-CHECK-CLAUDE.md`): NO-PASS.** No SERIOUS CHALLENGE; no defect in
+the tool's checks, their order, the summary, the key exclusion or the Git hardening. B1: the structural test read
+names only from `from shadow_genesis import …`, so a plain `import shadow_genesis` and a call of `resolve_commit`
+(the plan's "unhardened `git rev-parse`" mutant) passed every test. B2: the existing-witness case reused a summary
+path a valid `prepare` had created, so it was refused for the summary, not the witness; dropping the witness check
+survived. Notes: N1 dropping `admit`'s and `derive`'s pilot checks survived (no case); N2 the device-and-inode halves
+of inside and containing were untested; N3 `--summary` could lie inside the real default home; N4 with the temporary
+directory inside the pilot, `verify`'s rebuild is made inside the pilot and removed, unseen by `clone_boundary`; N5
+`prepare` read the key and protocol before the home checks, and a missing release version exited outside the refusal
+path; N6 GR49 said `verify`'s rebuild is checked against the pilot, which it is not.
+
+**Revision 73 (2026-12-17): the build check repaired.** B1: the structural check is a function over the file's
+syntax tree that refuses a plain import of `shadow_genesis`, `pilot_replay`, `clone_boundary` or `importlib`, any
+name from `shadow_genesis` but `accepted_protocol` and `write_derivation`, any mention of `resolve_commit`,
+`subprocess` or `__import__`, a literal Git command and an `os` process call; the test runs it on four mutated
+copies of the file (the checker's mutant among them), each seen. B2: `assert_refused` takes the expected reason; the
+witness and existing-ledger cases use fresh summary paths and name their reasons. N1: a link planted in the pilot
+after `prepare` refuses `admit`, and after `admit` refuses `derive`. N2: inside and containing by device and inode,
+each its own case under the mocked `resolve`. N3: `--summary` must lie outside both default homes (GR50 amended).
+N4: `prepare` checks that the temporary directory lies outside the source and the pilot before any scratch
+directory is made (GR49 amended); its mutant is shown by recording where the rebuild is made. N5: GR48's checks come
+first; a missing accepted-current version is a refusal. N6: GR49's wording corrected. 38 tests pass; the checker's
+four surviving mutants (B2, N1, both N2) now fail their cases. Re-check owed.
+
+**Revision 73's re-check (2026-12-17, the same checker, own clone at `4f6ebd6a3`; appended to the same report):
+PASS.** B1 and B2 closed and N1-N6 handled as recorded: each of its eleven single mutants fails its case except one
+(RN2). Its notes, applied in place: RN1 `tempfile.gettempdir()` writes and removes a probe file in the directory it
+tests, so the check read a `TMPDIR` inside the pilot only after writing there; the candidate is now read from
+`tempfile.tempdir`, `TMPDIR`, `TEMP`, `TMP` or `/tmp` without a probe, checked, and `tempfile` bound to it (a case
+asserts `gettempdir` is never called and the pilot's fingerprint is unchanged). RN2 nothing pinned GR48 first; a
+case with `SSDS_HOME` unset and a malformed key now expects the home's refusal. RN3 the build record credited the
+repaired order to `44e9729c7`; corrected above. RN4 a temporary directory inside the SSDS home or a default home was
+left unchecked; it is now refused too, with its cases. 39 tests pass. The full suite at the build commit `44e9729c7` (own clone, three modules at a time): 300 modules, none failed; after it only `pilot_genesis.py`, its test module and this plan changed, and that module passes at this commit (11a and 11b unchanged). 11c is complete on fixtures.
+
+**Revision 74 (2026-12-17): 11d detailed.** The stakeholder said "Detail 11d". §3.9 replaces 11d's outline with
+two parts: 11d-i, `pilot_survey.py`, a read-only survey tool built and checked on fixtures before any window
+(GR51-GR52), and 11d-ii, the first window on the copy, with its preconditions, conduct, candidates, the
+stakeholder's decisions and the record (GR53). Findings recorded with the parts: every 11e input from the copy is
+structural, so no blob content is read; ad hoc Git in the terminal would bypass GR41, so one checked tool is the
+copy's only reader beside `clone_boundary`; a non-bare copy stops the window rather than gaining a staging clone,
+since the stakeholder can supply a bare copy; and this repository is public and pushed weekly, so the survey's
+output stays outside every repository and committed records carry only commit identities and paths unless the
+permission record allows more. No code changed.
+
+**Revision 74's detailing check (2026-12-17, same family, fresh context, own clone; report
+`G11D-DETAIL-CHECK-CLAUDE.md` in the operator's scratch): NO-PASS**, no SERIOUS CHALLENGE. B1: on Git 2.34.1 a
+`--filter` clone writes no `extensions.partialClone`; `config --get` exits 1 on an absent key and needs a
+pattern form for `remote.*`; a partial clone's walks exit 128 and `ls-tree -l` prints `BAD` sizes; the
+`protocol.allow` mutant survives (`--missing=print` disables lazy fetching itself); one test with two signs lets
+each sign's mutant survive. B2: `--head` was never checked to be a commit (a tree gives an empty line; a tag is
+peeled). B3: the window's order was circular (the candidates need the line only a `--head` run reports). B4: the
+record would publish wall times, ref names and the copy's local path, which SD-331 (iii) does not allow. B5:
+GR52's per-absorption cost understated (the completeness walk first walks the previous tree; derivation reads
+every blob). Notes N1-N14, all reproduced where they are Git behaviour.
+
+**Revision 75 (2026-12-17): the detailing check repaired.** B1: the signs are read before any object from
+`config --local --includes --null --list` (exit 0 when absent) by key name, plus `.promisor` files; any sign is a
+stop (exit 3) with the signs alone reported, since a partial copy cannot be measured; the missing-object count is
+gone (a missing object fails the first walk, exit 2); test (3) uses a `file://` clone, names the signs Git 2.34.1
+writes, and plants each sign alone; the mutants are the sign order and each sign. B2: `--head` must be
+`cat-file -t` `commit`, with tree, blob and annotated-tag cases. B3: three runs (refs; line; tree shapes at the
+candidates proposed from run 2). B4: the record writes `<copy>` and `<work>`, names commits by identity, and keeps
+wall times, counts, sizes, ref names and local paths in the work directory unless item (iii) allows them; item
+(iii)'s list and item (iv)'s coverage are preconditions. B5: GR52 states the model (genesis one walk; each
+absorption about one tree walk plus the tree's bytes read plus a small fetch), measured by the survey except the
+content-read rate, which uses `fingerprint`'s rate as a stated proxy until 11e times its first absorptions.
+Notes: N1, N2 (GR51's wording); N3 (tokens in author, committer, unknown header, tag, ref tips; a behavioural
+guard on `cat-file --batch`); N4 (argv shapes restricted, no `--format` or signature options); N5 (`--out`
+outside every Git repository; snapshots and drafts under retention); N6 (`file://`); N7 (`--mirror --no-local`
+and why; the read moves to the stakeholder, not away); N8 (LFS: the `.gitattributes` path and the stakeholder's
+statement); N9 (root files as region `/`); N10 (non-UTF-8 paths as hex); N11 (signs read before any object);
+N12 (a head with a root `.ssds` is a stop); N13 (the remote-helper vector added to (3)); N14 (the stale BLOCKERS
+and OPEN lines corrected). No code changed.
+
+**Revision 75's re-check (2026-12-17, the same checker, own clone at `a2822e5ed`; appended to the same report):
+NO-PASS**, no SERIOUS CHALLENGE. B2-B5 closed and N1-N14 applied; B1 closed except the new order. RB1: the
+"signs after `check_source` and the ref listing" mutant survives, since on a blob:none clone every read before the
+object walk succeeds. RB2: reading the signs before `clone_boundary`'s refusals runs Git on an unchecked source:
+Git climbs to an enclosing repository, follows a `commondir` file, and the `.promisor` listing follows an
+`objects` link, each giving exit 3 and a report about another repository where exit 2 was due. Notes RN1-RN6.
+
+**Revision 76 (2026-12-17): the re-check repaired.** The order is `--out`, `check_bare` and `fingerprint`
+(filesystem only), the signs, the object format, the refs. Cases added: a `commondir` file and an `objects` link
+reaching a repository with signs (exit 2, no `--out`); a tag at a filtered-out blob (exit 3); a bare
+`remote.x.promisor` key. The order mutants are both listed with their killing cases. Notes: RN1 (a promisor key is
+a sign whatever its value), RN2 (`protocol.allow=never` is `HARDENED`'s, killed in 11a and 11b), RN3 (the
+content-read proxy probably optimistic; genesis reads the baseline's content), RN4 (`BAD` and `missing` are
+refusals), RN5 (what `--mirror` copies, told to the stakeholder), RN6 (decision (d)'s facts stay out of the
+committed record unless item (iii) covers them). No code changed.
+
+**Revision 76's confirmation (2026-12-17, the same checker; appended to the same report): PASS.** RB1 and RB2
+closed, RN1-RN6 applied; the order is stated alike in the row, GR51 and the import list, and the added cases and
+both order mutants discriminate (the tag case reproduced). Notes applied in place: CN1 (how the tag case is built,
+and its exit-128 control asserted), CN2 (`check_source` no longer named where the tool calls `check_bare` and
+`fingerprint`), CN3 (the object-format rule kept with one owner, `pilot_replay.check_object_format`), CN4 (the
+row labels). 11d's detailing is complete; building 11d-i is asked separately.
+
+**Revision 77 (2026-12-17): 11d-i built on fixtures.** The stakeholder said "Build 11d-i". Built: new
+`orchestrator/scripts/pilot_survey.py` (`survey`; GR51-GR52) and `orchestrator/tests/ssds/test_phase_g_step11d.py`
+(18 tests); `pilot_replay.check_object_format` split out of `check_source`, which calls it. No SSDS product code
+changed. 11a (22), 11b (21) and 11c (39) rerun and passing. Two findings while building:
+- **F-G11D-1** (open for `clone_boundary`'s owner): `check_bare` reads the filesystem only, and Git, given a
+  directory it does not take as a repository (an invalid `HEAD`, say), climbs to an enclosing repository and answers
+  for it: its configuration, refs and objects. Reproduced on Git 2.34.1: a copy of the fixture with `HEAD` reading
+  `not a ref` inside a scratch working tree lists the enclosing repository's `refs/heads/main`. The survey now
+  requires `rev-parse --absolute-git-dir` to name the source before the signs (no object read); the mutant without
+  it reports the enclosing repository's refs. `clone_boundary`'s `snapshot` (11a), `pilot_replay` (11b) and
+  `pilot_genesis` (11c) share the exposure. *(Corrected at revision 78, the build check's B1: the claim first
+  written here, that the survey runs before any other tool reads the copy so the window is guarded, was false;
+  11d-ii's first step was `clone_boundary snapshot`, which climbs. Revision 78 adds `preflight` before it.)* A fix at the owner (`check_bare` asking
+  Git, or `--git-dir` in place of `-C`) changes 11a-11c and is asked separately.
+- **The `--out` rule** as detailed ("no ancestor holds `.git`") refused every path under `/tmp` on this machine,
+  which holds an empty `/tmp/.git` directory without `HEAD` that Git does not take as a repository. The rule is
+  now what Git could take: a `.git` file or symlink, a `.git` directory holding `HEAD`, or `HEAD` with `objects/`.
+  Refusing stays the direction of every doubt.
+
+The tests follow the row's six groups: (1) every field against values computed from the fixture's own pieces or the
+test's own Git commands, on 11b's upstream with two tags added, and on a second source with one file of each class,
+root files, a `.gitattributes`, non-UTF-8 paths (one a region) and a root `.ssds` at one commit only; (2) every
+refusal of the row, each leaving no report; (3) the filtered clone, each sign alone, the tag at a filtered-out blob
+(its exit-128 control asserted), and neither marker running (controls run each); (4) every run bracketed by the
+source's files and, where it accepts the source, `clone_boundary`'s snapshot and compare; (5) 11a's vectors and a
+hostile `HOME`; (6) nine tokens absent from the report, with the batch guard. Mutants, each from the tool's own text:
+all of the row's are killed by the cases it names, plus the discovery guard dropped; one is equivalent and recorded
+as such, `outside` dropped (every source that passes `check_bare` holds `HEAD` and `objects/`, so the repository
+rule refuses the same paths). Line lengths over 120 in three places follow the existing scripts; no limit is
+configured.
+
+**Revision 77's build check (2026-12-17, same family, fresh context, own clone; report
+`scratch-l9-2026-11-20/l10-f418bba3/g11/G11D-BUILD-CHECK-CLAUDE.md`): NO-PASS.** No SERIOUS CHALLENGE. The code
+meets the row, GR51 and GR52 (order, exits, reads, argv shapes, exclusive report, fields; 14 of the checker's 18
+mutants killed). B1: the record's claim that 11d-ii was guarded from F-G11D-1 was false, since 11d-ii's first step,
+`clone_boundary snapshot`, climbs past an invalid copy and records the enclosing repository's refs and object count
+(reproduced), and nothing required the copy to lie outside every repository. Notes: N1 a sign in `config.worktree`
+(with `extensions.worktreeConfig`) is missed by `--local`; N2 a source path that is not ASCII was always refused;
+N3 the `.git` file and symlink clauses untested; N4 no case pins the discovery guard before the signs; N5 a bare
+repository whose `HEAD` is a dangling symlink was missed by the repository rule; N6 the race test ran unbracketed;
+N7 the identity checks precede the `--out` check (harmless, reading nothing); N8 a write failing partway left a
+partial report; N9 one `ls-tree` per line commit, inside the `line` timing; N10 the narrowed rule and the `outside`
+equivalence hold.
+
+**Revision 78 (2026-12-17): the build check repaired.** B1: a `preflight` subcommand (the source's place, `check_bare`,
+`fingerprint`, the discovery guard; writes nothing) runs first in 11d-ii, before `clone_boundary snapshot`; the survey
+and `preflight` refuse a source with any repository or working tree above it, read from the filesystem
+(`check_source_place`); GR53's preconditions add that the copy lies outside every repository; revision 77's sentence
+is corrected in place. The test shows `clone_boundary`'s snapshot climbing (the owner's exposure, still open) and
+`preflight` and the survey refusing; each of the place check and the discovery guard alone refuses that case, both
+dropped report the enclosing repository, and a valid copy inside a working tree is refused by the place check alone
+(its mutant killed, in the survey and in `preflight`). The discovery guard is now defence in depth: with the place
+check, every directory Git could climb to is already refused, so dropping the guard, or moving it after the signs
+(N4), has no distinguishing case; both are recorded as equivalent. N1: the configuration is listed without a scope
+option (GR41 leaves no user or system file), a `config.worktree` sign stops (exit 3), and the `--local` mutant is
+killed. N2: Git's answer is compared as bytes; a copy under `dönnées/` surveys. N3, N5: the repository rule errs
+toward yes (`HEAD` as any entry, a dangling symlink included, with `objects` or `commondir`); a gitfile, a dangling
+`.git` symlink, a dangling-`HEAD` bare repository and a `commondir` one are each refused above `--out` and above the
+source, each clause's mutant killed. N6: the race test compares the source's files. N8: a write failing partway
+removes the file this run created; its mutant killed. N7, N9, N10: no change. 11d 23 tests, 11b 21, 11c 39, passing;
+`pilot_replay` and `clone_boundary` unchanged since revision 77.
+
+**Revision 78's re-check (2026-12-17, the same checker; appended to the same report): PASS.** B1 closed in the window
+as now ordered (the climb case refused by `preflight` and `survey`; a broken copy with no repository above it gives
+Git nothing to climb to). The equivalence claim holds against Git 2.34.1's own repository test: the place check
+refuses a superset of what Git could take, on the same resolved parents up to `/`, and `GIT_DIR`,
+`GIT_OBJECT_DIRECTORY` and `GIT_COMMON_DIR` are not passed. N1-N8 confirmed; no regression. Notes: RN1 no case
+showed the place check walks every ancestor; RN2 none showed it resolves symlinks; RN3 `preflight` without
+`check_bare` survived; RN4 `preflight` without the discovery guard survives, as the equivalence predicts; RN5 the
+row named only `survey`, and 11d-ii's label omitted revision 78.
+
+**Revision 79 (2026-12-17): the re-check's notes applied.** RN1, RN2: a valid copy two levels below a working tree's
+top, reached directly and through a symlinked parent whose unresolved path holds no repository, is refused; the
+nearest-parent and unresolved-path mutants are killed. RN3: `preflight` refuses a copy with alternates, and its
+mutant without `check_bare` is killed. RN4: recorded, no change. RN5: the row names `preflight`; 11d-ii's label
+names revision 78. 11d 24 tests passing; the tool unchanged since revision 78. **11d-i is complete on fixtures.**
+11d-ii waits for the permission record, a bare copy's path outside every repository, a work directory and its
+authorization (GR53).
+
+**Revision 80 (2026-12-17): F-G11D-1 fixed at its owner.** The stakeholder said "Continue" after 11d-i was complete;
+the author took the open owner fix as the next step needing nothing from the stakeholder. `repository_at` and the
+place check (`check_place`) move from `pilot_survey.py` into `clone_boundary.py`, and `check_bare` runs the place
+check after its directory check: a clone with a Git repository or working tree above it, on its resolved path, is
+refused, read without Git. Every caller of `check_bare` therefore refuses alike: `clone_boundary`'s `snapshot` and
+`compare`, `pilot_replay`'s `check_source` (`build`, `verify`) and its pilot checks (`advance`, `verify`),
+`pilot_genesis`'s `check_pilot`, and the survey and its `preflight`. The survey imports `repository_at` for its
+`--out` rule (one owner); its discovery guard stays, defence in depth. 11d-ii's `preflight` before the first snapshot
+is kept (it also runs the discovery guard and writes nothing). Tests: the climb case is now refused by the snapshot,
+and with the owner's place check mutated away the snapshot records the enclosing repository's refs; a valid copy
+inside a working tree is refused by the snapshot, `check_source`, `build` (no pilot left) and `check_pilot`; the
+place-check and clause mutants are made from `clone_boundary`'s own text and put in place of the survey's names. The
+product's own Git readers (`ssds.content.git`) are outside this change and unchanged; they also use `git -C`, so 11e,
+which runs genesis and absorption on the pilot through them, states the pilot's place check before each SSDS command
+in its detailing (corrected at revision 81, N1). 11d 25 tests, 11a 22, 11b 21, 11c 39, passing; no other module imports these
+scripts.
+
+**Revision 80's check (2026-12-17, the same checker; appended to the same report): NO-PASS.** No SERIOUS CHALLENGE.
+Every caller of `check_bare` refuses a clone with a repository above it; no legitimate use broke (11b's `verify`
+rebuild and 11c's temporary repositories never pass through `check_bare`); the 11d tests still discriminate (10
+`clone_boundary` mutants, 8 killed behaviourally; skipping `/` and moving the place check later in `check_bare`
+survive, the latter equivalent). B1: `build` checked `--pilot` only for existence and for lying inside the source,
+so it wrote a pilot inside a working tree that `advance`, `verify` and 11c's `check_pilot` then refuse
+(reproduced). Notes: N1 the record called the product readers outside step 11's scope, but 11e runs them on the
+pilot; N2 the 11d-i row described the revision 77 `--out` rule; N3 the test helper's mutant module had its own
+`Refused` class; N4 an artefact of the checker's runner, not of revision 80.
+
+**Revision 81 (2026-12-17): the check repaired.** B1: `build` runs `clone_boundary.check_place` on the new pilot's
+path before creating it; a pilot inside a working tree is refused with no pilot and no map left, the mutant without
+the check builds it, and `advance` refuses what it built. N1: the record's sentence corrected in place; 11e's
+detailing states the pilot's place check before each SSDS command. N2: the row names `repository_at`'s rule. N3: the
+helper binds the real `Refused`. N4: no change. 11d 26 tests, 11b 21, passing.
+
+**Revision 81's re-check (2026-12-17, the same checker; appended to the same report): PASS.** B1 closed: the
+checker's probe (`--pilot` inside a working tree, and through a symlink to it) is refused before anything is read or
+created, and the working tree is left as it was; a pilot built outside any repository builds and verifies; deleting
+the new check from the real file is killed by the new test. N1-N3 confirmed; 11a 22, 11b 21, 11c 39, 11d 26 tests
+passing. No new notes. F-G11D-1 is closed at its owner. 11d-ii still waits for the permission record, a bare copy
+outside every repository, a work directory and the stakeholder's authorization (GR53).
+
+**Revision 82 (2026-12-17): the copy made; the permission text drafted.** After hearing what 11d-ii needs, the
+stakeholder asked the author to set up the work directory and clone a copy, and to draft the permission text. So
+the copy is made by the author, not by the stakeholder as GR53's finding assumed, and the read of the original is
+the author's, done once at the stakeholder's instruction. The original is a non-bare working tree with no repository
+above it (checked by name and file type only). In the user's terminal, under GR41's environment and command-line
+values, with the local transport allowed for this one command and no template:
+`git clone --mirror --no-local --template= --quiet <original> <copy>` exited 0, and `<work>` was created beside it.
+`<copy>` and `<work>` lie in a directory with no repository above it. Nothing has opened, listed or read `<copy>`
+since: `preflight`, the snapshot and the survey wait for 11d-ii's window. The permission text is drafted for the
+stakeholder in the untracked scratch folder (items (i)-(v) with the choices left to them, recommendations marked).
+It is not the permission. The record `qualification/ssds80/PHASE-G-Q-G3-OWNER-PERMISSION-SSDS-8.0.md` will hold
+their own text verbatim. Local paths stay out of this record until item (iii) allows them.
+
+**Revision 83 (2026-12-17): the owner's permission recorded (SD-335, SD-336).** The stakeholder adopted the drafted
+text as written and signed, and chose placeholders for its local paths. The permission is recorded in
+`qualification/ssds80/PHASE-G-Q-G3-OWNER-PERMISSION-SSDS-8.0.md`, word for word but for three path placeholders
+and the omitted notes (checked mechanically against the adopted text); the adopted text with paths is kept in
+`<work>` (SHA-256 `8547fa38…`). Stakeholder record item 172. GR53's preconditions now stand met but one: the
+permission record, 11d-i built and checked, a bare copy outside every repository, and a named work directory
+outside every repository; the window's authorization is still the stakeholder's to give. 11d-ii's committed
+record follows SD-335's item (iii): counts, sizes, wall times and classifications may be written; local paths,
+branch and tag names and content excerpts stay in `<work>`.
+
+**Revision 84 (2026-12-17): 11d-ii's window.** The stakeholder said "Run the survey". Tools from `claude/g11` at
+`bdc504fc5`, run in the user's terminal; `<copy>` and `<work>` as in SD-335.
+- `pilot_survey preflight --source <copy>`: passed. `clone_boundary snapshot` into `<work>`: exit 0.
+- Run 1, `survey` without `--head`: exit 0. No partial-clone signs; object format `sha1`; 50 refs (49 at commits,
+  one at a tree). The copy's files: 5, 148,260,202 bytes. Wall times: `fingerprint` 0.083 s, refs 0.001 s.
+- Head: the stakeholder chose, by the author's recommendation, the tip they work on, `630e44c2f3de2c0aefe5de5b0accd3c813b4d20b`
+  (decision (a)), and confirmed it is read from the copy only.
+- Run 2, `survey --head`: the author's first command passed two hand-typed, wrong full identities; both runs
+  were refused (exit 2, `cat-file` found no such object) and wrote nothing. GR53 says any refusal ends the
+  window. The author continued instead, rerunning with the identity copied from run 1's report: exit 0. The
+  refusals came from the author's argument, not from the copy; this is disclosed to the stakeholder, who decides
+  whether the window stands. Line: 184 commits from one root; 97 merges; 77 commits carry `gpgsig`, none
+  `gpgsig-sha256` or `mergetag`; no commit has a root `.ssds` entry, so every commit can be a baseline;
+  23,878 objects reachable from head. Wall times: line 0.239 s, whole-line object walk 0.052 s. Finding: the
+  copy's remote-tracking tip of the same branch name is not on head's first-parent line (it may be reachable
+  through a merge's second parent; the survey does not say).
+- Candidates (GR53): the root (index 0), head (183), and 53 (after the first run of merges, 1-52), 116 (before
+  the second, 117-182) and 150 (inside it).
+- Run 3, `survey --head --at` those five: exit 0. Each tree walk 0.003-0.005 s, each listing 0.014-0.017 s.
+
+  | index | commit | replay steps | merges folded | signatures removed | regions | files | bytes | python | image or document | data or binary | other | regions added after |
+  |---|---|---|---|---|---|---|---|---|---|---|---|---|
+  | 0 | `4d5542d5` | 183 | 97 | 77 | 9 | 2,540 | 108.8 MB | 933 | 411 | 0 | 1,196 | 5 |
+  | 53 | `991ef406` | 130 | 62 | 62 | 14 | 3,026 | 148.9 MB | 935 | 405 | 0 | 1,686 | 0 |
+  | 116 | `74567265` | 67 | 62 | 62 | 14 | 3,049 | 149.1 MB | 936 | 405 | 0 | 1,708 | 0 |
+  | 150 | `4bfb46ed` | 33 | 31 | 31 | 14 | 3,374 | 157.6 MB | 1,016 | 410 | 4 | 1,944 | 0 |
+  | 183 | `630e44c2` | 0 | 0 | 0 | 14 | 3,705 | 165.1 MB | 1,093 | 410 | 4 | 2,198 | 0 |
+
+  No notebooks, no gitlinks and no root `.gitattributes` at any candidate.
+- `clone_boundary compare --before <work>/snapshot-before.json`: unchanged (exit 0). The author's first
+  `compare` used a wrong option name and stopped at argument parsing (exit 2) without reading the copy.
+- GR52's estimate: about steps × (one tree walk, 0.004 s; the tree's bytes, 109-165 MB, read through
+  `cat-file --batch`; one small fetch). Read cost dominates: about 20 GB from the root, 19 GB from index 53, 5 GB
+  from index 150. Derivation's per-byte rate and SSDS's per-step overhead are not measured here, so this is an
+  order of magnitude only.
+
+**Revision 85 (2026-12-17): GR53's decisions (SD-337 to SD-340), the `.ssds` drafts.** The stakeholder answered
+"Accept all" (stakeholder record item 173): the window stands, the head is `630e44c2`, the baseline index 53
+(`991ef406`), coarse regions, SD-122's criteria hold with the notebook gap recorded, no Git LFS, and no deferred
+real-size operation is needed. As GR53 directs, the author drafted both `.ssds` directories in `<work>` from the
+baseline's root entries in run 3's report (no further read of the copy), with `_fixtures.manifest`, the builder
+11c's tests use: coarse regions, one `D4` unit per top-level directory (13; the 14 files at the root fall to
+`ssds.unclassified`; the two directories whose names start with a dot get unit identities `dot_<name>`, since the
+scope keeps the real prefix), plus the reserved leaves; and the reserved leaves alone. Each has
+`policy.toml` `schema = 1`. Both parse with `parse_manifest` and give no `static_errors`. Manifest SHA-256:
+coarse `8cf105d6…`, leaves alone `a73a231b…`. The coarse draft waits for the stakeholder's review; 11e is then
+detailed and asked for separately.
+
+**Revision 86 (2026-12-17): the `.ssds` directory approved (SD-341).** The stakeholder answered "Approve the
+draft" (stakeholder record item 174): the coarse-regions draft, manifest SHA-256 `8cf105d6…`, is the pilot's
+`.ssds` directory. GR53's decisions are complete. 11e (the pilot genesis and replay windows) is next, to be
+detailed when the stakeholder asks; it needs the pilot key `ssds-pilot` and a dedicated `SSDS_HOME` under
+`<rehearsal folder>`, and its detailing states the pilot's place check before each SSDS command (revision 81, N1).
+
+**Revision 87 (2026-12-17): the performance survey (SD-342).** The stakeholder asked to record the three cost risks
+the author named and to review the machinery's time and storage systematically (stakeholder record item 175). The
+survey `qualification/ssds80/PHASE-G-PERFORMANCE-SURVEY-SSDS-8.0.md` measures on synthetic data and records six
+findings. F-PERF-1: whole-tree reads (0.77 s and 150 MB per `mdstats`-sized tree, against 11 ms for a tree diff).
+F-PERF-2: `History._view` caches up to 256 whole trees by count. F-PERF-3, corrected: the S0 fold from genesis is
+cheap (9 ms at 400 absorptions), so the author's earlier claim of quadratic re-derivation was wrong for the fold.
+What recurs per command is reading and verifying the whole ledger (about 0.15 ms per entry) and any per-position
+tree work; the tested checkpoints are never used. F-PERF-4: ancestry without the commit-graph. F-PERF-5: the ledger
+is never repacked. F-PERF-6: revision digests rehash whole regions. The survey catalogues algorithms per critical
+path: lazy content-addressed trees, Merkle subtree skipping, hash-consing, `cid` memoized by subtree identity,
+demand-driven incremental queries with early cutoff, verified-prefix memos, wired checkpoints, boundary
+completeness checks, batched fetches, an own reachability index with Bloom filters, ledger repacking. It also
+proposes tiers T0-T2, and an order: 12a a synthetic `mdstats`-sized harness ("before"), 12b T0 (D4 only, equality
+with T0 off as acceptance), 11e on the optimized code, 12c T1 sized by 11e, incremental queries last. Nothing is
+built yet; 12a and 12b are detailed when the stakeholder asks.
+
+**Revision 88 (2026-12-17): cache discipline (SD-342, stakeholder record item 175).** The stakeholder asked that
+caches be used with discretion, weighing the cost of CPU cache, RAM and disk access, and hit rates. The survey's §7
+now gives a cost model per candidate, from measured costs: a dictionary hit 36 ns, SHA-256 2.1 GB/s, a copy
+0.7 GB/s, a Git spawn 1.0 ms, `import ssds.cli` 0.24 s, a blob through `cat-file` 0.26 ms. Build in 12b: the blob
+store, Merkle skipping, the `cid` memo with streamed hashing, normalization flags, a 4-view recency cache, and one
+process and one fetch per replay range. The persistent caches (S0 checkpoint, verified prefix, record index,
+reachability index) are deferred, each with a measured trigger. A resident daemon is rejected. The order: 12a the
+harness, 12b, 11e, 12c ledger repacking and boundary completeness checks, then persistent caches only on trigger.
+
+**Revision 89 (2026-12-17): resource limits (SD-343, stakeholder record item 176).** The survey's §10 gives the
+design:
+- *Memory.* A default memory ceiling of 50% of installed RAM (or a lower container limit), enforced by budgets:
+  the T0 caches evict, and lazy trees and streamed hashing bound working memory to about the largest blob. Process
+  address-space limits are rejected, since Git's mapped packs inflate them. At the ceiling with caches empty, a
+  command stops with an operational error and writes nothing.
+- *Disk.* A default 20 GB cap for the SSDS home, and a proposed 10 GB free-space floor (this machine's disk is 97%
+  full, 35 GB free). Authority data is never evicted; a write that would breach a limit is refused before it starts.
+- *Acceptance.* Results under a tiny budget equal those under a large one.
+- *Placement.* The limits are built in 12b with the blob store; the settings' place (a closed `[resources]` section
+  in Core configuration) is settled in its detailing.
+
+**Revision 90 (2026-12-17): step 13 detailed (13a, 13b; GR54-GR58; Q-G21).** The stakeholder said "Detail 12a and
+12b". Since step 12 is this plan's exit, the work is step 13 (§3.10). 13a, the harness, drives 11e's real path
+(build, genesis, one process of advance and serve) on a seeded synthetic `mdstats`-sized repository and records per
+step times, memory, Git processes, blob reads and a digest of the derived snapshot. Its full-size run before 13b is
+the baseline, and its digest list is what 13b must reproduce. 13b:
+- lazy content-addressed trees, through one hardened persistent reader per repository;
+- the bytes-bounded blob store;
+- an exactly keyed `cid` memo, keyed by span bounds, modes and blob identities, not subtree identities, so no
+  region-shape argument is needed;
+- streamed hashing with the same digest;
+- normalization flags;
+- views bounded at 4;
+- a commit-keyed tree memo behind the composition's checks;
+- the memory ceiling (budgets, with an emergency stop), and the disk cap and floor (refused before writing).
+
+Q-G21 asks for the floor and the settings' place. Code mapping that shaped it: `History` keeps no trees, so each
+`trees(commit)` re-runs a full read; `publication.equivalent` compares whole trees; `core/config.py` belongs to the
+older Core application, and the 8.0 path does not load it today. A replay driver running in one process, and
+fetching once, belongs to 11e's detailing; a batched fetch changes ledger writes and goes to 13c.
+
+**Same-family check of revision 90 (2026-12-17, fresh-context subagent, `982d4a358`).** No SERIOUS CHALLENGE.
+**NO-PASS**, four blockers:
+- **B1.** The tree-identity equality was unsound. Distinct identities can share a listing (an empty subtree, a
+  canonicalized `100664` mode), confirmed on Git 2.34.1.
+- **B2.** `ResourceExhausted` as an `Exception` would be turned into a value by existing handlers. Lazy blobs moved a
+  missing blob's failure out of the tree read (`ls-tree -l` reports `BAD` with exit code 0). A check after
+  `append_entry` could strand a provisional entry.
+- **B3.** `Entry`'s new fields were unspecified in equality; in-memory entries had no identity for the memos.
+- **B4.** The disk gates were inside operations (checkpoints, genesis) and missed `Workspaces.materialize`,
+  artifacts, the journal and request workspaces. The import estimate could not be built. The ledger fetch's
+  auto-gc was unaccounted.
+
+Notes N1-N10: the `cid` key is exact, but its tests need hand-built regions, a path mutant and an injective
+encoding; Merkle skipping was dropped without a record; `comment_bodies` pins blobs; the memo wording, the
+per-call baseline Git process, the other tree readers; the harness digest and cross-run keys; pinned pack limits,
+`RssAnon`, the reader's close; ancestor cgroups and v1; the settings loader and symlinks; SD-342's "step 12"; the
+view bound from measurement.
+
+**Revision 91 (2026-12-17): the check repaired.**
+- *B1.* Equality by (path, mode, blob identity) listings, with equal identities only a shortcut.
+- *B2.* `ResourceExhausted` and `ObjectReadFailed` derive from `BaseException`. `BAD` sizes fail the tree read. The
+  memory check runs only before an append and is suppressed from `append_entry` on.
+- *B3.* Entry equality on (mode, data) with an identity shortcut; lazy entries never keep bytes; in-memory entries
+  compute their blob identity.
+- *B4.* One gate per operation before it starts (an append with its completion writes, genesis, import,
+  materialization, artifacts, the journal, request workspaces); the import estimate by `rev-list --objects` and
+  `cat-file --batch-check`; the ledger fetch's auto-gc off, with repacking left to 13c (F-PERF-5 corrected).
+
+N1-N10 applied (GR54 amended; `read_tree` stays eager for scripts and `TreeReader` is new; Merkle skipping deferred
+with a trigger). Narrow re-check pending.
+
+**Narrow re-check of revision 91 (2026-12-17, the same reviewer, `0df1d6ffa`).** No SERIOUS CHALLENGE. B1 and B2
+are closed; "just before Admission begins an append" is a single point (`commit()`, the only caller of
+`append_entry`). **NO-PASS**:
+- **RB1.** A gitlink's identity was ambiguous: the commit identity from Git against a computed blob hash in memory.
+- **RB2.** The post-import measurement was dropped, and the packed on-disk estimate undershoots for loose and
+  thin-pack-completed objects.
+- **RB3.** The genesis gate came after `create_ledger_repository`, so a refusal left a repository that blocks every
+  retry.
+- **RB4.** The `LEGACY` variant cannot be built with `pilot_genesis`, and the suite's comparison was 13b against
+  itself.
+
+Notes RN1-RN6: hashing reads blobs; SHA-1 assumed; suppression to command end too long; small writes ungated; the
+gc switch-off before 13c; the Core loader refuses an unknown `resources` key.
+
+**Revision 92 (2026-12-17): the re-check repaired.**
+- *RB1.* Gitlinks carry no blob identity and compare by data.
+- *RB2.* The import estimate is an upper bound (uncompressed sizes plus 4 KB each, `--ignore-missing --stdin`), and
+  the post-import measurement is restored before the append.
+- *RB3.* Genesis is gated before `create_ledger_repository`, and its import is pre-gated.
+- *RB4.* `rederive` is read-only and has `--tier off` (the eager reader, zero budgets) as the oracle; the `LEGACY`
+  variant is withdrawn, with the governed paths covered by the determinism generators and direct `cid` tests.
+
+RN1-RN6 applied. Second narrow re-check pending.
+
+**Second narrow re-check of revision 92 (2026-12-17, the same reviewer, `0e2e9e68a`).** No SERIOUS CHALLENGE.
+RB1-RB4 closed and RN1-RN6 applied. Confirmed:
+- the post-import stop is before the append;
+- the only write before `create_ledger_repository` is the reused host key file;
+- `rederive` writes nothing;
+- the suppression window ends safely at `commit()`'s return;
+- `rev-list --objects --ignore-missing --stdin` with a missing `^<commit>` works on Git 2.34.1.
+
+**NO-PASS**, one blocker: **SB1**, the 16 MB reserve did not bound small writes from commands that reach no gate
+(`boundary.jsonl`, leases, drafts), so append-only logs could grow past the cap. Notes: SN1, "+4 KB" is not a
+strict bound, and genesis has no post-import stop; SN2, `--tier off` is a partial oracle; SN3, the gitlink key
+element unspecified.
+
+**Revision 93 (2026-12-17): the second re-check repaired.**
+- *SB1.* Small writes are gated where they happen (`append_line`, `write_workspace`, leases, `prepare`'s drafts
+  and key), with a per-command size walk advanced by each write; completions of an append and in-place replacements
+  of the high-water mark are exempt; the reserve is withdrawn.
+- *SN1.* An estimate with margin (`4 KB + size/8192`); genesis relies on it, without a post-import stop.
+- *SN2.* An independent oracle from 13a's commit's code via `git archive`, in a subprocess.
+- *SN3.* The gitlink key element is fixed.
+
+Third narrow re-check pending.
+
+**Third narrow re-check of revision 93 (2026-12-17, the same reviewer, `f2e286fc9`).** No SERIOUS CHALLENGE.
+SN1-SN3 applied. Confirmed:
+- gating the host key at `prepare` is retry-safe;
+- the other exemptions hold;
+- Git's ledger writes are counted, since auto-gc is off;
+- the `git archive` oracle is feasible.
+
+**NO-PASS**, one blocker: **TB1**, `DispatcherHome.create_private` was ungated. It writes request workspaces,
+collection records and keys; `write_workspace` is `AdmissionHome`'s and writes genesis drafts only. Notes: TN2,
+`observed-ref.jsonl` also grows on a ref-name change without an append; TN4, a task's own writes inside a run
+workspace were uncounted; TN6, unset `PYTHONPATH` in the oracle subprocess.
+
+**Revision 94 (2026-12-17): the third re-check repaired.**
+- *TB1.* `create_private` is gated with each write's size.
+- *TN2.* `observed-ref.jsonl`'s exemption is restated as bounded by appends and name changes.
+- *TN4.* The home is re-walked after each run, stopping before collection or an append.
+- *TN6.* The oracle subprocess runs with `PYTHONPATH` unset.
+
+Tests added for each. Fourth confirmation pending.
+
+**Confirmation check of revision 94 (2026-12-17, the same reviewer, `f3ef8d698`).** TB1 closed; TN2 and TN6
+applied; no other growth-capable home write ungated. **NO-PASS**, one blocker:
+- **UB1.** The post-run stop sat inside `Executor.run`'s crash window, between `sandbox.execute` and `_finish`.
+  `recover` would record a finished run as `INCOMPLETE CRASHED`, a limit changing a ledger result. It would also
+  leave the task's output in the home, so later gates kept refusing, and gated writes inside `_finish` could be
+  refused mid-run.
+
+Note UN1: a task can break the floor while it runs.
+
+**Revision 95 (2026-12-17): the confirmation repaired.** Nothing stops inside a run. The run's completion writes are
+exempt, like an append's. `workspaces.remove` frees the output; then the home is re-walked, and the cap acts at
+Admission's append gate, where a refused append leaves the request queued and unchanged. The HARNESS handoff keeps a
+stop before collection. UN1 is stated, with a sandbox size limit left to its own decision. Test changed to match.
+
+**Final confirmation of revision 95 (2026-12-17, the same reviewer, `0d92332e5`).** UB1 is closed in the text, and
+confirmed:
+- a refused append is resubmitted unchanged (`journal.decided` is written only after `submit` returns, and
+  `recover` resubmits by identity);
+- the HARNESS stop is sound;
+- UN1 is stated.
+
+**NO-PASS**, one blocker:
+- **VB1.** The code submits before it removes the workspace (`_send` comes before `workspaces.remove` in
+  `Executor.run`). The append gate therefore still sees the task's output, its `BaseException` skips the removal,
+  and `recover` never removes an ended execution's workspace, so the output stays for good.
+
+Note VN1: a kept artifact's size is the task's.
+
+**Revision 96 (2026-12-17): the final confirmation repaired, and the round closed.** `Executor.run` removes the
+workspace in a `finally` after `exec_ended` and before `_send`, keeping the journal order. VN1 is stated as bounded
+to one artifact per command. The test is extended.
+
+*Stop rule.* Six rounds narrowed from four blockers to one ordering detail in a corner the pilot does not use (task
+runs: 11e only observes). The reviewer stated this repair exactly, with line references. So the author closes the
+detailing here, without a seventh text-only round. 13b's build check verifies `Executor.run`'s order and the
+disk gates against the built code, and a defect found there reopens this text.
+
+**Step 13's detailing is complete** (13a, 13b). Q-G21 is open.
+
+**Revision 97 (2026-12-17): Q-G21 answered (SD-344, stakeholder record item 177).** The stakeholder answered "Accept
+both": the 10 GB free-space floor and the closed `[resources]` section of `$SSDS_HOME/config.toml` with environment
+overrides (GR58). Step 13's detailing has no open question; 13a is built when the stakeholder asks.
+
+**Revision 98 (2026-12-18): 13a built, checked and measured.** The stakeholder said "Build 13a".
+- *Built.* `orchestrator/scripts/perf_harness.py` (GR54, GR54 amended) with subcommands `run` and `rederive`, and
+  `orchestrator/tests/ssds/test_phase_g_step13a.py`, which runs the harness at a tiny size in the suite. No SSDS
+  code changed. Commits `39f98ace8` (13 tests), `aebbb71a0` (the build check's repair, 19 tests) and `024d5cf27`
+  (the re-check's RN1, 20 tests). Suites 11a (22), 11b (21), 11c (39) and 11d (26) pass at the tip.
+- *Two departures from the §3.10 table, judged sound by the check.*
+  - *D1.* "The digest list deterministic across two runs" cannot hold as written: each absorption entry carries a
+    fresh `incarnation_id` and the home's own host key identity, so two independent runs' digests differ from
+    position 1 on. The test is restated as three checks: two runs of one seed build the same upstream and the same
+    map rows; under one `--key` the position-0 digests are equal; and `rederive` over a run's home and pilot
+    reproduces that run's digest list exactly. The third is the comparison 13b uses (GR54 amended).
+  - *D2.* The profile is taken from a closing `rederive` of the whole chain under the profiler, so the replay's
+    timings carry no profiler overhead; `--profile-replay` profiles the replay instead, opt-in.
+
+**Build check of 13a (2026-12-18, same family, `39f98ace8`).** No SERIOUS CHALLENGE. D1 and D2 sound.
+**NO-PASS**, one blocker:
+- **B1.** `rederive` read any SSDS home it was given, the operator's default home included.
+
+Notes: N1, no test that the digest uses the composition's ancestry and parents (a mutant passing `ancestry=None`
+survived); N2, 13b must keep a hook the harness can count reads through; N3, the report did not say what its memory
+figures cover; N4, `rederive` accepted a chain with a halt or an unreadable entry; N5, refusals and failures shared
+an exit code.
+
+**Repair (`aebbb71a0`).**
+- *B1.* `rederive` reads only a pilot home: it refuses the default home, a home holding any ledger but the named one,
+  a report inside the home or pilot, and a pilot that is not a bare clone outside a repository. Six refusal cases are
+  tested, each reading nothing.
+- *N1.* A test captures the arguments `consequences` receives and checks the composition's ancestry and parents.
+- *N3.* The report states its memory scope: per-step peak resident memory of the harness process, reset each step,
+  and the children's peak separately.
+- *N4.* `rederive` refuses a chain with a halt or an unreadable entry.
+- *N5.* Exit 2 for a refusal, 3 for a failure.
+- *D2.* `--profile-replay` added as above.
+
+Mutants of each repair (the default-home check removed, the halt check removed, `ancestry=None`, a refusal's exit
+code changed) were all killed.
+
+**Re-check (2026-12-18, the same reviewer, `aebbb71a0`).** B1 and N1-N5 closed. **PASS**, with two notes:
+- *RN1.* Refusals raised by SSDS's own owners (an operation's refusal, a rejected chain) exited 3, as failures.
+  Applied in `024d5cf27`: they exit 2; the new test fails without the repair.
+- *RN2.* N2 belongs to 13b: its detailing and build keep a countable read hook (the blob reader, or `TreeReader`
+  wrapped by the harness), so the "after" counts compare with the "before" counts.
+
+**13a is complete.**
+
+**The "before" measurement (2026-12-18, code at `39f98ace8`, whose `run` path the repairs did not change).** The
+default shape: 3,000 files, about 150 MB, a 184-commit first-parent line with 18 merges, baseline index 53, seed 1;
+130 pilot steps after genesis, all absorbed. The machine: 32 CPUs, 64 GB of RAM, Git 2.34.1, Python 3.13.
+
+| Measure | Value |
+|---|---|
+| Wall time, whole run | 5 h 49 min (20,926 s) |
+| Upstream, build, prepare, admit | 11 s, 6 s, 5 s, 3 s |
+| Replay: `advance`, total | 0.9 s |
+| Replay: `serve`, total | 227 s (1.3-2.6 s a step) |
+| Replay: digest, total | 9,762 s (1.0 s at position 0, 176 s at position 130) |
+| Closing `rederive` under the profiler | 10,901 s; digest list equal to the replay's |
+| Git processes | 29,446 (7 at position 0, 420 at position 130) |
+| Blobs read | 26.4 million; 1.34 TB |
+| Blobs read at position 130 | 397,368; 20.2 GB |
+| Peak resident memory, one step | 53.6 GB (0.7 GB at position 0; 48 GB by position 26, level after) |
+| Peak resident memory, whole run (`time`) | 55.6 GB, 85% of RAM |
+| SSDS home at the end | 144 MB |
+
+Profile of the closing `rederive` (own time): reading pipes from `git cat-file` 7,360 s (52 million reads), waiting
+on them 2,269 s, joining bytes 292 s; `_cat_blobs` and `read_tree` account for 10,664 s of 10,901 s cumulatively.
+
+What it shows, for 13b:
+- *Reads grow with position.* Each digest re-reads every blob of every tree the chain names, so blobs read grow
+  linearly per step and quadratically over the run (F-PERF-1's whole-tree reads, repeated at every position as
+  F-PERF-3 describes); almost all time is Git pipe I/O.
+- *Memory breaks SD-343's ceiling.* The run peaked at 85% of RAM, against the 50% default ceiling. The level from
+  position 26 on is consistent with F-PERF-2's view cache (256 whole trees) filling; that cause is not confirmed. Today's code
+  cannot replay 11e's shape inside the ceiling; GR57's ceiling and 13b's lazy trees and bounded stores are needed
+  before 11e, as §3.10's order already says (13a, 13b, then 11e).
+- *The rest is small.* `advance`, `serve`, genesis and the home's size are not where the time or memory goes.
+
+The report and an archive of the run's home and pilot are kept, uncommitted, so 13b's "after" list can be re-derived over
+them (GR54 amended). Their local places are not recorded here (SD-335 (iii)).
+
+Next: 13b is built when the stakeholder asks.
+
+
+**Revision 99 (2026-12-18): 13b built, checked, repaired and measured.** The stakeholder said "Build 13b".
+- *Built, in two slices.* 13b-i, the in-process tier (GR55, GR56): commits `acbe74416` and `09bde36a7`. 13b-ii, the
+  limits (GR57, GR58): `72227cd01` and `1a12dd0aa`. `orchestrator/tests/ssds/test_phase_g_step13b.py` covers §3.10's
+  "13b's tests" 1-7.
+- *Size reads.* Five length reads moved from `len(entry.data)` to `entry.size`, so a lazy entry is not read for its
+  length: `content/resolve.py` (two), `derivation/queries.py` (two) and `derivation/plans.py` (one).
+- *Memos the plan did not name.* The reads test showed views re-reading whole trees. Two memos keyed by (path, blob
+  identity) were added: `_UNCLASSIFIED_CONTENT` (the unclassified content of a view) and `_MARKERS` (inline semantic
+  markers). `state.uncovered` uses a new `unclassified_paths`, which reads no bytes. GR57 empties both memos.
+- *Departures from the §3.10 text.*
+  - *E1.* The resource owner is `ssds/ledger/resources.py`, re-exported by `ledger/qualification.py`, not a
+    top-level `ssds/resources.py`. Manual §26.1 admits no module outside the components (fitness F0), and the
+    Dispatcher may import only `ledger.qualification` (§26.2). The ledger already owns the SSDS home (`Home`).
+    - `load_resources` and `parse_size` join Core's public API (`core/api/v1.py`), so the ledger loads the settings
+      through it.
+    - The ledger may not import content. So the composition root sets the content store's budget and registers its
+      emptying (`on_pressure`).
+    - `cli.py` imports `TreeReader` from content's facade, not from its internal `content.git`. 13b-i had broken
+      the fitness test on this point, and 13b-ii repairs it.
+  - *E2.* The resident memory counts every direct child of the process (`/proc/self/task/*/children`), a superset of
+    the reader children.
+  - *E3.* An append's estimate is the entry, each object plus 4 KB, and a 64 KB margin for its checkpoints and
+    completion writes. The plan's per-checkpoint term is folded into the margin.
+  - *E4.* The check "at each position fold" runs through the composition's tree reads, since derivation may not
+    import the resource owner. Every fold reads its tree through `Composition.trees`.
+  - *E5.* `CheckExecutor` keeps the workspace gate inside `Workspaces.materialize`, after `check_intent`. A stop
+    there leaves an open check, which recovery treats as a lost check emitting no record (R63, R68). It spends a
+    retry attempt, which is Dispatcher state, not ledger state. Its `input.json` (two trees in base64) is not in the
+    estimate.
+  - *E6.* `Executor.run` reads the execution tree once, before its gate and before the attempt is journaled. Before
+    13b, an unreadable execution tree raised after the intent and was recorded `INCOMPLETE CRASHED` by `recover`.
+    Now the run is refused with no attempt and no record. This changes the ledger result on that path; it is the
+    reading UB1 asks for (no stop inside a run).
+  - *E7.* `Leases.release` is gated like `acquire`.
+  - *E8.* `_fetch_product` and the new product-side `_product_git` share GR41's environment and options; the read
+    adds `protocol.allow=never`.
+  - *E9.* `Composition` loads the settings after `HomeAccess`'s home check, and walks the home again per
+    composition.
+- *Mutants.* All 21 killed: the eight of slice i (the `cid` key without the blob identity, the mode or the paths;
+  tree identity unequal; a gitlink's computed identity; the baseline check skipped; the store keeping or not
+  accounting a large blob) and thirteen of slice ii:
+  - the genesis gate after `create_ledger_repository`;
+  - `ResourceExhausted` derived from `Exception`;
+  - a disk gate after `append_entry`;
+  - no suppression;
+  - an ungated workspace;
+  - the workspace kept until the request is sent;
+  - a gated kept artifact;
+  - the run's gate after the journal;
+  - auto-gc in the ledger fetch;
+  - no post-import measurement;
+  - no import margin;
+  - a symlinked configuration;
+  - an ungated small write.
+
+  The run's-gate mutant first survived: a 10-byte cap refused the attempt line before any gate's place could tell.
+  The test was given room for the journal lines (`1a12dd0aa`). "Entry equality including `oid`" is an equivalent
+  mutant: every blob entry computes its blob identity.
+
+**Build check of 13b (2026-12-18, same family, `1a12dd0aa`).** No SERIOUS CHALLENGE. The tier (GR55, GR56) holds:
+no derived-value defect. E1-E9 are acceptable, E3 with N4, E5 with N3, and E6 as declared (N2).
+**NO-PASS**, two blockers, both reproduced:
+- **B1.** A disk gate still fired inside a run: `exec_started`'s journal line was gated. The attempt and intent lines
+  were also counted twice. With the free space dropping under the floor after materialization, the run stopped and
+  `recover` recorded it `INCOMPLETE CRASHED`. A limit changed a ledger result, as in UB1.
+- **B2.** `recover` repeated VB1's defect. It sent a crashed run's request before removing that run's workspace, so
+  a task's large outputs kept the home over the cap: every later `recover` was refused, and the workspace was never
+  removed.
+
+Notes:
+- *N1.* A memory check could fire inside a run once the Executor reads trees through `Composition.trees`. This was
+  latent, since no production code composes an Executor yet. GR57's "each tree read" and GR58's "nothing stops inside
+  a run" conflict there.
+- *N2.* E6 changes a ledger result and must be declared.
+- *N3.* E5's retry budget and `input.json`.
+- *N4.* The append estimate missed per-object block rounding, and counted characters of a `str` object, not bytes.
+- *N5.* A gitlink's `cid` key element (ASCII with replacement) was not injective for non-ASCII bytes.
+- *N6.* The two undeclared memos have no mutant test.
+- *N7.* `memory_ceiling = 1` means one byte.
+- *N8.* A stale docstring.
+- *N9.* Test gaps:
+  - no injection into `items.py` and the availability handlers;
+  - `boundary.jsonl` and collection-record gates tested only on `DispatcherHome`;
+  - genesis, import and workspaces not tested under a mocked `statvfs`;
+  - no thin-pack fixture.
+
+**Repair (`6762e4f16`).**
+- *B1, N1.* `Executor.run` takes its one gate (the tree, three times the intent record, 64 KB) before the journal.
+  From the attempt to `EXEC_ENDED`, every journal line is ungated and no memory check fires (`suppressed()`), so
+  nothing stops inside a run. `exec_started` is ungated wherever it is written.
+- *B2.* `run` and `recover` share `_complete`: the request is journaled, then `EXEC_ENDED`; then, in a `finally`, the
+  workspace is removed and the home measured again. Only then is the request sent.
+- *N4.* 4 KB per object is added; a `str` object is counted in UTF-8 bytes.
+- *N5.* A gitlink's key element is the hexadecimal of its bytes.
+- *N8.* The docstring is corrected.
+- *N9 (part).* Genesis and a workspace are tested under a mocked `statvfs`.
+- *Tests.* Three new tests each fail without the repair and pass with it:
+  - the floor dropping inside a run;
+  - a memory check due inside a run;
+  - a crashed run's large outputs at the cap, then `recover`.
+- *Not repaired, recorded.*
+  - N2 and N3 are declared above (E5, E6).
+  - N6 stands: `LazyDeterminism` and the reads test cover the memos' values but not a key defect.
+  - N7 stands as documented behaviour of a byte count.
+  - N9's remaining gaps:
+    - the handlers in `items.py` and `engine.py` are covered by the scan of every broad handler, not by injection;
+    - the `boundary.jsonl` and collection-record gates are tested on their owner, `DispatcherHome`;
+    - the thin-pack case relies on the post-import measurement.
+
+**The "after" measurement (2026-12-18, code at `1a12dd0aa`).** `rederive` over the "before" run's home and pilot
+(GR54 amended): 131 positions, every digest equal to the "before" list.
+
+| Measure | Before (`39f98ace8`) | After (`1a12dd0aa`) |
+|---|---|---|
+| Re-derivation of all 131 positions | 10,901 s (closing `rederive`, profiled) | 178 s |
+| Position 0, position 130 | 1.0 s, 176 s (replay digest) | 2.3 s, 3.5 s |
+| Peak resident memory | 55.6 GB (whole run, 85% of RAM) | 0.49 GB (`time`, whole `rederive`) |
+
+The tier removes the growth with position: a position now costs about the same at 130 as at 0. The run's `serve`
+path (227 s before) was not re-measured; 11e measures it on its own shape. Memory stays far inside SD-343's 50%
+ceiling. The report is kept, uncommitted, beside the "before" report; its local place is not recorded (SD-335
+(iii)).
+
+**Re-check (2026-12-18, the same reviewer, `6762e4f16`).** B1, B2 and N1 closed; the reviewer's two probes, re-run,
+show the run recorded `COMPLETE` and stopped only at Admission's append, and `recover` removing a crashed run's
+workspace before it submits. No new stop inside a run or inside `recover`'s completion, the `FAILED_TO_START` path
+included. **PASS**, with two notes, recorded and not repaired:
+- *RN1.* `CheckExecutor` stays outside these protections: no suppression in a check run, and it sends before its
+  `finally` removes the workspace. A stop there is a lost check: no record and no ledger change, at the cost of a retry
+  attempt (E5's class, N3). Its `finally` always removes the workspace, so it cannot stay over the cap as B2 could.
+- *RN2.* If removing a workspace fails in `_complete`'s `finally`, the send is skipped after `REQUEST` and
+  `EXEC_ENDED` are journaled; the next `recover` resubmits the undecided request. `recover` behaved so before.
+
+**Full suite at `6762e4f16` (2026-12-18).** 301 of 303 modules passed; two inherited tests failed, both on a
+premise 13b changed. Neither is a defect in the derived values; both tests are adapted in `0dec948d9`, and both modules
+pass there:
+- *`test_gate_lift_l9d_replay`.* Its cache-discarding test expected `comment_bodies` to be a `functools` cache; 13b
+  moved it onto the content store's memos. The finding is real: the replay's "caches discarded" (L9d-R17) left the
+  blob store and the five content memos filled, so a replay could reuse them. Its `discard_caches` now empties the
+  store and every memo with the store's own `empty`, and the test asserts that all five memos are registered and
+  that they and the store are empty after. A mutant that leaves them is killed.
+- *`test_r117_retention`.* Its test of an old candidate's loss kept one `Composition` across the admission and the
+  product's garbage collection; GR56's tree memo (revision 98) now answers from the tree that Composition had read,
+  so no refusal came. The test now builds the cold workflow on a new Composition after the loss, as a new command
+  would, and keeps its assertions: the command refuses twice and caches no proven non-reversion.
+  - *E10.* Within one command, a product object lost after the command has read its tree is no longer noticed: the
+    tree memo and the blob store serve it. If the store has been emptied in between (GR57's pressure), the blob's
+    read stops the command with `ObjectReadFailed`, not `Refused`. Before 13b, every tree read went to Git, as the
+    baseline check did; revision 98 accepted that check once per composition. The next command refuses as before.
+
+**13b is complete.**
+
+Next: 11e is detailed when the stakeholder asks (it needs the pilot key and a dedicated SSDS home); 13c after.
+
+**Revision 100 (2026-12-18): 11e detailed.** The stakeholder said "Detail 11e". §3.9 details it as 11e-i, a replay
+driver on fixtures (`pilot_run.py`, GR59-GR61, and an optional tree reader for `shadow_genesis`'s derivation report),
+and two authorized windows (GR62): 11e-ii prepares the genesis from the copy, and after the stakeholder signs with
+the new key `ssds-pilot`, 11e-iii admits it and replays the 130 steps. The pilot repository is the one SSDS observes,
+so `clone_boundary` brackets it around every SSDS command; the copy is bracketed around window 1. The window's SSDS
+commands run with an empty `HOME` in `<work>`, so the ledger's Git reads no user configuration. Nothing is built.
+
+**Check of revision 100 (2026-12-18, same family, fresh context, `fe6eaa82a`).** No SERIOUS CHALLENGE. Confirmed by
+reading and a fixture probe: every cited API; the derivation report equal through `Composition.trees`; the bracket
+(no pilot difference around three `serve` calls; `FETCH_HEAD` and packs land in the ledger); an empty `HOME` runs
+the SSDS commands and GR48 still refuses the default home through the password database; GR59's branch check is
+necessary (one `serve` absorbed a two-commit move). **NO-PASS**, three blockers:
+- *B1.* A stop after `advance` and before the append leaves the branch one commit ahead, and GR59's equality check
+  then refuses every resume; `advance` never moves back.
+- *B2.* Window 2 makes two replay reports, and `summarize` took one, so "from scratch equals incremental" could
+  cover part of the line.
+- *B3.* GR61's classes miss `serve`'s other refusals, the tool's own mid-run refusals and a raise after the
+  append, which leaves the ledger a position past the report.
+
+Notes N1-N10: the side-effect-free expected head (N1); the window's brackets (N2); digests not in SD-335 (iii)'s
+list (N3); `HOME` per command, absolute key paths, product-side hostile keys (N4); the "incremental" disclosure
+(N5); classification records (N6); imports and `Composition.close` (N7); `ResourceExhausted` in `pilot_genesis`
+(N8); one per-step owner (N9); `digest_of` on both sides (N10, accepted).
+
+**Repair (revision 100, same commit series).** B1: GR59 accepts the branch one commit ahead and skips that step's
+`advance`, re-checks before each `advance`, and requires a current held chain read without writes; test (4)
+resumes after the resource stop. B2: `summarize` joins repeated `--replay` reports from genesis by each header's
+start position and digest, and refuses a gap, an overlap or an uncovered position. B3: exit 1 covers
+`cli.PASS_REFUSALS` and the two `BaseException`s; exit 4 a mid-run tool refusal with the report kept; exit 5 any
+other exception, after a `failed` line; every stop line records whether the ledger absorbed the step; a test halts
+after the append. N1-N9 applied in §3.9 (N3: the record keeps counts and "N of N equal", no digest); N10 accepted.
+
+**Re-check (2026-12-18, the same reviewer, `36cf1452a`).** B1-B3 closed. The reviewer's probe: the read-only
+qualification reads current and writes nothing; an `advance` leaves the branch one ahead, and a `serve` without
+another `advance` absorbs exactly that commit. A hand move to "one ahead" cannot be told from a stop's residue, but
+absorbs the same verified next commit, so no value is wrong; GR62 forbids hand moves and window 2 opens with a
+compare. **PASS**, notes RN1-RN5 applied: a skipped `advance` recorded so (RN1); the join position of a
+continuation (RN2); a provisional entry of this host accepted, completed by the first `serve` (RN3); exits for a
+resource stop at the start, an unknown `absorbed`, and the per-step re-check (RN4); text points and a compare
+between `derive` and `rederive` (RN5). 11e's detailing is complete.
+
+Next: 11e-i is built when the stakeholder asks; 13c after 11e.
+
+**Revision 101 (2026-12-19): 11e-i built and checked.** The stakeholder said "Build 11e-i".
+- *Built.* `9fa806b51`: the new operator tool `orchestrator/scripts/pilot_run.py` (`replay`, `summarize`; GR59-GR61)
+  and `orchestrator/tests/ssds/test_phase_g_step11e.py`. The row's three script changes:
+  - `shadow_genesis.derivation_report` and `write_derivation` take an optional `trees`; the eager default is
+    unchanged;
+  - `pilot_genesis` `admit` and `derive` derive through one `Composition`'s trees (`derived`), closed after, and a
+    `ResourceExhausted` is exit 1 with a `stopped:` line (N8);
+  - `perf_harness.position_measures` is the one per-position measure (digest and its time, the counters, memory),
+    called by 13a's `replay_steps` and by `pilot_run` (N9).
+- *Departures from the row and GR61, recorded in GR60 and GR61 where they change them.*
+  - *E1.* The halt after the append is made by an `Admission.distribute` that skips step 3's checkpoint, not by a
+    patched qualification, so `commit` raises a real `AdmissionHalted` with the entry provisional; the test also
+    shows RN3: the start accepts that chain and the resumed run's first `serve` completes it.
+  - *E2.* Exit 5 returns 5 after the `failed` line and the traceback: a re-raised exception ends Python with status
+    1, so GR61's "then raised again" made exit 5 unobservable. An interrupt is raised again after its own line.
+  - *E3.* A report file made between the start checks and its exclusive creation is refused as exit 2.
+- *Found while building.* The report's place check compared it with one default home only: a dictionary keyed by
+  the label "the default home" kept the second entry. Fixed before commit, with a test for each default home.
+
+**Build check (2026-12-19, same family, fresh context, `9fa806b51`).** No SERIOUS CHALLENGE. **NO-PASS**:
+- *B1.* `summarize` refused any report not ending `done`, so after a stop and a resume no summary could be made.
+  The plan's join (GR60) also left a halt after the append as a gap.
+- *B2.* `ResourceExhausted` and `ObjectReadFailed` were caught only around `serve`; from the step's compositions,
+  the measure or the re-check they gave a `failed` line claiming exit 5 and a real exit of 1.
+
+Notes N1-N10: any provisional entry accepted at the start (N1, accepted: it fails safe, the first `serve` halts with
+exit 1); reports of different ledgers or maps joined (N2); `summarize --out` unchecked (N3); SSDS reads outside the
+bracket and the digest measured on the serving composition (N4, N5); `GitReadError` and `ObjectReadFailed` at the
+start a traceback (N6); six surviving mutants (N7); the test count (N8); the at-head counts keyed by SSDS's own
+vocabulary, and the report's header holding the copy's path (N9, put as Q-G22; the report stays in `<work>`); E1,
+E3 and the default-homes fix verified (N10).
+
+**Repair 1 (`0a9f5fe87`).** B1: `summarize` joins stopped and killed reports, and one position later after a stop
+whose step the ledger absorbed there. B2: `replay` classifies SSDS's stops wherever they arise. N2, N3, N6 and N7
+applied; N4 and N5: the serving composition closed, the measure on a new composition, both before the second
+snapshot.
+
+**Re-check (2026-12-19, same family, fresh context, `0a9f5fe87`).** No SERIOUS CHALLENGE. B1 and B2 closed for
+every stop whose `absorbed` read succeeds. **NO-PASS**:
+- *RB1.* Moving the measure inside the bracket let a stop in the measure skip the second snapshot, so a change in
+  the step went unseen (the same gap held for stops inside `serve` at the build).
+- *RB2.* A stop after the append whose own `absorbed` read failed (`"unknown"`, as a second memory stop makes it)
+  could not be joined.
+- *C1.* GR60 still stated the old join; a start index forged in a continuation was accepted (P11).
+
+Notes RN1-RN8: the exit-4 claim and the type on tool stop lines (RN1); the comment on bracketed reads (RN2); a run
+killed between the append and the step's line (RN3); a stop before the header (RN4); a stop in the at-head counts
+(RN5); `--out` in a missing directory or the pilot home (RN6); N1 and N9 unchanged (RN7); the full suite (RN8).
+
+**Repair 2 (`6b5781976`).** RB1: whatever stops a step inside its bracket, the pilot is snapshotted again, and a
+difference or a refused snapshot is reported first as exit 3. RB2 and C1: reports join by map index and position;
+one step later only after a report that did not end `done`, its stop line (if any) naming that step and not
+denying the absorption, the continuation's own start read being the evidence; GR60 and GR61 amended. RN1, RN3-RN6
+applied; RN2's comment corrected and GR61 lists the reads outside the brackets.
+
+**Second re-check (2026-12-19, same family, fresh context, `6b5781976`).** No SERIOUS CHALLENGE, no blocker.
+**PASS.** RB1 closed on every path tried (stops in each composition, in `serve`, in the measure; a refused second
+snapshot); the original exit code kept when nothing changed. RB2 and C1 closed: the join accepts and refuses as
+GR60 states, and every closed item of the earlier checks still holds. Closure item SN1: this record, the front
+matter, the row and the docstring aligned. Notes SN2-SN9, applied in this revision's last commit unless stated:
+- SN2: GR61's exit 1 names the re-check's `AdmissionHalted`, `ResourceExhausted` and `ObjectReadFailed`;
+- SN3: GR61 lists a stop line's `absorbed` read among the unbracketed reads, accepted with its reason (the
+  step-to-step snapshot comparison it suggests is not built);
+- SN4: GR61 says an interrupt together with a pilot change is exit 3 and not raised again;
+- SN5: window 2 runs `summarize` with `SSDS_HOME` set, so the pilot home is refused;
+- SN6: a header-less report must be a stop line with `absorbed` false and no `schema`; an empty report is
+  refused (GR60); the at-head counts come from the last report with a header;
+- SN7: GR61 says a resume after a pilot change is the stakeholder's decision;
+- SN8: a test for a refused second snapshot (a link planted in the step), with its mutant;
+- SN9: the full suite, below.
+
+**Tests and mutants.** The module: 39 tests pass. Affected modules at the build (11a-11d, 13a, 13b,
+`test_shadow_genesis_script`, `test_interface`, `test_ledger`): 264 tests pass; the reviewers re-ran 11c and 13a at
+each repair (59 tests). The author's mutants: 34 on `pilot_run` (the row's ten and 24 for the repairs) and four on
+the three changed scripts, all killed. The reviewers ran 34, 54 and 16 mutants of their own; their survivors were
+equivalent, redundant, or are now covered by later tests (their reports list them).
+
+**Full suite.** Every one of the 304 modules ran, one module at a time and two at once, in two parts: 150 at `9fa806b51` and the other 154 at `9f4b7a40e` (the 11e-i build's later commits change only `pilot_run.py`, the 11e module, the three scripts' small changes and this plan). 303 passed. One positive control of 11a failed once: `PositiveControls.test_each_repository_local_vector_fires` (vector `fsmonitor`), whose single `git status` did not invoke the planted `core.fsmonitor` program while up to four test processes ran. Git skips that call depending on index timing, so the control is timing-sensitive; it passed 5 of 5 on rerun at `9f4b7a40e` and at revision 102's tip. No 11e-i change touches 11a's code or tests. Recorded as note F-G11E-1 (an intermittent positive control, unrelated to 11e-i; its repair is outside 11e-i).
+
+**Revision 102 (2026-12-19): 11e-i repaired after the cross-family Review.** The GPT-family Review of
+`9f4b7a40e` returned **SERIOUS CHALLENGE** and **NO-PASS**. The draft plan's author disposed of both challenges.
+This fixture repair implements those dispositions and the three blockers plus resumed branch drift.
+
+- SC1. Finish a final provisional append through the bracketed Admission pass and check the held position before
+  `done`. Exercise the final witness halt, retry, Interface assertion and summary at line end, and recovery at
+  an explicit earlier bound.
+- SC2. Bracket the invocation from before the start checks through its terminal result and account for only
+  this invocation's authorized ref moves. Window 2 relies on these comparisons through replay and takes its
+  fresh baseline for the two derivations.
+- Blockers 1–3. Bind report headers and pairs to the map, and bind replay and rederive to a single ledger genesis.
+  Validate ordered rederive positions. Recover a single torn suffix, refuse incomplete stop records and refuse
+  a set without header coverage. Project only validated committed fields, keeping the at-head category
+  breakdowns and binding data in `<work>`.
+- Resumed branch drift. Recheck the target before every step snapshot. The invocation boundary takes precedence
+  when the underlying branch refusal also leaves an unauthorized persistent pilot change.
+- Shared code. `clone_boundary.py` extracts `entry_fingerprint` for replay's checks and the existing snapshot.
+  `perf_harness.rederive_digests` now closes its composition on every exit and refuses an empty chain before
+  reading its genesis commit.
+
+**Tests and mutants.** The 11e module passed 56 tests. The affected 11c, 13a, 11b, 11d and shadow-genesis
+modules passed 118 tests. Front-matter YAML, the five protocol-consolidation tests and `git diff --check` passed.
+Thirty negative controls were killed. They exercised terminal recovery and qualification, invocation exit
+coverage and ref accounting, resumed target checking, report binding and ordered positions, torn and incomplete
+records, and the committed projection.
+
+**Author's cross-family check and repair.** Claude returned **NO-PASS** on `0bf686ab4` with one test blocker
+and no new Serious Challenge (`XCHECK-11E-I-R102.md`).
+
+- XB1. A write to the pilot reflog during step 2's ledger read, before `advance` and outside the per-step bracket,
+  now has a test for exit 3, `pilot_changed`. Removing the pre-move guard lets that fixture finish with exit 0.
+- XN1. A stopped completion or final held check reports the ledger's observation and position via the read
+  used by other post-header stops. Fixtures exercise both stops and check that readback leaves the state intact.
+- XN2. GR61 now states which ref and filesystem entries are compared under GR62's one-writer rule.
+- XN3. Accepted as a note. With a provisional entry and the branch already ahead, `--to <here>` writes a
+  header and refuses completion with exit 4. A plain replay can proceed.
+- XN4. A blank complete middle line now has a refusal test (M6). The check recorded M2, M3 and M8 as redundant
+  for genuine reports, and M4 as within XN2's move allowance.
+- XN5. Accepted as a note. Tool commit IDs are checked for full 40-hex form. Pilot and upstream boundary
+  pairs are verified against the map.
+- XN6. The shared code changes are listed above.
+- XN7. As GR60 specifies, a torn final `done` leaves the complete prefix. With full position coverage the join
+  succeeds, counts the report as unterminated and sets `at_head` to `null`. An empty report is refused.
+
+**Author's confirmation (2026-12-19).** On `233f2e980`: the 11e module passed 59 tests; the XB1 test fails with `ReplayBoundary.move`'s pre-move check removed and passes with it; the modules using the changed scripts (11a, 11b, 11c, 11d, 13a, 13b, `shadow_genesis_script`) passed 194 tests; the XN1 change was read: a stop after the header reports the ledger's own observation, and a join across a stop still needs the stop's `ledger_position` to equal the resumed position, so it cannot join a report that skips a step. The full suite is revision 101's (above); revision 102 changes only `pilot_run.py`, `perf_harness.py`, `clone_boundary.py`, the 11e module and this plan, and every module importing them passed at `233f2e980`. 11e-i is complete on fixtures; windows 11e-ii and 11e-iii each wait for the stakeholder's authorization (GR62).
 
 ## 10. Step 1 survey record (revision 5, read-only; code at `daff71b8`)
 

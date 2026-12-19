@@ -16,11 +16,12 @@ from typing import Any
 
 from ssds.core.api.v1 import canonical_json
 
-from .lines import directives, normalized
+from .lines import directives_of, normalized, normalized_entry
 from .manifest import DEFAULT_MANIFEST_PATH, GOVERNED_KEY, Manifest, Term, parse_manifest, parse_term
 from .resolve import Region, Resolution, Span, resolve
+from .store import memo
 from .structure import RESIDUAL_SUFFIX, UNCLASSIFIED, UNCOVERED, Structure
-from .tree import Tree
+from .tree import GITLINK, Entry, Tree
 
 ABSENT = None
 
@@ -48,6 +49,26 @@ def _hash(*fields: bytes) -> str:
     for item in fields:
         digest.update(_field(item))
     return "sha256:" + digest.hexdigest()
+
+
+#: The ``cid`` memo (GR56): for the command, bounded at 100,000 keys, emptied by GR57.
+CID_MEMO_BOUND = 100_000
+_CID = memo(CID_MEMO_BOUND)
+#: The outermost owner's content identity, keyed by what it reads (each owned file's path, mode, blob identity and
+#: ownership segments), and each file's inline semantic markers with their line offsets, keyed by (path, blob
+#: identity): so a view of an unchanged file reads no bytes (GR56; 13b test 3).
+_UNCLASSIFIED_CONTENT = memo(CID_MEMO_BOUND)
+_MARKERS = memo(CID_MEMO_BOUND)
+
+
+def _element(entry: Entry) -> list[str]:
+    """What ``cid`` reads of an entry: ``[mode, blob identity]``, or a gitlink's recorded commit (GR56, SN3), as the
+    hexadecimal of its bytes so the key stays injective for any bytes (the build check's N5)."""
+
+    if entry.mode == GITLINK:
+        return [GITLINK, entry.data.hex()]
+    assert entry.oid is not None
+    return [entry.mode, entry.oid]
 
 
 def jcs(value: Any) -> bytes:
@@ -215,7 +236,7 @@ class TreeView:
                 by_path.setdefault(span.path, []).append((uid, span))
         out: dict[str, tuple[Segment, ...]] = {}
         for path in self.governed_paths:
-            length = len(self.tree[path].data)
+            length = self.tree[path].size
             candidates = by_path.get(path, [])
             cuts = {0, length}
             for _, span in candidates:
@@ -260,10 +281,17 @@ class TreeView:
             if not any(seg.owner == UNCLASSIFIED for seg in segments):
                 continue
             entry = self.tree[path]
-            sequence = [normalized(path, entry.data, seg.start, seg.end).hex() if seg.owner == UNCLASSIFIED
+            sequence = [normalized_entry(path, entry, seg.start, seg.end).hex() if seg.owner == UNCLASSIFIED
                         else ["owner", seg.owner] for seg in segments]
             out[path] = (entry.mode, _jcs(sequence))
         return out
+
+    @cached_property
+    def unclassified_paths(self) -> frozenset[str]:
+        """The paths the outermost owner owns bytes of: ``unclassified_owned``'s keys, read without bytes."""
+
+        return frozenset(path for path, segments in self.ownership.items()
+                         if any(seg.owner == UNCLASSIFIED for seg in segments))
 
     @cached_property
     def owned(self) -> dict[str, dict[str, tuple[str, bytes]]]:
@@ -274,7 +302,7 @@ class TreeView:
             entry = self.tree[path]
             for segment in segments:
                 current = out.setdefault(segment.owner, {})
-                piece = normalized(path, entry.data, segment.start, segment.end)
+                piece = normalized_entry(path, entry, segment.start, segment.end)
                 mode, sofar = current.get(path, (entry.mode, b""))
                 current[path] = (mode, sofar + piece)
         return out
@@ -282,21 +310,34 @@ class TreeView:
     # -- identities (§1.5) ----------------------------------------------------------------
 
     def cid(self, term: Term, region: Region | None) -> str:
-        args = _jcs(term.to_json())
+        """The term's content identity (§1.5), memoized under everything it reads (GR56): the term, and for an
+        ``ABSENT`` region the kind and the mode or absence of the term's file, otherwise each span's path and bounds
+        with the entry's mode and blob identity. ``normalized`` is a pure function of (path, bytes)."""
+
+        term_json = term.to_json()
         if term.is_pin:  # its content is the pin itself and never changes (§20.1; plan reading GR35)
-            return _hash(b"ssds.cid.v1", b"pin", args, b"", b"PIN")
+            return _hash(b"ssds.cid.v1", b"pin", _jcs(term_json), b"", b"PIN")
+        if region is ABSENT:
+            entry = self.tree.get(term.file) if term.kind != "prefix" else None
+            key: list[Any] = [term_json, "ABSENT", term.kind, entry.mode if entry else None]
+        elif term.kind == "prefix":
+            key = [term_json, "RESOLVED", [[s.path, s.start, s.end, _element(self.tree[s.path])] for s in region]]
+        else:
+            key = [term_json, "RESOLVED", _element(self.tree[term.file]),
+                   [[s.path, s.start, s.end] for s in region]]
+        digest = hashlib.sha256(_jcs(key)).digest()
+        return _CID.get(digest, lambda: self._cid(term, region))
+
+    def _cid(self, term: Term, region: Region | None) -> str:
+        args = _jcs(term.to_json())
         if region is ABSENT:
             entry = self.tree.get(term.file) if term.kind != "prefix" else None
             return _hash(b"ssds.cid.v1", term.kind.encode(), args, (entry.mode if entry else "").encode(), b"ABSENT")
         if term.kind == "prefix":
-            files = []
-            for span in region:
-                entry = self.tree[span.path]
-                body = normalized(span.path, entry.data, 0, len(entry.data))
-                files.append(_field(span.path.encode("utf-8")) + _field(entry.mode.encode()) + _field(body))
-            return _hash(b"ssds.cid.v1", term.kind.encode(), args, b"", b"RESOLVED", b"".join(files))
+            return _prefix_hash(self.tree, term.kind.encode(), args, region)
         entry = self.tree[term.file]
-        body = b"".join(normalized(s.path, entry.data, s.start, s.end) for s in region)
+        data = entry.data
+        body = b"".join(normalized(s.path, data, s.start, s.end, entry.oid) for s in region)
         return _hash(b"ssds.cid.v1", term.kind.encode(), args, entry.mode.encode(), b"RESOLVED", body)
 
     def content(self, uid: str) -> str:
@@ -306,11 +347,17 @@ class TreeView:
             # ordered sequence of owners, its own pieces carrying their bytes and every other owner only its
             # identity, so moving another unit's bytes past its own is a change and an edit inside another unit
             # is not (review 2aadf33 B4)
-            parts = [_jcs([path, mode, data.decode()]) for path, (mode, data) in sorted(self.unclassified_owned.items())]
-            return _hash(b"ssds.content.v1", b"ssds.unclassified.owned", *parts)
+            key = [[path, _element(self.tree[path]), [[s.start, s.end, s.owner] for s in segments]]
+                   for path, segments in sorted(self.ownership.items())
+                   if any(seg.owner == UNCLASSIFIED for seg in segments)]
+            return _UNCLASSIFIED_CONTENT.get(hashlib.sha256(_jcs(key)).digest(), self._unclassified_content)
         unit = self.structure.units[uid]
         cids = [self.cid(t, r).encode() for t, r in zip(unit.scope, self.term_resolutions[uid])]
         return _hash(b"ssds.content.v1", *cids)
+
+    def _unclassified_content(self) -> str:
+        parts = [_jcs([path, mode, data.decode()]) for path, (mode, data) in sorted(self.unclassified_owned.items())]
+        return _hash(b"ssds.content.v1", b"ssds.unclassified.owned", *parts)
 
     def inside(self, uid: str) -> tuple[str, ...]:
         """``uid``, its members (transitively) and every unit whose region lies inside its region."""
@@ -351,11 +398,12 @@ class TreeView:
 
         out = []
         for index, span in enumerate(region):
-            data = self.tree[span.path].data if span.path in self.tree else b""
+            entry = self.tree.get(span.path)
             for segment in self.ownership.get(span.path, ()):
                 start, end = max(span.start, segment.start), min(span.end, segment.end)
                 if start < end or span.start == span.end == segment.start == segment.end:
-                    out.append((index, span.path, segment.owner, normalized(span.path, data, start, end)))
+                    piece = normalized_entry(span.path, entry, start, end) if entry is not None else b""
+                    out.append((index, span.path, segment.owner, piece))
         return tuple(out)
 
     def region_owners(self, uid: str) -> frozenset[str]:
@@ -407,11 +455,7 @@ class TreeView:
             entry = self.tree[path]
             if not entry.is_text_file:
                 continue
-            for directive in directives(path, entry.data):
-                item = _inline(directive.verb, directive.args)
-                if item is None:
-                    continue
-                offset = _line_start(entry.data, directive.line)
+            for item, offset in _markers(path, entry):
                 out.append({**item, "unit": self.owner_of_line(path, offset)})
         return tuple(out)
 
@@ -440,10 +484,50 @@ class TreeView:
         return tuple(sorted(out))
 
 
+def _prefix_hash(tree: Tree, kind: bytes, args: bytes, region: Region) -> str:
+    """A prefix term's ``cid``, streamed (GR56): each file's field lengths first, then the 8-byte length prefix of the
+    joined bytes and each piece fed to SHA-256 in order, equal to ``_hash`` over the joined bytes without joining."""
+
+    lengths = []
+    for span in region:
+        entry = tree[span.path]
+        lengths.append(len(normalized_entry(span.path, entry, 0, entry.size)))
+    total = sum(24 + len(span.path.encode("utf-8")) + len(tree[span.path].mode) + body
+                for span, body in zip(region, lengths))
+    digest = hashlib.sha256()
+    for item in (b"ssds.cid.v1", kind, args, b"", b"RESOLVED"):
+        digest.update(_field(item))
+    digest.update(total.to_bytes(8, "big"))
+    for span, length in zip(region, lengths):
+        entry = tree[span.path]
+        body = normalized_entry(span.path, entry, 0, entry.size)
+        if len(body) != length:
+            raise AssertionError(f"normalized length of {span.path} changed between passes")
+        digest.update(_field(span.path.encode("utf-8")))
+        digest.update(_field(entry.mode.encode()))
+        digest.update(length.to_bytes(8, "big"))
+        digest.update(body)
+    return "sha256:" + digest.hexdigest()
+
+
 def scope_identity(scope: tuple[Term, ...]) -> str:
     """``scope_id``: the hash of the declared terms alone, independent of bytes (§1.5, R6)."""
 
     return _hash(b"ssds.scope.v1", _jcs([t.to_json() for t in scope]))
+
+
+def _markers(path: str, entry: Entry) -> tuple[tuple[dict[str, Any], int], ...]:
+    """The file's inline semantic markers, each with its line's offset, memoized by (path, blob identity)."""
+
+    def compute() -> tuple[tuple[dict[str, Any], int], ...]:
+        found = []
+        for directive in directives_of(path, entry):
+            item = _inline(directive.verb, directive.args)
+            if item is not None:
+                found.append((item, _line_start(entry.data, directive.line)))
+        return tuple(found)
+
+    return _MARKERS.get((path, entry.oid), compute)
 
 
 def _line_start(data: bytes, index: int) -> int:

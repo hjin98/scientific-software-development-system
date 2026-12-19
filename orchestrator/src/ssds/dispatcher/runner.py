@@ -40,6 +40,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from ssds.ledger import qualification as resources  # the home's resource limits (GR57, GR58)
 from ssds.derivation import collection_tree
 from ssds.ledger.qualification import HomeRefused, write_all
 
@@ -73,16 +74,26 @@ class Workspace:
     root: Path  # the materialized tree
 
 
+def tree_size(tree: Mapping[str, Any]) -> int:
+    """The bytes a workspace of ``tree`` holds, from the entries' sizes without reading bytes (GR58)."""
+
+    return sum(entry.size if hasattr(entry, "size") else len(entry.data) for entry in tree.values())
+
+
 class Workspaces:
     def __init__(self, home: DispatcherHome) -> None:
         self.home = home
 
-    def materialize(self, ledger_id: str, tree: Mapping[str, Any]) -> Workspace:
-        """Write ``tree`` into a fresh workspace and verify it; a refusal leaves nothing behind it wrote."""
+    def materialize(self, ledger_id: str, tree: Mapping[str, Any], *, gated: bool = True) -> Workspace:
+        """Write ``tree`` into a fresh workspace and verify it; a refusal leaves nothing behind it wrote. Gated, it is
+        refused first when the tree's total size would pass the disk cap or floor (Phase G GR58); ``Executor.run``
+        takes that gate before its run begins and passes ``gated=False``."""
 
         for path, entry in tree.items():
             _admissible(path, entry)
         self.home.check_ledger_id(ledger_id)
+        if gated:
+            resources.check_disk(self.home.root, tree_size(tree), "materializing a workspace")
         runs = self.home._directory((RUNS, ledger_id), create=True)
         run_id = secrets.token_hex(16)
         try:

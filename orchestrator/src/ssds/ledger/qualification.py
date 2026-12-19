@@ -547,6 +547,11 @@ __all__ = [
     "segments", "retirement_message", "retirement_statements",
     "retirement_verified", "write_all",
     "quorum_sound",
+    # the home's resource limits (Phase G GR57, GR58)
+    "APPEND_MARGIN", "OBJECT_MARGIN", "DEFAULT_CEILING_FRACTION", "DEFAULT_DISK_CAP", "DEFAULT_DISK_FLOOR", "DiskGate",
+    "ResourceExhausted", "Settings", "blob_budget", "cgroup_limit", "check_disk", "check_memory", "configured_ceiling",
+    "disk_gate", "home_size", "installed_memory", "memory_ceiling", "on_pressure", "reset_resources", "resident",
+    "resource_settings", "suppressed",
 ]
 
 
@@ -775,3 +780,11 @@ def qualify_gate_receipt(chain: Chain, receipt: dict, position: int, digest: str
         return result
     except (KeyError, TypeError, AttributeError, OverflowError) as error:
         raise ValueError('malformed retained qualification receipt') from error
+
+
+# The SSDS home's resource limits (Phase G GR57, GR58), re-exported as this component's public face; see resources.py.
+from .resources import (APPEND_MARGIN, OBJECT_MARGIN, DEFAULT_CEILING_FRACTION, DEFAULT_DISK_CAP,  # noqa: E402
+                        DEFAULT_DISK_FLOOR,
+                        DiskGate, ResourceExhausted, Settings, blob_budget, cgroup_limit, check_disk, check_memory,
+                        configured_ceiling, disk_gate, home_size, installed_memory, memory_ceiling, on_pressure,
+                        reset as reset_resources, resident, settings as resource_settings, suppressed)

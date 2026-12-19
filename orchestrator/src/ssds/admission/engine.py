@@ -29,6 +29,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
+from ssds.ledger import qualification as resources  # the home's resource limits (GR57, GR58)
 from ssds.core.api.v1 import canonical_json
 from ssds.ledger.read import (active_schema, schema_after, migration_problems as schema_migration_problems,
                                    record_version_code, entry_record_problems, refused_before_activation)
@@ -452,7 +453,7 @@ class Admission:
         if self.product is None:
             raise AdmissionHalted(f"{commits[0]} needs retention and no product repository is read")
         try:
-            import_commits(self.repository, self.product, commits)
+            import_commits(self.repository, self.product, commits, home=self.home.root)  # gated (GR58)
         except AppendFailed:
             raise AdmissionHalted(f"{', '.join(commits)} is not a commit of the product repository") from None
         return commits
@@ -792,16 +793,27 @@ class Admission:
         """Append ``entry`` by the ledger's single-ref compare-and-swap (§21.3; a loss raises ``AppendRefused``),
         distribute its checkpoint, and report it only once a witness quorum holds it, raising the high-water mark
         (§22.4: "only then is the request reported admitted"). An entry not yet held stays provisional: Admission
-        halts, and the next start completes its distribution before deciding anything."""
+        halts, and the next start completes its distribution before deciding anything.
 
-        appended = append_entry(self.repository, entry, self.key, head.commit, objects=objects,
-                                referenced=list(referenced))
-        chain = self.chain()
-        self.distribute(chain.entries[appended.position], chain)
-        held = self.qualification(chain)
-        if not held.current or held.head != appended.position:
-            raise AdmissionHalted(f"entry {appended.position} is appended but not yet held by a witness quorum (§22.4)")
-        self.home.high_water(self.ledger_id).set(HighWaterMark(held.head, held.head_digest))
+        Before the append begins, the memory ceiling is checked and the disk gate taken, for the entry, its objects
+        and a 64 KB margin for its checkpoints and completion writes (Phase G GR57, GR58); from the append until this
+        returns no memory check fires, so a resource stop never strands a provisional entry (RN3)."""
+
+        resources.check_memory(self.home.root)
+        estimate = len(canonical_json(dict(entry))) + resources.APPEND_MARGIN + sum(
+            len(v.encode("utf-8") if isinstance(v, str) else v) + resources.OBJECT_MARGIN
+            for v in (objects or {}).values())
+        resources.check_disk(self.home.root, estimate, f"appending entry {head.entry['position'] + 1}")
+        with resources.suppressed():
+            appended = append_entry(self.repository, entry, self.key, head.commit, objects=objects,
+                                    referenced=list(referenced))
+            chain = self.chain()
+            self.distribute(chain.entries[appended.position], chain)
+            held = self.qualification(chain)
+            if not held.current or held.head != appended.position:
+                raise AdmissionHalted(f"entry {appended.position} is appended but not yet held by a witness quorum "
+                                      "(§22.4)")
+            self.home.high_water(self.ledger_id).set(HighWaterMark(held.head, held.head_digest))
         return appended
 
     # -- one request --------------------------------------------------------------------------------------------
@@ -1826,7 +1838,7 @@ class Admission:
         if self.product is None or not is_commit(commit):  # validated before any Git call (Manual §25.4)
             return
         try:
-            import_commits(self.repository, self.product, [commit])
+            import_commits(self.repository, self.product, [commit], home=self.home.root)  # gated (GR58)
         except AppendUnavailable as exc:  # Git could not start: no answer about the base, so Admission halts and
             # the request stays queued (L7c's re-check, Codex M1; §22.4 fail closed)
             raise AdmissionHalted(f"the base {commit} could not be fetched from the product repository: {exc}") \

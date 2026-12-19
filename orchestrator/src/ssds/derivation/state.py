@@ -777,7 +777,7 @@ class State:
         """The change's paths that ``ssds.unclassified`` owns bytes of now, by innermost ownership (Manual §18.2,
         §18.5; reading GR2: keyed on that unit, not on a mode)."""
 
-        owned = self.view.unclassified_owned
+        owned = self.view.unclassified_paths  # unclassified_owned's keys, without reading bytes (GR56)
         return tuple(path for path in change.paths if path in owned)
 
     def prospective_tenure(self, subject: str) -> bool:
