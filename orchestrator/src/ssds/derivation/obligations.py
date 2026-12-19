@@ -15,6 +15,16 @@ from ssds.content import jcs
 
 SYSTEM_RULESET = "ssds-rules/1"
 
+# Workflow obligations outside the judgment and item vocabularies.
+CONTRACT = "CONTRACT"
+COORDINATE = "COORDINATE"
+HUMAN_ATTENTION = "HUMAN_ATTENTION"
+INTAKE = "INTAKE"
+REALIZE = "REALIZE"
+RECONSULT = "RECONSULT"
+REISSUE = "REISSUE"
+RERUN = "RERUN"
+
 
 def _field(data: bytes) -> bytes:
     return len(data).to_bytes(8, "big") + data

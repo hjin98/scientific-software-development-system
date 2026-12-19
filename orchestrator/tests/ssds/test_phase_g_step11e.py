@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import unittest
+from collections import Counter, UserString
 from pathlib import Path
 from unittest import mock
 
@@ -115,21 +116,44 @@ class HonestRun(Admitted):
         self.assertEqual(head["position"], len(rows) - 1)
         self.assertEqual(set(head["subjects_by_mode"]), {"UNGOVERNED"})
         self.assertEqual(set(head["subjects_by_reconstruction"]), {"OPAQUE"})
-        from ssds.derivation import Workflow, derive
+        from ssds.derivation import Consequences, Workflow, derive, reconstruction_status
         from ssds.derivation.queries import intake_proposals
 
         chain = read_chain(self.pilot_home / "ledgers" / f"{LEDGER}.git", LEDGER)
         support = derive(chain, lambda c: read_tree(self.pilot, c))
         changes = support.s.foreign_changes
-        proposals = [p for change in changes for p in intake_proposals(Workflow(support), change)]
+        workflow = Workflow(support)
+        consequences = Consequences(support)
+        proposals = [p for change in changes for p in intake_proposals(workflow, change)]
+        subjects = [u for u, unit in support.s.view.structure.units.items() if unit.subject]
         self.assertGreater(len(proposals), 0, "control: the fixture has advisory proposals")
-        self.assertEqual(head["foreign_changes"], len(changes))
-        self.assertEqual(sum(head["proposals_by_class"].values()), len(proposals))
-        self.assertEqual(head["proposals_by_class"],
-                         {k: sum(str(p["class"]) == k for p in proposals) for k in {str(p["class"]) for p in proposals}})
+        expected_breakdowns = {
+            "subjects_by_mode": dict(Counter(support.s.mode(u) for u in subjects)),
+            "subjects_by_reconstruction": dict(Counter(reconstruction_status(support, u).status for u in subjects)),
+            "findings_by_code": dict(Counter(f.code for f in consequences.findings)),
+            "obligations_by_kind": dict(Counter(o.kind for o in consequences.obligations)),
+            "workflow_obligations_by_kind": dict(Counter(o.kind for o in workflow.obligations)),
+            "proposals_by_class": dict(Counter(p["class"] for p in proposals)),
+            "proposals_by_disposition": dict(Counter(str(p["disposition"]) for p in proposals)),
+        }
+        self.assertEqual(head, {**expected_breakdowns, "position": len(rows) - 1, "foreign_changes": len(changes)})
         self.assertEqual(head["obligations_by_kind"].get("INTAKE"), len(changes))
 
-        rederived = json.loads(self.rederive().read_text())
+        rederived_path = self.rederive()
+        self.assertEqual(self.summarize([self.last_report], rederived_path), 0, self.err)
+        summary = json.loads(self.summary_out.read_text())
+        self.assertEqual(summary["committed"]["at_head"], {
+            **expected_breakdowns,
+            "subjects": len(subjects),
+            "findings": len(consequences.findings),
+            "obligations": len(consequences.obligations),
+            "foreign_changes": len(changes),
+            "proposals": len(proposals),
+        })
+        self.assertEqual(summary["work_only"]["at_head"],
+                         {"position": len(rows) - 1, "foreign_changes": len(changes)})
+
+        rederived = json.loads(rederived_path.read_text())
         scratch = {d["position"]: d["digest"] for d in rederived["digests"]}
         self.assertEqual({s["position"]: s["digest"] for s in steps},
                          {p: d for p, d in scratch.items() if p > 0}, "each step's digest is the from-scratch one")
@@ -300,24 +324,15 @@ class FromScratch(Admitted):
         self.assertEqual(self.summarize([self.first, forged], self.rederived), 1)
         self.assertIn("lineage", self.err)
 
-    def test_committed_summary_contains_only_typed_totals(self) -> None:
+    def test_committed_summary_ignores_unlisted_fields(self) -> None:
         def plant(lines):
             lines[-1]["at_head"]["example_note"] = "FIXTURE_ONLY"
 
         report = self.edited(self.second, plant)
         self.assertEqual(self.summarize([self.first, report], self.rederived), 0, self.err)
         summary = json.loads(self.summary_out.read_text())
-        head = self.lines(self.second)[-1]["at_head"]
-        self.assertEqual(summary["committed"]["at_head"], {
-            "subjects": sum(head["subjects_by_mode"].values()),
-            "findings": sum(head["findings_by_code"].values()),
-            "obligations": sum(head["obligations_by_kind"].values()),
-            "foreign_changes": head["foreign_changes"],
-            "proposals": sum(head["proposals_by_class"].values()),
-        })
+        self.assertNotIn("example_note", summary["committed"]["at_head"])
         self.assertNotIn("FIXTURE_ONLY", self.out)
-        for key in ("subjects_by_mode", "findings_by_code", "proposals_by_disposition"):
-            self.assertEqual(summary["work_only"]["at_head"][key], head[key])
         for key in ("ledger_id", "genesis_commit", "map_header"):
             self.assertEqual(summary["work_only"][key], self.lines(self.first)[0][key])
             self.assertNotIn(key, summary["committed"])
@@ -334,6 +349,66 @@ class FromScratch(Admitted):
             self.assertEqual(self.summarize([self.first, bad], self.rederived), 1)
             self.assertFalse(self.summary_out.exists())
             self.assertNotIn("FIXTURE_ONLY", self.out)
+
+    def test_summary_refuses_unknown_at_head_categories(self) -> None:
+        wrong_categories = {
+            "subjects_by_mode": "OPAQUE",
+            "subjects_by_reconstruction": "UNGOVERNED",
+            "findings_by_code": "INTAKE",
+            "obligations_by_kind": "COORDINATE",
+            "workflow_obligations_by_kind": "REQUALIFY",
+            "proposals_by_class": "QUARANTINE",
+            "proposals_by_disposition": "TEXT",
+        }
+        for field, from_another_owner in wrong_categories.items():
+            for category in ("FIXTURE_ONLY", from_another_owner):
+                with self.subTest(field=field, category=category):
+                    def plant(lines):
+                        lines[-1]["at_head"][field][category] = 0
+
+                    report = self.edited(self.second, plant)
+                    self.assertEqual(self.summarize([self.first, report], self.rederived), 1, self.err)
+                    self.assertIn(f"at_head {field} has an unknown category", self.err)
+                    self.assertFalse(self.summary_out.exists())
+
+    def test_summary_refuses_a_non_string_at_head_category(self) -> None:
+        # JSON object names are strings. Inject the value after parsing to exercise the projection's type guard.
+        real_joined = pilot_run.joined
+
+        def joined(*args):
+            result = real_joined(*args)
+            counts = result["ends"][-1]["at_head"]["subjects_by_mode"]
+            # A string-like object can compare equal to an allowed key, so membership alone is insufficient.
+            counts[UserString("UNGOVERNED")] = counts.pop("UNGOVERNED")
+            return result
+
+        with mock.patch.object(pilot_run, "joined", side_effect=joined):
+            self.assertEqual(self.summarize([self.first, self.second], self.rederived), 1, self.err)
+        self.assertIn("at_head subjects_by_mode has a non-string category", self.err)
+        self.assertFalse(self.summary_out.exists())
+
+    def test_summary_refuses_invalid_at_head_category_counts(self) -> None:
+        for count in (True, -1, 1.0, "1"):
+            with self.subTest(count=count):
+                def plant(lines):
+                    lines[-1]["at_head"]["subjects_by_mode"]["UNGOVERNED"] = count
+
+                report = self.edited(self.second, plant)
+                self.assertEqual(self.summarize([self.first, report], self.rederived), 1, self.err)
+                self.assertIn("subjects_by_mode must be a nonnegative integer", self.err)
+                self.assertFalse(self.summary_out.exists())
+
+    def test_summary_refuses_disagreeing_at_head_breakdowns(self) -> None:
+        for field in ("subjects_by_reconstruction", "proposals_by_disposition"):
+            with self.subTest(field=field):
+                def plant(lines):
+                    counts = lines[-1]["at_head"][field]
+                    counts[next(iter(counts))] += 1
+
+                report = self.edited(self.second, plant)
+                self.assertEqual(self.summarize([self.first, report], self.rederived), 1, self.err)
+                self.assertIn(f"at_head {field} disagrees with the total", self.err)
+                self.assertFalse(self.summary_out.exists())
 
     def test_summary_out_outside_repositories_and_default_homes(self) -> None:
         for label, out in (("the pilot", self.pilot / "summary.json"),

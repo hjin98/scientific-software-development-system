@@ -15,6 +15,7 @@ phases' S3 queries over the same strata.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import StrEnum
 from functools import cached_property
 from typing import Any
 
@@ -27,6 +28,22 @@ from .support import EVALUATED, Node, Support
 
 CRITICAL = "CRITICAL"
 ORDINARY = "ORDINARY"
+
+
+class FindingCode(StrEnum):
+    INTEGRITY_HALT = "INTEGRITY_HALT"
+    LATE_PUBLICATION = "LATE_PUBLICATION"
+    ENTRY_SHAPE = "ENTRY_SHAPE"
+    ADMITTED_STRUCTURE = "ADMITTED_STRUCTURE"
+    SUPPORT_CYCLE = "SUPPORT_CYCLE"
+    ILL_FORMED = "ILL_FORMED"
+    QUARANTINED = "QUARANTINED"
+
+
+class LedgerObligationKind(StrEnum):
+    INTEGRITY = "INTEGRITY"
+    INTAKE = "INTAKE"
+    REQUALIFY = "REQUALIFY"
 
 
 @dataclass(frozen=True, order=True)
@@ -43,7 +60,7 @@ class Finding:
 
 @dataclass(frozen=True, order=True)
 class Obligation:
-    kind: str  # INTEGRITY, INTAKE or REQUALIFY
+    kind: str
     about: tuple[str, ...]
     detail: str
 
@@ -124,30 +141,34 @@ class Consequences:
         out: list[Finding] = []
         chain = self.h.chain
         if chain.halt is not None:  # raised in every view, historical ones included
-            out.append(Finding("INTEGRITY_HALT", CRITICAL, (str(chain.halt),), "; ".join(chain.halt_reasons)))
+            out.append(Finding(FindingCode.INTEGRITY_HALT.value, CRITICAL, (str(chain.halt),),
+                               "; ".join(chain.halt_reasons)))
         from .publication import publication_at
 
         published = publication_at(self.h, self.s.n)  # bounded at the view (R79)
         for n in published.late:  # §22.2: an overtaken admission published late
-            out.append(Finding("LATE_PUBLICATION", CRITICAL, (str(n),), "an overtaken admission's effect landed later"))
+            out.append(Finding(FindingCode.LATE_PUBLICATION.value, CRITICAL, (str(n),),
+                               "an overtaken admission's effect landed later"))
         for m in published.violations:  # §22.1: derivation treats a violating entry as corrupt
-            out.append(Finding("ENTRY_SHAPE", CRITICAL, (str(m),), "obs differs from the expected head, not absorbed"))
+            out.append(Finding(FindingCode.ENTRY_SHAPE.value, CRITICAL, (str(m),),
+                               "obs differs from the expected head, not absorbed"))
         if self.corrupt_from is not None:  # §5.7: INTEGRITY_HALT from the first corrupt entry (R116)
-            out.append(Finding("INTEGRITY_HALT", CRITICAL, (str(self.corrupt_from),),
+            out.append(Finding(FindingCode.INTEGRITY_HALT.value, CRITICAL, (str(self.corrupt_from),),
                                "a corrupt entry: an obs that is neither E nor an equivalent publication, or an "
                                "integration no submission's spec matches"))
         for error in static_errors(Structure(dict(self.h.sigma(self.s.n)))):
-            out.append(Finding("ADMITTED_STRUCTURE", CRITICAL, (error.unit,), f"{error.code}: {error.detail}"))
+            out.append(Finding(FindingCode.ADMITTED_STRUCTURE.value, CRITICAL, (error.unit,), f"{error.code}: {error.detail}"))
         for component in self.support.forced:
             members = tuple(f"{kind}:{key}" for kind, key in sorted(component))
             if self._extensible(component):
-                out.append(Finding("SUPPORT_CYCLE", ORDINARY, members, "through absorbed content"))
+                out.append(Finding(FindingCode.SUPPORT_CYCLE.value, ORDINARY, members, "through absorbed content"))
             else:
-                out.append(Finding("SUPPORT_CYCLE", CRITICAL, members, "not reachable from absorbed content"))
+                out.append(Finding(FindingCode.SUPPORT_CYCLE.value, CRITICAL, members, "not reachable from absorbed content"))
         for defect in self.s.s0.defects:
-            out.append(Finding("ILL_FORMED", ORDINARY, (defect.unit,), f"{defect.code}: {defect.detail}"))
+            out.append(Finding(FindingCode.ILL_FORMED.value, ORDINARY, (defect.unit,), f"{defect.code}: {defect.detail}"))
         for key in sorted(self.s.s0.quarantine):
-            out.append(Finding("QUARANTINED", ORDINARY, key, "observed declaration differs from effective structure"))
+            out.append(Finding(FindingCode.QUARANTINED.value, ORDINARY, key,
+                               "observed declaration differs from effective structure"))
         return tuple(sorted(set(out)))
 
     def _extensible(self, component: frozenset[Node]) -> bool:
@@ -172,8 +193,11 @@ class Consequences:
 
     @cached_property
     def obligations(self) -> tuple[Obligation, ...]:
-        out = [Obligation("INTEGRITY", f.about, f"{f.code}: {f.detail}") for f in self.findings if f.integrity
-               and not (f.code == "LATE_PUBLICATION" and self._late_decided(f.about))]
+        out = [
+            Obligation(LedgerObligationKind.INTEGRITY.value, f.about, f"{f.code}: {f.detail}")
+            for f in self.findings if f.integrity
+            and not (f.code == FindingCode.LATE_PUBLICATION.value and self._late_decided(f.about))
+        ]
         out += self.intake
         out += self.requalify
         return tuple(sorted(set(out)))
@@ -197,11 +221,11 @@ class Consequences:
         out = []
         for key in sorted(self.s.s0.quarantine):
             delta = self.s.current_delta(key)
-            out.append(Obligation("INTAKE", ("delta", delta[0] if delta else "", *key),
+            out.append(Obligation(LedgerObligationKind.INTAKE.value, ("delta", delta[0] if delta else "", *key),
                                   "quarantined delta" if delta else "quarantined key; no absorption began its run"))
         for change in self.s.foreign_changes:
             uncovered = self.s.uncovered(change)
-            out.append(Obligation("INTAKE", ("change", change.absorption),
+            out.append(Obligation(LedgerObligationKind.INTAKE.value, ("change", change.absorption),
                                   f"foreign change at position {change.position}: {len(change.paths)} changed or "
                                   f"added, {len(change.removed)} removed, {len(uncovered)} uncovered"))
         from .offers import admitted_offer_position
@@ -209,7 +233,8 @@ class Consequences:
         for rid in self.s.of_kind("INTAKE_OFFER"):
             position = admitted_offer_position(self.support, rid)
             if position is not None:
-                out.append(Obligation("INTAKE", ("offer", rid), f"offered change at position {position}"))
+                out.append(Obligation(LedgerObligationKind.INTAKE.value, ("offer", rid),
+                                      f"offered change at position {position}"))
         return tuple(out)
 
     @cached_property
@@ -242,7 +267,8 @@ class Consequences:
                         continue
                 else:
                     continue
-                out.append(Obligation("REQUALIFY", (rid,), f"{record['kind']} withheld by the boundary at {boundary}"))
+                out.append(Obligation(LedgerObligationKind.REQUALIFY.value, (rid,),
+                                      f"{record['kind']} withheld by the boundary at {boundary}"))
         return tuple(out)
 
     @staticmethod

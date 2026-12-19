@@ -28,6 +28,8 @@ from typing import Any, Mapping
 
 from ssds.ledger.read import JOINT_FIXTURE_SYSTEMS
 
+from .obligations import HUMAN_ATTENTION
+
 # -- the kinds (R182) ---------------------------------------------------------------------------------------------
 
 QUESTION = "REPORT_QUESTION"
@@ -351,7 +353,7 @@ class Attentions:
                    detail: str) -> Any:
         from .workflow import HUMAN, make
 
-        o = make("HUMAN_ATTENTION", target, {**params, "onset": self.onset(kind, target, params.get("reason"))},
+        o = make(HUMAN_ATTENTION, target, {**params, "onset": self.onset(kind, target, params.get("reason"))},
                  holder=HUMAN, plan=plan, detail=detail)
         self.note(o, CONDITION_MATERIALITY[kind])
         return o
@@ -526,7 +528,7 @@ class Attentions:
             c = self.w.conformance(rid)
             if c.uncertainty is None or c.route != 2:
                 continue
-            out.add(make("HUMAN_ATTENTION", {"pem": "unavailable", "obligation": obligation},
+            out.add(make(HUMAN_ATTENTION, {"pem": "unavailable", "obligation": obligation},
                          {"cause": c.uncertainty[1]}, holder=HUMAN).id)
         return out
 

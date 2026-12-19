@@ -29,7 +29,8 @@ from ssds.ledger.read import CUTOVER_RULESET, submits
 
 from .frames import in_enactment_frame
 from .judgment import RouteEligibility
-from .obligations import obligation_id
+from .obligations import (CONTRACT, COORDINATE, HUMAN_ATTENTION, INTAKE, REALIZE, RECONSULT, REISSUE,
+                          RERUN, obligation_id)
 from .outcomes import ADVERSE, PASSING
 from .runs import REVISING_REVIEW, revising_review_id
 from .state import NEVER_PROVISIONAL, UNKNOWN, F, P, T, triple_key
@@ -50,6 +51,12 @@ ITEM_KINDS = frozenset({"IMPLEMENT", "REPAIR", "MIGRATE", "AUTHOR", "DOCUMENT", 
 #: Obligation kinds answered by a judgment, which wait on an eligible judge (§10.3).
 JUDGED = frozenset(ANSWER_KIND) | {REVISING_REVIEW, "ADJUDICATE_DISAGREEMENT", "REVALIDATE", "REREVIEW", "ASSESS",
                                     "READING"}
+
+#: All kinds derived by Workflow, including report and attention obligations.
+OBLIGATION_KINDS = JUDGED | ITEM_KINDS | {
+    CONTRACT, COORDINATE, HUMAN_ATTENTION, INTAKE, REALIZE, RECONSULT, REISSUE, RERUN,
+}
+
 #: Subject kinds that owe no ACCEPT(s): plans (PLAN_ACCEPT, §11.2) and the system units (§1.8).
 #: ``EXTERNAL``: an import records another process's acceptance, which no obligation asks for (Phase G plan GR36).
 NO_ACCEPT_KINDS = frozenset({"PLAN", "MANIFEST", "POLICY", "UNCLASSIFIED", "EXTERNAL"})
@@ -260,7 +267,7 @@ class Workflow:
 
         from .reports import Reports
 
-        attention = make("HUMAN_ATTENTION", {"pem": "unavailable", "obligation": obligation}, {"cause": cause},
+        attention = make(HUMAN_ATTENTION, {"pem": "unavailable", "obligation": obligation}, {"cause": cause},
                          holder=HUMAN).id
         answer = Reports(self).pem_answer(attention)
         return answer if answer is not None and self.s.record(answer)["outcome"] == "ACCEPT" else None
@@ -279,7 +286,7 @@ class Workflow:
         obligation, cause = c.at_admission.uncertainty  # fixed at the result's admission (SD-155: X never passes)
         if self.standing_acceptance(obligation, cause) is not None:
             return None
-        attention = make("HUMAN_ATTENTION", {"pem": "unavailable", "obligation": obligation}, {"cause": cause},
+        attention = make(HUMAN_ATTENTION, {"pem": "unavailable", "obligation": obligation}, {"cause": cause},
                          holder=HUMAN).id
         if Reports(self).pem_answer(attention) is None:
             return f"memory unavailable ({cause}): waits on the human's decision on {attention}"
@@ -392,7 +399,7 @@ class Workflow:
                 envelope = (body.get("binding") or {}).get("envelope") if isinstance(body, dict) else None
                 if isinstance(envelope, str) and not self._resubmitted(rid, body):
                     pending.setdefault(envelope, set()).add(rid)
-        return [make("REISSUE", {"envelope": envelope}, {"records": sorted(records)}, holder=DISPATCHER)
+        return [make(REISSUE, {"envelope": envelope}, {"records": sorted(records)}, holder=DISPATCHER)
                 for envelope, records in sorted(pending.items())]
 
     def _intake_obligations(self) -> list[Obligation]:
@@ -416,9 +423,9 @@ class Workflow:
         for o in Consequences(self.d).intake:
             target = ({"absorption": o.about[1], "key": list(o.about[2:])} if o.about[0] == "delta"
                       else {o.about[0]: o.about[1]})
-            out.append(make("INTAKE", target, holder=INVESTIGATOR, detail=o.detail))
+            out.append(make(INTAKE, target, holder=INVESTIGATOR, detail=o.detail))
             if self.intake_classifications(target):
-                out.append(make("INTAKE", target, DISPOSE, holder=HUMAN, detail=f"dispose: {o.detail}"))
+                out.append(make(INTAKE, target, DISPOSE, holder=HUMAN, detail=f"dispose: {o.detail}"))
         self.__dict__["_intake"] = tuple(out)
         return out
 
@@ -656,7 +663,7 @@ class Workflow:
                     and not a.unavailable_needed(r)
 
             if not any(serves(r) for r in realizations):
-                out.append(make("REALIZE", at({"obligation": e}),
+                out.append(make(REALIZE, at({"obligation": e}),
                                 {"spec": {"unit": spec, "rev": s.cur(spec)}, "claim": [{"unit": claim, "rev": s.cur(claim)}]},
                                 holder=DISPATCHER))
         for r in realizations:  # ASSESS(realization, e): admitted, complete, admissible, no acting assessment for e
@@ -691,7 +698,7 @@ class Workflow:
                 for on, tree, lacking in (("FAILING", a.basis(real).get("tree"), not found["reproduced"]),
                                           ("HERE", here, not found["observed_here"])):
                     if lacking and self._bounded(real, on) and not self._rerun_done(x, real, tree):
-                        out.append(make("RERUN", at({"record": x, "on": on}), {"tree": tree}, holder=DISPATCHER))
+                        out.append(make(RERUN, at({"record": x, "on": on}), {"tree": tree}, holder=DISPATCHER))
                 declared = a.declaration(real)
                 unit = s.record(x)["fields"]["reading"]["unit"]
                 rev = s.cur(unit) if unit in structure.units else None
@@ -791,7 +798,7 @@ class Workflow:
         for subject in sorted(self.s.view.structure.units):
             facts = external(self, subject)
             if facts is not None and facts["triggers"]:
-                out.append(make("RECONSULT", facts["target"], holder=DISPATCHER,
+                out.append(make(RECONSULT, facts["target"], holder=DISPATCHER,
                                 detail="advisory consultation: " + ", ".join(facts["triggers"])))
         return out
 
@@ -814,7 +821,7 @@ class Workflow:
                 part = plan.items[unit]
                 lacking = not isinstance(part.parsed, Item) or part.parsed.contract is None or self.s.plans.item_lint(unit)
                 if lacking:
-                    out.append(make("CONTRACT", {"item": unit, "rev": self.s.cur(unit)}, holder=PRINCIPAL, plan=subject))
+                    out.append(make(CONTRACT, {"item": unit, "rev": self.s.cur(unit)}, holder=PRINCIPAL, plan=subject))
         return out
 
     def rejection_coordinations(self, o: Obligation | None = None) -> list[Obligation]:
@@ -998,7 +1005,7 @@ class Workflow:
             if record["kind"] == "INTAKE_DISPOSITION" and "offer" in target:
                 if self.s.frame is None and not active(self.s):  # on /3 the attention owner's layer (R183)
                     for offer, adverse, vetoes in self._offer_triples(z):
-                        out.append(make("HUMAN_ATTENTION", {"offer": offer, "adverse": adverse, "vetoes": vetoes},
+                        out.append(make(HUMAN_ATTENTION, {"offer": offer, "adverse": adverse, "vetoes": vetoes},
                                         holder=HUMAN, detail="unowned offer disposition disagreement"))
                 continue
             for x in self._vetoes_of(z):

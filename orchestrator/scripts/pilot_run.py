@@ -23,8 +23,9 @@ precedence over its interrupt. Stop records report whether the ledger observed t
 
 ``summarize`` joins replay reports from genesis, comparing every covered position with the independently rederived
 positions. GR60 defines the map and ledger lineage binding, joins across stops, and torn-record handling.
-``committed`` holds validated counts, sizes, times, outcomes and commit identities under SD-335 (iii). Local
-binding data, category breakdowns and digests stay in the work directory.
+``committed`` holds validated counts, sizes, times, outcomes and commit identities under SD-335 (iii), including
+at-head category counts keyed by SSDS's closed vocabularies (SD-345). Local binding data and digests stay in
+the work directory.
 
 Every Git command in the pilot goes through ``pilot_replay.git`` (GR41), ``clone_boundary`` or the SSDS owners;
 this file imports no process module.
@@ -63,8 +64,13 @@ from pilot_replay import PILOT_BRANCH, Refused, Replay, advance, full_id, read_m
 from ssds.admission.genesis import AdmissionHome  # noqa: E402
 from ssds.admission.request import expected_head  # noqa: E402
 from ssds.cli import PASS_REFUSALS, Composition  # noqa: E402
+from ssds.analyzers.classify import PROPOSAL_DISPOSITIONS, ContentClass  # noqa: E402
 from ssds.content import GitReadError, ObjectReadFailed  # noqa: E402
+from ssds.derivation.s3 import FindingCode, LedgerObligationKind  # noqa: E402
+from ssds.derivation.state import RECONSTRUCTION_STATUSES  # noqa: E402
+from ssds.derivation.workflow import OBLIGATION_KINDS as WORKFLOW_OBLIGATION_KINDS  # noqa: E402
 from ssds.ledger.qualification import HomeRefused, ResourceExhausted, home_size  # noqa: E402
+from ssds.ledger.schema import SUBJECT_MODES  # noqa: E402
 
 TOOL = "ssds-pilot-run/1"
 REPORT_SCHEMA = "ssds-pilot-replay-report/1"
@@ -506,8 +512,15 @@ STOP_EXITS = {"ssds_refused": SSDS_STOP, "ssds_stopped": SSDS_STOP, "not_absorbe
               "failed": FAILED, "interrupted": None}
 TIMINGS = ("advance_s", "serve_s", "digest_s", "snapshot_before_s", "snapshot_after_s")
 STEP_COUNTS = ("git_processes", "blobs_read", "blob_bytes_read", "home_bytes")
-HEAD_BREAKDOWNS = ("subjects_by_mode", "subjects_by_reconstruction", "findings_by_code", "obligations_by_kind",
-                   "workflow_obligations_by_kind", "proposals_by_class", "proposals_by_disposition")
+HEAD_BREAKDOWNS = {
+    "subjects_by_mode": SUBJECT_MODES,
+    "subjects_by_reconstruction": RECONSTRUCTION_STATUSES,
+    "findings_by_code": frozenset(FindingCode),
+    "obligations_by_kind": frozenset(LedgerObligationKind),
+    "workflow_obligations_by_kind": WORKFLOW_OBLIGATION_KINDS,
+    "proposals_by_class": frozenset(ContentClass),
+    "proposals_by_disposition": frozenset(map(str, PROPOSAL_DISPOSITIONS)),
+}
 
 
 def read_lines(path: Path) -> tuple[list[dict], bool]:
@@ -689,7 +702,7 @@ def read_rederived(path: Path) -> tuple[tuple[str, str], dict[int, str]]:
 
 
 def head_projection(end: dict | None) -> tuple[dict | None, dict | None]:
-    """SD-335 (iii) and open Q-G22 allow totals only (revision 102, Blocker 3)."""
+    """Project at-head totals and category counts keyed by their owning SSDS vocabularies (SD-345)."""
 
     head = end.get("at_head") if end is not None and end.get("outcome") == "done" else None
     if head is None:
@@ -697,19 +710,29 @@ def head_projection(end: dict | None) -> tuple[dict | None, dict | None]:
     if not isinstance(head, dict):
         raise Refused("at_head must be an object")
     breakdowns = {}
-    for key in HEAD_BREAKDOWNS:
+    for key, vocabulary in HEAD_BREAKDOWNS.items():
         counts = head[key]
         if not isinstance(counts, dict):
             raise Refused(f"at_head {key} must be a count by category")
+        if any(not isinstance(label, str) for label in counts):
+            raise Refused(f"at_head {key} has a non-string category")
+        if any(label not in vocabulary for label in counts):
+            raise Refused(f"at_head {key} has an unknown category")
         breakdowns[key] = {label: integer(count, key) for label, count in counts.items()}
     foreign_changes = integer(head["foreign_changes"], "foreign_changes")
-    return {
+    totals = {
         "subjects": sum(breakdowns["subjects_by_mode"].values()),
         "findings": sum(breakdowns["findings_by_code"].values()),
         "obligations": sum(breakdowns["obligations_by_kind"].values()),
         "foreign_changes": foreign_changes,
         "proposals": sum(breakdowns["proposals_by_class"].values()),
-    }, {"position": integer(head["position"], "at_head position"), **breakdowns, "foreign_changes": foreign_changes}
+    }
+    for key, total in (("subjects_by_reconstruction", "subjects"), ("proposals_by_disposition", "proposals")):
+        if sum(breakdowns[key].values()) != totals[total]:
+            raise Refused(f"at_head {key} disagrees with the total")
+    return {**totals, **breakdowns}, {
+        "position": integer(head["position"], "at_head position"), "foreign_changes": foreign_changes,
+    }
 
 
 def summarize(args: argparse.Namespace) -> int:
@@ -721,7 +744,7 @@ def summarize(args: argparse.Namespace) -> int:
         recorded = read_map(args.map)
         identity, scratch = read_rederived(args.rederive)
         found = joined(args.replay, recorded, identity)
-        at_head, breakdowns = head_projection(found["ends"][-1])
+        at_head, work_at_head = head_projection(found["ends"][-1])
         digests, steps = found["digests"], found["steps"]
         uncovered = sorted(set(scratch) - set(digests))
         extra = sorted(set(digests) - set(scratch))
@@ -761,7 +784,7 @@ def summarize(args: argparse.Namespace) -> int:
                "work_only": {"differing_positions": differing, "uncovered_positions": uncovered,
                              "unmatched_positions": extra, "reports": [str(p) for p in args.replay],
                              "ledger_id": identity[0], "genesis_commit": identity[1],
-                             "map_header": recorded.header, "at_head": breakdowns}}
+                             "map_header": recorded.header, "at_head": work_at_head}}
     try:
         with args.out.open("x", encoding="utf-8") as handle:
             handle.write(json.dumps(summary, indent=2, sort_keys=True) + "\n")
