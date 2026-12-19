@@ -20,8 +20,8 @@ SSDS reads; 4 one of this tool's own checks refused after the report was created
 ``failed`` line and its traceback. An interrupt or a ``SystemExit`` writes an ``interrupted`` line and is raised
 again. Every stop line records whether the ledger absorbed that step, read without side effects.
 
-``summarize`` joins the replay reports from genesis by each header's start position and digest (a stopped report
-included; see ``joined``), refuses a gap, an overlap, reports of different ledgers or maps, an ``--out`` inside a
+``summarize`` joins the replay reports from genesis by each header's start map index, position and digest (a
+stopped or killed report included, one step later only across a stop; see ``joined``), refuses a gap, an overlap, reports of different ledgers or maps, an ``--out`` inside a
 repository or a default home, or a position the rederived list has and the reports do not (exit 1), compares every digest with the
 from-scratch one (exit 1 on a difference) and writes the totals. Its ``committed`` part holds only the kinds of
 fields the owner's permission allows publishing (SD-335 (iii)): counts, sizes, wall times, class names and commit
@@ -404,13 +404,14 @@ def joined(reports: list[Path]) -> dict:
 
     digests: dict[int, str] = {}
     steps: list[dict] = []
-    found = {"ends": [], "tool_commits": set(), "across_stops": 0, "unterminated": 0, "headerless": 0}
+    found = {"ends": [], "stops": [], "tool_commits": set(), "across_stops": 0, "unterminated": 0, "headerless": 0}
     identity = last_index = previous_end = None
     for path in reports:
         lines = read_lines(path)
-        if len(lines) == 1 and lines[0].get("schema") is None and "outcome" in lines[0]:
-            found["headerless"] += 1  # stopped before its header: no position covered (re-check RN4)
-            found["ends"].append(lines[0])
+        if len(lines) == 1 and set(lines[0]) >= {"outcome", "exit", "step", "absorbed"} \
+                and lines[0]["outcome"] != "done" and lines[0]["absorbed"] is False and "schema" not in lines[0]:
+            found["headerless"] += 1  # stopped before its header: no position covered (re-check RN4, SN6)
+            found["stops"].append(lines[0]["outcome"])
             continue
         if not lines or lines[0].get("schema") != REPORT_SCHEMA:
             raise Refused(f"{path} is not a replay report")
@@ -447,6 +448,8 @@ def joined(reports: list[Path]) -> dict:
             steps.append(step)
         previous_end = end if end is not None else {"outcome": None}
         found["ends"].append(end)
+        if end is not None and end["outcome"] != "done":
+            found["stops"].append(end["outcome"])
         found["tool_commits"].add(header["tool_commit"])
     found.update(digests=digests, steps=steps)
     return found
@@ -491,7 +494,7 @@ def summarize(args: argparse.Namespace) -> int:
     committed = {
         "reports": len(args.replay), "joins_across_stops": found["across_stops"],
         "unterminated_reports": found["unterminated"], "headerless_reports": found["headerless"],
-        "stops": dict(Counter(end["outcome"] for end in found["ends"] if end and end["outcome"] != "done")),
+        "stops": dict(Counter(found["stops"])),
         "tool_commits": sorted(found["tool_commits"]),
         "positions": len(scratch), "positions_equal": len(scratch) - len(differing) - len(uncovered),
         "uncovered": len(uncovered), "unmatched": len(extra), "differing": len(differing),

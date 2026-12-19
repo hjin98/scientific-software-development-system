@@ -644,6 +644,21 @@ class Stops(Admitted):
         planted.unlink()
         self.resumes(skipped=False, across=1)
 
+    def test_a_refused_second_snapshot(self) -> None:
+        """Re-check SN8: a step that leaves the pilot refusable (a link planted in it) is reported as a change."""
+
+        link = self.pilot / "objects" / "info" / "planted-link"
+
+        def plant():
+            link.parent.mkdir(exist_ok=True)
+            link.symlink_to("/dev/null")
+
+        with self.measure_stop(then=plant):
+            end = self.stop_line(3, "pilot_changed", 2, True, self.replay())
+        self.assertIn("the second snapshot was refused", end["why"])
+        link.unlink()
+        self.resumes(skipped=False, across=1)
+
     def test_a_stop_whose_absorption_cannot_be_read(self) -> None:
         """Re-check RB2 (P21): the stop line's own ledger read stops too (``absorbed`` unknown); the resumed run's
         start read joins the step."""
