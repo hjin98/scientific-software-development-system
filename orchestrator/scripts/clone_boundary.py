@@ -107,29 +107,31 @@ def check_bare(repository: Path) -> None:
             raise Refused(f"{name} present: reads could come from outside the clone or its history be rewritten")
 
 
-def fingerprint(root: Path) -> dict[str, dict]:
-    """Every entry under ``root``, read without Git. Symlinks and special files are refused, since a link could
-    lead a read outside the clone."""
+def entry_fingerprint(path: Path, relative: str) -> dict:
+    info = path.lstat()
+    if stat.S_ISLNK(info.st_mode):
+        raise Refused(f"symlink in the clone: {relative} -> {os.readlink(path)}")
+    if stat.S_ISDIR(info.st_mode):
+        return {"type": "dir", "mode": stat.S_IMODE(info.st_mode)}
+    if not stat.S_ISREG(info.st_mode):
+        raise Refused(f"special file in the clone: {relative}")
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return {"type": "file", "mode": stat.S_IMODE(info.st_mode), "size": info.st_size,
+            "mtime_ns": info.st_mtime_ns, "sha256": digest.hexdigest()}
 
-    entries: dict[str, dict] = {".": {"type": "dir", "mode": stat.S_IMODE(root.lstat().st_mode)}}
+
+def fingerprint(root: Path) -> dict[str, dict]:
+    """Every entry, read without Git. Symlinks and special files are refused."""
+
+    entries = {".": entry_fingerprint(root, ".")}
     for directory, names, files in os.walk(root, followlinks=False):
         for name in sorted(names + files):
             path = Path(directory) / name
             relative = path.relative_to(root).as_posix()
-            info = path.lstat()
-            if stat.S_ISLNK(info.st_mode):
-                raise Refused(f"symlink in the clone: {relative} -> {os.readlink(path)}")
-            if stat.S_ISDIR(info.st_mode):
-                entries[relative] = {"type": "dir", "mode": stat.S_IMODE(info.st_mode)}
-            elif stat.S_ISREG(info.st_mode):
-                digest = hashlib.sha256()
-                with path.open("rb") as handle:
-                    for block in iter(lambda: handle.read(1 << 20), b""):
-                        digest.update(block)
-                entries[relative] = {"type": "file", "mode": stat.S_IMODE(info.st_mode), "size": info.st_size,
-                                     "mtime_ns": info.st_mtime_ns, "sha256": digest.hexdigest()}
-            else:
-                raise Refused(f"special file in the clone: {relative}")
+            entries[relative] = entry_fingerprint(path, relative)
     return entries
 
 

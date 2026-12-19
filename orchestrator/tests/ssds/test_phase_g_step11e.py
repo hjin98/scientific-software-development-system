@@ -84,7 +84,7 @@ class Admitted(Pilot):
 
     def summarize(self, reports: list[Path], rederived: Path, out: Path | None = None) -> int:
         self.summary_out = out or self.reports / f"summary-{len(list(self.reports.iterdir()))}.json"
-        argv = ["summarize"]
+        argv = ["summarize", "--map", str(self.map)]
         for report in reports:
             argv += ["--replay", str(report)]
         return self.run_tool(argv + ["--rederive", str(rederived), "--out", str(self.summary_out)])
@@ -134,11 +134,25 @@ class HonestRun(Admitted):
         self.assertEqual({s["position"]: s["digest"] for s in steps},
                          {p: d for p, d in scratch.items() if p > 0}, "each step's digest is the from-scratch one")
         self.assertEqual(header["start_digest"], scratch[0])
+        ledger = self.pilot_home / "ledgers" / f"{LEDGER}.git"
+        genesis = read_chain(ledger, LEDGER).entries[0].commit
+        for report in (header, rederived):
+            self.assertEqual((report["ledger_id"], report["genesis_commit"]), (LEDGER, genesis))
 
         self.assertEqual(self.replay(), 0, self.err)
         _, end = self.lines()
         self.assertEqual((end["outcome"], end["steps"]), ("done", 0), "a second replay does nothing")
         self.assertIn("nothing to replay", self.out)
+
+
+    def test_an_authorized_ref_move_with_reflogs(self) -> None:
+        git(self.pilot, "config", "core.logAllRefUpdates", "true")
+        before = clone_boundary.snapshot(self.pilot)
+        self.assertEqual(self.replay(to=1), 0, self.err)
+        after = clone_boundary.snapshot(self.pilot)
+        self.assertEqual(self.branch(), self.line[1])
+        self.assertIn("file added: logs/refs/heads/pilot", clone_boundary.differences(before, after))
+        self.assertEqual(self.replay(to=2), 0, self.err)
 
 
 class Gap(Admitted):
@@ -239,6 +253,80 @@ class FromScratch(Admitted):
 
                 self.assertEqual(self.summarize([self.first, self.edited(self.second, change)], self.rederived), 1)
                 self.assertIn("another ledger or map", self.err)
+
+    def test_summary_requires_the_map(self) -> None:
+        with self.assertRaises(SystemExit) as refused, contextlib.redirect_stderr(io.StringIO()):
+            pilot_run.main(["summarize", "--replay", str(self.first), "--rederive", str(self.rederived),
+                            "--out", str(self.report_path("summary"))])
+        self.assertEqual(refused.exception.code, 2)
+
+    def test_step_and_start_pairs_must_match_the_map(self) -> None:
+        for offset, prefix in ((1, ""), (0, "start_")):
+            with self.subTest(record=offset):
+                def change(lines):
+                    lines[offset].update({prefix + key: self.rows()[2][key] for key in ("pilot", "upstream")})
+
+                forged = self.edited(self.second, change)
+                self.assertEqual(self.summarize([self.first, forged], self.rederived), 1, self.err)
+                self.assertIn("commit pair differs from the map", self.err)
+                self.assertFalse(self.summary_out.exists())
+
+    def test_rederive_schema_lineage_and_positions_are_bound(self) -> None:
+        changes = {
+            "schema": lambda report: report.update(schema="elsewhere"),
+            "mode": lambda report: report.update(mode="run"),
+            "ledger": lambda report: report.update(ledger_id="elsewhere"),
+            "genesis": lambda report: report.update(genesis_commit="1" * 40),
+            "duplicate": lambda report: report["digests"].insert(0, dict(report["digests"][0])),
+            "reordered": lambda report: report["digests"].reverse(),
+            "gap": lambda report: report["digests"].pop(1),
+        }
+        for label, change in changes.items():
+            with self.subTest(label=label):
+                report = json.loads(self.rederived.read_text())
+                change(report)
+                edited = self.report_path(label)
+                edited.write_text(json.dumps(report))
+                self.assertEqual(self.summarize([self.first, self.second], edited), 1, self.err)
+                self.assertFalse(self.summary_out.exists())
+        forged = self.edited(self.second, lambda lines: lines[0].update(genesis_commit="2" * 40))
+        self.assertEqual(self.summarize([self.first, forged], self.rederived), 1)
+        self.assertIn("lineage", self.err)
+
+    def test_committed_summary_contains_only_typed_totals(self) -> None:
+        def plant(lines):
+            lines[-1]["at_head"]["example_note"] = "FIXTURE_ONLY"
+
+        report = self.edited(self.second, plant)
+        self.assertEqual(self.summarize([self.first, report], self.rederived), 0, self.err)
+        summary = json.loads(self.summary_out.read_text())
+        head = self.lines(self.second)[-1]["at_head"]
+        self.assertEqual(summary["committed"]["at_head"], {
+            "subjects": sum(head["subjects_by_mode"].values()),
+            "findings": sum(head["findings_by_code"].values()),
+            "obligations": sum(head["obligations_by_kind"].values()),
+            "foreign_changes": head["foreign_changes"],
+            "proposals": sum(head["proposals_by_class"].values()),
+        })
+        self.assertNotIn("FIXTURE_ONLY", self.out)
+        for key in ("subjects_by_mode", "findings_by_code", "proposals_by_disposition"):
+            self.assertEqual(summary["work_only"]["at_head"][key], head[key])
+        for key in ("ledger_id", "genesis_commit", "map_header"):
+            self.assertEqual(summary["work_only"][key], self.lines(self.first)[0][key])
+            self.assertNotIn(key, summary["committed"])
+
+        edits = (
+            lambda lines: lines[0].update(tool_commit="FIXTURE_ONLY"),
+            lambda lines: lines[1].update(serve_s=float("inf")),
+            lambda lines: lines[1].update(home_bytes=True),
+            lambda lines: lines[-1]["at_head"].update(foreign_changes="FIXTURE_ONLY"),
+            lambda lines: lines[-1].update(outcome="FIXTURE_ONLY", step=6, exit=1, absorbed=True, ledger_position=6),
+        )
+        for edit in edits:
+            bad = self.edited(self.second, edit)
+            self.assertEqual(self.summarize([self.first, bad], self.rederived), 1)
+            self.assertFalse(self.summary_out.exists())
+            self.assertNotIn("FIXTURE_ONLY", self.out)
 
     def test_summary_out_outside_repositories_and_default_homes(self) -> None:
         for label, out in (("the pilot", self.pilot / "summary.json"),
@@ -447,9 +535,8 @@ class Stops(Admitted):
         with mock.patch.object(pilot_run.Composition, "serve", serve):
             yield
 
-    def test_serve_refused(self) -> None:
-        """The branch rewritten off the line after step 3's ``advance`` and before its first snapshot: ``serve``
-        refuses, and the bracket, which starts after the rewrite, sees no change."""
+    def test_branch_rewritten_before_the_step_bracket(self) -> None:
+        """The step refuses before serve; the whole-run comparison reports the persistent ref change first."""
 
         real, calls = pilot_run.check_place, []
 
@@ -462,8 +549,8 @@ class Stops(Admitted):
             return real(pilot)
 
         with mock.patch.object(pilot_run, "check_place", place):
-            end = self.stop_line(1, "ssds_refused", 3, False, self.replay())
-        self.assertIn("does not descend", end["why"])
+            end = self.stop_line(3, "pilot_changed", 3, False, self.replay())
+        self.assertIn("tool_refused: before step 3", end["why"])
         git(self.pilot, "update-ref", "refs/heads/pilot", self.line[3])
         self.resumes(skipped=True)
 
@@ -523,6 +610,188 @@ class Stops(Admitted):
         self.assertEqual((found["current"], found["provisional"], found["expected"]), (True, 3, self.line[3]))
         self.assertEqual(self.lines()[-1]["ledger_position"], 3)
         self.resumes(skipped=False, across=1)
+
+    def test_final_provisional(self) -> None:
+        """The final append is real, but its first witness distribution is withheld (revision 102, SC1)."""
+
+        from ssds.admission.engine import Admission
+
+        last = len(self.line) - 1
+        real = Admission.distribute
+
+        def distribute(admission, entry, chain):
+            if entry.position != last:
+                return real(admission, entry, chain)
+
+        with mock.patch.object(Admission, "distribute", distribute):
+            self.stop_line(1, "ssds_refused", last, True, self.replay())
+        stopped = self.last_report
+        with self.env():
+            self.assertEqual(pilot_run.ledger_state(LEDGER, self.pilot)["provisional"], last)
+        before = clone_boundary.snapshot(self.pilot)
+        with mock.patch.object(pilot_run, "advance", side_effect=AssertionError("completion moved the ref")):
+            self.assertEqual(self.replay(), 0, self.err)
+        _, completion, end = self.lines()
+        self.assertEqual((completion["completion"], completion["position"], end["outcome"], end["steps"]),
+                         (True, last, "done", 0))
+        for key in ("snapshot_before_s", "snapshot_after_s", "serve_s"):
+            self.assertIsInstance(completion[key], float)
+        self.assertEqual(clone_boundary.differences(before, clone_boundary.snapshot(self.pilot)), [])
+        with self.env():
+            state = pilot_run.ledger_state(LEDGER, self.pilot)
+        self.assertEqual((state["position"], state["held_position"], state["provisional"]), (last, last, None))
+        self.assertEqual(self.derive_(), 0, self.err)
+        derived = json.loads((self.pilot_home / "genesis" / LEDGER / "derivation.json").read_text())
+        self.assertEqual((derived["current_assertion"], derived["position"]), (True, last))
+        self.assertEqual(self.summarize([stopped, self.last_report], self.rederive()), 0, self.err)
+        committed = json.loads(self.summary_out.read_text())["committed"]
+        self.assertEqual(committed["joins_across_stops"], 1)
+        self.assertEqual(committed["last_commit"], {key: self.rows()[-1][key] for key in ("pilot", "upstream")})
+
+    def test_final_provisional_at_explicit_bound(self) -> None:
+        from ssds.admission.engine import Admission
+
+        real = Admission.distribute
+
+        def distribute(admission, entry, chain):
+            if entry.position != 2:
+                return real(admission, entry, chain)
+
+        with mock.patch.object(Admission, "distribute", distribute):
+            self.stop_line(1, "ssds_refused", 2, True, self.replay(to=2))
+        self.assertEqual(self.replay(to=2), 0, self.err)
+        _, completion, end = self.lines()
+        self.assertEqual((completion["position"], end["steps"], end["at_head"]), (2, 0, None))
+        self.assertEqual((self.position(), self.branch()), (2, self.line[2]))
+
+    def test_invocation_checks_before_start_and_after_interrupt(self) -> None:
+        real, snapshots = pilot_run.snapshot, []
+
+        def observe(pilot):
+            snapshots.append(pilot)
+            return real(pilot)
+
+        def interrupt(*args):
+            self.assertEqual(snapshots, [self.pilot])
+            (self.pilot / "objects" / "info" / "interrupt-sentinel").write_text("fixture")
+            raise KeyboardInterrupt
+
+        stderr = io.StringIO()
+        report = self.report_path()
+        with mock.patch.object(pilot_run, "snapshot", observe), mock.patch.object(pilot_run, "start", interrupt), \
+                self.env(), contextlib.redirect_stderr(stderr), self.assertRaises(KeyboardInterrupt):
+            pilot_run.main(["replay", "--pilot", str(self.pilot), "--map", str(self.map), "--ledger-id", LEDGER,
+                            "--report", str(report)])
+        self.assertEqual(snapshots, [self.pilot, self.pilot])
+        self.assertIn("pilot_changed", stderr.getvalue())
+        self.assertIn("interrupt-sentinel", stderr.getvalue())
+        self.assertFalse(report.exists())
+
+    def test_done_requires_the_last_position_held(self) -> None:
+        # Withdrawal after the ordinary step is measured leaves the final assertion unqualified.
+        real = pilot_run.at_head_counts
+
+        def withdraw(*args):
+            counts = real(*args)
+            for path in (self.pilot_home / "witness").rglob("*"):
+                if path.is_file():
+                    path.write_text("")
+            return counts
+
+        with mock.patch.object(pilot_run, "at_head_counts", withdraw):
+            end = self.stop_line(1, "not_held", len(self.line) - 1, True, self.replay())
+        self.assertIn("held with no provisional entry", end["why"])
+
+    def test_unbracketed_read_mutation(self) -> None:
+        real = pilot_run.header_measures
+
+        def measure(*args):
+            found = real(*args)
+            (self.pilot / "objects" / "info" / "fixture-sentinel").write_text("fixture")
+            return found
+
+        with mock.patch.object(pilot_run, "header_measures", measure):
+            self.assertEqual(self.replay(to=1), 3, self.err)
+        end = self.lines()[-1]
+        self.assertEqual((end["outcome"], end["exit"], end["absorbed"]), ("pilot_changed", 3, True))
+        self.assertIn("fixture-sentinel", end["why"])
+
+    def test_invocation_rejects_a_ref_file_rewrite_after_advance(self) -> None:
+        real = pilot_run.at_head_counts
+        loose_ref = self.pilot / "refs" / "heads" / "pilot"
+
+        def touch(*args):
+            counts = real(*args)
+            info = loose_ref.stat()
+            os.utime(loose_ref, ns=(info.st_atime_ns, info.st_mtime_ns + 1_000_000_000))
+            return counts
+
+        with mock.patch.object(pilot_run, "at_head_counts", touch):
+            self.stop_line(3, "pilot_changed", len(self.line) - 1, True, self.replay())
+        self.assertEqual(self.branch(), self.line[-1])
+        self.assertIn("file changed: refs/heads/pilot", self.lines()[-1]["why"])
+
+    def test_start_read_mutation_takes_precedence_over_refusal(self) -> None:
+        real = pilot_run.ledger_state
+
+        def mutate(*args):
+            real(*args)
+            (self.pilot / "objects" / "info" / "start-sentinel").write_text("fixture")
+            raise pilot_replay.Refused("start refusal after ledger read")
+
+        with mock.patch.object(pilot_run, "ledger_state", mutate):
+            self.assertEqual(self.replay(), 3, self.err)
+        self.assertFalse(self.last_report.exists())
+        self.assertIn("pilot_changed", self.err)
+        self.assertIn("start-sentinel", self.err)
+        self.assertIn("start refusal after ledger read", self.err)
+        self.assertEqual(self.position(), 0)
+
+    def test_invocation_brackets_the_exit_five_absorption_read(self) -> None:
+        real = pilot_run.absorbed_now
+
+        def mutate(*args):
+            absorbed = real(*args)
+            (self.pilot / "objects" / "info" / "stop-sentinel").write_text("fixture")
+            return absorbed
+
+        def fail(*args):
+            raise KeyError("unexpected")
+
+        with self.serving(1, fail), mock.patch.object(pilot_run, "absorbed_now", mutate):
+            end = self.stop_line(3, "pilot_changed", 1, False, self.replay())
+        self.assertIn("stop-sentinel", end["why"])
+        self.assertIn("failed: ", end["why"])
+
+    def test_branch_drift_after_resume_start(self) -> None:
+        real = pilot_run.header_measures
+        git(self.pilot, "update-ref", "refs/heads/pilot", self.line[1])
+
+        def drift(*args):
+            found = real(*args)
+            git(self.pilot, "update-ref", "refs/heads/pilot", self.line[2])
+            return found
+
+        with mock.patch.object(pilot_run, "header_measures", drift):
+            end = self.stop_line(3, "pilot_changed", 1, False, self.replay())
+        self.assertIn("tool_refused: before step 1", end["why"])
+        self.assertEqual(self.branch(), self.line[2])
+
+    def test_resumed_step_refusal_with_unchanged_invocation_snapshot(self) -> None:
+        real = pilot_run.text
+        git(self.pilot, "update-ref", "refs/heads/pilot", self.line[1])
+        branch_reads = []
+
+        def text(repository, *args):
+            found = real(repository, *args)
+            if repository == self.pilot and args[-1] == "refs/heads/pilot":
+                branch_reads.append(found)
+                if len(branch_reads) == 2:
+                    return self.line[2]  # changed only for the guard's read, no persistent pilot mutation
+            return found
+
+        with mock.patch.object(pilot_run, "text", text):
+            self.stop_line(4, "tool_refused", 1, False, self.replay())
 
     def test_pilot_changed_during_a_step(self) -> None:
         planted = self.pilot / "objects" / "info" / "planted"
@@ -586,8 +855,8 @@ class Stops(Admitted):
         ``advance`` moves it further, so the resume finds it one ahead and skips ``advance``."""
 
         with self.before_check(3, lambda: git(self.pilot, "update-ref", "refs/heads/pilot", self.line[3])):
-            self.stop_line(4, "tool_refused", 3, False, self.replay())
-        self.assertIn("before step 3", self.lines()[-1]["why"])
+            self.stop_line(3, "pilot_changed", 3, False, self.replay())
+        self.assertIn("tool_refused: before step 3", self.lines()[-1]["why"])
         self.assertEqual(self.lines()[-2]["index"], 2, "control: step 2 was done before the move")
         self.assertEqual(self.branch(), self.line[3])
         self.resumes(skipped=True)
@@ -689,6 +958,25 @@ class Stops(Admitted):
         killed.write_text("".join(line + "\n" for line in killed.read_text().splitlines()[:-1]))
         self.assertEqual(self.resumes(skipped=False, across=1, stops=0)["unterminated_reports"], 1)
 
+    def test_torn_tail(self) -> None:
+        with self.measure_stop():
+            self.assertEqual(self.replay(), 1)
+        stopped = self.last_report
+        complete = stopped.read_bytes().rsplit(b"\n", 2)[0] + b"\n"
+        self.assertEqual(self.replay(), 0, self.err)
+        resumed = self.last_report
+        rederived = self.rederive()
+        for tail in (b'{"index": 2, "absorbed": tr', b'{"fragment": "\xc3', b'{"outcome":"done"}'):
+            with self.subTest(tail=tail):
+                stopped.write_bytes(complete + tail)
+                self.assertEqual(self.summarize([stopped, resumed], rederived), 0, self.err)
+                committed = json.loads(self.summary_out.read_text())["committed"]
+                self.assertEqual((committed["torn_tails"], committed["unterminated_reports"],
+                                  committed["joins_across_stops"]), (1, 1, 1))
+        stopped.write_bytes(complete + b"broken\npartial")
+        self.assertEqual(self.summarize([stopped, resumed], rederived), 1)
+        self.assertIn("not a JSON-lines report", self.err)
+
     def test_a_join_across_refused_when_the_stop_said_otherwise(self) -> None:
         with self.measure_stop():
             self.assertEqual(self.replay(), 1)
@@ -705,6 +993,13 @@ class Stops(Admitted):
                                           for item in lines[:-1] + [{**lines[-1], **change}]))
                 self.assertEqual(self.summarize([edited, resumed], rederived), 1)
                 self.assertIn("a gap or an overlap", self.err)
+        stop = lines[-1]
+        for field in ("outcome", "exit", "step", "absorbed"):
+            edited = self.report_path("incomplete-stop")
+            edited.write_text("".join(json.dumps(item) + "\n" for item in
+                                      [*lines[:-1], {k: v for k, v in stop.items() if k != field}]))
+            self.assertEqual(self.summarize([edited, resumed], rederived), 1, field)
+            self.assertFalse(self.summary_out.exists())
         forged = self.reports / "forged.jsonl"
         header, *rest = self.lines(resumed)
         forged.write_text("".join(json.dumps(item, sort_keys=True) + "\n"
@@ -745,6 +1040,15 @@ class Stops(Admitted):
         self.assertEqual(self.summarize([stopped, self.last_report], self.rederive()), 0, self.err)
         committed = json.loads(self.summary_out.read_text())["committed"]
         self.assertEqual((committed["headerless_reports"], committed["positions_equal"]), (1, len(self.line)))
+
+    def test_headerless_only(self) -> None:
+        from ssds.content import ObjectReadFailed
+
+        with mock.patch.object(pilot_run, "header_measures", side_effect=ObjectReadFailed("fixture")):
+            self.assertEqual(self.replay(), 1, self.err)
+        self.assertEqual(self.summarize([self.last_report], self.rederive()), 1, self.err)
+        self.assertIn("no replay report has a header", self.err)
+        self.assertFalse(self.summary_out.exists())
 
     def test_the_at_head_counts_recorded_by_a_rerun(self) -> None:
         """Re-check RN5: a stop in the at-head counts; a rerun at the end records them."""

@@ -370,26 +370,29 @@ def tier_off(composition):
         store.empty()
 
 
-def rederive_digests(home: Path, pilot: Path, ledger_id: str, tier: str = "on") -> tuple[list[dict], list[float]]:
-    """Read-only: each prefix of the chain derived with a fresh composition's readers; never Admission. ``tier``
-    ``off`` derives under :func:`tier_off`."""
+def rederive_digests(home: Path, pilot: Path, ledger_id: str, tier: str = "on") -> tuple[list[dict], list[float], str]:
+    """Derive each prefix with fresh composition readers and return its timings and the chain's genesis commit.
+    Tier ``off`` derives under :func:`tier_off`. The chain read is side-effect-free."""
 
     from ssds.cli import Composition
 
     with ssds_home(home), contextlib.ExitStack() as stack:
         composition = Composition(ledger_id, pilot)
+        stack.callback(composition.close)
         if tier == "off":
             stack.enter_context(tier_off(composition))
         chain = composition.access.chain()
-        if chain.halt is not None or chain.unreadable is not None:
-            raise Refused(f"the chain of {ledger_id} has a halt or an unreadable entry; a prefix would not derive "
+        if not chain.entries or chain.halt is not None or chain.unreadable is not None:
+            raise Refused(f"the chain of {ledger_id} is empty, halted or unreadable; a prefix would not derive "
                           "as it did at that step")
         digests, times = [], []
         for position in range(len(chain.entries)):
             started = time.perf_counter()
             digests.append(digest_of(dataclasses.replace(chain, entries=chain.entries[: position + 1]), composition))
             times.append(time.perf_counter() - started)
-    return digests, times
+        # Bind the evidence to this chain's first ledger commit (revision 102, Blocker 1).
+        genesis_commit = chain.entries[0].commit
+    return digests, times, genesis_commit
 
 
 def profile_of(profiler: cProfile.Profile, top: int = 30) -> list[dict]:
@@ -534,7 +537,7 @@ def run(args: argparse.Namespace) -> int:
     profiler = cProfile.Profile()
     started = time.perf_counter()
     profiler.enable()
-    rederived, _ = rederive_digests(home, pilot, LEDGER)
+    rederived, _, _ = rederive_digests(home, pilot, LEDGER)
     profiler.disable()
     report["rederive"] = {"profiled_s": time.perf_counter() - started, "equal": rederived == report["digests"]}
     report["profile_top"] = profile_of(profiler)
@@ -622,10 +625,11 @@ def rederive(args: argparse.Namespace) -> int:
     started = time.perf_counter()
     if profiler is not None:
         profiler.enable()
-    digests, times = rederive_digests(home, pilot, args.ledger_id, args.tier)
+    digests, times, genesis_commit = rederive_digests(home, pilot, args.ledger_id, args.tier)
     if profiler is not None:
         profiler.disable()
     report = {"schema": REPORT_SCHEMA, "mode": "rederive", "tier": args.tier, "digests": digests,
+              "ledger_id": args.ledger_id, "genesis_commit": genesis_commit,
               "times_s": [round(value, 6) for value in times], "total_s": time.perf_counter() - started}
     if profiler is not None:
         report["profile_top"] = profile_of(profiler)
