@@ -2902,6 +2902,17 @@ accept the 10 GB free-space floor and the settings file section (Q-G21)?" The st
   - (b) The resource settings live in a closed `[resources]` section of `$SSDS_HOME/config.toml`, read by
     `core/config.py` and left out of the configuration identity, with environment overrides for one-off runs.
 
+**178. Q-G22: the at-head counts by category in the pilot record (2026-12-19).** Claude Opus 5.5 asked "Do you
+accept the recommended answer to Q-G22?", having recommended allowing the category names on the condition that only
+names from SSDS's own fixed lists are recorded, never free text. The stakeholder answered "Yes, allow the keys".
+
+- **SD-345, Q-G22 answered:** the committed record of the step 11 pilot may hold the at-head counts by category,
+  keyed by SSDS's own closed vocabulary: subject modes, reconstruction statuses, finding codes, obligation kinds
+  (ledger and workflow), proposal content classes and dispositions. Each key must be a member of the SSDS
+  enumeration or registry that owns it; any other key refuses the summary. No key carries a path, a name or
+  other free text from the observed repository. This adds these keys to what SD-335 (iii) lets the record hold;
+  SD-335 (iii) is otherwise unchanged (digests, local paths and content excerpts stay out).
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
