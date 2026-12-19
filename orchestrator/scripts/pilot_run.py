@@ -1,0 +1,443 @@
+#!/usr/bin/env python3
+"""The pilot ledger's replay, one pilot commit per absorption (Phase G 11e-i; plan GR59-GR62, SD-108, SD-334).
+
+The pilot repository is ``pilot_replay``'s (11b), its ledger admitted by ``pilot_genesis`` (11c) in a dedicated
+``SSDS_HOME``. Two subcommands, run by the operator inside an authorized window:
+
+    SSDS_HOME=<pilot home> python orchestrator/scripts/pilot_run.py replay --pilot <pilot repository> --map <map> \\
+        --ledger-id <id> --report <new file> [--to <map index>]
+    python orchestrator/scripts/pilot_run.py summarize --replay <report> [--replay <report> ...] \\
+        --rederive <perf_harness rederive report> --out <new file>
+
+``replay`` (GR59-GR61) checks the home, the admitted ledger, the pilot and where the observed branch stands, then
+runs one step per pilot commit: the branch checked at the ledger's expected head, ``advance`` one commit (skipped
+for a first step a stopped run left already advanced), the pilot's place check and ``clone_boundary``'s snapshot,
+``Composition.serve``, the snapshot again and no difference, and the step's record. The report is JSON lines,
+created exclusively at the start and flushed after each line, so a stop keeps the steps done; its last line names
+the outcome. Exit status: 0 done; 1 SSDS stopped (a pass refusal, a resource stop, an unreadable object, or no
+absorption after a move); 2 a start check refused (no report); 3 the pilot changed around a ``serve``; 4 one of this
+tool's own checks refused after the report was created; 5 any other exception, after a ``failed`` line and its
+traceback (an interrupt or a ``SystemExit`` is raised again after its line). Every stop line records whether the ledger absorbed that step, read without side effects.
+
+``summarize`` joins the replay reports from genesis by each header's start position and digest, refuses a gap, an
+overlap or a position the rederived list has and the reports do not (exit 1), compares every digest with the
+from-scratch one (exit 1 on a difference) and writes the totals. Its ``committed`` part holds only the kinds of
+fields the owner's permission allows publishing (SD-335 (iii)): counts, sizes, wall times, class names and commit
+identities; the digests stay in the work directory.
+
+Every Git command in the pilot goes through ``pilot_replay.git`` (GR41), ``clone_boundary`` or the SSDS owners;
+this file imports no process module.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time
+import traceback
+from collections import Counter
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+REPOSITORY = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPOSITORY / "orchestrator" / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import perf_harness  # noqa: E402
+from clone_boundary import check_place, differences, repository_at, snapshot  # noqa: E402
+from pilot_genesis import (  # noqa: E402
+    check_home,
+    check_line,
+    check_pilot,
+    default_homes,
+    home_root,
+    prepared_source,
+)
+from pilot_replay import PILOT_BRANCH, Refused, advance, line_of, read_map, text  # noqa: E402
+from ssds.admission.genesis import AdmissionHome  # noqa: E402
+from ssds.admission.request import expected_head  # noqa: E402
+from ssds.cli import PASS_REFUSALS, Composition  # noqa: E402
+from ssds.content import ObjectReadFailed  # noqa: E402
+from ssds.ledger.qualification import HomeRefused, ResourceExhausted, home_size  # noqa: E402
+
+TOOL = "ssds-pilot-run/1"
+REPORT_SCHEMA = "ssds-pilot-replay-report/1"
+SUMMARY_SCHEMA = "ssds-pilot-replay-summary/1"
+OBSERVED = "pilot"
+#: GR61's exit statuses.
+DONE, SSDS_STOP, REFUSED, PILOT_CHANGED, TOOL_STOP, FAILED = 0, 1, 2, 3, 4, 5
+
+
+class Stopped(Exception):
+    def __init__(self, code: int, kind: str, why: str) -> None:
+        super().__init__(why)
+        self.code, self.kind = code, kind
+
+
+# -- the ledger, read without side effects (GR59, N1) ------------------------------------------------------------------
+
+def ledger_state(ledger_id: str, pilot: Path) -> dict:
+    """The commit the ledger last observed and whether its held chain is current, read as ``_taking_effect`` reads
+    the expected head: ``access.chain()``, its readable prefix, ``expected_head``; the qualification from the witness
+    reports and the high-water mark, never ``held_head`` (which completes a provisional entry and writes)."""
+
+    composition = Composition(ledger_id, pilot)
+    try:
+        chain = composition.access.chain()
+        entries = chain.entries[: chain.readable_through + 1]
+        expected = expected_head(entries, composition.trees, composition.access.ancestry())
+        held = composition.admission().qualification(chain)
+        return {"expected": expected, "position": len(entries) - 1, "current": bool(held.current),
+                "provisional": held.provisional, "state": held.state}
+    finally:
+        composition.close()
+
+
+def absorbed_now(ledger_id: str, pilot: Path, commit: str) -> bool | str:
+    try:
+        return ledger_state(ledger_id, pilot)["expected"] == commit
+    except BaseException:  # noqa: BLE001 - an unreadable ledger proves nothing either way (RN4)
+        return "unknown"
+
+
+# -- the start checks (GR59) -------------------------------------------------------------------------------------------
+
+def check_report_place(report: Path, places: list[tuple[str, Path]]) -> None:
+    if os.path.lexists(report):
+        raise Refused(f"--report {report} exists; a report is never overwritten")
+    resolved = report.parent.resolve() / report.name
+    for label, place in places:
+        place = place.resolve()
+        if resolved == place or place in resolved.parents:
+            raise Refused(f"--report {report} lies inside {label} {place}")
+    for ancestor in resolved.parents:
+        if repository_at(ancestor):
+            raise Refused(f"--report {report} lies inside the Git repository or working tree {ancestor}")
+
+
+def start(args: argparse.Namespace) -> dict:
+    """Every check of GR59, before anything is written. Returns the run's plan."""
+
+    root = home_root()
+    check_home(root, args.ledger_id, {"--pilot": args.pilot, "--map": args.map, "--report": args.report})
+    home = AdmissionHome(root)
+    prepared_source(args, home)  # Home.check, the pilot's checks, the pilot the one prepared
+    if not home.ledger_repository(args.ledger_id).is_dir():
+        raise Refused(f"no ledger {args.ledger_id} is admitted in {root}")
+    check_place(args.pilot)
+    recorded = read_map(args.map)
+    rows = recorded.rows
+    check_line(args.pilot, rows)
+    places = [("the pilot", args.pilot), ("the home", root), *(("the default home", d) for d in default_homes())]
+    check_report_place(args.report, places)
+    state = ledger_state(args.ledger_id, args.pilot)
+    if not state["current"]:
+        raise Refused(f"the ledger's held chain is {state['state']}, not current; resolve it before replaying")
+    line = [row["pilot"] for row in rows]
+    if state["expected"] not in line:
+        raise Refused(f"the ledger last observed {state['expected']}, which is not on the map's line")
+    here = line.index(state["expected"])
+    branch = text(args.pilot, "rev-parse", "--verify", "--quiet", PILOT_BRANCH)
+    if branch == line[here]:
+        advanced = False
+    elif here + 1 < len(line) and branch == line[here + 1]:
+        advanced = True  # a stop before the append left the branch one commit ahead (B1)
+    else:
+        raise Refused(f"{PILOT_BRANCH} at {branch} is neither where the ledger left it ({line[here]}) nor the next "
+                      "pilot commit; the replay absorbs one commit at a time")
+    last = len(line) - 1
+    if args.to is not None:
+        if not isinstance(args.to, int) or not here < args.to <= last:
+            raise Refused(f"--to {args.to} is not a map index after the ledger's position {here} (last {last})")
+        last = args.to
+    return {"rows": rows, "header": recorded.header, "here": here, "last": last, "advanced": advanced,
+            "line": line, "position": state["position"]}
+
+
+# -- the replay --------------------------------------------------------------------------------------------------------
+
+class Report:
+    def __init__(self, path: Path) -> None:
+        self.handle = path.open("x", encoding="utf-8")
+
+    def write(self, item: dict) -> None:
+        self.handle.write(json.dumps(item, sort_keys=True) + "\n")
+        self.handle.flush()
+        os.fsync(self.handle.fileno())
+
+    def close(self) -> None:
+        self.handle.close()
+
+
+def header_measures(ledger_id: str, pilot: Path, counters) -> dict:
+    composition = Composition(ledger_id, pilot)
+    try:
+        found = perf_harness.position_measures(composition, counters, perf_harness.reset_peak())
+    finally:
+        composition.close()
+    return {"position": found["position"], "digest": found["digest"]}
+
+
+def one_step(args: argparse.Namespace, plan: dict, index: int, skip_advance: bool, counters) -> dict:
+    """One pilot commit: GR59's per-step check, ``advance``, the bracketed ``serve``, the step's record (GR60)."""
+
+    row = plan["rows"][index]
+    step: dict = {"index": index, "pilot": row["pilot"], "upstream": row["upstream"]}
+    reset = perf_harness.reset_peak()
+    try:
+        if skip_advance:
+            step["advance_s"] = "skipped"
+        else:
+            expected = ledger_state(args.ledger_id, args.pilot)["expected"]
+            branch = text(args.pilot, "rev-parse", "--verify", "--quiet", PILOT_BRANCH)
+            if branch != expected or expected != plan["rows"][index - 1]["pilot"]:
+                raise Refused(f"before step {index}: {PILOT_BRANCH} at {branch}, the ledger at {expected}")
+            started = time.perf_counter()
+            moved = advance(args.pilot, args.map)
+            step["advance_s"] = time.perf_counter() - started
+            if moved["pilot"] != row["pilot"]:
+                raise Refused(f"advance moved to {moved['pilot']}, not step {index}'s {row['pilot']}")
+        check_place(args.pilot)
+        started = time.perf_counter()
+        before = snapshot(args.pilot)
+        step["snapshot_before_s"] = time.perf_counter() - started
+    except (Refused, HomeRefused, OSError, ValueError) as why:
+        raise Stopped(TOOL_STOP, "tool_refused", str(why)) from None
+    composition = Composition(args.ledger_id, args.pilot)
+    try:
+        started = time.perf_counter()
+        try:
+            served = composition.serve(OBSERVED)
+        except PASS_REFUSALS as why:
+            raise Stopped(SSDS_STOP, "ssds_refused", f"{type(why).__name__}: {why}") from None
+        except (ResourceExhausted, ObjectReadFailed) as why:  # BaseExceptions, caught by name only
+            raise Stopped(SSDS_STOP, "ssds_stopped", f"{type(why).__name__}: {why}") from None
+        step["serve_s"] = time.perf_counter() - started
+        step["absorbed"], step["position"] = served["absorbed"], served["position"]
+        try:
+            started = time.perf_counter()
+            after = snapshot(args.pilot)
+            step["snapshot_after_s"] = time.perf_counter() - started
+        except (Refused, OSError, ValueError) as why:
+            raise Stopped(TOOL_STOP, "tool_refused", str(why)) from None
+        changed = differences(before, after)
+        if changed:
+            raise Stopped(PILOT_CHANGED, "pilot_changed", "; ".join(changed[:20]))
+        if served["absorbed"] is not True or served["obs"] != row["pilot"]:
+            raise Stopped(SSDS_STOP, "not_absorbed", f"serve did not absorb {row['pilot']} ({served['obs']})")
+        step.update(perf_harness.position_measures(composition, counters, reset))
+    finally:
+        composition.close()
+    step["home_bytes"] = home_size(home_root())
+    return step
+
+
+def at_head_counts(ledger_id: str, pilot: Path) -> dict:
+    """Row 11's counts at the last position (GR60): subjects by mode and reconstruction status, findings by code,
+    obligations by kind, foreign changes, and the classifier's advisory proposals by class and disposition (step 3's
+    query, through ``intake_object``'s ``{"change": ...}`` branch, its one consumer). No path is kept."""
+
+    from ssds.derivation import Consequences, Workflow, derive, reconstruction_status
+    from ssds.derivation.queries import intake_object
+
+    composition = Composition(ledger_id, pilot)
+    try:
+        chain = composition.access.chain()
+        support = derive(chain, composition.trees, ancestry=composition.access.ancestry(),
+                         parents=composition.parents())
+        view = Consequences(support)
+        s = view.s
+        structure = s.view.structure
+        subjects = sorted(u for u, unit in structure.units.items() if unit.subject)
+        w = Workflow(support)
+        classes, dispositions = Counter(), Counter()
+        for change in s.foreign_changes:
+            for proposal in intake_object(w, {"change": change.absorption})["proposals"]:
+                classes[str(proposal.get("class"))] += 1
+                dispositions[str(proposal.get("disposition"))] += 1
+        return {
+            "position": s.n,
+            "subjects_by_mode": dict(Counter(str(s.mode(u)) for u in subjects)),
+            "subjects_by_reconstruction": dict(Counter(str(reconstruction_status(support, u).status)
+                                                       for u in subjects)),
+            "findings_by_code": dict(Counter(f.code for f in view.findings)),
+            "obligations_by_kind": dict(Counter(o.kind for o in view.obligations)),
+            "workflow_obligations_by_kind": dict(Counter(o.kind for o in w.obligations)),
+            "foreign_changes": len(s.foreign_changes),
+            "proposals_by_class": dict(classes),
+            "proposals_by_disposition": dict(dispositions),
+        }
+    finally:
+        composition.close()
+
+
+def replay(args: argparse.Namespace) -> int:
+    args.pilot, args.map, args.report = args.pilot.absolute(), args.map.absolute(), args.report.absolute()
+    try:
+        plan = start(args)
+    except (Refused, HomeRefused, OSError, ValueError) as why:
+        print(f"refused: {why}", file=sys.stderr)
+        return REFUSED
+    except ResourceExhausted as why:  # during the start checks, before the report exists (RN4)
+        print(f"refused: {type(why).__name__}: {why}", file=sys.stderr)
+        return REFUSED
+    try:
+        report = Report(args.report)  # exclusive: a file made since the start check is not overwritten
+    except OSError as why:
+        print(f"refused: {why}", file=sys.stderr)
+        return REFUSED
+    counters = perf_harness.Counters()
+    index = plan["here"]
+    try:
+        with counters.installed():
+            started = header_measures(args.ledger_id, args.pilot, counters)
+            report.write({"schema": REPORT_SCHEMA, "tool": TOOL,
+                          "tool_commit": text(REPOSITORY, "rev-parse", "HEAD"), "ledger_id": args.ledger_id,
+                          "map_header": plan["header"], "start_index": plan["here"],
+                          "start_position": started["position"], "start_digest": started["digest"],
+                          "branch_advanced": plan["advanced"], "to": plan["last"]})
+            if plan["here"] == plan["last"]:
+                report.write({"outcome": "done", "steps": 0, "note": "nothing to replay"})
+                print("nothing to replay: the ledger is at the last pilot commit")
+                return DONE
+            skip = plan["advanced"]
+            for index in range(plan["here"] + 1, plan["last"] + 1):
+                report.write(one_step(args, plan, index, skip, counters))
+                skip = False
+            report.write({"outcome": "done", "steps": plan["last"] - plan["here"],
+                          "at_head": at_head_counts(args.ledger_id, args.pilot)
+                          if plan["last"] == len(plan["line"]) - 1 else None})
+            print(f"replayed {plan['last'] - plan['here']} steps to index {plan['last']}")
+            return DONE
+    except Stopped as stop:
+        pilot = plan["rows"][index]["pilot"] if index > plan["here"] else None
+        report.write({"outcome": stop.kind, "exit": stop.code, "step": index, "why": str(stop),
+                      "absorbed": absorbed_now(args.ledger_id, args.pilot, pilot) if pilot else False})
+        print(f"stopped at step {index}: {stop.kind}: {stop}", file=sys.stderr)
+        return stop.code
+    except BaseException as why:
+        pilot = plan["rows"][index]["pilot"] if index > plan["here"] else None
+        report.write({"outcome": "failed", "exit": FAILED, "step": index, "type": type(why).__name__,
+                      "absorbed": absorbed_now(args.ledger_id, args.pilot, pilot) if pilot else False})
+        if not isinstance(why, Exception):  # an interrupt or exit goes on after its line
+            raise
+        traceback.print_exc()
+        return FAILED
+    finally:
+        report.close()
+
+
+# -- the summary -------------------------------------------------------------------------------------------------------
+
+def read_lines(path: Path) -> list[dict]:
+    try:
+        return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    except (OSError, ValueError) as why:
+        raise Refused(f"{path} is not a JSON-lines report: {why}") from None
+
+
+def joined(reports: list[Path]) -> tuple[dict[int, str], list[dict], list[dict]]:
+    """Each report's start position and digest, then its steps, joined from genesis: a continuation starts at the
+    previous report's last covered position with an equal digest (the join, not an overlap; RN2). Refuses a gap or
+    an overlap, and a report that did not end ``done``."""
+
+    digests: dict[int, str] = {}
+    steps: list[dict] = []
+    headers: list[dict] = []
+    for path in reports:
+        lines = read_lines(path)
+        if not lines or lines[0].get("schema") != REPORT_SCHEMA:
+            raise Refused(f"{path} is not a replay report")
+        header, *body = lines
+        if not body or body[-1].get("outcome") != "done":
+            raise Refused(f"{path} does not end done")
+        position, digest = header["start_position"], header["start_digest"]
+        if digests:
+            last = max(digests)
+            if position != last:
+                raise Refused(f"{path} starts at position {position}, not at {last}, where the reports before it "
+                              "end: a gap or an overlap")
+            if digests[last] != digest:
+                raise Refused(f"{path} starts at position {position} with another digest than the report before")
+        elif position != 0:
+            raise Refused(f"the first report starts at position {position}, not at genesis")
+        digests[position] = digest
+        for step in body[:-1]:
+            if step["position"] in digests:
+                raise Refused(f"{path} repeats position {step['position']}")
+            digests[step["position"]] = step["digest"]
+            steps.append(step)
+        headers.append(header)
+    return digests, steps, headers + [read_lines(reports[-1])[-1]]
+
+
+def summarize(args: argparse.Namespace) -> int:
+    try:
+        if os.path.lexists(args.out):
+            raise Refused(f"--out {args.out} exists; a summary is never overwritten")
+        digests, steps, headers = joined(args.replay)
+        rederived = json.loads(args.rederive.read_text(encoding="utf-8"))
+        if rederived.get("mode") != "rederive":
+            raise Refused(f"{args.rederive} is not a perf_harness rederive report")
+        scratch = {item["position"]: item["digest"] for item in rederived["digests"]}
+    except (Refused, OSError, ValueError, KeyError, TypeError) as why:
+        print(f"refused: {why}", file=sys.stderr)
+        return 1
+    uncovered = sorted(set(scratch) - set(digests))
+    extra = sorted(set(digests) - set(scratch))
+    differing = sorted(p for p in set(digests) & set(scratch) if digests[p] != scratch[p])
+
+    def total(field: str) -> float:
+        return round(sum(step.get(field, 0) for step in steps if isinstance(step.get(field), (int, float))), 6)
+
+    last = headers[-1]
+    committed = {
+        "positions": len(scratch), "positions_equal": len(scratch) - len(differing) - len(uncovered),
+        "uncovered": len(uncovered), "unmatched": len(extra), "differing": len(differing),
+        "steps": len(steps), "absorbed": sum(step.get("absorbed") is True for step in steps),
+        "first_commit": {"pilot": steps[0]["pilot"], "upstream": steps[0]["upstream"]} if steps else None,
+        "last_commit": {"pilot": steps[-1]["pilot"], "upstream": steps[-1]["upstream"]} if steps else None,
+        "advance_s": total("advance_s"), "serve_s": total("serve_s"), "digest_s": total("digest_s"),
+        "snapshot_s": round(total("snapshot_before_s") + total("snapshot_after_s"), 6),
+        "max_step_serve_s": max((s["serve_s"] for s in steps if "serve_s" in s), default=0),
+        "max_step_peak_rss_kb": max((s.get("peak_rss_kb") or 0 for s in steps), default=0),
+        "git_processes": int(total("git_processes")), "blobs_read": int(total("blobs_read")),
+        "blob_bytes_read": int(total("blob_bytes_read")),
+        "home_bytes": steps[-1].get("home_bytes") if steps else None,
+        "at_head": last.get("at_head"),
+    }
+    summary = {"schema": SUMMARY_SCHEMA, "committed": committed,
+               "work_only": {"differing_positions": differing, "uncovered_positions": uncovered,
+                             "unmatched_positions": extra, "reports": [str(p) for p in args.replay]}}
+    with args.out.open("x", encoding="utf-8") as handle:
+        handle.write(json.dumps(summary, indent=2, sort_keys=True) + "\n")
+    print(json.dumps(committed, indent=2, sort_keys=True))
+    if uncovered or extra or differing:
+        print(f"from scratch differs: {len(differing)} positions differ, {len(uncovered)} uncovered, "
+              f"{len(extra)} unmatched", file=sys.stderr)
+        return 1
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    r = sub.add_parser("replay", help="absorb the pilot line one commit at a time, bracketed")
+    for name in ("--pilot", "--map", "--report"):
+        r.add_argument(name, required=True, type=Path)
+    r.add_argument("--ledger-id", required=True)
+    r.add_argument("--to", type=int, help="the last map index to replay to")
+    r.set_defaults(run=replay)
+    s = sub.add_parser("summarize", help="join the replay reports and compare with the from-scratch digests")
+    s.add_argument("--replay", required=True, type=Path, action="append")
+    s.add_argument("--rederive", required=True, type=Path)
+    s.add_argument("--out", required=True, type=Path)
+    s.set_defaults(run=summarize)
+    args = parser.parse_args(argv)
+    return args.run(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

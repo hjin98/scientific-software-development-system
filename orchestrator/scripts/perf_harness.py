@@ -570,11 +570,7 @@ def replay_steps(pilot: Path, map_path: Path, counters: Counters) -> list[dict]:
             step["absorbed"] = served["absorbed"]
         else:
             composition = Composition(LEDGER, pilot)
-        started = time.perf_counter()
-        step.update(digest_of(composition.access.chain(), composition))
-        step["digest_s"] = time.perf_counter() - started
-        step.update(counters.take())
-        step.update(memory(reset))
+        step.update(position_measures(composition, counters, reset))
         return step
 
     steps = [measured(0, None)]
@@ -582,6 +578,18 @@ def replay_steps(pilot: Path, map_path: Path, counters: Counters) -> list[dict]:
     for index in range(1, remaining + 1):
         steps.append(measured(index, {}))
     return steps
+
+
+def position_measures(composition, counters: Counters, reset: bool) -> dict:
+    """The measures of the position a step leaves: its digest and the time to derive it, the Git processes and blob
+    reads counted since the last take, and memory. One owner for 13a's run and 11e's replay (``pilot_run``)."""
+
+    started = time.perf_counter()
+    found = digest_of(composition.access.chain(), composition)
+    found["digest_s"] = time.perf_counter() - started
+    found.update(counters.take())
+    found.update(memory(reset))
+    return found
 
 
 def totals(report: dict) -> dict:

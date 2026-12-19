@@ -83,7 +83,7 @@ from ssds.admission.genesis import (  # noqa: E402
 from ssds.content import DEFAULT_MANIFEST_PATH, read_tree  # noqa: E402
 from ssds.core.config import DEFAULT_SSDS_HOME_NAME, SSDS_HOME_ENV  # noqa: E402
 from ssds.derivation.baseline import baseline_structure  # noqa: E402
-from ssds.ledger.qualification import HomeRefused  # noqa: E402
+from ssds.ledger.qualification import HomeRefused, ResourceExhausted  # noqa: E402
 from ssds.ledger.read import human_key_id  # noqa: E402
 
 SUMMARY_SCHEMA = "ssds-pilot-genesis-summary/1"
@@ -438,13 +438,26 @@ def admit(args: argparse.Namespace) -> int:
     print(f"admitted:          {admitted.ledger_id} at {admitted.repository}")
     print(f"entry digest:      {admitted.entry_digest}")
     print(f"qualification:     {admitted.qualification}")
-    return write_derivation(home, args.ledger_id, args.pilot.resolve())
+    return derived(home, args.ledger_id, args.pilot.resolve())
+
+
+def derived(home: AdmissionHome, ledger_id: str, pilot: Path) -> int:
+    """``write_derivation`` through a ``Composition``'s lazy, memoized reader (Phase G 11e, revision 100): the pilot's
+    whole chain is derived, and the eager ``read_tree`` would read a whole tree per call."""
+
+    from ssds.cli import Composition
+
+    composition = Composition(ledger_id, pilot)
+    try:
+        return write_derivation(home, ledger_id, pilot, composition.trees)
+    finally:
+        composition.close()
 
 
 def derive(args: argparse.Namespace) -> int:
     home = AdmissionHome(home_root())
     prepared_source(args, home)
-    return write_derivation(home, args.ledger_id, args.pilot.resolve())
+    return derived(home, args.ledger_id, args.pilot.resolve())
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -473,6 +486,9 @@ def main(argv: list[str] | None = None) -> int:
     except (Refused, HomeRefused, OSError, ValueError) as why:
         print(f"refused: {why}", file=sys.stderr)
         return 2
+    except ResourceExhausted as why:  # a BaseException: SSDS stopped at its own limit (GR57, GR58; 11e's N8)
+        print(f"stopped: {why}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

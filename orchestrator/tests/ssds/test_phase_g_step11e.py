@@ -1,0 +1,609 @@
+"""Phase G step 11e-i: the pilot replay driver on fixtures (plan §3.9, GR59-GR61; SD-108, SD-334, SD-335).
+
+The pilot is 11b's, built from its ``Upstream`` fixture (six replay steps after the baseline), prepared and admitted
+by 11c's ``pilot_genesis`` with a fixture key. Expected values come from the map, the ledger and SSDS's own
+derivation, never from the tool's report: positions from the ledger's chain, digests from ``perf_harness``'s
+``rederive`` run in a new process (13a's measure), the pilot's state from ``clone_boundary`` and Git.
+"""
+
+from __future__ import annotations
+
+import ast
+import contextlib
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from ssds.content import read_tree
+from ssds.ledger.read import read_chain
+
+from ._fixtures import git
+from .test_phase_g_step11b import SCRIPTS, clone_boundary, pilot_replay
+from .test_phase_g_step11c import LEDGER, Pilot, _load, listing, pilot_genesis
+
+perf_harness = _load("perf_harness")
+pilot_run = _load("pilot_run")
+
+
+class Admitted(Pilot):
+    """11c's pilot, prepared and admitted: the ledger at genesis, the branch at the baseline."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.assertEqual(self.prepare(), 0, self.err + self.out)
+        self.assertEqual(self.admit(), 0, self.err + self.out)
+        self.line = [row["pilot"] for row in self.rows()[1:]]
+        self.reports = self.root / "reports"
+        self.reports.mkdir()
+
+    # -- running ---------------------------------------------------------------------------------------------------
+    def run_tool(self, argv: list[str], **env: str) -> int:
+        out, err = io.StringIO(), io.StringIO()
+        with self.env(**env), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = pilot_run.main(argv)
+        self.out, self.err = out.getvalue(), err.getvalue()
+        return code
+
+    def report_path(self, name: str = "run") -> Path:
+        return self.reports / f"{name}-{len(list(self.reports.iterdir()))}.jsonl"
+
+    def replay(self, to: int | None = None, report: Path | None = None, pilot: Path | None = None,
+               map_: Path | None = None, **env: str) -> int:
+        self.last_report = report or self.report_path()
+        return self.run_tool(["replay", "--pilot", str(pilot or self.pilot), "--map", str(map_ or self.map),
+                              "--ledger-id", LEDGER, "--report", str(self.last_report),
+                              *(["--to", str(to)] if to is not None else [])], **env)
+
+    def lines(self, report: Path | None = None) -> list[dict]:
+        return [json.loads(line) for line in (report or self.last_report).read_text().splitlines()]
+
+    def position(self) -> int:
+        chain = read_chain(self.pilot_home / "ledgers" / f"{LEDGER}.git", LEDGER)
+        return chain.readable_through
+
+    def branch(self) -> str:
+        return git(self.pilot, "rev-parse", "refs/heads/pilot")
+
+    def rederive(self) -> Path:
+        """``perf_harness rederive`` in a new process: the from-scratch digests of every position."""
+
+        out = self.reports / f"rederive-{len(list(self.reports.iterdir()))}.json"
+        env = {k: v for k, v in os.environ.items() if k != "SSDS_HOME"}
+        env.update(HOME=str(self.plain_home), GIT_CONFIG_NOSYSTEM="1")
+        result = subprocess.run([sys.executable, str(SCRIPTS / "perf_harness.py"), "rederive", "--home",
+                                 str(self.pilot_home), "--pilot", str(self.pilot), "--ledger-id", LEDGER,
+                                 "--report", str(out)], capture_output=True, text=True, env=env, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        return out
+
+    def summarize(self, reports: list[Path], rederived: Path, out: Path | None = None) -> int:
+        self.summary_out = out or self.reports / f"summary-{len(list(self.reports.iterdir()))}.json"
+        argv = ["summarize"]
+        for report in reports:
+            argv += ["--replay", str(report)]
+        return self.run_tool(argv + ["--rederive", str(rederived), "--out", str(self.summary_out)])
+
+    def state(self):
+        return listing(self.pilot_home), listing(self.pilot)
+
+
+class HonestRun(Admitted):
+    def test_replay_to_the_end(self) -> None:
+        self.assertEqual(self.replay(), 0, self.err + self.out)
+        header, *steps, end = self.lines()
+        rows = self.rows()[1:]
+        self.assertEqual((header["start_index"], header["start_position"], header["branch_advanced"]), (0, 0, False))
+        self.assertEqual([s["index"] for s in steps], list(range(1, len(rows))))
+        for step in steps:
+            with self.subTest(index=step["index"]):
+                row = rows[step["index"]]
+                self.assertEqual((step["pilot"], step["upstream"]), (row["pilot"], row["upstream"]))
+                self.assertEqual((step["absorbed"], step["position"]), (True, step["index"]))
+                self.assertIsInstance(step["advance_s"], float)
+                for field in ("serve_s", "snapshot_before_s", "snapshot_after_s", "digest_s", "home_bytes",
+                              "git_processes", "blobs_read", "rss_kb"):
+                    self.assertIn(field, step)
+        self.assertEqual(end["outcome"], "done")
+        self.assertEqual((self.position(), self.branch()), (len(rows) - 1, rows[-1]["pilot"]))
+        head = end["at_head"]
+        self.assertEqual(head["position"], len(rows) - 1)
+        self.assertEqual(set(head["subjects_by_mode"]), {"UNGOVERNED"})
+        self.assertEqual(set(head["subjects_by_reconstruction"]), {"OPAQUE"})
+        from ssds.derivation import Workflow, derive
+        from ssds.derivation.queries import intake_proposals
+
+        chain = read_chain(self.pilot_home / "ledgers" / f"{LEDGER}.git", LEDGER)
+        support = derive(chain, lambda c: read_tree(self.pilot, c))
+        changes = support.s.foreign_changes
+        proposals = [p for change in changes for p in intake_proposals(Workflow(support), change)]
+        self.assertGreater(len(proposals), 0, "control: the fixture has advisory proposals")
+        self.assertEqual(head["foreign_changes"], len(changes))
+        self.assertEqual(sum(head["proposals_by_class"].values()), len(proposals))
+        self.assertEqual(head["proposals_by_class"],
+                         {k: sum(str(p["class"]) == k for p in proposals) for k in {str(p["class"]) for p in proposals}})
+        self.assertEqual(head["obligations_by_kind"].get("INTAKE"), len(changes))
+
+        rederived = json.loads(self.rederive().read_text())
+        scratch = {d["position"]: d["digest"] for d in rederived["digests"]}
+        self.assertEqual({s["position"]: s["digest"] for s in steps},
+                         {p: d for p, d in scratch.items() if p > 0}, "each step's digest is the from-scratch one")
+        self.assertEqual(header["start_digest"], scratch[0])
+
+        self.assertEqual(self.replay(), 0, self.err)
+        _, end = self.lines()
+        self.assertEqual((end["outcome"], end["steps"]), ("done", 0), "a second replay does nothing")
+        self.assertIn("nothing to replay", self.out)
+
+
+class FromScratch(Admitted):
+    def setUp(self) -> None:
+        super().setUp()
+        self.assertEqual(self.replay(to=2), 0, self.err)
+        self.first = self.last_report
+        self.assertEqual(self.replay(), 0, self.err)
+        self.second = self.last_report
+        self.rederived = self.rederive()
+
+    def test_joined_reports_equal_the_from_scratch_digests(self) -> None:
+        self.assertEqual(self.lines(self.second)[0]["start_position"], 2)
+        self.assertEqual(self.summarize([self.first, self.second], self.rederived), 0, self.err)
+        committed = json.loads(self.summary_out.read_text())["committed"]
+        positions = len(self.line)
+        self.assertEqual((committed["positions"], committed["positions_equal"], committed["differing"],
+                          committed["steps"], committed["absorbed"]), (positions, positions, 0, positions - 1,
+                                                                       positions - 1))
+
+    def edited(self, report: Path, change) -> Path:
+        lines = self.lines(report)
+        change(lines)
+        out = self.reports / f"edited-{len(list(self.reports.iterdir()))}.jsonl"
+        out.write_text("".join(json.dumps(item, sort_keys=True) + "\n" for item in lines))
+        return out
+
+    def test_a_middle_digest_edited(self) -> None:
+        def change(lines):
+            lines[2]["digest"] = "sha256:" + "0" * 64
+
+        self.assertEqual(self.summarize([self.first, self.edited(self.second, change)], self.rederived), 1)
+        self.assertEqual(json.loads(self.summary_out.read_text())["work_only"]["differing_positions"],
+                         [self.lines(self.second)[2]["position"]])
+
+    def test_a_gap_an_overlap_and_an_uncovered_position_are_refused(self) -> None:
+        self.assertEqual(self.summarize([self.second], self.rederived), 1, "the first report left out: a gap")
+        self.assertIn("not at genesis", self.err)
+        self.assertFalse(self.summary_out.exists())
+        self.assertEqual(self.summarize([self.first, self.first, self.second], self.rederived), 1, "an overlap")
+        self.assertFalse(self.summary_out.exists())
+
+        def cut(lines):
+            del lines[-2]
+
+        self.assertEqual(self.summarize([self.first, self.edited(self.second, cut)], self.rederived), 1)
+        self.assertEqual(json.loads(self.summary_out.read_text())["committed"]["uncovered"], 1)
+
+    def test_summary_never_overwritten(self) -> None:
+        out = self.reports / "exists.json"
+        out.write_text("{}")
+        self.assertEqual(self.summarize([self.first, self.second], self.rederived, out=out), 1)
+        self.assertEqual(out.read_text(), "{}")
+
+
+class StartRefusals(Admitted):
+    """(3) Each check of GR59 alone: exit 2, no report, and the ledger, the pilot and the home unchanged."""
+
+    def refused(self, label: str, **kwargs) -> None:
+        before = self.state()
+        report = kwargs.pop("report", None) or self.report_path("refused")
+        existed = report.exists()
+        code = self.replay(report=report, **kwargs)
+        with self.subTest(label):
+            self.assertEqual(code, 2, f"{label}: {self.err}{self.out}")
+            self.assertIn("refused", self.err)
+            if not existed:
+                self.assertFalse(report.exists(), label)
+            self.assertEqual(self.state(), before, label)
+
+    def test_each_start_check(self) -> None:
+        out, err = io.StringIO(), io.StringIO()
+        with self.env(unset=True), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            self.assertEqual(pilot_run.main(["replay", "--pilot", str(self.pilot), "--map", str(self.map),
+                                             "--ledger-id", LEDGER, "--report", str(self.reports / "u.jsonl")]), 2)
+        self.assertFalse((self.reports / "u.jsonl").exists(), "SSDS_HOME unset")
+
+        default = self.plain_home / ".ssds"
+        shutil.copytree(self.pilot_home, default)
+        out, err = io.StringIO(), io.StringIO()
+        with self.env(default), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            self.assertEqual(pilot_run.main(["replay", "--pilot", str(self.pilot), "--map", str(self.map),
+                                             "--ledger-id", LEDGER, "--report", str(self.reports / "d.jsonl")]), 2)
+        self.assertIn("default", err.getvalue())
+        shutil.rmtree(default)
+
+        other = self.pilot_home / "ledgers" / "other.git"
+        other.mkdir()
+        self.refused("a second ledger in the home")
+        other.rmdir()
+
+        moved = self.root / "elsewhere.git"
+        shutil.copytree(self.pilot, moved, symlinks=True)
+        self.refused("a pilot differing from source.json", pilot=moved)
+
+        alternates = self.pilot / "objects" / "info" / "alternates"
+        alternates.parent.mkdir(exist_ok=True)
+        alternates.write_text(str(moved / "objects") + "\n")
+        self.refused("a pilot refused by check_bare")
+        alternates.unlink()
+
+        link = self.pilot / "objects" / "info" / "planted-link"
+        link.symlink_to("/dev/null")
+        self.refused("a pilot refused by fingerprint (a link)")
+        link.unlink()
+
+        git(self.root, "init", "--quiet", str(self.root))
+        self.refused("a pilot inside a working tree")
+        shutil.rmtree(self.root / ".git")
+
+        line = git(self.pilot, "rev-parse", "refs/replay/line")
+        git(self.pilot, "update-ref", "refs/replay/line", self.line[-2])
+        self.refused("refs/replay/line edited")
+        git(self.pilot, "update-ref", "refs/replay/line", line)
+
+        git(self.pilot, "update-ref", "refs/heads/pilot", self.line[2])
+        self.refused("the branch moved two commits past the ledger")
+        self.assertIn("one commit at a time", self.err)
+        git(self.pilot, "update-ref", "refs/heads/pilot", self.line[0])
+
+        witness = self.pilot_home / "witness"
+        saved = self.root / "witness-saved"
+        shutil.copytree(witness, saved)
+        for path in sorted(witness.rglob("*"), reverse=True):
+            if path.is_file():
+                path.write_text("")
+        before = self.state()
+        self.assertEqual(self.replay(report=self.reports / "q.jsonl"), 2)
+        self.assertFalse((self.reports / "q.jsonl").exists(), "a held chain not current")
+        self.assertEqual(self.state(), before)
+        shutil.rmtree(witness)
+        shutil.copytree(saved, witness)
+
+        existing = self.reports / "existing.jsonl"
+        existing.write_text("x\n")
+        self.refused("an existing report", report=existing)
+        self.assertEqual(existing.read_text(), "x\n")
+        self.refused("a report inside the pilot", report=self.pilot / "r.jsonl")
+        self.refused("a report inside the home", report=self.pilot_home / "r.jsonl")
+        default.mkdir()
+        self.refused("a report inside the default home from HOME", report=default / "r.jsonl")
+        default.rmdir()
+        (self.pw_home / ".ssds").mkdir()
+        self.refused("a report inside the default home from the password database",
+                     report=self.pw_home / ".ssds" / "r.jsonl")
+        (self.pw_home / ".ssds").rmdir()
+        worktree = self.root / "worktree"
+        git(self.root, "init", "--quiet", str(worktree))
+        self.refused("a report inside a working tree", report=worktree / "r.jsonl")
+        self.refused("--to off the map", to=len(self.line))
+        self.refused("--to not after the ledger", to=0)
+
+        raced, real_start = self.reports / "raced.jsonl", pilot_run.start
+
+        def start(args):
+            plan = real_start(args)
+            raced.write_text("made by another process\n")
+            return plan
+
+        with mock.patch.object(pilot_run, "start", start):
+            self.assertEqual(self.replay(report=raced), 2, "the report is created exclusively")
+        self.assertEqual(raced.read_text(), "made by another process\n")
+
+        self.assertEqual(self.replay(), 0, "after every refusal the honest run still passes: " + self.err)
+
+
+class Stops(Admitted):
+    """(4) Each stop: the last line names it, the step and whether the ledger absorbed it; nothing after it; the
+    exit status of GR61; and a later ``replay`` resumes to the end."""
+
+    def stop_line(self, code: int, kind: str, step: int, absorbed: bool, actual: int) -> dict:
+        self.assertEqual(actual, code, self.err + self.out)
+        end = self.lines()[-1]
+        self.assertEqual((end["outcome"], end["step"], end["absorbed"]), (kind, step, absorbed), end)
+        self.assertEqual(self.position(), step if absorbed else step - 1, "nothing absorbed after the stop")
+        return end
+
+    def resumes(self, skipped: bool) -> None:
+        self.assertEqual(self.replay(), 0, self.err + self.out)
+        header, first, *_ = self.lines()
+        self.assertEqual(header["branch_advanced"], skipped)
+        self.assertEqual(first["advance_s"] == "skipped", skipped)
+        self.assertEqual(self.position(), len(self.line) - 1)
+
+    @contextlib.contextmanager
+    def at_step(self, step: int, action):
+        """``action`` runs just before ``advance`` of ``step``."""
+
+        real, calls = pilot_run.advance, []
+
+        def wrapped(*args, **kwargs):
+            calls.append(1)
+            if len(calls) == step:
+                action()
+            return real(*args, **kwargs)
+
+        with mock.patch.object(pilot_run, "advance", wrapped):
+            yield
+
+    @contextlib.contextmanager
+    def before_check(self, step: int, action):
+        """``action`` runs just before step ``step``'s re-check reads the ledger (the start's read is the first)."""
+
+        real, calls = pilot_run.ledger_state, []
+
+        def wrapped(*args, **kwargs):
+            calls.append(1)
+            if len(calls) == step + 1:
+                action()
+            return real(*args, **kwargs)
+
+        with mock.patch.object(pilot_run, "ledger_state", wrapped):
+            yield
+
+    @contextlib.contextmanager
+    def serving(self, step: int, wrapper):
+        real, calls = pilot_run.Composition.serve, []
+
+        def serve(composition, name, *rest):
+            calls.append(1)
+            if len(calls) == step:
+                return wrapper(real, composition, name, *rest)
+            return real(composition, name, *rest)
+
+        with mock.patch.object(pilot_run.Composition, "serve", serve):
+            yield
+
+    def test_serve_refused(self) -> None:
+        def rewrite(real, composition, name, *rest):
+            tree = git(self.pilot, "rev-parse", self.line[3] + "^{tree}")
+            off = git(self.pilot, "commit-tree", tree, "-m", "off the line")
+            git(self.pilot, "update-ref", "refs/heads/pilot", off)
+            return real(composition, name, *rest)
+
+        with self.serving(3, rewrite):
+            self.stop_line(1, "ssds_refused", 3, False, self.replay())
+        git(self.pilot, "update-ref", "refs/heads/pilot", self.line[3])
+        self.resumes(skipped=True)
+
+    def test_resource_stop_before_the_append(self) -> None:
+        def cap():
+            size = pilot_run.home_size(self.pilot_home)
+            os.environ["SSDS_DISK_CAP"] = str(size + 1024)
+            os.environ["SSDS_DISK_FLOOR"] = "0"
+            from ssds.ledger import qualification
+
+            qualification.reset_resources()
+
+        with mock.patch.dict(os.environ, {}), self.at_step(3, cap):
+            self.stop_line(1, "ssds_stopped", 3, False, self.replay())
+        self.assertIn("ResourceExhausted", self.lines()[-1]["why"])
+        from ssds.ledger import qualification
+
+        qualification.reset_resources()
+        self.assertEqual(self.branch(), self.line[3], "the branch is one ahead of the ledger")
+        self.resumes(skipped=True)
+
+    def test_halt_after_the_append(self) -> None:
+        """Step 3's entry is appended but its checkpoint is not distributed: Admission halts with the entry
+        provisional. The ledger observed step 3, so the resumed run does not skip ``advance``; its start accepts the
+        chain whose only gap is this host's provisional entry, and its first ``serve`` completes it (RN3)."""
+
+        from ssds.admission import engine
+
+        armed, real = [], engine.Admission.distribute
+
+        def distribute(admission, *args, **kwargs):
+            if armed == [1]:
+                armed.append(2)
+                return None  # the checkpoint never reaches a witness
+            return real(admission, *args, **kwargs)
+
+        with self.at_step(3, lambda: armed.append(1)), mock.patch.object(engine.Admission, "distribute", distribute):
+            self.stop_line(1, "ssds_refused", 3, True, self.replay())
+        self.assertIn("AdmissionHalted", self.lines()[-1]["why"])
+        state = pilot_run.ledger_state  # read as the start reads it
+        with self.env():
+            found = state(LEDGER, self.pilot)
+        self.assertEqual((found["current"], found["provisional"], found["expected"]), (True, 3, self.line[3]))
+        self.resumes(skipped=False)
+
+    def test_pilot_changed_during_a_step(self) -> None:
+        planted = self.pilot / "objects" / "info" / "planted"
+
+        def write(real, composition, name, *rest):
+            found = real(composition, name, *rest)
+            planted.parent.mkdir(exist_ok=True)
+            planted.write_text("x")
+            return found
+
+        with self.serving(2, write):
+            self.stop_line(3, "pilot_changed", 2, True, self.replay())
+        planted.unlink()
+        self.resumes(skipped=False)
+
+    def test_not_absorbed_after_a_move(self) -> None:
+        def nothing(real, composition, name, *rest):
+            return {"absorbed": False, "obs": self.line[2], "position": 1}
+
+        with self.serving(2, nothing):
+            self.stop_line(1, "not_absorbed", 2, False, self.replay())
+        self.resumes(skipped=True)
+
+    def test_the_tools_own_check_mid_run(self) -> None:
+        saved = self.map.read_text()
+
+        def edit():
+            lines = saved.splitlines()
+            row = json.loads(lines[4])
+            row["pilot"] = "f" * 40
+            lines[4] = json.dumps(row, sort_keys=True)
+            self.map.write_text("\n".join(lines) + "\n")
+
+        with self.at_step(3, edit):
+            self.stop_line(4, "tool_refused", 3, False, self.replay())
+        self.assertTrue(self.last_report.exists(), "the report is kept")
+        self.map.write_text(saved)
+        self.resumes(skipped=False)
+
+    def test_the_branch_moved_between_steps(self) -> None:
+        """The per-step re-check: the branch moved one commit ahead before step 3's ``advance`` is refused before
+        ``advance`` moves it further, so the resume finds it one ahead and skips ``advance``."""
+
+        with self.before_check(3, lambda: git(self.pilot, "update-ref", "refs/heads/pilot", self.line[3])):
+            self.stop_line(4, "tool_refused", 3, False, self.replay())
+        self.assertIn("before step 3", self.lines()[-1]["why"])
+        self.assertEqual(self.lines()[-2]["index"], 2, "control: step 2 was done before the move")
+        self.assertEqual(self.branch(), self.line[3])
+        self.resumes(skipped=True)
+
+    def test_an_unexpected_exception(self) -> None:
+        def broken(real, composition, name, *rest):
+            raise KeyError("unexpected")
+
+        with self.serving(2, broken):
+            code = self.replay()
+        self.assertEqual(code, 5)
+        end = self.lines()[-1]
+        self.assertEqual((end["outcome"], end["type"], end["step"], end["absorbed"]), ("failed", "KeyError", 2, False))
+        self.assertIn("KeyError", self.err)
+        self.resumes(skipped=True)
+
+
+class Hostility(Admitted):
+    """(5) 11a's repository-local vectors planted in the pilot, and a hostile ``HOME``: nothing fires."""
+
+    def test_nothing_fires(self) -> None:
+        self.plant(self.pilot, self.root / "hooks-pilot")
+        run_ = __import__("tests.ssds.test_phase_g_step11a", fromlist=["run"]).run
+        run_(self.pilot, "update-ref", "refs/control", self.head_of())
+        self.assertIn("hook-reference-transaction", self.fired(), "control")
+        run_(self.pilot, "update-ref", "-d", "refs/control")
+        self.clear()
+        with self.hostile_home():
+            self.assertEqual(self.replay(HOME=str(self.user_home)), 0, self.err + self.out)
+        self.assertEqual(self.fired(), [], "nothing fires")
+
+
+class Publication(Admitted):
+    """(6) Tokens in a commit message, an author name and a blob reach neither the report nor the summary."""
+
+    TOKENS = (b"TOKENMESSAGEQX", b"TOKENAUTHORQX", b"TOKENBLOBQX")
+
+    def build(self, **kwargs) -> int:
+        if "head" not in kwargs:
+            files = {"README.md": b"read me\n", "src/a.py": b"a = 3\n", "src/b.py": b"b = 2\n", "doc/x.md": b"# x\n",
+                     "newtop/z.txt": b"z\n", "secret.txt": b"TOKENBLOBQX\n"}
+            who = b"TOKENAUTHORQX <t@example.invalid> 1700000500 +0000"
+            kwargs["head"] = self.make("t1", files, [self.ids["c6"]], [b"author " + who, b"committer " + who],
+                                       b"TOKENMESSAGEQX\n")
+        return super().build(**kwargs)
+
+    def test_no_content_reaches_the_reports(self) -> None:
+        last = subprocess.run(["git", "-C", str(self.pilot), "cat-file", "commit", self.line[-1]],
+                              capture_output=True, check=True).stdout
+        self.assertIn(b"TOKENMESSAGEQX", last, "control: the tokens are in the pilot")
+        self.assertIn(b"TOKENAUTHORQX", last)
+        self.assertEqual(self.replay(), 0, self.err)
+        report = self.last_report.read_bytes()
+        self.assertEqual(self.summarize([self.last_report], self.rederive()), 0, self.err)
+        summary = self.summary_out.read_bytes()
+        for token in self.TOKENS:
+            self.assertNotIn(token, report)
+            self.assertNotIn(token, summary)
+            self.assertNotIn(token.decode(), self.out)
+        committed = json.loads(summary)["committed"]
+
+        def strings(value):
+            if isinstance(value, dict):
+                for k, v in value.items():
+                    yield k
+                    yield from strings(v)
+            elif isinstance(value, list):
+                for v in value:
+                    yield from strings(v)
+            elif isinstance(value, str):
+                yield value
+
+        for text in strings(committed):
+            self.assertFalse(text.startswith("/"), f"no local path: {text}")
+            self.assertNotIn("sha256:", text, "no digest in the committed part")
+
+
+class DerivationReader(Admitted):
+    """(7) ``pilot_genesis derive`` reads through a composition: one ``cat-file --batch`` per repository, and the
+    report equals the one the eager ``read_tree`` gives."""
+
+    def test_one_reader_per_repository_and_an_equal_report(self) -> None:
+        self.assertEqual(self.replay(), 0, self.err)
+        counters, batches = perf_harness.Counters(), []
+        real = subprocess.Popen.__init__
+
+        def count(process, args, *rest, **kwargs):
+            if isinstance(args, (list, tuple)) and "cat-file" in args and "--batch" in args:
+                if "protocol.allow=never" in args:  # a TreeReader (``content.git``'s pinned reader)
+                    batches.append(args[args.index("-C") + 1])
+            real(process, args, *rest, **kwargs)
+
+        with counters.installed(), mock.patch.object(subprocess.Popen, "__init__", count):
+            self.assertEqual(self.derive_(), 0, self.err + self.out)
+        lazy = counters.take()["git_processes"]
+        self.assertEqual(len(batches), len(set(batches)), f"one persistent tree reader per repository: {batches}")
+        self.assertIn(str(self.pilot.resolve()), batches)
+        written = json.loads((self.pilot_home / "genesis" / LEDGER / "derivation.json").read_text())
+        shadow = sys.modules["shadow_genesis"]
+        with self.env(), counters.installed():
+            eager = shadow.derivation_report(pilot_genesis.AdmissionHome(self.pilot_home), LEDGER, self.pilot.resolve())
+        self.assertEqual(written, json.loads(json.dumps(eager, sort_keys=True)))
+        self.assertLess(lazy, counters.take()["git_processes"], "fewer Git processes than the eager reader")
+
+
+class GenesisStops(Admitted):
+    """N8: ``pilot_genesis derive`` (and ``admit``, through the same ``derived``) stopped by an SSDS limit exits 1,
+    not with a traceback; the memory ceiling below this process's resident size stops it at the composition."""
+
+    def test_a_resource_stop_exits_1(self) -> None:
+        from ssds.ledger import qualification
+
+        qualification.reset_resources()
+        try:
+            with self.env(SSDS_MEMORY_CEILING="1M"):
+                code = self.tool(["derive", "--pilot", str(self.pilot), "--ledger-id", LEDGER])
+        finally:
+            qualification.reset_resources()
+        self.assertEqual(code, 1, self.err + self.out)
+        self.assertIn("stopped: ", self.err)
+        self.assertEqual(self.derive_(), 0, "after the stop the command passes again: " + self.err)
+
+
+class Structure(unittest.TestCase):
+    def test_no_process_module(self) -> None:
+        tree = ast.parse((SCRIPTS / "pilot_run.py").read_text())
+        found = []
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                found += [a.name for a in node.names if a.name.split(".")[0] in ("subprocess", "pty", "multiprocessing")]
+            elif isinstance(node, ast.ImportFrom) and node.module in ("subprocess", "pty", "multiprocessing"):
+                found.append(node.module)
+            elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "os" \
+                    and node.attr.startswith(("system", "popen", "exec", "spawn", "fork")):
+                found.append(f"os.{node.attr}")
+            elif isinstance(node, ast.Constant) and node.value == "git":
+                found.append("a literal git command")
+        self.assertEqual(found, [])
+
+
+if __name__ == "__main__":
+    unittest.main()
