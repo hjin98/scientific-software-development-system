@@ -141,6 +141,33 @@ class HonestRun(Admitted):
         self.assertIn("nothing to replay", self.out)
 
 
+class Gap(Admitted):
+    def test_a_middle_report_left_out(self) -> None:
+        reports = []
+        for to in (2, 4, None):
+            self.assertEqual(self.replay(to=to), 0, self.err)
+            reports.append(self.last_report)
+        rederived = self.rederive()
+        self.assertEqual(self.summarize(reports, rederived), 0, self.err)
+        self.assertEqual(self.summarize([reports[0], reports[2]], rederived), 1)
+        self.assertIn("a gap or an overlap", self.err)
+        self.assertEqual(self.summarize([reports[0], reports[1], reports[1], reports[2]], rederived), 1)
+
+        def write(lines, name):
+            out = self.reports / name
+            out.write_text("".join(json.dumps(item, sort_keys=True) + "\n" for item in lines))
+            return out
+
+        header, step3, step4, end = self.lines(reports[1])
+        later = write([{**header, "start_position": 3, "start_digest": step3["digest"]}, step4, end], "later.jsonl")
+        self.assertEqual(self.summarize([reports[0], later, reports[2]], rederived), 1,
+                         "one position later only after a stop whose step the ledger absorbed there")
+        self.assertIn("a gap or an overlap", self.err)
+        repeated = write([header, step3, step3, step4, end], "repeated.jsonl")
+        self.assertEqual(self.summarize([reports[0], repeated, reports[2]], rederived), 1)
+        self.assertIn("a step at position 3 after 3", self.err)
+
+
 class FromScratch(Admitted):
     def setUp(self) -> None:
         super().setUp()
@@ -186,6 +213,30 @@ class FromScratch(Admitted):
 
         self.assertEqual(self.summarize([self.first, self.edited(self.second, cut)], self.rederived), 1)
         self.assertEqual(json.loads(self.summary_out.read_text())["committed"]["uncovered"], 1)
+
+    def test_a_continuation_with_another_start_digest(self) -> None:
+        def change(lines):
+            lines[0]["start_digest"] = "sha256:" + "1" * 64
+
+        self.assertEqual(self.summarize([self.first, self.edited(self.second, change)], self.rederived), 1)
+        self.assertIn("another digest", self.err)
+
+    def test_a_report_of_another_ledger_or_map(self) -> None:
+        for field, value in (("ledger_id", "other"), ("map_header", {"other": 1})):
+            with self.subTest(field=field):
+                def change(lines, field=field, value=value):
+                    lines[0][field] = value
+
+                self.assertEqual(self.summarize([self.first, self.edited(self.second, change)], self.rederived), 1)
+                self.assertIn("another ledger or map", self.err)
+
+    def test_summary_out_outside_repositories_and_default_homes(self) -> None:
+        for label, out in (("the pilot", self.pilot / "summary.json"),
+                           ("a default home", self.plain_home / ".ssds" / "summary.json")):
+            with self.subTest(label):
+                out.parent.mkdir(exist_ok=True)
+                self.assertEqual(self.summarize([self.first, self.second], self.rederived, out=out), 1)
+                self.assertFalse(out.exists())
 
     def test_summary_never_overwritten(self) -> None:
         out = self.reports / "exists.json"
@@ -291,6 +342,12 @@ class StartRefusals(Admitted):
         self.refused("--to off the map", to=len(self.line))
         self.refused("--to not after the ledger", to=0)
 
+        from ssds.content import GitReadError, ObjectReadFailed
+
+        for failure in (GitReadError("unreadable (a test)"), ObjectReadFailed("vanished (a test)")):
+            with mock.patch.object(pilot_run, "ledger_state", side_effect=failure):
+                self.refused(f"the ledger unreadable at the start: {type(failure).__name__}")
+
         raced, real_start = self.reports / "raced.jsonl", pilot_run.start
 
         def start(args):
@@ -316,12 +373,22 @@ class Stops(Admitted):
         self.assertEqual(self.position(), step if absorbed else step - 1, "nothing absorbed after the stop")
         return end
 
-    def resumes(self, skipped: bool) -> None:
+    def resumes(self, skipped: bool, across: int = 0) -> None:
+        """The later ``replay`` resumes to the end, and ``summarize`` joins the stopped report and the resumed one
+        and finds every position equal to the from-scratch digests (review B1); ``across`` is 1 when the stop's
+        step was absorbed, its position first derived by the resumed report's header."""
+
+        stopped = self.last_report
         self.assertEqual(self.replay(), 0, self.err + self.out)
         header, first, *_ = self.lines()
         self.assertEqual(header["branch_advanced"], skipped)
         self.assertEqual(first["advance_s"] == "skipped", skipped)
         self.assertEqual(self.position(), len(self.line) - 1)
+        self.assertEqual(self.summarize([stopped, self.last_report], self.rederive()), 0, self.err + self.out)
+        committed = json.loads(self.summary_out.read_text())["committed"]
+        self.assertEqual((committed["joins_across_stops"], committed["positions_equal"], committed["uncovered"],
+                          committed["reports"], sum(committed["stops"].values())),
+                         (across, len(self.line), 0, 2, 1))
 
     @contextlib.contextmanager
     def at_step(self, step: int, action):
@@ -418,7 +485,8 @@ class Stops(Admitted):
         with self.env():
             found = state(LEDGER, self.pilot)
         self.assertEqual((found["current"], found["provisional"], found["expected"]), (True, 3, self.line[3]))
-        self.resumes(skipped=False)
+        self.assertEqual(self.lines()[-1]["ledger_position"], 3)
+        self.resumes(skipped=False, across=1)
 
     def test_pilot_changed_during_a_step(self) -> None:
         planted = self.pilot / "objects" / "info" / "planted"
@@ -432,7 +500,25 @@ class Stops(Admitted):
         with self.serving(2, write):
             self.stop_line(3, "pilot_changed", 2, True, self.replay())
         planted.unlink()
-        self.resumes(skipped=False)
+        self.resumes(skipped=False, across=1)
+
+    def test_pilot_changed_during_the_measure(self) -> None:
+        """The step's measure reads the pilot too, so it is inside the bracket (review N4)."""
+
+        planted = self.pilot / "objects" / "info" / "planted"
+        real, calls = pilot_run.perf_harness.position_measures, []
+
+        def measures(*args, **kwargs):
+            calls.append(1)
+            if len(calls) == 3:
+                planted.parent.mkdir(exist_ok=True)
+                planted.write_text("x")
+            return real(*args, **kwargs)
+
+        with mock.patch.object(pilot_run.perf_harness, "position_measures", measures):
+            self.stop_line(3, "pilot_changed", 2, True, self.replay())
+        planted.unlink()
+        self.resumes(skipped=False, across=1)
 
     def test_not_absorbed_after_a_move(self) -> None:
         def nothing(real, composition, name, *rest):
@@ -469,6 +555,63 @@ class Stops(Admitted):
         self.assertEqual(self.branch(), self.line[3])
         self.resumes(skipped=True)
 
+    def test_a_resource_stop_in_the_measure(self) -> None:
+        """B2: a resource stop outside ``serve`` (here the step's measure, after the absorption) is exit 1 and an
+        ``ssds_stopped`` line, not a failure."""
+
+        from ssds.ledger.qualification import ResourceExhausted
+
+        real, calls = pilot_run.perf_harness.position_measures, []
+
+        def measures(*args, **kwargs):
+            calls.append(1)
+            if len(calls) == 3:  # the header's, step 1's, then step 2's
+                raise ResourceExhausted("the memory ceiling (a test)")
+            return real(*args, **kwargs)
+
+        with mock.patch.object(pilot_run.perf_harness, "position_measures", measures):
+            end = self.stop_line(1, "ssds_stopped", 2, True, self.replay())
+        self.assertEqual(end["type"], "ResourceExhausted")
+        self.resumes(skipped=False, across=1)
+
+    def test_an_unreadable_object_at_the_step_composition(self) -> None:
+        from ssds.content import ObjectReadFailed
+
+        armed, real = [], pilot_run.Composition.__init__
+
+        def init(composition, *args, **kwargs):
+            if armed == [1]:
+                armed.append(2)
+                raise ObjectReadFailed("a blob vanished (a test)")
+            real(composition, *args, **kwargs)
+
+        with self.at_step(2, lambda: armed.append(1)), mock.patch.object(pilot_run.Composition, "__init__", init):
+            end = self.stop_line(1, "ssds_stopped", 2, False, self.replay())
+        self.assertEqual(end["type"], "ObjectReadFailed")
+        self.resumes(skipped=True)
+
+    def test_an_interrupt(self) -> None:
+        def interrupt(real, composition, name, *rest):
+            raise KeyboardInterrupt
+
+        with self.serving(2, interrupt), self.assertRaises(KeyboardInterrupt):
+            self.replay()
+        end = self.lines()[-1]
+        self.assertEqual((end["outcome"], end["exit"], end["type"], end["step"], end["absorbed"]),
+                         ("interrupted", None, "KeyboardInterrupt", 2, False))
+        self.resumes(skipped=True)
+
+    def test_another_commit_observed(self) -> None:
+        """The pass absorbed, but not this step's commit: the ``obs`` check stops it (the only guard on a resumed
+        first step, whose ``advance`` is skipped)."""
+
+        def other(real, composition, name, *rest):
+            return {**real(composition, name, *rest), "obs": self.line[1]}
+
+        with self.serving(2, other):
+            self.stop_line(1, "not_absorbed", 2, True, self.replay())
+        self.resumes(skipped=False, across=1)
+
     def test_an_unexpected_exception(self) -> None:
         def broken(real, composition, name, *rest):
             raise KeyError("unexpected")
@@ -480,6 +623,17 @@ class Stops(Admitted):
         self.assertEqual((end["outcome"], end["type"], end["step"], end["absorbed"]), ("failed", "KeyError", 2, False))
         self.assertIn("KeyError", self.err)
         self.resumes(skipped=True)
+
+    def test_a_killed_run(self) -> None:
+        """A report with no last line (the process killed) still joins by the positions it covered."""
+
+        self.assertEqual(self.replay(to=3), 0, self.err)
+        killed = self.last_report
+        killed.write_text("".join(line + "\n" for line in killed.read_text().splitlines()[:-1]))
+        self.assertEqual(self.replay(), 0, self.err)
+        self.assertEqual(self.summarize([killed, self.last_report], self.rederive()), 0, self.err)
+        committed = json.loads(self.summary_out.read_text())["committed"]
+        self.assertEqual((committed["unterminated_reports"], committed["positions_equal"]), (1, len(self.line)))
 
 
 class Hostility(Admitted):
