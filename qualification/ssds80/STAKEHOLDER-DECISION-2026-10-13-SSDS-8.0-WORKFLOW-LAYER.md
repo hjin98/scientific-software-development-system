@@ -2913,6 +2913,13 @@ names from SSDS's own fixed lists are recorded, never free text. The stakeholder
   other free text from the observed repository. This adds these keys to what SD-335 (iii) lets the record hold;
   SD-335 (iii) is otherwise unchanged (digests, local paths and content excerpts stay out).
 
+**179. The step 11 pilot's key preconditions (2026-12-19).** For GR62's preconditions, the stakeholder made the
+pilot key in their own shell (`ssh-keygen -t ed25519 -f ~/.ssh/ssds-pilot -C ssds-pilot`; the author saw only the
+command's printed fingerprint line and comment, never the private key). Claude Opus 5.5 asked "Are ssds-genesis.pub
+and ssds-genesis-3.pub your only live-ledger keys?" The stakeholder answered "Yes, only those two". No decision
+number: this is the confirmation GR62 requires, not a new decision. Each window still needs its own authorization
+at the time (SD-333).
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
