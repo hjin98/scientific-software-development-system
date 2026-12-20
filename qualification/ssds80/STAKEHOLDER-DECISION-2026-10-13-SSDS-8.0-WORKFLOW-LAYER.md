@@ -2920,6 +2920,65 @@ and ssds-genesis-3.pub your only live-ledger keys?" The stakeholder answered "Ye
 number: this is the confirmation GR62 requires, not a new decision. Each window still needs its own authorization
 at the time (SD-333).
 
+**180. Q-G23 and Q-G25 to Q-G27: 13c's scope, step 13d, the shared disk headroom and ref durability (2026-12-19).**
+Two GPT-family checks of 13c's detailing (Phase G revisions 107 and 108) were NO-PASS; the second raised the shared
+disk headroom and the Git 2.34.1 ref durability gap for owners (Phase G §9, revision 109). Claude Opus 5.5 asked four
+questions, each with a recommended answer, and the stakeholder chose the recommended answer to each:
+
+- **SD-346 (Q-G25, "Defer 13c"):** step 13c, the ledger store's maintenance, is deferred. Its detailing (Phase G
+  §3.11) and both checks remain the basis for a later round. Nothing is built. It reopens on a recorded trigger: a
+  ledger store's loose objects or the SSDS home's size reaching the thresholds that Phase G records. Q-G24
+  (maintenance from `admission serve`) is withdrawn with it.
+- **SD-347 (Q-G23, "Detail 13d"):** the author details a step 13d. It computes foreign changes from a Git tree diff,
+  in memory only, writes nothing, and keeps every derived value identical (GR55). Its detailing carries the
+  conditions recorded in Q-G23 (a). Its build needs a later authorization.
+- **SD-348 (Q-G26, "Narrow the guarantee"):** SD-343's cap and SD-344's floor are enforced per SSDS process at the
+  moment of each gate (GR58). SSDS writers running at the same time may together overshoot by at most the sum of
+  their in-flight writes. This is recorded as a known limit, with a trigger to build a shared reservation. SD-343
+  and SD-344 are otherwise unchanged.
+- **SD-349 (Q-G27, "Known limit for now"):** F-G13C-1 is recorded as a known limit for the G2 gate review. On Git
+  2.34.1 an update of the ledger ref is not synced by Git, so a power loss can roll the ref back. No live durability
+  claim is made for a host whose Git is older than 2.36. Qualifying a newer Git is a later step. The Manual's §21.3
+  text is unchanged.
+
+**181. Q-G28: 13d's mechanism (2026-12-19).** The GPT-family check of 13d's detailing (Phase G revision 111) was
+NO-PASS. Its blockers traced to a diff-based fast path whose failures and inputs differ from the listing it
+replaces (Phase G §9, revision 112). Claude Opus 5.5 asked "Switch 13d to subtree sharing inside the tree reader?",
+having recommended it. The stakeholder answered "Yes, switch".
+
+- **SD-350 (Q-G28):** 13d's mechanism is Merkle subtree sharing inside the tree reader (GR56's deferred mechanism),
+  in place of SD-347's Git tree diff. The tree reader builds each listing from tree objects it has read and
+  validated, reusing unchanged subtrees. A tree that is not canonical in every respect, or whose objects cannot all
+  be found, is read by today's listing, so every failure, message and fallback stays as today. No consumer of trees
+  changes. SD-347 is otherwise unchanged: in memory only, nothing written, every derived value identical, the build
+  on a later authorization.
+
+**182. Q-G29: object presence in 13d's subtree sharing (2026-12-19).** The GPT-family check of 13d's redetailing
+(Phase G revision 113) found that caching an object's presence lets a later tree of the same command reuse a
+subtree whose object was deleted from that store in between. Today's listing would report the object missing and
+refuse, or try the product repository. The author measured that re-checking every blob on every tree read takes
+about 20 ms per tree, against about 26 ms for today's listing (3,015 blobs). Claude Opus 5.5 asked which to choose,
+having recommended fixing presence per command. The stakeholder answered "Fixed per command (Recommended)".
+
+- **SD-351 (Q-G29):** in 13d's tree reader, an object's presence, type and size, and a validated subtree's listing,
+  are read once per reader, that is once per repository per composition (one command), and reused for the rest of
+  that command, as the composition's whole-tree memo already does. Every derived value is identical. The accepted
+  difference arises only when objects are deleted from a store during a command: a tree read that today refuses,
+  or falls back to the product repository, may instead succeed with the same content-addressed values, or stop
+  later when the bytes are read. Answers are never shared between readers, so the ledger repository's answers are
+  never used for the product repository, or the reverse. Otherwise SD-350 is unchanged: anything not canonical in
+  every respect reads today's listing.
+
+**183. Q-G30: the scope of SD-351 (2026-12-19).** The GPT-family re-check of Phase G revision 114 (a SERIOUS
+CHALLENGE to the record's wording) found that SD-351's "reused for the rest of that command" conflicts with bounded
+caches, which are evicted, emptied under memory pressure, and dropped when an auxiliary reader fails. Claude Opus
+5.5 asked which was meant. The stakeholder answered "Reuse while cached (Recommended)".
+
+- **SD-352 (Q-G30):** SD-351 is read as follows. A successful answer (presence, type and size, or a validated
+  subtree listing) is reused only while it remains in its reader's bounded cache, as the composition's 64-tree memo
+  does. After an eviction, GR57's emptying or an auxiliary failure, the next read asks Git afresh or reads today's
+  listing. A "missing" answer is never cached. SD-351 is otherwise unchanged.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

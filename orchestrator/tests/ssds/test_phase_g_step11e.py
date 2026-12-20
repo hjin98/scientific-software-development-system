@@ -1319,27 +1319,55 @@ class DerivationReader(Admitted):
     report equals the one the eager ``read_tree`` gives."""
 
     def test_one_reader_per_repository_and_an_equal_report(self) -> None:
+        """With 13d's subtree sharing off, one pinned ``cat-file --batch`` per repository, as 11e-i stated. With it on
+        (the default), each repository's ``TreeReader`` may add 13d's two auxiliary readers (§3.12): at most one more
+        ``--batch`` and one ``--batch-check`` per repository, over the same repositories, still not a process per
+        tree. Both reports equal the eager one (revision 120, the inherited premise adapted)."""
+
+        from ssds.content.git import TreeReader
+
         self.assertEqual(self.replay(), 0, self.err)
-        counters, batches = perf_harness.Counters(), []
-        real = subprocess.Popen.__init__
 
-        def count(process, args, *rest, **kwargs):
-            if isinstance(args, (list, tuple)) and "cat-file" in args and "--batch" in args:
-                if "protocol.allow=never" in args:  # a TreeReader (``content.git``'s pinned reader)
-                    batches.append(args[args.index("-C") + 1])
-            real(process, args, *rest, **kwargs)
+        def counted(sharing: bool) -> tuple[Counter, Counter, int, dict]:
+            counters, batches, checks = perf_harness.Counters(), Counter(), Counter()
+            real = None  # the counters' own ``__init__``, so their count sees every launch (revision 120's check)
 
-        with counters.installed(), mock.patch.object(subprocess.Popen, "__init__", count):
-            self.assertEqual(self.derive_(), 0, self.err + self.out)
-        lazy = counters.take()["git_processes"]
-        self.assertEqual(len(batches), len(set(batches)), f"one persistent tree reader per repository: {batches}")
+            def count(process, args, *rest, **kwargs):
+                if isinstance(args, (list, tuple)) and "cat-file" in args and "protocol.allow=never" in args:
+                    repository = args[args.index("-C") + 1]  # a TreeReader's (``content.git``'s pinned readers)
+                    if "--batch" in args:
+                        batches[repository] += 1
+                    elif "--batch-check" in args:
+                        checks[repository] += 1
+                real(process, args, *rest, **kwargs)
+
+            with counters.installed():
+                real = subprocess.Popen.__init__
+                with mock.patch.object(subprocess.Popen, "__init__", count), \
+                        mock.patch.object(TreeReader, "SHARING", sharing):
+                    self.assertEqual(self.derive_(), 0, self.err + self.out)
+            written = json.loads((self.pilot_home / "genesis" / LEDGER / "derivation.json").read_text())
+            return batches, checks, counters.take()["git_processes"], written
+
+        batches, checks, lazy_off, written_off = counted(False)
+        self.assertEqual(set(batches.values()), {1}, f"one persistent tree reader per repository: {batches}")
+        self.assertEqual(checks, Counter(), "no auxiliary reader with sharing off")
         self.assertIn(str(self.pilot.resolve()), batches)
-        written = json.loads((self.pilot_home / "genesis" / LEDGER / "derivation.json").read_text())
+        shared_batches, shared_checks, lazy, written = counted(True)
+        self.assertEqual(set(shared_batches), set(batches), "the same repositories")
+        self.assertLessEqual(max(shared_batches.values()), 2, f"the primary and 13d's trees reader: {shared_batches}")
+        self.assertLessEqual(set(shared_checks), set(batches))
+        self.assertLessEqual(max(shared_checks.values(), default=0), 1, f"13d's meta reader: {shared_checks}")
+        self.assertEqual(written, written_off)
         shadow = sys.modules["shadow_genesis"]
+        counters = perf_harness.Counters()
         with self.env(), counters.installed():
             eager = shadow.derivation_report(pilot_genesis.AdmissionHome(self.pilot_home), LEDGER, self.pilot.resolve())
         self.assertEqual(written, json.loads(json.dumps(eager, sort_keys=True)))
-        self.assertLess(lazy, counters.take()["git_processes"], "fewer Git processes than the eager reader")
+        eager_processes = counters.take()["git_processes"]
+        self.assertGreater(lazy, 0, "the counters saw the command's launches")
+        self.assertLess(lazy_off, eager_processes, "fewer Git processes than the eager reader, sharing off")
+        self.assertLess(lazy, eager_processes, "fewer Git processes than the eager reader, sharing on")
 
 
 class GenesisStops(Admitted):

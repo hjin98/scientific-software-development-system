@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-PHASE-G-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: draft (revision 106, the genesis signed and window 2 (11e-iii) run - 130 of 130 commits absorbed, 131 of 131 positions equal from scratch, the pilot unchanged; 11e complete; F-G11E-2 to 13c; revision 105, window 1 (11e-ii) run - the copy and the pilot unchanged, genesis prepared, the stakeholder's signature next; revision 104, SD-345's projection built, product vocabularies named, cross-family check NO-PASS (XB1, the record) repaired; full suite 303 of 304, the 11a control again (F-G11E-1, open); revision 103, SD-345 - Q-G22 answered, the at-head counts by category allowed under SSDS's closed vocabulary; the code change is owed (revision 104); revision 102, 11e-i repaired on fixtures after the Review and the author's NO-PASS cross-family check, then confirmed; full suite 303 of 304, one intermittent 11a control (F-G11E-1); revision 101, 11e-i built - the pilot replay driver on fixtures; build check NO-PASS (B1, summarize after a stop; B2, SSDS stops outside serve) repaired, re-check NO-PASS (RB1, the bracket on a stop; RB2, an unreadable absorption; C1, GR60's join) repaired with GR60 and GR61 amended, second re-check PASS, notes SN2-SN8 applied; Q-G22 put to the stakeholder; revision 100, 11e detailed - 11e-i the replay driver on fixtures (GR59-GR61), 11e-ii and 11e-iii the genesis and replay windows (GR62); its check NO-PASS (B1-B3) repaired, re-check PASS, notes RN1-RN5 applied; revision 99, 13b built - the in-process tier and the limits (GR55-GR58); build check NO-PASS (B1, a disk gate inside a run; B2, `recover` sent before removing the workspace) repaired, re-check PASS, notes RN1-RN2 recorded; full suite 301 of 303 modules, the two inherited tests whose premise 13b changed adapted (E10); re-derivation 178 s against 10,901 s, peak memory 0.49 GB against 55.6 GB; revision 98, 13a built and checked - build check NO-PASS (B1, `rederive` read any home) repaired, re-check PASS, RN1 applied; the "before" measurement run, 5 h 49 min and a peak of 85% of RAM; revision 97, SD-344 - Q-G21 answered, the 10 GB floor and the `[resources]` section accepted; revision 96, step 13's detailing complete - the final confirmation's VB1 (workspace removal order) repaired as the reviewer stated, the round closed by stop rule, 13b's build check verifies it; Q-G21 open; revision 95, step 13's confirmation NO-PASS (UB1, a stop inside a run) repaired, note UN1 applied; revision 94, step 13's third re-check NO-PASS (TB1, create_private) repaired, notes TN2, TN4, TN6 applied; revision 93, step 13's second re-check NO-PASS (SB1, small writes) repaired, notes SN1-SN3 applied; revision 92, step 13's re-check NO-PASS (RB1-RB4) repaired, notes RN1-RN6 applied; revision 91, step 13's detailing check NO-PASS (B1-B4) repaired, notes N1-N10 applied; revision 90, step 13 detailed - 13a the harness, 13b the in-process tier and limits (GR54-GR58, Q-G21); revision 89, SD-343 - resource limits, 50% of RAM and a 20 GB disk cap by default, built in 12b; revision 88, the survey's cache discipline - a cost model per cache, persistent caches deferred to measured triggers; revision 87, SD-342 - the performance survey, six findings F-PERF-1 to F-PERF-6, step 12 proposed (12a harness, 12b in-process tier before 11e, 12c persistent tier after); revision 86, SD-341 - the coarse `.ssds` draft approved; GR53's decisions complete; 11e next, detailed on request; revision 85, GR53's decisions recorded (SD-337 to SD-340) - the window stands, baseline index 53, coarse regions; both `.ssds` drafts in the work directory, the coarse one awaiting the stakeholder's review; revision 84, 11d-ii's window run and recorded - the copy unchanged, two refusals from a mistyped head identity continued past (disclosed), GR53's decisions put to the stakeholder; revision 83, SD-335 - Q-G3 answered, the owner's permission recorded; SD-336 - the copy made by the author; 11d-ii waits only for its window's authorization; revision 82, the copy made by the author at the stakeholder's instruction (not opened since), the permission text drafted for the stakeholder; revision 81, revision 80's check NO-PASS (B1, `build` wrote a pilot every later step refuses) repaired - `build` checks the new pilot's place, notes N1-N3 applied, 11d 26 tests; re-checked PASS; F-G11D-1 closed at its owner; revision 80, F-G11D-1 fixed at its owner - `clone_boundary.check_bare` refuses a clone with a repository above it, so the snapshot, `pilot_replay`, `pilot_genesis` and the survey refuse alike (11d 25 tests, 11a-11c passing); its check pending; revision 79, 11d-i's re-check PASS, notes RN1-RN5 applied (24 tests); 11d-i complete on fixtures; revision 78, 11d-i's build check NO-PASS (B1, the record's claim that the window was guarded from F-G11D-1) repaired with `preflight` before the first snapshot, the source's place checked, notes N1-N8 applied, 23 tests; re-check pending; revision 77, 11d-i built on fixtures (`pilot_survey.py`, `test_phase_g_step11d.py` 18 tests; F-G11D-1 found, guarded in the survey); revision 76, 11d's re-check NO-PASS (RB1-RB2, the sign order) repaired with notes RN1-RN6, confirmed PASS, notes CN1-CN4 applied; 11d's detailing complete, 11d-i not built; revision 75, 11d's detailing check NO-PASS (B1-B5) repaired with notes N1-N14; revision 74, 11d detailed (11d-i, the read-only survey tool on fixtures, GR51-GR52; 11d-ii, the first window on the copy, GR53), not built; revision 73, 11c built on fixtures (`pilot_genesis.py`, `test_phase_g_step11c.py` 38 tests) - its check NO-PASS (B1-B2, test gaps only) repaired with notes N1-N6, re-check PASS, notes RN1-RN4 applied; 11c complete on fixtures; revision 72, 11c detailing complete - check NO-PASS (B1-B4) repaired, re-check PASS, notes RN1-RN4 applied; revision 71, 11c detailed (GR48-GR50); revision 70, 11b re-check NO-PASS (R-B1) repaired, confirmed PASS, full suite at revision 69 299 of 299 modules; 11b complete; revision 69, 11b's check NO-PASS (B1, B2, SERIOUS CHALLENGE on GR41/GR43) repaired, GR41 gains protocol.allow=never, re-check pending; revision 68, 11b built on fixtures (SD-333); revision 67, 11b detailing complete - re-check NO-PASS (R-B1) repaired, confirmed PASS; revision 66, 11b detailing check NO-PASS (B1-B5) repaired; revision 65, SD-334 recorded - Q-G20 (a), SC-G3 answered; 11b detailed (GR44-GR47); revision 64, 11a complete - re-check PASS, notes applied, full suite 298 of 298 modules; revision 63, 11a check NO-PASS (B1, a test) repaired, clone_boundary gaps closed; revision 62, 11a built (fixtures only), revision 61 re-check NO-PASS (R-B1, R-B2) repaired; revision 61, revision 60 check NO-PASS (B1-B5) repaired, F-G11-1 and F-G11-2 found; revision 60, step 11 started under SD-333 - 11a detailed, SERIOUS CHALLENGE SC-G3 raised and put as Q-G20, 11b onward wait on it; revision 59, SD-139 - step 10 imports the A1-A11 Manual text, blob 38f75696; revision 58, 8d built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, a pre-existing reader defect), repaired; step 8 complete; revision 57, 8c-ii built and checked (tests repaired); revision 56, 8c-i built and checked (tests repaired); revision 55, 8b built and checked PASS; a pre-existing Admission crash on a malformed recorded execution term repaired at its owner; revision 54, 8a built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, R-B3), repaired, second re-check NO-PASS on GR35's wording, repaired; complete; revision 53, step 8's detailing repaired after its check (B1-B6), 8c split; re-checked NO-PASS on N-B1, N-B2, both repaired in place, confirmed with 8a's check; revision 52, step 8 detailed (8a-8d, GR35-GR40), checked NO-PASS; revision 51, SD-124 to SD-129 recorded; step 9 re-detailed under SD-129 and built (9i-9iii), checked NO-PASS (B1), repaired, re-checked PASS; revision 50, step 9 checked NO-PASS, to be re-detailed (Q-G19); revision 49, step 9 detailed (9a-9c, GR31-GR34); revision 48, step 8 surveyed, waiting on Q-G17, Q-G18 and step 9's binding; revision 47, step 6d built and checked, step 6 complete but SC-G2 and Q-G16; revision 46, step 6c built and checked; revision 45, step 6b built and checked; revision 44, step 6a built and checked; revision 43, step 6's detailing re-checked and repaired (B1-B2); revision 42, step 6's detailing repaired after its check (B1-B3); revision 41, step 6 detailed (6a-6d), SERIOUS CHALLENGE SC-G2 raised; revision 40, step 5 detailed and built as the refusal only (5a, GR27, Q-G14), checked PASS; revision 39, step 4c built and checked, step 4 complete but B3 (ii); revision 38, step 4b built and checked; revision 37, the stakeholder's answers to the batched questions recorded, SD-113 to SD-123; revision 36, step 4a built and checked; revision 35 repaired its check (B1-B3); revision 34 built 4a; revision 33, GR25 narrowed after the re-check; revision 32, step 4's detailing repaired after its check (B1-B3; SC-G1 confirmed); revision 31 detailed step 4; revision 30 completed steps 2 and 3; revision 29 repaired step 3 (B1-B4); revision 28 built step 3; revision 27, step 3's detailing repaired after its re-check; revision 26 rewrote it after its check (B1-B7); revision 25 detailed step 3; revision 24 repaired 2d (B1-B4); revision 23 built 2d; revision 22 built 2d-i; revision 21, step 2d's detailing repaired after its check and its re-check; revision 20 repaired GR18 and GR19; revision 19 detailed 2d and repaired 2c's tests; revision 18 built 2c; revision 17 repaired 2b (B1-B3); revision 16 built 2b; revision 15, step 2a built and checked (NO-PASS on status wording, repaired); revision 14 built step 2a; revision 13, step 2a's pre-check of ssdp-shadow-3 recorded - clean; revision 12 re-check PASS; step 2's detailing checked; revision 12 repaired two points of revision 11's re-check; revision 11 repaired R1-R3 of revision 10's re-check; revision 10 repaired B1-B5 of the check of revisions 8-9; revision 9 detailed step 2 in parts (§3.1, GR14-GR16); revision 8 recorded SD-112 (Q-G8 (a)) and a re-read under a new model; revision 7 repaired R1 of revision 6's re-check; revision 6 repaired the NO-PASS of revision 5's check (B1-B3); proposed, not accepted; revision 5 records step 1's survey (§10) and corrects the plan where the code differs; revision 4 recorded the stakeholder's answers to Q-G1 to Q-G7, SD-105 to SD-111; revision 3 passed its narrow same-family re-check after revision 1 NO-PASS (B1-B6) and revision 2 NO-PASS (RB1, RB2), both repaired; Q-G3 deferred, so step 11 stays blocked)
+status: draft (revision 120, 13d built - subtree sharing in the tree reader; build check NO-PASS (B1-B5) and three re-checks NO-PASS repaired, fourth re-check PASS; full suite 304 of 305, the inherited 11e-i reader count adapted (E11); re-derivation 40.5 s against 188.9 s with sharing off, 131 of 131 positions equal; F-G13D-1 serve about 10% slower, open; revision 119, 13d's detailing closed (re-check of revision 118 PASS) - ready for its build on authorization; revision 118, the re-check of revision 117 NO-PASS (R117-B1) repaired - the terminal answer is paired with the completed records as today, no disagreement branch; re-check pending; revision 117, the re-check of revision 116 NO-PASS repaired - one primary request on disagreement, exact restore assertions, a wrong-type peel an auxiliary failure; re-check pending; revision 116, the re-check of revision 115 NO-PASS repaired - reply binding for peels, a terminal None keeps the listing, tests reach the reader past the memo; re-check pending; revision 115, the re-check of revision 114 NO-PASS repaired - SD-352 (reuse while cached), the terminal primary call kept, caches emptied on close; re-check pending; revision 114, 13d's check NO-PASS (R113-B1-B5) repaired - root admitted by Git's own peel, auxiliary readers only, reader-local accounted caches; SD-351 (presence fixed per command); re-check pending; revision 113, 13d redetailed as subtree sharing in the tree reader (SD-350) - GR67 corrected, GR68-GR71 replaced, consumers unchanged; its check pending; revision 112, 13d's check NO-PASS (B1-B5) - GR70's relaxation withdrawn; Q-G28 (Merkle subtree sharing in the tree source instead of a diff) put; revision 111, 13d detailed - the foreign change from a pinned tree diff (GR67-GR71), one disclosed failure-point relaxation (GR70); its check pending; revision 110, the stakeholder's answers SD-346 to SD-349 - 13c deferred with a trigger, 13d to be detailed, GR58's per-process gates and F-G13C-1 known limits; revision 109, the re-check of 13c's repaired detailing NO-PASS (R1 to R5; SD-343/344 shared headroom and F-G13C-1 to owners) - 13c's scope put as Q-G25, Q-G26 and Q-G27 put, further repair rounds held; revision 108, 13c's detailing repaired after the cross-family check (NO-PASS, SC-1 to SC-4 and B1 to B5) - maintenance an operator tool under a lock, same-name reuse, its own loose deletion, a conservative estimate, a pinned environment; GR65 corrected (one trigger fired); Q-G23 revised, Q-G24 put; F-G13C-1 recorded; re-check pending; revision 107, 13c detailed (its check NO-PASS); revision 106, the genesis signed and window 2 (11e-iii) run - 130 of 130 commits absorbed, 131 of 131 positions equal from scratch, the pilot unchanged; 11e complete; F-G11E-2 to 13c; revision 105, window 1 (11e-ii) run - the copy and the pilot unchanged, genesis prepared, the stakeholder's signature next; revision 104, SD-345's projection built, product vocabularies named, cross-family check NO-PASS (XB1, the record) repaired; full suite 303 of 304, the 11a control again (F-G11E-1, open); revision 103, SD-345 - Q-G22 answered, the at-head counts by category allowed under SSDS's closed vocabulary; the code change is owed (revision 104); revision 102, 11e-i repaired on fixtures after the Review and the author's NO-PASS cross-family check, then confirmed; full suite 303 of 304, one intermittent 11a control (F-G11E-1); revision 101, 11e-i built - the pilot replay driver on fixtures; build check NO-PASS (B1, summarize after a stop; B2, SSDS stops outside serve) repaired, re-check NO-PASS (RB1, the bracket on a stop; RB2, an unreadable absorption; C1, GR60's join) repaired with GR60 and GR61 amended, second re-check PASS, notes SN2-SN8 applied; Q-G22 put to the stakeholder; revision 100, 11e detailed - 11e-i the replay driver on fixtures (GR59-GR61), 11e-ii and 11e-iii the genesis and replay windows (GR62); its check NO-PASS (B1-B3) repaired, re-check PASS, notes RN1-RN5 applied; revision 99, 13b built - the in-process tier and the limits (GR55-GR58); build check NO-PASS (B1, a disk gate inside a run; B2, `recover` sent before removing the workspace) repaired, re-check PASS, notes RN1-RN2 recorded; full suite 301 of 303 modules, the two inherited tests whose premise 13b changed adapted (E10); re-derivation 178 s against 10,901 s, peak memory 0.49 GB against 55.6 GB; revision 98, 13a built and checked - build check NO-PASS (B1, `rederive` read any home) repaired, re-check PASS, RN1 applied; the "before" measurement run, 5 h 49 min and a peak of 85% of RAM; revision 97, SD-344 - Q-G21 answered, the 10 GB floor and the `[resources]` section accepted; revision 96, step 13's detailing complete - the final confirmation's VB1 (workspace removal order) repaired as the reviewer stated, the round closed by stop rule, 13b's build check verifies it; Q-G21 open; revision 95, step 13's confirmation NO-PASS (UB1, a stop inside a run) repaired, note UN1 applied; revision 94, step 13's third re-check NO-PASS (TB1, create_private) repaired, notes TN2, TN4, TN6 applied; revision 93, step 13's second re-check NO-PASS (SB1, small writes) repaired, notes SN1-SN3 applied; revision 92, step 13's re-check NO-PASS (RB1-RB4) repaired, notes RN1-RN6 applied; revision 91, step 13's detailing check NO-PASS (B1-B4) repaired, notes N1-N10 applied; revision 90, step 13 detailed - 13a the harness, 13b the in-process tier and limits (GR54-GR58, Q-G21); revision 89, SD-343 - resource limits, 50% of RAM and a 20 GB disk cap by default, built in 12b; revision 88, the survey's cache discipline - a cost model per cache, persistent caches deferred to measured triggers; revision 87, SD-342 - the performance survey, six findings F-PERF-1 to F-PERF-6, step 12 proposed (12a harness, 12b in-process tier before 11e, 12c persistent tier after); revision 86, SD-341 - the coarse `.ssds` draft approved; GR53's decisions complete; 11e next, detailed on request; revision 85, GR53's decisions recorded (SD-337 to SD-340) - the window stands, baseline index 53, coarse regions; both `.ssds` drafts in the work directory, the coarse one awaiting the stakeholder's review; revision 84, 11d-ii's window run and recorded - the copy unchanged, two refusals from a mistyped head identity continued past (disclosed), GR53's decisions put to the stakeholder; revision 83, SD-335 - Q-G3 answered, the owner's permission recorded; SD-336 - the copy made by the author; 11d-ii waits only for its window's authorization; revision 82, the copy made by the author at the stakeholder's instruction (not opened since), the permission text drafted for the stakeholder; revision 81, revision 80's check NO-PASS (B1, `build` wrote a pilot every later step refuses) repaired - `build` checks the new pilot's place, notes N1-N3 applied, 11d 26 tests; re-checked PASS; F-G11D-1 closed at its owner; revision 80, F-G11D-1 fixed at its owner - `clone_boundary.check_bare` refuses a clone with a repository above it, so the snapshot, `pilot_replay`, `pilot_genesis` and the survey refuse alike (11d 25 tests, 11a-11c passing); its check pending; revision 79, 11d-i's re-check PASS, notes RN1-RN5 applied (24 tests); 11d-i complete on fixtures; revision 78, 11d-i's build check NO-PASS (B1, the record's claim that the window was guarded from F-G11D-1) repaired with `preflight` before the first snapshot, the source's place checked, notes N1-N8 applied, 23 tests; re-check pending; revision 77, 11d-i built on fixtures (`pilot_survey.py`, `test_phase_g_step11d.py` 18 tests; F-G11D-1 found, guarded in the survey); revision 76, 11d's re-check NO-PASS (RB1-RB2, the sign order) repaired with notes RN1-RN6, confirmed PASS, notes CN1-CN4 applied; 11d's detailing complete, 11d-i not built; revision 75, 11d's detailing check NO-PASS (B1-B5) repaired with notes N1-N14; revision 74, 11d detailed (11d-i, the read-only survey tool on fixtures, GR51-GR52; 11d-ii, the first window on the copy, GR53), not built; revision 73, 11c built on fixtures (`pilot_genesis.py`, `test_phase_g_step11c.py` 38 tests) - its check NO-PASS (B1-B2, test gaps only) repaired with notes N1-N6, re-check PASS, notes RN1-RN4 applied; 11c complete on fixtures; revision 72, 11c detailing complete - check NO-PASS (B1-B4) repaired, re-check PASS, notes RN1-RN4 applied; revision 71, 11c detailed (GR48-GR50); revision 70, 11b re-check NO-PASS (R-B1) repaired, confirmed PASS, full suite at revision 69 299 of 299 modules; 11b complete; revision 69, 11b's check NO-PASS (B1, B2, SERIOUS CHALLENGE on GR41/GR43) repaired, GR41 gains protocol.allow=never, re-check pending; revision 68, 11b built on fixtures (SD-333); revision 67, 11b detailing complete - re-check NO-PASS (R-B1) repaired, confirmed PASS; revision 66, 11b detailing check NO-PASS (B1-B5) repaired; revision 65, SD-334 recorded - Q-G20 (a), SC-G3 answered; 11b detailed (GR44-GR47); revision 64, 11a complete - re-check PASS, notes applied, full suite 298 of 298 modules; revision 63, 11a check NO-PASS (B1, a test) repaired, clone_boundary gaps closed; revision 62, 11a built (fixtures only), revision 61 re-check NO-PASS (R-B1, R-B2) repaired; revision 61, revision 60 check NO-PASS (B1-B5) repaired, F-G11-1 and F-G11-2 found; revision 60, step 11 started under SD-333 - 11a detailed, SERIOUS CHALLENGE SC-G3 raised and put as Q-G20, 11b onward wait on it; revision 59, SD-139 - step 10 imports the A1-A11 Manual text, blob 38f75696; revision 58, 8d built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, a pre-existing reader defect), repaired; step 8 complete; revision 57, 8c-ii built and checked (tests repaired); revision 56, 8c-i built and checked (tests repaired); revision 55, 8b built and checked PASS; a pre-existing Admission crash on a malformed recorded execution term repaired at its owner; revision 54, 8a built, checked NO-PASS (B1-B3), repaired, re-checked NO-PASS (R-B1, R-B3), repaired, second re-check NO-PASS on GR35's wording, repaired; complete; revision 53, step 8's detailing repaired after its check (B1-B6), 8c split; re-checked NO-PASS on N-B1, N-B2, both repaired in place, confirmed with 8a's check; revision 52, step 8 detailed (8a-8d, GR35-GR40), checked NO-PASS; revision 51, SD-124 to SD-129 recorded; step 9 re-detailed under SD-129 and built (9i-9iii), checked NO-PASS (B1), repaired, re-checked PASS; revision 50, step 9 checked NO-PASS, to be re-detailed (Q-G19); revision 49, step 9 detailed (9a-9c, GR31-GR34); revision 48, step 8 surveyed, waiting on Q-G17, Q-G18 and step 9's binding; revision 47, step 6d built and checked, step 6 complete but SC-G2 and Q-G16; revision 46, step 6c built and checked; revision 45, step 6b built and checked; revision 44, step 6a built and checked; revision 43, step 6's detailing re-checked and repaired (B1-B2); revision 42, step 6's detailing repaired after its check (B1-B3); revision 41, step 6 detailed (6a-6d), SERIOUS CHALLENGE SC-G2 raised; revision 40, step 5 detailed and built as the refusal only (5a, GR27, Q-G14), checked PASS; revision 39, step 4c built and checked, step 4 complete but B3 (ii); revision 38, step 4b built and checked; revision 37, the stakeholder's answers to the batched questions recorded, SD-113 to SD-123; revision 36, step 4a built and checked; revision 35 repaired its check (B1-B3); revision 34 built 4a; revision 33, GR25 narrowed after the re-check; revision 32, step 4's detailing repaired after its check (B1-B3; SC-G1 confirmed); revision 31 detailed step 4; revision 30 completed steps 2 and 3; revision 29 repaired step 3 (B1-B4); revision 28 built step 3; revision 27, step 3's detailing repaired after its re-check; revision 26 rewrote it after its check (B1-B7); revision 25 detailed step 3; revision 24 repaired 2d (B1-B4); revision 23 built 2d; revision 22 built 2d-i; revision 21, step 2d's detailing repaired after its check and its re-check; revision 20 repaired GR18 and GR19; revision 19 detailed 2d and repaired 2c's tests; revision 18 built 2c; revision 17 repaired 2b (B1-B3); revision 16 built 2b; revision 15, step 2a built and checked (NO-PASS on status wording, repaired); revision 14 built step 2a; revision 13, step 2a's pre-check of ssdp-shadow-3 recorded - clean; revision 12 re-check PASS; step 2's detailing checked; revision 12 repaired two points of revision 11's re-check; revision 11 repaired R1-R3 of revision 10's re-check; revision 10 repaired B1-B5 of the check of revisions 8-9; revision 9 detailed step 2 in parts (§3.1, GR14-GR16); revision 8 recorded SD-112 (Q-G8 (a)) and a re-read under a new model; revision 7 repaired R1 of revision 6's re-check; revision 6 repaired the NO-PASS of revision 5's check (B1-B3); proposed, not accepted; revision 5 records step 1's survey (§10) and corrects the plan where the code differs; revision 4 recorded the stakeholder's answers to Q-G1 to Q-G7, SD-105 to SD-111; revision 3 passed its narrow same-family re-check after revision 1 NO-PASS (B1-B6) and revision 2 NO-PASS (RB1, RB2), both repaired; Q-G3 deferred, so step 11 stays blocked)
 created_date: 2026-11-02
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 4, accepted SD-99; Stage D, §5.1 rules, §5.2 Phase G row, §5.3 group 7)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50; amendments A1-A11 accepted, SD-53, SD-55, SD-60, SD-62, SD-66, SD-138)
@@ -85,7 +85,12 @@ OPEN:   none of the stakeholder's questions (Q-G22 answered, SD-345: the at-head
         13b built (revision 99); 11e detailed (revision 100); 11e-i repaired after cross-family Review and the author's NO-PASS check (revision 102);
         The key `~/.ssh/ssds-pilot` is made and the live ledgers' keys confirmed (stakeholder record item 179);
         windows 1 and 2 ran with no stop (revisions 105 and 106); 11e is complete, 131 of 131 positions
-        equal from scratch; F-G11E-2 (cost grows with position) routed to 13c; 13c next, on authorization.
+        equal from scratch; F-G11E-2 (cost grows with position) routed to 13c; 13c detailed (revisions 107-109,
+        §3.11), two checks NO-PASS, then deferred with a trigger (SD-346); 13d to be detailed (SD-347);
+        GR58's per-process gates (SD-348) and F-G13C-1 (SD-349) are known limits for the G2 gate review;
+        13d redetailed as subtree sharing (SD-350 to SD-352; revisions 113-119, §3.12), its check PASS at revision 118;
+        13d built (revision 120): four Codex rounds NO-PASS repaired, the fifth PASS; E11 adapts 11e-i's reader count;
+        F-G13D-1 (cold shared reads add about 10% to `serve`) is open.
 NEXT:   steps 4b, 4c, 5, 6, 8 and 9 are built, so the gate-lift plan may start (SD-121); its prerequisite,
         the SSDS PEM lineage reconciliation, is separate work. Steps 10 and 11 wait for the stakeholder's
         authorization (§8; Q-G3 for 11). Authorization so far: 2a by "Build 2a"; 2b onward under the
@@ -178,7 +183,7 @@ Steps 1-6, 8 and 9 use fixtures and scratch repositories only. Step 7a needs no 
 | **10** Case B pilot on `ssdp-shadow-3` (**authorization-gated**, scope SD-110) | the composition root: the observe-only policy (F1) already admits `LEGACY_ACCEPTANCE` (`_ACCEPTED`, Phase F), so no code is widened (§10 S2); then the authorized records-only requests, one at a time: `LEGACY_ACCEPTANCE` imports for `ssdp.protocol` and `ssds8.manual` (GR6). No classification and no relation proposal on that ledger (SD-110) | §19.2, §19.9 Case B | after every command the product repository's refs, reflogs, objects and status unchanged (Phase F step 10's check); each import's applicability as GR6 states it; no `MODE_TRANSITION`; the count of open per-commit `INTAKE` obligations disclosed (GR14) |
 | **11** Case C/D pilot on an external clone (**authorization-gated; blocked on Q-G3**, scope SD-107 to SD-109) | precondition: none from D-C7-OBJECTS unless the genesis grammar is closed (optional, §1, §10 D4). GR11: the clone check needs its own reader, not `orchestrator/scripts/shadow_boundary.py` as it stands (§10 S6). A new shadow genesis over the clone in a dedicated `SSDS_HOME` (human gate, new human key, GR7; SD-109), Case C coarse `UNGOVERNED`/`OPAQUE` subjects or `ssds.unclassified`, Case D's mixed `LEGACY`/`UNGOVERNED` modes only if the owner names a legacy process; absorption of the clone's history by replay (SD-108); the classifier's advisory query output (SD-112; no Dispatcher issue key, since SD-109's condition for one is not met, so no Investigator envelope there either), and classification records only if the stakeholder chooses to record them as a human; intake obligations and analyzers' derived structure; the real-size operations Phase F deferred (`revisions` folding, checkpoint resume) if the pilot's cost shows them needed | §18, §19.9 Cases C-D, §20 | GR5's no-execution checks, including a hostile repository-local Git configuration fixture first; the clone unchanged after every command (refs, objects, config); derivation from scratch equals the incremental result |
 | **12** exit (after the gate lift for step 7b, SD-105) | assembly of group 7; each case executed at its real owner, or reported unexecuted with its owner and decision; the unbuilt items disclosed, §6's among them (`RECONCILE`'s follow-on, if no owner defined it) | §5.2 Phase G exit | the group's results; the shadow boundary checked after every real-ledger and clone command |
-| **13** time and storage (SD-342, SD-343; detailed in §3.10: 13a the harness, 13b the in-process tier and the limits; 13c the ledger's maintenance, outlined) | 13a: a new operator tool `orchestrator/scripts/perf_harness.py` (GR54), no SSDS code. 13b: `content` (lazy trees, one persistent object reader, the blob store, the `cid` memo and streamed hashing), the composition root's tree reader (`cli.py`), `History._view`'s bound, and a new resource owner with its configuration (GR55-GR58) | none: no register row changes; every derived value stays identical (GR55) | `test_phase_g_step13a.py`, `test_phase_g_step13b.py` (§3.10) |
+| **13** time and storage (SD-342, SD-343; detailed in §3.10: 13a the harness, 13b the in-process tier and the limits; 13c the ledger's maintenance, detailed in §3.11 at revisions 107-109 and deferred (SD-346); 13d subtree sharing in the tree reader (SD-347, SD-350), detailed in §3.12 at revisions 111-118, built at revision 120) | 13a: a new operator tool `orchestrator/scripts/perf_harness.py` (GR54), no SSDS code. 13b: `content` (lazy trees, one persistent object reader, the blob store, the `cid` memo and streamed hashing), the composition root's tree reader (`cli.py`), `History._view`'s bound, and a new resource owner with its configuration (GR55-GR58). 13c: `ledger/maintain.py`, `ledger/resources.py` `DiskGate.room`, a new operator tool `orchestrator/scripts/ledger_maintain.py` and the harness (GR63, GR66); no product command or output changes. 13d: `TreeReader.tree`'s subtree sharing, two auxiliary readers and reader-local caches (`content/git.py`), a validated-entries `Tree` constructor, weak registration with GR57's memos, the harness's switch and counters (GR68-GR71); no consumer changes | none: no register row changes; every derived value stays identical (GR55); 13c's owners in §3.11, 13d's in §3.12 | `test_phase_g_step13a.py`, `test_phase_g_step13b.py` (§3.10); `test_phase_g_step13c.py` (§3.11, deferred); `test_phase_g_step13d.py` (§3.12) |
 
 ### 3.1 Step 2 in parts (revision 9)
 
@@ -786,7 +791,7 @@ SD-344 at `ef90cd208`. Six findings shape the part:
 
 | Part | Owners and change | Owner text | Tests |
 |---|---|---|---|
-| **11e-i** the pilot replay driver (fixtures only; detailed at revision 100) | New operator tool `orchestrator/scripts/pilot_run.py` (GR59-GR61); `scripts/shadow_genesis.py`: `derivation_report` and `write_derivation` take an optional `trees` (default unchanged), and `pilot_genesis.py` `admit` and `derive` pass `Composition(ledger_id, pilot).trees` and refuse a `ResourceExhausted` as exit 1 (N8); `perf_harness.py`: 13a's per-step measurement becomes one function, which `replay_steps` and `pilot_run` both call (N9). No SSDS product code changes, except revision 104's: named vocabularies (`ContentClass`, `PROPOSAL_DISPOSITIONS`, `FindingCode`, `LedgerObligationKind`, `SUBJECT_MODES`, `RECONSTRUCTION_STATUSES`, `OBLIGATION_KINDS`, `HUMAN_ATTENTION`) in `analyzers/classify.py`, `derivation/attention.py`, `items.py`, `obligations.py`, `reports.py`, `s3.py`, `workflow.py` and `ledger/schema.py`, emitting the same strings (SD-345). **`replay`** `--pilot … --map … --ledger-id … --report <new file> [--to <map index>]`, with `SSDS_HOME` set: the start checks of GR59, then one step per pilot commit up to `--to` or the line's end: the branch checked at the ledger's expected head; `advance` one commit (skipped for a first step GR59 found already advanced); the pilot's place check and `clone_boundary.snapshot` of the pilot (which runs `check_bare` and `fingerprint`); `Composition(ledger_id, pilot).serve("pilot")`, the composition closed after; `snapshot` again and `differences` empty; the step's record (GR60). Each step checks the planned branch target before its first snapshot, including a skipped advance. Each invocation is bracketed, and a final provisional entry gets a no-ref-move completion pass before `done` (revision 102, SC1, SC2 and resumed branch drift). The first stop of GR61 ends the run. **`summarize`** `--replay <report> [--replay <report> …] --rederive <perf_harness rederive report> --map <map> --out <new file>` (revision 102, Blockers 1–3): the replay reports joined by map index and position as GR60 states (each header's start index, position and digest, then its steps; one step later only across a stop, revision 101), refusing a gap, an overlap, reports of another ledger or map, or a position the rederived list has and the reports do not (exit 1); then the replay's digests against the from-scratch ones, position by position from genesis, and the totals of GR60. The map and ledger lineage bind the inputs, and GR60 governs torn records and the committed totals. Digests stay in `<work>` (revision 102, Blockers 1–3; B2, N3, RN5) | SD-108 (the replay), SD-109 (home, key, Case C), SD-334 (the derived pilot), SD-335 (permission; (ii) the ledger's copies stay on this machine, (iii) publication), SD-337 to SD-341 (head, baseline, `.ssds`), SD-343 (limits); row 11's tests ("the clone unchanged after every command"; "derivation from scratch equals the incremental result"); GR41, GR43's operator-tools clause, GR47-GR49 (the checks it reuses), GR54 (the harness's measures) | `test_phase_g_step11e.py`, on 11b's `Upstream` fixture with 11c's `prepare`, a fixture key and `admit`. **(1) Honest run.** `replay` to the end absorbs every pilot commit, one position per step; each record's fields equal what the test computes itself (the map's `pilot` and `upstream`, the position, `absorbed`, the digest from `perf_harness.digest_of` on a new composition); the pilot's snapshot before and after each `serve` compares equal; the report ends with a `done` line. A second `replay` at the end does nothing and says so. `replay --to 2` then `replay` gives the same digests as one run. **(2) From scratch.** `perf_harness rederive` in a new process, then `summarize` over the `--to 2` report and its continuation: every position from genesis matched and equal; with a middle digest edited, `summarize` reports the position and exits 1; with the first report left out (a gap), with a report given twice (an overlap), and with the last report cut short (an uncovered position), it refuses. **(3) Start refusals, each leaving the report absent and the ledger, the pilot and the home's file tree unchanged:** each of GR59's checks broken alone: `SSDS_HOME` unset, the default home, a second ledger in the home; a pilot differing from `source.json`; a pilot inside a working tree; a pilot refused by `check_bare` or `fingerprint`; `refs/replay/line` edited; `refs/heads/pilot` moved by hand two commits past the ledger's last observation (one `serve` would absorb both; one commit ahead is accepted, below); a ledger whose held chain is not current; an existing report; a report inside the pilot, the home or the default home; a `--to` off the map. **(4) Stops, each leaving a report whose last line names the stop, the step and whether the ledger absorbed it, nothing absorbed after it, and exit status as GR61 states:** `serve` refused (the pilot branch rewritten between steps by the test); a resource stop before the append (`ResourceExhausted` from a disk cap set below the next append); a halt after the append (`AdmissionHalted` from a qualification patched not to hold the new entry: the stop line says absorbed); a pilot changed during a step (the test's `serve` wrapper writes a file into the pilot's `objects/info`; exit 3); `absorbed` false after a move (a wrapped `serve` that returns without absorbing); the tool's own check refusing mid-run (`advance` refused by a map row edited after the start; exit 4, report kept); an unexpected exception (a wrapped `serve` raising `KeyError`; a `failed` line, exit 5). After each stop the stop line's `absorbed` agrees with the ledger, and a later `replay` resumes: from the expected head, or, after a stop before the append, from the one commit already advanced, skipping `advance` (B1). **(5) Hostility.** 11a's repository-local vectors planted in the pilot after `build`, and a hostile `HOME` `~/.gitconfig` carrying product-side keys only (`uploadpack.packObjectsHook`, `core.fsmonitor`; a user-level `core.hooksPath` fires on the ledger's own `update-ref` by design, GR41): no marker fires under `replay`. **(6) Publication.** `summarize`'s output holds only commit identities, counts, sizes, wall times, digests and class names: no path outside the repository, no commit message, author or ref name. Unique tokens placed in the fixture's commit messages, author names and a blob reach the replay report nowhere and the summary nowhere. **(7) The derivation report's reader.** `pilot_genesis derive` at the end of a 6-step run starts one `cat-file --batch` per repository, not a Git process per tree (counted by wrapping, as 13a does); its report equals the one `read_tree` gives. Structural: no `subprocess` import; Git only through `pilot_replay.git`, `clone_boundary` and the SSDS owners. Mutants: the bracket dropped (killed by the planted file); the start check on the ledger's last observation dropped (killed by the two-commit move); the per-step re-check dropped; the one-ahead resume removed (killed by the resume after the resource stop); a stop worked past (killed by (4)); the post-append `absorbed` read dropped (killed by the halt after the append); `summarize` joining with a gap (killed by the left-out report); `--to` ignored; the report not created exclusively; `summarize` passing a commit message through (killed by (6)). **(8) Review repairs (revision 102).** Final append halted and recovered at the explicit target; Interface assertion and join checked. Start, header and stop-read changes are caught by the invocation bracket. Resumed branch drift refuses before `serve`. Wrong map pairs, lineage, rederive positions and stop fields refuse. A torn suffix keeps coverage from the complete prefix. The committed projection excludes local binding data and includes only the closed categories of GR60. See §9 revisions 102 and 104 for discriminating checks. Both sides of (1) and (2) use 13a's `digest_of`, the measure's one owner, so a defect inside it cannot show there (N10) |
+| **11e-i** the pilot replay driver (fixtures only; detailed at revision 100) | New operator tool `orchestrator/scripts/pilot_run.py` (GR59-GR61); `scripts/shadow_genesis.py`: `derivation_report` and `write_derivation` take an optional `trees` (default unchanged), and `pilot_genesis.py` `admit` and `derive` pass `Composition(ledger_id, pilot).trees` and refuse a `ResourceExhausted` as exit 1 (N8); `perf_harness.py`: 13a's per-step measurement becomes one function, which `replay_steps` and `pilot_run` both call (N9). No SSDS product code changes, except revision 104's: named vocabularies (`ContentClass`, `PROPOSAL_DISPOSITIONS`, `FindingCode`, `LedgerObligationKind`, `SUBJECT_MODES`, `RECONSTRUCTION_STATUSES`, `OBLIGATION_KINDS`, `HUMAN_ATTENTION`) in `analyzers/classify.py`, `derivation/attention.py`, `items.py`, `obligations.py`, `reports.py`, `s3.py`, `workflow.py` and `ledger/schema.py`, emitting the same strings (SD-345). **`replay`** `--pilot … --map … --ledger-id … --report <new file> [--to <map index>]`, with `SSDS_HOME` set: the start checks of GR59, then one step per pilot commit up to `--to` or the line's end: the branch checked at the ledger's expected head; `advance` one commit (skipped for a first step GR59 found already advanced); the pilot's place check and `clone_boundary.snapshot` of the pilot (which runs `check_bare` and `fingerprint`); `Composition(ledger_id, pilot).serve("pilot")`, the composition closed after; `snapshot` again and `differences` empty; the step's record (GR60). Each step checks the planned branch target before its first snapshot, including a skipped advance. Each invocation is bracketed, and a final provisional entry gets a no-ref-move completion pass before `done` (revision 102, SC1, SC2 and resumed branch drift). The first stop of GR61 ends the run. **`summarize`** `--replay <report> [--replay <report> …] --rederive <perf_harness rederive report> --map <map> --out <new file>` (revision 102, Blockers 1–3): the replay reports joined by map index and position as GR60 states (each header's start index, position and digest, then its steps; one step later only across a stop, revision 101), refusing a gap, an overlap, reports of another ledger or map, or a position the rederived list has and the reports do not (exit 1); then the replay's digests against the from-scratch ones, position by position from genesis, and the totals of GR60. The map and ledger lineage bind the inputs, and GR60 governs torn records and the committed totals. Digests stay in `<work>` (revision 102, Blockers 1–3; B2, N3, RN5) | SD-108 (the replay), SD-109 (home, key, Case C), SD-334 (the derived pilot), SD-335 (permission; (ii) the ledger's copies stay on this machine, (iii) publication), SD-337 to SD-341 (head, baseline, `.ssds`), SD-343 (limits); row 11's tests ("the clone unchanged after every command"; "derivation from scratch equals the incremental result"); GR41, GR43's operator-tools clause, GR47-GR49 (the checks it reuses), GR54 (the harness's measures) | `test_phase_g_step11e.py`, on 11b's `Upstream` fixture with 11c's `prepare`, a fixture key and `admit`. **(1) Honest run.** `replay` to the end absorbs every pilot commit, one position per step; each record's fields equal what the test computes itself (the map's `pilot` and `upstream`, the position, `absorbed`, the digest from `perf_harness.digest_of` on a new composition); the pilot's snapshot before and after each `serve` compares equal; the report ends with a `done` line. A second `replay` at the end does nothing and says so. `replay --to 2` then `replay` gives the same digests as one run. **(2) From scratch.** `perf_harness rederive` in a new process, then `summarize` over the `--to 2` report and its continuation: every position from genesis matched and equal; with a middle digest edited, `summarize` reports the position and exits 1; with the first report left out (a gap), with a report given twice (an overlap), and with the last report cut short (an uncovered position), it refuses. **(3) Start refusals, each leaving the report absent and the ledger, the pilot and the home's file tree unchanged:** each of GR59's checks broken alone: `SSDS_HOME` unset, the default home, a second ledger in the home; a pilot differing from `source.json`; a pilot inside a working tree; a pilot refused by `check_bare` or `fingerprint`; `refs/replay/line` edited; `refs/heads/pilot` moved by hand two commits past the ledger's last observation (one `serve` would absorb both; one commit ahead is accepted, below); a ledger whose held chain is not current; an existing report; a report inside the pilot, the home or the default home; a `--to` off the map. **(4) Stops, each leaving a report whose last line names the stop, the step and whether the ledger absorbed it, nothing absorbed after it, and exit status as GR61 states:** `serve` refused (the pilot branch rewritten between steps by the test); a resource stop before the append (`ResourceExhausted` from a disk cap set below the next append); a halt after the append (`AdmissionHalted` from a qualification patched not to hold the new entry: the stop line says absorbed); a pilot changed during a step (the test's `serve` wrapper writes a file into the pilot's `objects/info`; exit 3); `absorbed` false after a move (a wrapped `serve` that returns without absorbing); the tool's own check refusing mid-run (`advance` refused by a map row edited after the start; exit 4, report kept); an unexpected exception (a wrapped `serve` raising `KeyError`; a `failed` line, exit 5). After each stop the stop line's `absorbed` agrees with the ledger, and a later `replay` resumes: from the expected head, or, after a stop before the append, from the one commit already advanced, skipping `advance` (B1). **(5) Hostility.** 11a's repository-local vectors planted in the pilot after `build`, and a hostile `HOME` `~/.gitconfig` carrying product-side keys only (`uploadpack.packObjectsHook`, `core.fsmonitor`; a user-level `core.hooksPath` fires on the ledger's own `update-ref` by design, GR41): no marker fires under `replay`. **(6) Publication.** `summarize`'s output holds only commit identities, counts, sizes, wall times, digests and class names: no path outside the repository, no commit message, author or ref name. Unique tokens placed in the fixture's commit messages, author names and a blob reach the replay report nowhere and the summary nowhere. **(7) The derivation report's reader.** `pilot_genesis derive` at the end of a 6-step run starts one `cat-file --batch` per repository, not a Git process per tree (with 13d's sharing off; with it on, each repository's reader may add 13d's two auxiliary readers, E11 at revision 120) (counted by wrapping, as 13a does); its report equals the one `read_tree` gives. Structural: no `subprocess` import; Git only through `pilot_replay.git`, `clone_boundary` and the SSDS owners. Mutants: the bracket dropped (killed by the planted file); the start check on the ledger's last observation dropped (killed by the two-commit move); the per-step re-check dropped; the one-ahead resume removed (killed by the resume after the resource stop); a stop worked past (killed by (4)); the post-append `absorbed` read dropped (killed by the halt after the append); `summarize` joining with a gap (killed by the left-out report); `--to` ignored; the report not created exclusively; `summarize` passing a commit message through (killed by (6)). **(8) Review repairs (revision 102).** Final append halted and recovered at the explicit target; Interface assertion and join checked. Start, header and stop-read changes are caught by the invocation bracket. Resumed branch drift refuses before `serve`. Wrong map pairs, lineage, rederive positions and stop fields refuse. A torn suffix keeps coverage from the complete prefix. The committed projection excludes local binding data and includes only the closed categories of GR60. See §9 revisions 102 and 104 for discriminating checks. Both sides of (1) and (2) use 13a's `digest_of`, the measure's one owner, so a defect inside it cannot show there (N10) |
 | **11e-ii** window 1, genesis prepared (authorization-gated) | No code. The window of GR62's first part, in the user's terminal: the copy's `preflight` and snapshot; the `.ssds` directory checked against SD-341; `pilot_replay build` and `verify`; the pilot snapshotted; `pilot_genesis prepare`; the pilot and the copy compared. Then the human gate: the stakeholder reviews the summary and signs with the new key | SD-109, SD-333, SD-335, SD-337 to SD-341; GR48-GR50; GR62 | The window's own checks: both compares unchanged; `prepare` valid; the summary's `ssds_tree` the map's; every stop of GR62 ends the window |
 | **11e-iii** window 2, genesis admitted and the replay (authorization-gated; after the stakeholder signs) | No code. GR62's second part: the pilot compared with window 1's snapshot; `pilot_genesis admit`; `pilot_run replay --to 5`, the projection of GR62; `replay` to the end; `pilot_genesis derive`; `perf_harness rederive` in a new process; `pilot_run summarize --map <map>`; the invocation and derivation comparisons of GR62 (revision 102, SC2 and Blocker 1). The copy is not opened | SD-109, SD-333, SD-335 (ii); row 11's tests; GR59-GR62 | Every absorption absorbed, the pilot unchanged around every SSDS command, the digests equal, the derivation report's current assertion made |
 
@@ -1263,6 +1268,583 @@ only: no window is needed.
      - the store's accounting skipping large blobs;
      - a disk gate after `append_entry`;
      - the baseline check skipped (a `Composition` given a wrong `--repository` from the start).
+
+### 3.11 Step 13c in detail (revision 107, repaired at revision 108): the ledger's maintenance
+
+Owner: the survey's F-PERF-5, §6.5, §8 (T2) and §9 item 4; SD-342; GR58's auto-gc paragraph; Manual §21.3 (the
+crash model: process crash, operating-system crash or power loss) and §21.4 (retention). 13c keeps every derived
+value identical (GR55), changes no ledger format, register row, Manual text, product command or command output,
+and needs no window: fixtures and scratch repositories only. Its inputs are 11e's record (revision 106) and two
+full-size harness runs at `d7cdbd2bc` (GR66). Revision 108 repairs the cross-family check's findings (§9).
+
+| Part | Modules | Owners | Tests |
+|---|---|---|---|
+| **13c** the ledger's maintenance | A new `ledger/maintain.py` (GR63); `ledger/resources.py` `DiskGate.room` (GR63); a new operator tool `orchestrator/scripts/ledger_maintain.py` (GR63); `scripts/perf_harness.py` runs and records it (GR66). No change to `cli.py`, `serve`'s output or the completeness checks (GR64) | survey F-PERF-5, §6.5; SD-342; GR57-GR58; Manual §21.3, §21.4, §26.1 | `test_phase_g_step13c.py`, below |
+
+- **GR63** *The ledger's maintenance (F-PERF-5).*
+  - *Owner and callers.* `ledger/maintain.py` lies in the ledger component, which owns the SSDS home and the ledger
+    repository (§26.1). It is called only by:
+    - the operator tool `ledger_maintain.py maintain --ledger <id>` (with `SSDS_HOME`), which prints its result
+      as JSON;
+    - the harness (GR66).
+
+    No product command calls it, so `serve`, its output and its exit codes do not change, and a live ledger is
+    repacked only when an operator runs the tool. Calling it automatically from `admission serve` would change
+    live write behaviour and a command's output, so it waits for the stakeholder (Q-G24).
+  - *Result.* `maintain` returns one of:
+    - `ran`, with the counts before and after;
+    - `not_needed`, below both thresholds;
+    - `skipped`, with a reason: busy, no room, or an ineligible store;
+    - `failed`, with the step and the error.
+
+    Only `OSError`, `subprocess.SubprocessError`, `AppendFailed`, `AppendUnavailable`, `ValueError` and a
+    verification failure become `failed`. Anything else, including `ResourceExhausted` and `KeyboardInterrupt`,
+    propagates. The tool exits 0 for `ran`, `not_needed` and `skipped`, and 1 for `failed`.
+  - *Exclusion.* A non-blocking exclusive `fcntl.flock` on `ssds-maintain.lock` in the ledger repository's
+    root (created `O_NOFOLLOW`, mode 0600) is held for the whole run. If another holds it, the result is
+    `skipped: busy`. The kernel releases the lock when its process dies, so a crash never leaves it held.
+    Admission's appends take no lock and are unaffected: the compare-and-swap stays the only rule between writers
+    (§21.3).
+  - *Eligibility* (checked under the lock; otherwise `skipped: ineligible`):
+    - a bare repository with object format `sha1`;
+    - `objects` and `objects/pack` real directories, not symlinks;
+    - no `objects/info/alternates`;
+    - no `objects/pack/multi-pack-index`;
+    - no `.promisor` pack;
+    - no `extensions.partialClone`.
+  - *Environment.* Every Git command runs from `ledger_repository` with:
+    - `GIT_CONFIG_GLOBAL=/dev/null` and `GIT_CONFIG_NOSYSTEM=1`;
+    - `HOME` unset and `LC_ALL=C`;
+    - these pinned on the command line, so repository-local configuration cannot change them:
+      `gc.auto=0`, `maintenance.auto=false`, `core.hooksPath=/dev/null`,
+      `pack.writeBitmaps=false`, `pack.writeReverseIndex=false`, `pack.indexVersion=2`,
+      `pack.compression=-1`, `pack.threads=1`, `pack.windowMemory=256m`, `pack.deltaCacheSize=64m`,
+      `core.bigFileThreshold=512m`, and GR55's three memory pins.
+    - `_DURABLE`'s `core.fsyncObjectFiles=true`, which Git 2.34.1 honours. SSDS's own `fsync`s (below) do not
+      depend on it.
+  - *Trigger.* `needed()` runs one `count-objects -v`: maintenance is needed when the loose objects reach 1,024
+    or the packs reach 16. The tool runs only when needed, unless given `--force`. The thresholds are constants.
+    Packs can exceed 16 between runs (kept packs, skips, crashes, fetches): the threshold is not a bound.
+  - *Disk.* A new `DiskGate.room(estimate) -> bool` measures the home afresh and answers GR58's cap and floor.
+    It neither raises nor adds to the gate's running size. Afterwards `maintain` calls `forget()`, so the next
+    gate in the process measures again. The estimate is twice (`size-pack` + loose `size`), plus 36 bytes per
+    object (a version-2 index entry and a 64-bit offset), plus 1 MiB. It is deliberately conservative: a wrong
+    estimate costs only a skip. Without room, `skipped: no room`, and nothing is written.
+  - *The journal.* `ssds-maintain.json` in the ledger root, written with `retain`'s exclusive and synced write
+    pattern under the lock, names the staging directory and, once known, the new pack's basename. It is what
+    identifies SSDS's own leftovers after a crash.
+  - *Procedure,* under the lock (*old packs* are those of step 2; *the listed objects* are those of step 3):
+    1. **Recovery.** If a journal exists, the run it names was SSDS's and has ended:
+       - remove its staging directory;
+       - if its published basename has a `.pack` and no `.idx`, delete that `.pack`;
+       - delete the journal.
+
+       Git's `tmp_pack_*` and `tmp_idx_*` files are never touched: a concurrent fetch uses the same names. They
+       are counted in the result (`count-objects -v`'s `garbage`).
+    2. **Old packs.** List the existing packs by their `.idx` files, each with its `.pack`, skipping any with a
+       `.keep`.
+    3. **Objects.** Stream `cat-file --batch-all-objects --batch-check='%(objectname)'` into a file in the staging
+       directory (`objects/pack/.ssds-maintain-<random>/`, named in the journal). The list covers every object,
+       loose and packed, referenced or not.
+    4. **Pack.** Run `pack-objects --non-empty <staging>/p` on that file. Git writes its own temporaries as
+       `objects/pack/tmp_*` and renames them into the staging directory. Then check that the staged `.idx`
+       (`show-index`) holds every listed object and every object of every old pack. A difference means
+       `failed: verify`, with nothing published or deleted.
+    5. **Publish.** Record the basename in the journal, then:
+       - **Name already taken by an old pack.** If `objects/pack/<basename>.idx` and `.pack` already exist (an
+         earlier run produced the same pack), check that existing `.idx` as in step 4. If it passes, use it and
+         drop the staged copy. If it fails, `failed: verify`. Nothing is ever renamed over an existing name.
+       - **Otherwise.** `fsync` the staged `.pack` and `.idx`, then the staging directory. Rename the `.pack`,
+         then the `.idx`, into `objects/pack/`, and `fsync` `objects/pack/`.
+
+       The published pair is the *new pack*. It is never an old pack to retire: it is removed from step 2's list
+       by basename.
+    6. **Retire old packs.** For each old pack except the new pack's basename, and except one that has gained
+       a `.keep` since step 2: delete its `.idx`, then its `.pack`, `.rev` and `.bitmap`. Then `fsync`
+       `objects/pack/`.
+    7. **Loose copies.** Delete each loose object file whose identity is a listed object (the new pack holds
+       it, verified, and is durable) and whose path is a regular file. Git's `prune-packed` is not used: it
+       deletes against any visible pack, durable or not. A loose object written after step 3 is never deleted.
+       Then `fsync` each touched `objects/xx/` directory.
+    8. **Finish.** Remove the staging directory and the journal, and `fsync` the ledger root.
+  - *Crash safety* (§21.3): every listed object stays readable from a durable file at every instant.
+    - Before step 5's `fsync` of `objects/pack/`, the old packs and loose files are untouched.
+    - Steps 6 and 7 delete only copies that the durable new pack holds.
+    - A crash anywhere leaves a journal, which the next run's step 1 resolves. A same-name rerun is the reuse
+      case in step 5.
+  - *Concurrency.*
+    - The lock excludes a second maintenance of the same store.
+    - An append's or fetch's objects written after step 3 are either loose and not listed, or in a pack not on
+      step 2's list, so neither is deleted.
+    - A reader that already opened an old pack keeps it until it closes. A new lookup finds the object in the
+      new pack, which is published before anything is retired. The check reproduced both cases on Git 2.34.1.
+  - *Memory.* The object list streams to a file and is never held in memory. `pack-objects` is bounded by the
+    pins above. Verification compares sorted streams. GR57's ceiling check runs before step 3.
+  - *Not done.*
+    - No pruning of unreferenced objects. Deferred, with a trigger: unreferenced bytes above 10% of the store,
+      measured by the harness. *Unreferenced bytes* means the sum of `%(objectsize:disk)` over the objects
+      that `cat-file --batch-all-objects` lists and `rev-list --objects --all` does not.
+    - No multi-pack index, no geometric repacking, nothing that needs a newer Git (Q21).
+- **GR64** *Completeness checks: measured, change deferred.*
+  - *Premise.* The survey's §6.5 proposed replacing `--not --all` with a single boundary because `--all` grows
+    with refs. A dedicated ledger repository managed by `create_ledger_repository` and `append_entry` (Manual
+    §21.5 (ii), the default) holds one ref. Its fetches create none, only `FETCH_HEAD`, which the check
+    confirmed. So that premise does not hold there.
+  - *Measured,* warm, at the synthetic ledger's final head (GR66; the check's medians agree):
+    - `cat-file -e`: 1-2 ms;
+    - `rev-list --quiet --objects <commit> --not --all`: 1-2 ms;
+    - `import_estimate`'s `rev-list --all` over 262 commits: 5-6 ms;
+    - its product-side `rev-list --stdin`: 5-9 ms.
+
+    These are neither a cold import of genuinely missing objects nor a many-ref case.
+  - *Decision.* The change is deferred, with a trigger: the import path's Git checks above 100 ms in one `serve`
+    pass, or a ledger under §21.5 (i) in a project repository.
+- **GR65** *11e's cost growth (F-G11E-2): the cause, and the trigger that fired.* Measured where stated:
+  - *Where the time goes.*
+    - **The cause.** `State._foreign_change(p)` (`derivation/state.py`) runs for each eligible absorption. It
+      builds the before and after views (`History.view`, one `TreeReader.tree` `ls-tree -r` each, about
+      3,000 paths), compares the whole listing, then filters the differing paths by `governed`.
+    - **Within one derivation.** The foreign-change cache (`state.py`, keyed by position) prevents repeats, but
+      every new derivation repeats all positions.
+    - **Not `_fold_modes`.** It reads a tree only for an accepted admission that adopts deltas under a
+      mode-inheritance ruleset (`history.py`), so it plays no part in an absorption-only run. Revision 107 said
+      otherwise; that was wrong.
+  - *Profiles* (run 1's `profile_top`: the profiled re-derivation of all 131 prefixes, 348.5 s):
+    - `TreeReader.tree`: 6,697 calls, 227.9 s cumulative (65% of the profile);
+    - the listing comparison generator (`state.py` line 740): 33.6 s (9.7%).
+
+    Run 2's `profile_replay_top` (the profiled replay) shows 8,780 tree reads, 291.0 s cumulative. Revision 107
+    quoted run 2's re-derivation profile in error.
+  - *Growth.* One harness digest at position 130 takes 3.7 s (synthetic); the pilot's last ten steps
+    averaged 2.95 s. It grew roughly linearly over the observed range. The digest includes the chain read, the whole derivation, the consequence snapshot
+    and hashing.
+
+    `serve`'s own time grew from 0.5 s to 0.7 s (synthetic) and 0.17 s to 0.53 s (the pilot). A linear
+    extrapolation to 10,000 positions of the same shape gives minutes per derivation. That is not a measurement
+    and not a bound.
+  - *Triggers.*
+    - **GR56's fired.** Merkle subtree skipping was deferred until tree comparisons exceed 5% of a step. The
+      comparison generator alone is 9.7% of the profiled derivation, and tree reading is 65%. This is measured
+      on the profiled re-derivation as a proxy for a step, and is disclosed as such.
+    - **The survey's §7 checkpoint trigger is not established.** It needs an S0 fold above 0.5 s per command.
+      The fold was not timed separately, and the digest is not the fold.
+
+    Put to the stakeholder as **Q-G23**, below.
+- **GR66** *The measurements.*
+  - *Runs.* Two `perf_harness run` passes at the default size (3,000 files, 150 MB, 184 commits, baseline index
+    53, seed 1), from a clean checkout at `d7cdbd2bc`, in work directories outside every repository:
+    - run 1 profiles the re-derivation;
+    - run 2 profiles the replay (`--profile-replay`).
+
+    Each absorbed 130 of 130 steps and re-derived equal to its own replay. Their digest lists differ from each
+    other: each is compared within its own generated ledger.
+  - *Run 1 totals:* `serve` 72.8 s, digest 233.6 s, 12,810 Git processes, largest step peak memory 497,516 kB,
+    home 143,575,087 bytes.
+  - *The store.* Run 1's ledger after 130 absorptions: 4,164 loose objects (56,244 KiB allocated) beside one
+    96,505 KiB pack from genesis.
+
+    That is about 32 loose objects per absorption, so 1,024 would be reached after about 32 absorptions. This is
+    estimated from the end counts, not observed.
+  - *The hand prototype.* Revision 107's procedure, prototyped by the author on a copy of that ledger: one pack of
+    135 MB in 3.6 s; every object present; the ref unchanged; `fsck --connectivity-only` clean. This is the
+    author's evidence only, not rerun by the check. The procedure has since changed (GR63).
+  - *13c's build* makes the harness run `maintain` whenever `needed()` holds, and record each run: its result,
+    time, counts before and after, and unreferenced bytes (GR63's deferred trigger).
+- **13c's tests** (`test_phase_g_step13c.py`; fixtures and scratch repositories; each named mutant is run and must
+  fail).
+  1. *Trigger.* At 1,023 and 1,024 loose objects, and separately at 15 and 16 packs, `needed()` is false then
+     true. The tool without `--force` changes nothing below them (the object files are unchanged) and repacks at
+     them.
+  2. *Nothing lost.* The fixture holds:
+     - entries and imported content commits;
+     - an unreferenced loose object;
+     - an unreferenced object present only in a pack;
+     - an object present only in a `.keep` pack.
+
+     After maintenance, and again after a second forced run (the same-name case):
+     - every object's bytes, read through a new `cat-file --batch`, are equal to before;
+     - the refs are unchanged;
+     - `read_chain` and 13a's `digest_of` are equal at every position;
+     - `fsck --full` is clean;
+     - the `.keep` pack is untouched.
+  3. *Same name.* After a run that stopped after step 5, a rerun with no new object (the same basename) and a
+     pack-only object in an old pack: the published pack is reused, nothing is renamed over it, it is not
+     retired, and the pack-only object stays readable (SC-1's trajectory).
+  4. *Crash points.* The process is killed (a subprocess `os._exit`, not an exception) at each boundary:
+     - before and after each rename of step 5;
+     - after the `fsync` of `objects/pack/`;
+     - in the middle of step 6;
+     - in the middle of step 7.
+
+     After each kill, every listed object is readable, and the next run's step 1 resolves the journal. An
+     orphan published `.pack` with no `.idx` is deleted. A planted `tmp_pack_x` and `tmp_idx_x` are still
+     present after the recovery and the rerun. The order is asserted directly: a wrapped `os.rename`,
+     `os.unlink` and `os.fsync` log shows the `.pack` renamed before its `.idx`, the directory `fsync` before
+     the first deletion, and the deletions after it.
+  5. *Concurrency,* with two real processes synchronized by pipes:
+     - a second maintenance while the first holds the lock is `skipped: busy` and touches nothing;
+     - an object written loose, and a pack added by a local fetch, between steps 3 and 7 both survive and are
+       readable;
+     - a `cat-file --batch` reader opened before step 6 reads an old-pack object after step 6, and a new reader
+       reads it too.
+  6. *Verification.* Each of these ends with `failed: verify`, nothing published or deleted, and every object
+     readable:
+     - a staged `.idx` missing one listed object (patched);
+     - a staged `.idx` missing one object that only an old pack holds;
+     - an existing same-name `.idx` that fails the check.
+  7. *Disk.* Each limit alone refuses: the cap, and the floor (a mocked `statvfs`), through the real `room` and
+     the real home measurement. In each case:
+     - the result is `skipped: no room` and nothing is written;
+     - no exception escapes;
+     - the gate's running size is unchanged, and the next `check` in the process measures again.
+
+     The estimate is at least the measured peak growth: it is checked against a fixture whose pack index is
+     version 1 and whose loose objects are incompressible.
+  8. *Hardening.*
+     - A hostile global configuration (`HOME` and `GIT_CONFIG_GLOBAL` in the caller's environment) and a
+       repository-local `config` setting `pack.compression=0`, `pack.indexVersion=1`, `pack.threads=64`,
+       `core.bigFileThreshold=1` and `core.hooksPath`. The new pack's index is version 2, its compression is
+       not level 0 (`verify-pack -v` sizes against an uncompressed fixture), and no marker fires.
+     - Each ineligible store (alternates, a multi-pack index, a `.promisor` pack, a symlinked `objects`) is
+       `skipped: ineligible`, with no file changed.
+  9. *Results.* A Git failure, an `OSError` and a malformed `count-objects` line each give `failed` with the
+     tool's exit 1. A `KeyboardInterrupt` and a `ResourceExhausted` raised inside `maintain` propagate.
+  10. *Harness.* At a small size with the thresholds lowered (a test-only parameter), the run records at least
+      one `ran`. Its digest list equals a run with maintenance off over the same generated history (same seed,
+      the same key and genesis).
+  11. *Mutants,* each killed:
+      - old packs retired before step 4's verification (6);
+      - the new pack's basename left in the retire list (3);
+      - renaming over an existing name (3);
+      - unreferenced objects pruned (2);
+      - Git's `prune-packed` used instead of step 7 (5, the late object in an unsynced fetch pack, with the pack
+        directory's `fsync` withheld);
+      - a pack added after step 2 retired (5);
+      - the lock removed (5);
+      - the `.idx` renamed before the `.pack`, or the directory `fsync` after the first deletion (4's order log);
+      - Git's `tmp_*` removed (4);
+      - `room` raising, or adding to the running size (7);
+      - the global configuration left in (8).
+
+**Q-G23 (put to the stakeholder at revision 108; revision 107's version overstated the triggers).** GR56's
+trigger fired. The author recommends (a):
+- **(a)** Detail a step 13d, in-process and with no persistence: each foreign change computed from a Git tree
+  diff, and its digests checked equal (GR55). Its detailing owes, from the check:
+  - the actual before and after identities, including an overtaken admission's base, which `foreign_base`
+    picks, with the retained-then-product fallback;
+  - `diff-tree -r -z --no-renames`, so a rename keeps its governed removal on the old side and its addition on
+    the new;
+  - the unreadable-tree (`BAD`) result where it occurs today, since a diff skips unchanged missing blobs;
+  - mode-only changes, gitlinks, file-directory transitions and constructed trees;
+  - oracles beyond one digest run: literal foreign-change lists, old and new derived snapshots over the same
+    history, fences, ancestry and adoption.
+- **(b)** Defer it, and record the growth as a known limit for the G2 gate review.
+
+The persistent S0 checkpoint is not offered: its trigger is unmeasured. 13d's measurements time the fold
+separately.
+
+**Q-G24 (put to the stakeholder at revision 108).** Should `admission serve` run maintenance automatically
+once needed, rather than only through the operator tool? It would write to live ledgers without an operator
+command, and a diagnostic would join `serve`'s output (B1). The author recommends no for now: decide after 13c's
+tool has run on the pilot ledger in an authorized window.
+
+**Known limits recorded at revision 108.**
+- **F-G13C-1, inherited and outside 13c (the check's SC-4).** On Git 2.34.1, `update-ref` does not `fsync` the
+  ref: `core.fsync=reference` exists only from Git 2.36. `append.py`'s docstring already records this as a limit
+  of the host. A power loss after an append can therefore roll the ledger ref back. Manual §21.3's witnesses
+  detect that, since a head must extend every checkpoint it observes, but they do not prevent it. Routed to the
+  Manual §21.3 owner with Q21 (SD-269: a newer Git in a scratch prefix). The author recommends that deployment
+  hosts run Git 2.36 or later.
+- **GR58's gates are point-in-time and per process (the check's SC-3, second part).** Two SSDS processes can each
+  pass a gate on the same headroom and together cross the cap or the floor, by at most the sum of their
+  estimates. The author's disposition: the 10 GB floor absorbs that at SSDS's write sizes, and 13c's lock leaves
+  at most one maintenance per store. A strict guarantee across processes would need a shared reservation, which
+  waits for a measured need.
+
+*13c is deferred (SD-346, revision 110): this section is the basis for a later round, not an authorized build.*
+
+### 3.12 Step 13d in detail (revisions 113-118): subtree sharing in the tree reader
+
+Owner: SD-347 as amended by SD-350, SD-351 and SD-352 (record items 180-183); GR56's deferred Merkle subtree sharing,
+whose trigger fired (GR65); GR55, whose listing, failure points and fallback 13d keeps; GR57's memory ceiling.
+
+13d changes only how `TreeReader.tree` builds a listing. It changes no consumer of trees, no derived value, no
+ledger format, no register row, no Manual text, no command and no command output. It writes nothing and needs no
+window: scratch repositories, fixtures and the synthetic harness only. Revision 111's diff design is superseded
+(SD-350). Revisions 114-118 repair the checks of revisions 113-117 (§9).
+
+| Part | Modules | Owners | Tests |
+|---|---|---|---|
+| **13d** subtree sharing | `content/git.py` (`TreeReader`: the shared path, two auxiliary readers, reader-local caches, their closing); `content/tree.py` (a constructor for already-validated sorted entries); `content/store.py` (weak registration of live readers' caches with GR57's memos); `scripts/perf_harness.py` (a switch and counters) | SD-347, SD-350-SD-352; GR55-GR57 | `test_phase_g_step13d.py`, below |
+
+- **GR67** *Where the time goes.* One profiled small replay at `8f1cee8b1`: 1,000 files, 40 MB, 90 commits,
+  baseline index 20, seed 1, 70 replay positions. The shape is the author's provenance. The profile is `run.prof`,
+  SHA-256 `54be6754…6bad`.
+  - *Tree reads.* 2,498 `TreeReader.tree` calls, 34.2 s cumulative, about 13.7 ms each. GR65's run measured about
+    34 ms each.
+  - *Views.* 2,621 `History._view` misses behind 4,970 `view` calls: 2,415 each from `_foreign_change` and
+    `foreign_base`, and 140 from `State.__init__`.
+  - *Phases.* `foreign_changes`: 71 evaluations, 38.8 s, from the snapshot derivations at positions 0-69.
+    `digest_of`: 70 calls, 46.6 s. `serve`: 69 calls, 40.6 s, a separate phase whose hotspot this profile does not
+    establish.
+  - *The fold.* `History._fold`: 4,901 calls, 0.027 s in this run only.
+  - *Listing versus presence check.* On run 1's synthetic ledger (3,015 blobs), warm: `ls-tree -r -l` took about
+    26 ms, and a pipelined `--batch-check` of every blob about 20 ms. This is why presence answers are reused
+    (SD-351, as read by SD-352; GR69).
+  - *The intended effect.* Cheap canonical tree reads wherever they occur. A fallback adds the shared attempt's
+    work to the listing, and a cold read can be slower. GR71 measures both.
+- **GR68** *The shared path.* `TreeReader.tree(commit)` keeps today's first guards: the full-identity check, then
+  the closed-reader check, each with today's exception. Then it tries the shared path. On `_NotShared`, its one
+  internal signal, it runs today's sequence unchanged (`ls-tree -r -l -z --full-tree`, its parsing, then
+  `self.commit`), so every value, exception, message and precedence is today's.
+  - **Two auxiliary readers,** started lazily and owned by the `TreeReader`, with the primary reader's
+    `_NO_REPLACE`, `_PINNED` and `_environment()`:
+    - *meta*, `cat-file --batch-check`;
+    - *trees*, `cat-file --batch`, which is sent only identities that *meta* has just answered as `tree` or
+      `commit`, so it never streams a blob.
+
+    The shared path makes no speculative request to the primary reader, so it cannot change the primary's state or
+    the order of its failures; its only primary request is the terminal call below. Only 40-digit lowercase hexadecimal identities, or `<identity>^{tree}` built from the validated
+    input, are ever written to *meta* or *trees*.
+  - **The root.** The shared path continues only if all of these hold, and otherwise signals `_NotShared`:
+    1. *meta* answers `commit` for the input;
+    2. *meta* answers `<root> tree <size>` for `<input>^{tree}`, peeled by Git's own commit parser (the one
+       `ls-tree` uses);
+    3. *trees* returns the commit's bytes;
+    4. today's `_commit_fields` returns exactly `<root>` as the tree identity.
+
+    The result's `identity` comes from the terminal primary call (below). A bogus commit envelope, a non-commit object, an uppercase or
+    malformed tree token, or any disagreement between Git's peel and the commit body that *trees* returned
+    therefore reads the listing.
+  - **Subtrees.** Each tree object comes through *trees*, parsed as Git's binary entries, and must be consumed
+    exactly. Each blob entry's type and size come from *meta*.
+  - **Replies.** One request is outstanding at a time, and its reply is bound to it.
+    - *A direct identity* (*meta* or *trees*): a well-framed `<identity> <type> <size>` record whose identity echoes
+      the request. Its size is decimal. For *trees*, the body has exactly that size and is followed by a newline.
+    - *A peel* (`<commit>^{tree}`, *meta* only): success is a well-framed `<root> tree <size>` record, where `<root>`
+      is 40-digit lowercase hexadecimal. It counts only if it equals the tree identity that `_commit_fields` reads
+      from the commit body, which *trees* returned for a request typed `commit`.
+    - *A negative reply* must echo the request token exactly, including any `^{tree}` suffix, followed by
+      ` missing`.
+    - *Two kinds of rejection.*
+      - *A predicate failure:* a well-framed `missing`, or a well-framed reply of the wrong type to a *direct
+        identity* request. Today's sequence runs, and sharing stays on.
+      - *An auxiliary failure (GR69):* a broken frame, a mismatched echo, or a peel reply of any type other than
+        `tree`.
+  - **Assembly.**
+    - Each directory's flattened listing is cached under (path prefix, tree identity). Entries are interned under
+      (mode, identity).
+    - The root is the concatenation of its children's listings, in Git's tree order.
+    - Assembly holds its own references to every listing it is using, so an eviction or emptying during assembly
+      cannot remove one.
+  - **The terminal primary call** (the check of revision 114, R113-B3).
+    - After a successful shared listing, `tree` makes today's last call, `self.commit(commit)` on the primary
+      reader, with its return value and exceptions unchanged. So a dead, closed or failed primary still raises
+      `ObjectReadFailed` there, as today, even when the tree is canonical.
+    - The completed shared records are returned with `identity` computed from that one answer exactly as today:
+      the answer's tree identity, or `None` when the answer is `None`. There is no other branch, and the primary
+      receives exactly one request on every path whose listing succeeds. A path whose listing fails (today's
+      sequence after `_NotShared`) makes the request only if today's sequence reaches it.
+    - *Why the records may be paired with any answer* (R117-B1). Today's sequence also pairs its listing with
+      whatever `self.commit` answers, and never compares the two. The shared records are today's listing for the
+      same commit: the root was admitted by Git's own peel of that commit, which is the one `ls-tree` uses, and
+      the records equal the listing's on the canonical domain (test 1). They are fixed before the terminal call, as
+      today's are, so a deletion or a faulty answer at that call cannot change them, as it cannot change today's.
+    - The result is built by a constructor that takes already-validated sorted entries.
+  - **The order.** With unique names strictly increasing in Git's tree order (a directory's name compared with `/`
+    appended), the flattened full paths are strictly increasing as UTF-8 bytes. That is `Tree`'s order.
+- **GR69** *The canonical predicate.* Each tree object visited must meet all of these, or the path signals
+  `_NotShared`:
+  - *Objects.* Present, and of type `tree` for mode `40000`, or `blob` for `100644`, `100755` and `120000`.
+  - *Modes.* Exactly one of those, or `160000`, which is listed with its recorded commit and never looked up.
+    Legacy and unknown modes read the listing.
+  - *Names.* Non-empty, without `/` or NUL, unique, and strictly increasing in Git's order.
+  - *Paths.* Each full path decodes as strict UTF-8 and passes `check_path`.
+  - *Empty subtrees.* An empty subtree contributes no entries.
+
+  *Errors.*
+  - `_NotShared` is raised for exactly four things, each leading to today's sequence:
+    - a predicate failure;
+    - an auxiliary reader that fails to start, has died, is closed or answers unexpectedly;
+    - `ObjectReadFailed` raised by an auxiliary reader;
+    - an `OSError` on an auxiliary pipe.
+  - After an auxiliary failure, both auxiliary readers are closed, and sharing is off for that `TreeReader`'s
+    remaining life.
+  - `ResourceExhausted` propagates.
+  - Every other exception propagates unchanged and never becomes a fallback.
+
+  *SD-351 as read by SD-352.*
+  - A successful answer (presence, type and size, or a validated listing) is reused only while it stays in its
+    reader's bounded cache. After an eviction, GR57's emptying or an auxiliary failure, the next read asks Git
+    afresh or reads today's listing.
+  - A `missing` answer is never cached: it sends the current read to today's sequence, and a later read asks
+    again, so a restored object is shared again.
+  - An object deleted from that store during the command may therefore be listed from a cached answer.
+  - The derived values stay those of the content-addressed objects. Reading the bytes then either fails with
+    `ObjectReadFailed` or is served from the blob store.
+  - Answers never cross readers, so the ledger reader's answers are never used for the product repository, and
+    `retained_trees` stays ledger-only.
+- **GR70** *Memory and lifecycle.*
+  - *The caches* are attributes of the `TreeReader`, not of the module. Each is bounded, least recently used:
+    - listings: 500,000 units, where a key costs one unit plus one per entry, so an empty listing still costs one;
+    - interned entries: 500,000 keys;
+    - type-and-size answers: 500,000 identities.
+
+    A miss is asked again, including after an eviction or an emptying. Only successful answers are stored.
+  - *GR57.* A live reader's caches are registered weakly with GR57's memos, so the real emergency callback empties
+    them.
+  - *Retiring the caches.* `close` empties all three caches and then deregisters them, in a `finally`, so retirement
+    happens even when stopping a child fails. A lazy entry that still holds the reader after `close` therefore
+    holds no cache contents.
+  - *Closing.* `close` also closes both auxiliary readers as it closes the primary: their stdin is closed, they
+    are waited on for up to 10 s and killed if needed, and their pipes are closed. A partly failed start closes
+    whatever started.
+  - *Measuring memory.* GR57's checks count live direct children, so the auxiliary readers count. The bounds are
+    tuned from parent and children anonymous memory measured together at GR57's checkpoints in 13d's run.
+- **GR71** *Measurements.* 13d's build runs:
+  - `perf_harness run` at the default size and seed 1, with and without `--profile-replay`, against GR66's run 1;
+  - `perf_harness rederive` twice over run 1's home, with 13b's tier on in both: once with sharing on, and once
+    with `--subtrees off`, a `TreeReader` class switch.
+
+  Both arms bind the same chain tip, genesis and product repository, at positions 0-130. The equality oracle is
+  digest-for-digest. Each re-derivation report records:
+  - counters for shared trees, fallbacks by cause, `ls-tree` processes, *meta* and *trees* queries, and cache hits
+    and evictions;
+  - the fold's raw profile row;
+  - peak memory of parent and children together, taken at GR57's checkpoints and labelled as such (peaks between
+    checkpoints are not measured).
+
+  13b's combined `--tier off` comparison stays, so labelled. Profiled and unprofiled timings are labelled.
+- **13d's tests** (`test_phase_g_step13d.py`).
+  - *Fixtures.* Git-built scratch repositories, plus raw objects made with `hash-object --literally`.
+  - *The reference.* The same reader with the switch off, which is today's sequence.
+  - *Comparisons.* Trees are compared as exact ordered records: (path, mode, identity, size), and for gitlinks the
+    data, plus `identity`. `Tree` equality alone is never used, since it short-circuits on equal identities and
+    ignores sizes.
+  - *Counters.* Every test asserts which path was taken.
+  - *Mutants.* Each named mutant is run and must fail. A mutant that survives because another guard covers it is
+    recorded as equivalent, with the reason.
+
+  1. *Canonical parity.* The fixtures cover:
+     - regular, executable, symlink and gitlink entries;
+     - nested directories;
+     - a zero-entry subtree, asserted on the explicit path set;
+     - neighbours `a-b`, `a.b` and `a/x`;
+     - non-ASCII, space, tab and newline names;
+     - successive commits sharing subtrees;
+     - one nonempty subtree mounted at two paths in one reader;
+     - one path with different subtrees across commits.
+  2. *Each non-canonical case falls back alone.* Each case is separate, with the fallback counter, and gives the
+     reference's exact records, or its exact exception type and message:
+     - a duplicated name;
+     - names out of order;
+     - mode `100664`, and mode `100744`;
+     - a missing blob, a missing subtree, a missing root tree, and a missing subtree shared by two roots;
+     - a blob mode naming a tree object, and, separately, a tree mode naming a blob;
+     - an invalid UTF-8 name, a backslash, and `..`.
+  3. *The root.* Each falls back and matches the reference exactly, including `identity`:
+     - a commit of only `tree <root>\n`, and the same without its newline;
+     - an uppercase tree token;
+     - a tree token with trailing garbage;
+     - a tag;
+     - a bare tree identity (`identity` is `None`).
+  4. *Precedence and auxiliary failures* (differential against the reference):
+     - a dead primary with a readable listing (`ObjectReadFailed` at `self.commit`, as today);
+     - a dead primary with a missing-blob listing (`GitReadError` first, as today);
+     - a canonical tree with a dead primary and both auxiliary readers healthy (`ObjectReadFailed` at the
+       terminal `self.commit`, as today);
+     - each auxiliary failure with a healthy primary, separately: a dead *meta*, a dead *trees*, an EOF or closed
+       pipe, and a start that fails after the other child started. Each gives today's tree, then sharing off.
+       A following canonical read on that reader takes today's path, and a read on the other repository's reader
+       still shares;
+     - a healthy, well-framed `missing`. It gives today's sequence, sharing stays on, and the next canonical tree
+       shares;
+     - a reply with a wrong echoed identity, and a malformed frame (patched replies): each is an auxiliary failure,
+       giving today's tree and then sharing off, unlike `missing`;
+     - a canonical commit whose object is deleted after the shared reads and before the terminal call: one primary
+       request, the completed listing, and `identity=None`, exactly as today;
+     - an injected primary answer with another tree identity, run twice: once with the store unchanged, and once
+       with the listed blob deleted at that same request. Each time, exact records, `identity`, call order and the
+       count of one primary request equal the reference's under the same schedule. A fault injected on any second
+       primary request is a tripwire that must never fire. A control deletes the blob before the listing: the
+       reference fails with no primary request, and so does the shared path (its cold *meta* answer is `missing`);
+     - a well-framed wrong-type reply to a direct identity request, and separately a well-framed wrong-type reply
+       to a peel. A following canonical read on the same reader shares after the first, and does not share after
+       the second;
+     - a request trace on the primary shows no request from the shared path other than the terminal
+       `self.commit`;
+     - a closed reader;
+     - `ResourceExhausted` raised inside the shared path (propagates);
+     - an ordinary sentinel exception injected inside the shared path (propagates, with no fallback).
+  5. *The composition.* Through `Composition.trees` and `retained_trees`, with sharing on and off, these are
+     equal:
+     - the source repository, and the exact `Refused` messages;
+     - the product baseline guard;
+     - a commit only in the product repository;
+     - a blob missing only from the ledger repository, read cold;
+     - an object missing from both;
+     - ledger-only refusal even when the product repository holds the bytes.
+
+     *SD-351's case is pinned:* warm A, delete a shared subtree's blob from the ledger repository, then read B in
+     the same composition, asserting that the particular subtree was reused:
+     - B is listed from the cache, and a new composition gives the reference's refusal or product fallback;
+     - with the subtree's listing and presence answers evicted, or emptied by GR57's callback, B gives the
+       reference's exact source and refusal;
+     - *Restore, run as two independent arms.* One reaches the reader through `retained_trees(B)`, the other
+       through an unseen commit C with the same subtree. Each arm has its own composition and its own history.
+       First a cold read with the blob absent falls back. The blob is restored. The next read through the same
+       ledger reader, with the blob absent from that reader's positive caches, shows a *meta* request for that
+       exact blob identity, the ledger source and the shared path.
+
+     The eviction and GR57 arms use unseen commit keys, or the direct `retained_trees` route, so the
+     composition's whole-tree memo cannot answer them. Each arm's outcome is observed separately.
+  6. *Whole derivations.* 13a's `digest_of` is equal at every prefix of a small harness history and of
+     constructed histories. Beyond the digest, these are equal as literal records:
+     - the `foreign_changes` lists;
+     - each `foreign_base` view: commit and position, structure, manifest path, `identity` and ordered entries;
+     - `intake_proposals`.
+
+     The histories include mode-only changes, file-directory transitions in both directions, fences, known and
+     unknown ancestry, an overtaken admission, and adoption. On a canonical history, the counters show zero
+     `ls-tree` processes with sharing on, and zero shared trees with it off.
+  7. *Memory and lifecycle.*
+     - With the bounds lowered, eviction is forced while a tree with several live siblings is assembled. GR57's
+       real emergency callback empties the caches. Records stay exact, and the evictions and emptying are observed.
+     - Empty listings are charged.
+     - After `close`, both auxiliary processes have exited, and their pipes are closed.
+     - Repeated compositions leave no registered caches and no live children.
+     - A lazy entry kept after `close`: all three caches are empty, and none is registered, while the entry still
+       exists.
+     - While a reader is live, GR57's real callback empties all three caches.
+     - *An exceptional close.* A lazy entry is kept, and stopping one auxiliary child raises an error that escapes
+       the stop-and-wait path. Cleanup of the other children is still attempted. All three caches are still empty,
+       and none is registered.
+  8. *Mutants,* each killed:
+     - no uniqueness check (test 2's duplicate), and no order check (test 2's out-of-order case);
+     - no blob presence check (test 2's missing blob, read cold);
+     - a cache keyed by tree identity alone (test 1's two mounts);
+     - legacy modes accepted (test 2's `100664`);
+     - no object type check (each of test 2's two separate mismatches);
+     - empty subtrees listed (test 1's path set);
+     - a broad `except Exception` turned into a fallback (test 4's sentinel);
+     - `ResourceExhausted` caught (test 4);
+     - peel admission removed (test 3's short commit), and agreement with `_commit_fields` removed alone (test 3's
+       uppercase token, checking `identity` and the path taken);
+     - the primary used for speculative requests (test 4's primary request trace);
+     - the terminal `self.commit` omitted (test 4's canonical dead-primary case);
+     - sharing turned off on a predicate rejection (test 4's healthy `missing`);
+     - caches not emptied by `close` (test 7's kept entry);
+     - caches emptied only on the normal path of `close` (test 7's exceptional close);
+     - a successful peel rejected by a literal echo rule (test 1's canonical sharing, with the path asserted);
+     - a wrong-identity or malformed reply treated as `missing` (test 4, a patched reply, giving sharing off);
+     - a wrong-type peel treated as a predicate failure, or a wrong-type direct reply as an auxiliary failure
+       (test 4's two separate cases and their following reads);
+     - a second primary request, or a relisting, on disagreement (test 4's tripwire and the deletion schedule);
+     - a terminal `None` turned into a relisting (test 4's vanished commit: one primary request and
+       `identity=None`, as today);
+     - a negative answer cached (test 5's restore case, reached through `retained_trees(B)` and commit C);
+     - eviction without assembly's own references (test 7);
+     - auxiliary readers left open by `close` (test 7).
 
 ## 4. Acceptance group 7: cases, discriminators and expected-value sources
 
@@ -3107,6 +3689,449 @@ own growth is SSDS's. 13c (the persistent tier) takes both as measured inputs; a
 not a constant mean, is its owner's choice. *Not examined:* the individual obligations, proposals and the
 quarantined file's identity (in `<pilot home>`, not opened), and the derivation report's content beyond its
 printed assertion. One run; no variant was selected.
+
+**Revision 107 (2026-12-19): 13c detailed (§3.11, GR63-GR66); Q-G23 put.** The stakeholder said "Detail 13c".
+*Correction to revision 106.* Its note F-G11E-2 called 13c "the persistent tier". 13c is the ledger's maintenance
+(row 13; the survey's 12c, ledger repacking and boundary completeness checks). The persistent tier waits for its
+triggers, and GR65 records that one of them fired.
+*What the detailing found.*
+- **GR63:** maintenance as one all-objects pack, written, synced, renamed and verified before anything old is
+  deleted, run from `serve` past a fixed threshold and skipped without room.
+- **GR64:** the survey's boundary completeness checks are unnecessary at one ref per ledger repository, by
+  measurement.
+- **GR65:** F-G11E-2's cause is a full tree read and path comparison for every absorbed position on every
+  derivation. This fires GR56's deferred Merkle trigger and the survey's persistent-checkpoint trigger.
+
+*Results.* The harness runs and the hand prototype are GR66's. They used synthetic content only; nothing in
+`<pilot home>` or the pilot was opened. GR65's 10,000-position figure is a linear projection, not a measurement.
+*Not examined.*
+- The import path under §21.5 (i) with many refs.
+- Maintenance on the real pilot ledger (no window authorized).
+- Unreferenced bytes on any real ledger.
+
+*Next.* The cross-family check of this detailing, then Q-G23's answer, then 13c's build on authorization.
+
+**Revision 108 (2026-12-19): the cross-family check of revision 107 NO-PASS, repaired.** Codex (`gpt-6.2-sol`)
+checked `6d5ba5369` with scratch Git probes on 2.34.1 and copies of the synthetic stores. Its report was headed
+SERIOUS CHALLENGE and NO-PASS.
+
+*The author's reading of the four items it headed SERIOUS CHALLENGE.* SC-1 to SC-3 are defects of the detailing
+against accepted authority (Manual §21.3-§21.4, GR58), not challenges to that authority. They are repaired here.
+SC-4 challenges the host, not 13c: recorded as F-G13C-1 and routed.
+
+*Dispositions.*
+- **SC-1** (a rerun can reproduce the same pack basename, then retire the pack it just published, losing an
+  object only an old pack held; reproduced): step 5 reuses an existing same-name pair after checking it, never
+  renames over a name, and takes the new basename out of the retire list. Test 3, mutants.
+- **SC-2** (two maintainers could remove each other's staging; `prune-packed` deletes loose copies against any
+  visible pack, durable or not):
+  - a non-blocking per-store `flock`, with `skipped: busy`;
+  - a journal identifying SSDS's own leftovers;
+  - step 7 replaces `prune-packed`, deleting only listed objects that the verified, synced new pack holds;
+  - tests 4 and 5 with real processes.
+- **SC-3** (the estimate was exceeded by a version-1 to version-2 index change and by ambient configuration):
+  - a conservative estimate (twice the store, plus index entries and 1 MiB) and a fully pinned environment
+    without global configuration;
+  - test 7 against the measured peak.
+
+  Its second part (gates are point-in-time across processes) is recorded as a known limit of GR58 with the
+  author's disposition.
+- **SC-4** (Git 2.34.1 does not `fsync` a ref update): F-G13C-1, inherited and already noted in `append.py`.
+- **B1** (the `serve` epilogue missed the no-movement path; a failure could turn a completed pass into an error; a
+  new output key is a surface change): maintenance is moved to an operator tool, so `serve` and its output are
+  unchanged. The result kinds and the exceptions that become `failed` are now stated. `room` neither raises nor
+  adds to the running size. Automatic maintenance from `serve` is put as Q-G24.
+- **B2** (global configuration and unpinned pack settings; Git's temporaries outside the staging directory;
+  orphans):
+  - a dedicated environment with `GIT_CONFIG_GLOBAL=/dev/null`, the full set of pins and an eligibility check;
+  - Git's `tmp_*` files left and counted;
+  - an orphan published `.pack` identified by the journal;
+  - the threshold no longer called a bound.
+- **B3** (GR65 conflated the digest with the S0 fold; `_fold_modes` does not read a tree per absorption; run 2's
+  profile misquoted; 65% is tree reading, not comparison): GR65 is corrected. Only GR56's trigger fired (the
+  comparison 9.7% and tree reading 65% of the profiled re-derivation, a disclosed proxy for a step). The survey's
+  checkpoint trigger is not established. Q-G23 is revised.
+- **B4** (Q-G23 (a)'s semantics): the conditions 13d's detailing owes are listed in Q-G23 (a).
+- **B5** (weak discriminators): 13c's tests are rewritten per the check's table. They now cover:
+  - exact thresholds;
+  - byte readback;
+  - the same-name rerun;
+  - kills by process death;
+  - an order log;
+  - real concurrent processes;
+  - three verification clauses;
+  - each disk limit through the real `room`;
+  - output-changing hostile configuration;
+  - result kinds.
+
+  Row 13 now names 13c's modules and module.
+
+*Notes taken.*
+- §9's revision 107 entry called the completeness checks "unnecessary"; GR64 now says their change is deferred.
+- The "every 32 absorptions" figure is marked as an estimate.
+- Unreferenced bytes are defined.
+- The hand prototype is labelled as the author's evidence only.
+
+*Next.* A re-check of this repair, then Q-G23 and Q-G24 to the stakeholder, then 13c's build on authorization.
+
+**Revision 109 (2026-12-19): the re-check of revision 108 NO-PASS; 13c's detailing does not converge.** Codex
+(`gpt-6.2-sol`) re-checked `f8ffa716b` with new scratch Git probes on 2.34.1. Its report is headed SERIOUS
+CHALLENGE and NO-PASS.
+
+*Prior findings.*
+- **Closed:** SC-1's original trajectory (the same-name repeat kept the pack and its pack-only bytes), B1's `serve`
+  issue (the caller moved), and B4 at Q-G23's scope.
+- **Partly closed:** SC-2, SC-3, B2, B3 and B5.
+- **Open:** SC-4.
+
+*Its two items headed SERIOUS CHALLENGE, both outside 13c's own procedure, are for owners.*
+- **SD-343/344 against GR58's per-process gate.** Two SSDS writers can each pass a gate on the same headroom.
+  "The floor absorbs it" is not an answer, because the floor is the protected quantity. The resource owner, or
+  the stakeholder narrowing the guarantee, must decide (Q-G26).
+- **F-G13C-1.** A rolled-back ref is detected by witnesses only once a successor checkpoint was observed, and
+  recommending a Git version is not a qualified configuration. The Manual §21.3 owner or the stakeholder must
+  decide (Q-G27).
+
+*New blockers in the repaired procedure.*
+- **R1.** The reuse branch trusts index membership (an unreadable pack passes) and syncs nothing before
+  retiring. A concurrent publisher can still race the no-overwrite check.
+- **R2.** `retain`'s write never replaces, so the journal cannot be updated as written. Its creation order,
+  validation and malformed cases are unstated. A Git child can outlive the lock holder. A half-retired pack
+  escapes both the old list and the journal. Recovery does not sync the directories it cleans.
+- **R3.** Objects arriving before step 3 can exceed the estimate made before it (reproduced: 1.06 MB estimated,
+  3.1 MB packed). The lock file is written before the gate. `free_space` measures the home, not a separately
+  mounted object directory. There is no memory bound on packing.
+- **R4.** A repository-local `pack.packSizeLimit` gives several packs where the procedure assumes one
+  (reproduced). Mounts and symlinked fan-out directories below `objects`, and a promisor remote, are unchecked.
+- **R5.** `room`'s cache contract and `forget()` conflict with test 7. Malformed count output escapes the result
+  boundary. The harness's on/off oracle is not controlled, since each run signs its own incarnations into its
+  absorption entries.
+
+The check also audited each test (§3.11) against its mutant.
+
+*Corrections taken now.* The pilot's 2.9 s was a mean of the last ten steps (2.95 s), not a value at position
+130. "Grows linearly" describes the observed range only. "Fired" for GR56 means its aggregate proxy exceeds 5%.
+
+*The author's reading.* Two detailing rounds have each closed their named trajectories and exposed new ones of
+the same kind. Each concerns online, concurrent, crash-safe rewriting of the store that holds the authoritative
+ledger. The consequence of an error is loss of admitted history, which is irreversible. The consequence of not
+repacking is measured and small:
+- 4,164 loose objects (55 MB) at 130 positions;
+- the pilot home 136 MB against the 20 GB cap;
+- `serve` time growing 0.17 s to 0.53 s (the pilot, first and last ten steps).
+
+Further repair rounds are not justified until the stakeholder chooses 13c's scope (Q-G25).
+
+*Next.* Q-G23 and Q-G25 to Q-G27 to the stakeholder. Q-G24 waits on Q-G25. No 13c build until 13c's detailing
+passes a check.
+
+**Revision 110 (2026-12-19): the stakeholder's answers (record item 180, SD-346 to SD-349).**
+- **Q-G25 → SD-346: 13c deferred.** §3.11 and both checks stay as the basis. Nothing is built. Q-G24 is withdrawn.
+  13c reopens when either of these is reached, as measured by the harness or a pilot summary:
+  - a ledger store's loose objects reach 100,000 (about 3,000 absorptions at the measured 32 per absorption);
+  - the SSDS home reaches half its cap (10 GB at the default).
+
+  The second round's blockers (R1 to R5) and test audit are the starting list for that round.
+- **Q-G23 → SD-347: 13d to be detailed.** In memory only, with every derived value identical (GR55). It carries the
+  conditions in Q-G23 (a), and it times the S0 fold separately. Its build needs authorization.
+- **Q-G26 → SD-348.** GR58's gates are per process, at the moment of each gate. Concurrent SSDS writers may
+  overshoot by at most the sum of their in-flight writes. This is a known limit. A shared reservation is built
+  when a deployment runs SSDS writers concurrently on one home under a cap or floor that a pilot or harness run
+  comes within twice that sum of.
+- **Q-G27 → SD-349.** F-G13C-1 is a known limit for the G2 gate review. There is no live durability claim below
+  Git 2.36. Qualifying a newer Git is a later step.
+
+*Next.* 13d's detailing (a new §3.12), then its cross-family check.
+
+**Revision 111 (2026-12-19): 13d detailed (§3.12; SD-347).**
+- **GR67** measures where the time goes, on one profiled small replay (69 absorptions): 2,415 of the 2,621 view
+  reads come from `_foreign_change`; foreign changes take 38.8 s against 46.6 s of digests and 40.6 s of `serve`.
+  The S0 fold takes 0.027 s in all, so the checkpoint trigger is far from fired.
+- **GR68** adds `TreeReader.changes`, a pinned raw `diff-tree` with rename detection off and submodules shown,
+  parsed strictly, through the composition's retained-then-product order, and returning `None` for the fallback.
+- **GR69** computes `_foreign_change` from it. Additions and changes are governed by the head's structure, removals
+  by the base's. Today's base rule is kept, and `ForeignChange.base` becomes lazy.
+- **GR70** states the failure points. The author's D4 decision accepts one disclosed relaxation: a blob or an
+  invalid path in an intermediate tree that no remaining reader lists no longer stops a derivation.
+- **GR71** sets out the measurements: the harness's `rederive` on and off over the same immutable history.
+- **13d's tests:** eight groups, with mutants.
+
+*Next.* The cross-family check of this detailing, then 13d's build on authorization.
+
+**Revision 112 (2026-12-19): the cross-family check of 13d's detailing NO-PASS.** Codex (`gpt-6.2-sol`) checked
+`741a55637` with Git 2.34.1 probes and the real `_foreign_change` on constructed histories. It raised no new
+SERIOUS CHALLENGE and five blockers.
+
+*The blockers.*
+- **B1.** GR70's relaxation contradicts SD-347, which carries Q-G23 (a)'s condition: keep the unreadable-tree
+  result where it occurs today. That was not the author's D4 decision to make, and it is withdrawn. The check also
+  found failure points GR70 missed:
+  - a missing subtree shared by both sides (the diff succeeds; both listings fail);
+  - `foreign_base` reading `view(p - 1)` before it rewinds to `m - 1`;
+  - invalid UTF-8 and invalid paths in unchanged parts.
+- **B2.** A non-canonical tree, with a duplicated or unsorted name, lists successfully (the dictionary
+  overwrites), but Git's raw diff reports changes there (reproduced). The diff can then invent a foreign change.
+- **B3.** The digest (`digest_of` → `consequences` → `derive`), `serve` (through Admission) and `observe`
+  (through Dispatcher) do not pass through `Session`, so the planned wiring would leave them on listings, and the
+  on/off oracle would compare two listing runs. Recovery's retained-only reader must not gain a product
+  dependency.
+- **B4.** The test matrix:
+  - a sigma change cannot occur at an absorption (Manual §1.6);
+  - the configuration pins are redundant on Git 2.34.1, so test 2 kills nothing;
+  - the digest projects counts, not paths;
+  - test 7 encoded the relaxation.
+- **B5.** GR67 mixed cache misses (2,621 `_view`) with caller counts: 4,970 `view` calls, 2,415 of them from each
+  of `_foreign_change` and `foreign_base`. Its foreign-change cost lies in the snapshots at positions 0-69, not in
+  `serve`. `tier_off` also turns off 13b's tier, so it cannot isolate 13d.
+
+*The author's reading.* Every blocker comes from one cause: a fast path whose failures and inputs differ from the
+listing it replaces, wired in beside the tree source rather than through it. The author therefore proposes, as
+Q-G28, to replace GR68-GR71 with GR56's own deferred mechanism, whose trigger fired: Merkle subtree sharing inside
+the tree source.
+- `TreeReader.tree` would build a listing from tree objects read through the persistent reader. It would cache
+  each subtree's parsed, validated entries by object id, and each blob's size by id.
+- Only a tree that is canonical in every respect would take this path: strictly sorted and unique names, valid
+  UTF-8 paths that `check_path` accepts, modes `100644`, `100755`, `120000`, `160000` or `40000` exactly, and
+  every object present. Anything else would go to today's `ls-tree -r -l`, so every failure, message and fallback
+  would be today's by construction.
+- `_foreign_change` and every other consumer would stay unchanged, and every path (digest, `serve`, `observe`,
+  recovery) would benefit through the tree source each already uses.
+
+This departs from SD-347's named mechanism (a Git tree diff), so it is put to the stakeholder.
+
+*Next.* Q-G28 to the stakeholder. Then 13d is redetailed under the answer, and checked again.
+
+**Revision 113 (2026-12-19): 13d redetailed as subtree sharing (SD-350, record item 181).** §3.12 is rewritten.
+- **GR67** keeps the measurements, with B5's counts corrected.
+- **GR68** has `TreeReader.tree` build each listing from tree objects read through the persistent reader. It reuses
+  each unchanged subtree's validated listing, and takes blob types and sizes from a second persistent
+  `--batch-check` process.
+- **GR69** is the canonical predicate. Anything not canonical in every respect, or any absent object, reads today's
+  `ls-tree` listing, so every value, failure, message and fallback is today's by construction. One disclosed
+  limit: presence is cached for one composition.
+- **GR70** bounds both caches under GR57.
+- **GR71** compares sharing on and off over one immutable history, with 13b's tier on in both.
+
+No consumer changes, so the digest, `serve`, `observe` and recovery all read through it unchanged (B3).
+
+*Disposition of revision 112's blockers.*
+- **B1, B2.** Closed by construction: the shared path returns only what the listing would, and the listing handles
+  everything else. They are tested in test 2.
+- **B3.** No wiring is needed.
+- **B4.** The tests are rewritten. Test 2 drops the pins and covers the non-canonical and missing-object cases. Test
+  4 compares literal lists, bases and proposals beyond the digest.
+- **B5.** GR67 is corrected, and GR71 isolates 13d.
+
+*Next.* The cross-family check of this detailing, then 13d's build on authorization.
+
+**Revision 114 (2026-12-19): the check of revision 113 NO-PASS, repaired; SD-351.** Codex (`gpt-6.2-sol`) checked
+`785a55ef6` with Git 2.34.1 probes. It raised no SERIOUS CHALLENGE and five blockers. The stakeholder answered
+Q-G29 (record item 182, SD-351).
+
+*Dispositions.*
+- **R113-B1** (a commit envelope Git rejects passes the plan's checks; an uppercase or garbage root token): the root
+  is now admitted only when Git's own peel `<commit>^{tree}` and today's `_commit_fields` agree exactly. Otherwise
+  the listing is read. Test 3.
+- **R113-B2** (cached presence lets an uncached tree reuse a subtree whose object was deleted mid-command):
+  measured as above (about 20 ms per tree for a full re-check, against 26 ms), put as Q-G29, and accepted as SD-351.
+  Answers stay per reader, and `retained_trees` stays ledger-only. Test 5 pins it.
+- **R113-B3** (the shared path changed error precedence, and made an optional child's failure fatal): the shared
+  path uses two auxiliary readers and never the primary. Today's guards come first, and every expected shared-path
+  failure is the one internal signal leading to today's sequence. Test 4.
+- **R113-B4** (cache accounting and child lifecycle): the caches are reader-local, charged per key, registered
+  weakly with GR57, and closed with the reader. Closing covers both children and partial starts. Assembly holds its
+  own references. Test 7.
+- **R113-B5** (tests): exact ordered records replace `Tree` equality. The cases are separated, with counters. The
+  sentinel, eviction, envelope and SD-351 cases are added, and literal base views are compared.
+
+*Notes taken.* GR67 states the intended effect and the cost of a fallback. GR71 binds both arms to one chain tip,
+genesis and product repository, and records counters, the fold row and children's memory.
+
+*Next.* A re-check of this repair, then 13d's build on authorization.
+
+**Revision 115 (2026-12-19): the re-check of revision 114 NO-PASS, repaired; SD-352.** Codex (`gpt-6.2-sol`)
+re-checked `3122f9f1f`.
+
+*Its SERIOUS CHALLENGE to the record's wording.* SD-351's "for the rest of that command" conflicted with bounded
+caches. The stakeholder settled Q-G30 as SD-352 (record item 183): a successful answer is reused while it stays
+cached, and a `missing` answer is never cached.
+
+*The earlier findings.*
+- **Closed:** R113-B1. Codex reproduced the root admission on Git 2.34.1.
+- **Settled:** R113-B2's scope, by SD-352.
+- **Repaired:** R113-B3, R113-B4 and R113-B5's remainder, as below.
+
+*Dispositions.*
+- **R113-B3** (a successful shared read skipped the primary's terminal `self.commit`, hiding a dead primary on a
+  canonical tree): GR68 now makes that call after a shared listing, with today's return value and exceptions. It
+  takes `identity` from it, and discards the shared result if it disagrees.
+- **R114-B1** (a lazy entry kept after `close` keeps the reader, whose deregistered caches stay full): `close` now
+  empties all three caches before deregistering them, in a `finally`.
+- **R113-B5's remainder:**
+  - the two root mutants are split;
+  - a primary request trace is added;
+  - auxiliary failure cases are separated from a healthy `missing`;
+  - the eviction, GR57 and restore trajectories are added, with the particular subtree's reuse asserted;
+  - a kept-entry close case is added.
+- **Notes taken:** replies are bound to the request's identity, type and frame; the peel goes only to *meta*;
+  GR57-checkpoint peaks are labelled as such.
+
+*Next.* A re-check of this repair, then 13d's build on authorization.
+
+**Revision 116 (2026-12-19): the re-check of revision 115 NO-PASS, repaired.** Codex (`gpt-6.2-sol`) re-checked
+`de3de84ae`.
+
+*Closed:*
+- the SERIOUS CHALLENGE, by SD-352;
+- R113-B2;
+- R113-B3's original omission;
+- R113-B4 and R114-B1.
+
+*Three new blockers, all repaired here:*
+- **R115-B1.** The literal echo rule rejected Git's successful peel, `<root> tree <size>`, which does not echo
+  `<commit>^{tree}`. GR68's reply rule now distinguishes a direct identity (echoed), a peel success (bound to
+  `_commit_fields` from the typed commit body) and a negative (echoing the token). Each says which rejections are
+  predicate failures and which are auxiliary failures.
+- **R115-B2.** A terminal `None` (the commit vanished after the shared reads) discarded a listing that today returns
+  with `identity=None`, and relisting then failed. It now returns the completed listing with `identity=None`. Only
+  a non-`None` disagreement, impossible without a faulty reader, reruns today's sequence, and that second primary
+  request is stated.
+- **R115-B3.**
+  - The restore case could be answered by the composition's whole-tree memo. It now goes through
+    `retained_trees(B)` and an unseen commit C, and the eviction and GR57 arms use unseen keys.
+  - An exceptional `close` is tested with an escaping child-stop error.
+
+*Note taken.* GR67 refers to SD-351 as read by SD-352.
+
+*Next.* A re-check of this repair, then 13d's build on authorization.
+
+**Revision 117 (2026-12-19): the re-check of revision 116 NO-PASS, repaired.** Codex (`gpt-6.2-sol`) re-checked
+`e9899382c`.
+
+*Closed:*
+- R115-B1;
+- R115-B2's `None` case;
+- R115-B3's memo bypass and exceptional close.
+
+*Three new blockers, repaired here:*
+- **R116-B1.** On a non-`None` disagreement, rerunning today's whole sequence made a second primary request, which
+  could change `identity` or raise where today succeeds. The first answer is now kept, and today's listing runs
+  alone, so there is exactly one primary request and today's result. Test 4 now compares exact records and
+  `identity`, and a second-request tripwire is added.
+- **R116-B2.** The restore assertion was either too weak (any request) or contradicted positive reuse. Each route
+  now has its own cold-missing then restored history, with a *meta* request for that exact blob identity.
+- **R116-B3.** A wrong-type peel fell under both rejection rules. The predicate-failure rule now covers direct
+  identity replies only, and a peel of any type other than `tree` is an auxiliary failure. Test 4 tests both
+  separately, with a following read.
+
+*Next.* A re-check of this repair, then 13d's build on authorization.
+
+**Revision 118 (2026-12-19): the re-check of revision 117 NO-PASS, repaired.** Codex (`gpt-6.2-sol`) re-checked
+`b6bccdad4`.
+
+*Closed:* R116-B2, R116-B3, and R116-B1's extra request.
+
+*One remaining blocker.* **R117-B1:** on a disagreement, relisting after the terminal call could turn today's
+success into a refusal when a blob was deleted at that call. Codex reproduced it with the real listing.
+
+*The repair removes the disagreement branch.* Today's sequence pairs its listing with whatever `self.commit`
+answers, without comparing the two. The shared records are today's listing for the same commit, admitted by Git's
+own peel and equal on the canonical domain (test 1), and they are fixed before the terminal call, as today's are.
+So the completed records are always returned with `identity` from the one answer. Test 4 adds the deletion-at-
+request schedule, the deletion-before-listing control, and call order and count.
+
+*Next.* A re-check of this repair, then 13d's build on authorization.
+
+**Revision 119 (2026-12-19): the re-check of revision 118 PASS; 13d's detailing closed.** Codex (`gpt-6.2-sol`)
+re-checked `35d5a66e0`. R117-B1 and its test gap are closed. The earlier dispositions stand, and Codex found no new
+blocker.
+
+Its note is taken here: the root-admission paragraph now names the disagreement it means, between Git's peel and
+the commit body that *trees* returned. The terminal paragraph covers the later primary answer.
+
+13d's detailing went through checks at revisions 111 and 113-118: six NO-PASS, then PASS. It is ready for its build
+on authorization (SD-347, SD-350). Its evidence comes from that build:
+- the tests and mutants;
+- GR71's measurements.
+
+*Next.* 13d's build on authorization.
+
+**Revision 120 (2026-12-20): 13d built, checked, repaired and measured.** The stakeholder said "Yes, build 13d".
+- *Built* as `13376abcf`, under §3.12:
+  - `content/git.py`: `TreeReader`'s shared path, its two auxiliary readers, the reader-local caches and their
+    closing (GR67-GR70);
+  - `content/tree.py`: `Tree._validated`, for already-validated sorted entries;
+  - `content/store.py`: `Bounded` and the weak registration with GR57's memos;
+  - `scripts/perf_harness.py`: `--subtrees`, the reader counters, the gate readings, the binding and the fold's raw
+    row (GR71);
+  - `test_phase_g_step13d.py`: §3.12's tests 1-8. `test_phase_g_step13b.py`'s hardening test now covers three
+    pinned readers.
+- *Cross-family check and re-checks* (Codex, `gpt-6.2-sol`). No SERIOUS CHALLENGE in any round. Each repair's new
+  test was shown to fail on the code before it.
+  - The build check: NO-PASS, B1-B5. Repaired as `a85d98976`:
+    - B1: only `_Auxiliary` raised inside the auxiliary exchange becomes a fallback, and sizes are checked;
+    - B2: closing stops each process in its own `finally`, and keeps an interrupted handle for a retry;
+    - B3: every directory path passes `check_path`;
+    - B4: the harness records the gate readings, the binding and the raw fold row;
+    - B5: tests 5 and 6 compare against the reference, the restore routes are independent, and each mutant names
+      the reason it must fail for.
+  - Re-check 1: NO-PASS. R1-B1: a size check preempted the wrong-type rule. R1-B2: a relist-only mutant was not
+    discriminated. The binding also lacked the product repository. Repaired as `fde470746`.
+  - Re-check 2: NO-PASS. R2-B1: the listing observer missed a tuple argv. R2-B2: a repeated interruption of stdin's
+    close skipped the kill. Repaired as `dd058f856`.
+  - Re-check 3: NO-PASS. R3-B1: a `Popen` bound before the test's patch launched unseen. Repaired as `fd8e12b0b`
+    (tests only): launches are observed at CPython's `subprocess.Popen` audit event, an alias mutant is added, and
+    test 7f lets the retry be the first to reap.
+  - Re-check 4: PASS.
+- *Tests.* 36, with 38 mutants, each killed for its named reason.
+- *Full suite at `dd058f856`* (the final product code): 304 of 305 modules, 3 jobs. The longest module took
+  1,626 s. The one failure is the inherited test below.
+  - *E11.* 11e-i's test (7) required one pinned `cat-file --batch` per repository. 13d gives each `TreeReader` two
+    auxiliary readers, and *trees* has the primary's argv, so the ledger's repository counted two. Adapted as
+    `6af9b81b9` (tests only), and its module passes:
+    - with `TreeReader.SHARING` off, the test keeps 11e-i's oracle exactly;
+    - with it on, it requires the same repositories, at most two `--batch` and one `--batch-check` each, and an
+      equal report;
+    - a mutant that restarts the auxiliary readers for every tree fails it;
+    - the same-family check of this revision found that the test's "fewer Git processes than the eager reader"
+      had never been able to fail (the counters sat beneath the test's own patch, so they counted nothing; so at
+      revision 119 too). Repaired: the count now sees every launch, is asserted in both arms, and fails on a
+      mutant that launches Git for each shared tree.
+    11e-i's row is amended to match.
+- *GR71's measurements.*
+  - *Re-derivation* over run 1's home, 131 positions. All arms bind the same genesis, chain tip, 131 entries,
+    product repository and branch commit, and the product's object counts are unchanged before and after. Digests
+    are equal, digest for digest, across every arm and with run 1's.
+    - Wall time, unprofiled: sharing on 40.5 s, `--subtrees off` 188.9 s. Profiled: 129.7 s and 351.5 s.
+    - Sharing on: 6,697 trees shared, no fallbacks (a cause absent from the counters counted zero), no `ls-tree`.
+      *meta* answered 13,447 queries and *trees* 9,008.
+      - Listings cache: 12,359 hits, 2,311 misses, 1,229 evictions.
+      - Interned entries: 41,729 hits, 4,308 misses.
+      - Answers: 48,295 hits, 6,750 misses.
+    - Sharing off: 6,697 `ls-tree` processes.
+    - The fold's raw row: 8,646 calls. Own time 0.019 s, cumulative 0.050 s (on), against 0.020 s and 0.051 s
+      (off).
+    - Peak memory, parent and children, at GR57's 8,774 checkpoint readings: 437.2 MB on, 479.2 MB off.
+    - 13b's combined `--tier off` comparison, so labelled: 7,002 s with sharing off and positions equal. Its peak
+      has one checkpoint reading, so it is not comparable.
+  - *Full runs* at the default size and seed 1, against run 1. Each run's own re-derivation was equal.
+    - Digest time with sharing on: 65.1-72.1 s over five unprofiled runs, and 184.1 s profiled. With sharing off:
+      236.0 s and 248.1 s, against run 1's 233.6 s.
+    - Git processes: 4,291 on, against 12,810 off and in run 1.
+    - The largest step's peak resident size: 399,404 KiB on (run a), against 495,680 KiB off (run d) and 497,516 KiB
+      in run 1. The re-derivation peaks above are in decimal megabytes.
+    - *`serve` is slower with sharing on.* On a quiet machine (load average 0.9-3.3), an on, off, on triple took
+      79.8 s, 72.6 s and 79.6 s, against run 1's 72.8 s: about 7 s, or 10%, more. §3.12 expected this ("a cold
+      read can be slower"). Each step's `serve` uses a new composition, so its readers start cold. The whole run
+      still took 295 s against 676 s. Unprofiled runs made at load averages of 10-18 took 108.6-194.6 s with
+      sharing on and 150.5 s with it off (the profiled run, 223.6 s), so `serve`'s time is dominated by load there.
+    - **F-G13D-1** (open, low consequence): `serve` pays about 7 s, or 10%, for cold shared reads. A later
+      optimization may start sharing only after a reader's first tree, or keep the readers warm across a command's
+      compositions. Nothing is changed now.
+
+**13d is complete.** Its evidence is the tests, the mutants, the four rounds of review and these measurements.
+
+*Next.* The integration of revisions 107-120, on the stakeholder's word.
 
 ## 10. Step 1 survey record (revision 5, read-only; code at `daff71b8`)
 
