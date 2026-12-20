@@ -574,17 +574,18 @@ class Failures(_Scratch):
             arm.delete(before)
         saved, self.repo = self.repo, arm
         listings = []
-        real = subprocess.run
+        real = subprocess.Popen
 
-        def run(argv, *args, **kwargs):  # every Git process, whatever module's globals dispatched it
-            if isinstance(argv, list) and "ls-tree" in argv:
-                listings.append(argv)
+        def popen(argv, *args, **kwargs):  # every child process, run's included, whatever form its argv takes
+            words = argv.split() if isinstance(argv, (str, bytes)) else list(argv)
+            if any(word in ("ls-tree", b"ls-tree") for word in words):
+                listings.append(words)
             return real(argv, *args, **kwargs)
 
         try:
             reader = self.reader(arm)
             with self.schedule(reader, **schedule) as requests, sharing(sharing_on), \
-                    mock.patch.object(subprocess, "run", run):
+                    mock.patch.object(subprocess, "Popen", popen):
                 got = outcome(lambda: reader.tree(self.c1))
             return got, list(requests), dict(reader.stats), len(listings)
         finally:
@@ -1289,8 +1290,52 @@ class Lifecycle(Canonical):
             for process in (primary, meta, trees):
                 content_git._stop(process)
 
+    def check_repeated_interruption(self) -> None:
+        """*meta*'s stdin close is interrupted every time it is tried, in the stop and again in its ``finally``: the
+        kill is still attempted, stdout closed, siblings stopped, caches retired and the handle kept; a retry with the
+        fault gone reaps it (GR70, review R2-B2)."""
+
+        class Interrupt(BaseException):
+            pass
+
+        repo, commits = self.build()
+        reader = TreeReader(repo.path)
+        reader.tree(commits[0])
+        primary, meta, trees = reader._process, reader._meta, reader._trees
+        caches = reader._caches
+        real_stdin = meta.stdin
+
+        class Stuck:  # meta's stdin, whose close is always interrupted
+            closed = False
+
+            def close(self):
+                raise Interrupt("closing stdin was interrupted")
+
+        meta.stdin = Stuck()
+        try:
+            with self.assertRaises(Interrupt):
+                reader.close()
+            try:
+                meta.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                self.fail("the child was killed despite the repeated interruption: it is still running")
+            self.assertTrue(meta.stdout.closed, "the interrupted child's stdout closed")
+            for process in (primary, trees):
+                self.assertIsNotNone(process.poll(), "the other children were stopped")
+            self.assertIs(reader._meta, meta, "the handle is kept for a retry")
+            self.assertEqual([len(c) for c in caches], [0, 0, 0])
+            self.assertFalse(any(c in store.LIVE for c in caches))
+            meta.stdin = real_stdin
+            reader.close()
+            self.assertIsNone(reader._meta, "the retry completed and dropped the handle")
+        finally:
+            meta.stdin = real_stdin
+            for process in (primary, meta, trees):
+                content_git._stop(process)
+
     def test_7f_exceptional_close(self) -> None:
         self.check_exceptional_close()
+        self.check_repeated_interruption()
 
 
 # -- 8. mutants ----------------------------------------------------------------------------------------------------------
@@ -1401,6 +1446,13 @@ class Mutants(_Scratch):
                '                if identity is not None and identity[0] != self._peel(commit):\n'
                '                    self.commit(commit)\n                return Tree._validated(')],
              Failures, "check_disagreement", "Tripwire: a second primary request"),
+            ("an extra listing alone on disagreement, its argv a tuple", R, T,
+             [('                return Tree._validated(',
+               '                if identity is not None and identity[0] != self._peel(commit):\n'
+               '                    subprocess.run(("git", "-C", str(self.repository), "ls-tree", "-r", "-l", "-z", '
+               '"--full-tree", commit), capture_output=True, check=False)\n'
+               '                return Tree._validated(')],
+             Failures, "check_disagreement", "no listing in the shared arm"),
             ("an extra listing alone on disagreement", R, T,
              [('                return Tree._validated(',
                '                if identity is not None and identity[0] != self._peel(commit):\n'
@@ -1480,9 +1532,43 @@ class Mutants(_Scratch):
              [("        _stop(getattr(owner, names[0]))\n        setattr(owner, names[0], None)",
                "        process = getattr(owner, names[0])\n        setattr(owner, names[0], None)\n"
                "        _stop(process)")], Lifecycle, "check_exceptional_close", "the interrupted child's handle is kept for a retry"),
+            # The predecessor's structure: the kill sits after the stdin close in one ``try``.
+            ("the kill tied to closing stdin", content_git, "_stop",
+             [("""        try:
+            if process.stdin is not None and not process.stdin.closed:
+                try:
+                    process.stdin.close()
+                except OSError:
+                    pass
+        finally:
+            try:
+                if process.returncode is None:
+                    try:
+                        process.kill()
+                    except OSError:
+                        pass
+                    process.poll()
+            finally:
+                if process.stdout is not None:
+                    process.stdout.close()""", """        try:
+            if process.stdin is not None and not process.stdin.closed:
+                try:
+                    process.stdin.close()
+                except OSError:
+                    pass
+            if process.returncode is None:
+                try:
+                    process.kill()
+                except OSError:
+                    pass
+                process.poll()
+        finally:
+            if process.stdout is not None:
+                process.stdout.close()""")], Lifecycle, "check_repeated_interruption",
+             "the child was killed despite the repeated interruption"),
             ("an interrupted stop leaves the pipe open", content_git, "_stop",
-             [("            if process.stdout is not None:\n                process.stdout.close()",
-               "            pass"),
+             [("                if process.stdout is not None:\n                    process.stdout.close()",
+               "                pass"),
               ("            process.wait(timeout=10)\n",
                "            process.wait(timeout=10)\n            if process.stdout is not None:\n"
                "                process.stdout.close()\n")], Lifecycle, "check_exceptional_close", "the interrupted child's pipes closed"),

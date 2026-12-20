@@ -228,9 +228,9 @@ class _Auxiliary(Exception):
 
 def _stop(process: subprocess.Popen[bytes] | None) -> None:
     """Close ``process``'s stdin, wait up to 10 s, kill it if needed, and close its stdout. If anything interrupts
-    the wait (any exception, ``KeyboardInterrupt`` included), the ``finally`` still kills an unreaped child, tries a
-    non-blocking reap and closes its stdout; the interruption then propagates and the caller keeps the handle, so a
-    later ``close`` reaps it (GR70)."""
+    the stop (any exception, ``KeyboardInterrupt`` included, even again while closing stdin), the ``finally`` still
+    kills an unreaped child, tries a non-blocking reap and closes its stdout; the interruption then propagates and the
+    caller keeps the handle, so a later ``close`` reaps it (GR70)."""
 
     if process is None:
         return
@@ -243,21 +243,24 @@ def _stop(process: subprocess.Popen[bytes] | None) -> None:
             process.kill()
             process.wait()
     finally:
+        # Three independent attempts, each in its own ``finally``: an interruption of one still lets the next run.
         try:
             if process.stdin is not None and not process.stdin.closed:
                 try:
                     process.stdin.close()
                 except OSError:
                     pass
-            if process.returncode is None:
-                try:
-                    process.kill()
-                except OSError:
-                    pass
-                process.poll()
         finally:
-            if process.stdout is not None:
-                process.stdout.close()
+            try:
+                if process.returncode is None:
+                    try:
+                        process.kill()
+                    except OSError:
+                        pass
+                    process.poll()
+            finally:
+                if process.stdout is not None:
+                    process.stdout.close()
 
 
 def _stop_all(owner: object, names: list[str]) -> None:
