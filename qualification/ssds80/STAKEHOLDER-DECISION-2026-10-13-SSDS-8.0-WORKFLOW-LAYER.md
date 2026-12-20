@@ -2920,6 +2920,27 @@ and ssds-genesis-3.pub your only live-ledger keys?" The stakeholder answered "Ye
 number: this is the confirmation GR62 requires, not a new decision. Each window still needs its own authorization
 at the time (SD-333).
 
+**180. Q-G23 and Q-G25 to Q-G27: 13c's scope, step 13d, the shared disk headroom and ref durability (2026-12-19).**
+Two GPT-family checks of 13c's detailing (Phase G revisions 107 and 108) were NO-PASS; the second raised the shared
+disk headroom and the Git 2.34.1 ref durability gap for owners (Phase G §9, revision 109). Claude Opus 5.5 asked four
+questions, each with a recommended answer, and the stakeholder chose the recommended answer to each:
+
+- **SD-346 (Q-G25, "Defer 13c"):** step 13c, the ledger store's maintenance, is deferred. Its detailing (Phase G
+  §3.11) and both checks remain the basis for a later round. Nothing is built. It reopens on a recorded trigger: a
+  ledger store's loose objects or the SSDS home's size reaching the thresholds that Phase G records. Q-G24
+  (maintenance from `admission serve`) is withdrawn with it.
+- **SD-347 (Q-G23, "Detail 13d"):** the author details a step 13d. It computes foreign changes from a Git tree diff,
+  in memory only, writes nothing, and keeps every derived value identical (GR55). Its detailing carries the
+  conditions recorded in Q-G23 (a). Its build needs a later authorization.
+- **SD-348 (Q-G26, "Narrow the guarantee"):** SD-343's cap and SD-344's floor are enforced per SSDS process at the
+  moment of each gate (GR58). SSDS writers running at the same time may together overshoot by at most the sum of
+  their in-flight writes. This is recorded as a known limit, with a trigger to build a shared reservation. SD-343
+  and SD-344 are otherwise unchanged.
+- **SD-349 (Q-G27, "Known limit for now"):** F-G13C-1 is recorded as a known limit for the G2 gate review. On Git
+  2.34.1 an update of the ledger ref is not synced by Git, so a power loss can roll the ref back. No live durability
+  claim is made for a host whose Git is older than 2.36. Qualifying a newer Git is a later step. The Manual's §21.3
+  text is unchanged.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
