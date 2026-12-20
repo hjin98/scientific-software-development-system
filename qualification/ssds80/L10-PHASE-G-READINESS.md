@@ -2,6 +2,8 @@
 
 **Open Serious Challenges.** SC-F1 remains at Manual §§1.8 and 5.10(b), with the counterexamples E1–E3 and the scoped interim in SD-222/223. For example, re-pointing a declaration can lose the prior producer of bytes. SC-F-REBASE-REVIEW-1 remains open under SD-321 despite its built /4 legs. SC-COVER-1 now has signed Admission and replay evidence, and the exact I2 source repair received bounded cross-family review. This supports closing the repaired /4 SC-RR-CONTAIN trajectories at the joint exit decision, subject to review of the claim and its coverage. SD-326 retains the strand on /1–/3. SC-L9T1-1's G4 rollback gap and SC-U4's HARD-template qualification remain at their later owners. [L9g hand-back §1](../../workplans/active/SSDS-8.0-G2-L9G-3-4-HAND-BACK-DRAFT.md), [SC-COVER-1 repair and evidence](PROPOSED-SC-COVER-1-I2-COVERAGE.md), [G2 §5.7](../../workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md#57-upstream-d1d2-authority-stages-revision-4-sd-90).
 
+**Current state (December 20, 2026; supersedes the "Exit pending" paragraph below, which is kept as written at `f418bba36`).** Phase G steps 10, 11 and 13 are complete, except 13c, which is deferred with a trigger (SD-346). Step 10's Case B imports are admitted and verified at positions 7 and 8. Step 11's Case C pilot ran on a derived pilot of the stakeholder-owned repository chosen under SD-331–333, with the owner's permission recorded (Q-G3, SD-335). All 130 commits were absorbed, and the derivation from scratch equals the incremental result at all 131 positions. Step 12, the assembly of group 7, is this report. The exit now waits for a single frozen candidate, its fresh runs and the SD-132 Review; see [the exit checkpoint](#phase-g-steps-11-and-13-and-the-exit-checkpoint-december-20-2026).
+
 **Exit pending.** Phase G step 10's Case B runs one real-ledger window at a time. SD-142 records an initial authorization for the observed-head absorption, then the SD-139 Manual import, each with its stakeholder signature and repository boundary check. The separate `ssdp.protocol` import was outside that decision. The present task prohibits real-ledger access. Step 11's Case C/D demonstration requires stakeholder selection and the external owner's recorded written permission under Q-G3, SD-107/122/143. Neither pilot was performed in this work. Phase G revision 59 is marked draft. Its recorded step decisions are available, and the plan has no recorded overall acceptance. The applicable plans require one frozen candidate and one different-family Review under SD-132, followed by the owner decisions they name. The bounded S-24 review below has its own scope. [Gate-lift §4](../../workplans/active/SSDS-8.0-G2-GATE-LIFT-PLAN.md#4-stage-d-steps-in-order), [Phase G steps 10–12](../../workplans/active/SSDS-8.0-G2-PHASE-G-PLAN.md#3-steps-in-order), [Phase G §8](../../workplans/active/SSDS-8.0-G2-PHASE-G-PLAN.md#8-reopen-and-stop).
 
 ## Immutable bindings
@@ -370,4 +372,56 @@ This passing module, combined with the offline run of the other 12 Core modules 
 
 ## Owner decisions still needed
 
-Retain Phase G's exit requirements while the remaining pilot work is outstanding. The installed-product module has passed; see above. The Case B absorption and A22 Manual import are complete under SD-142. The separate `ssdp.protocol` preflight passed. The SSDP 7.2.1 protocol import is admitted and verified at position 8, which completes step 10's Case B imports. The external pilot starts only once the stakeholder chooses the repository and the owner's written permission is recorded. The existing [Q-G3 permission draft](PHASE-G-Q-G3-PERMISSION-REQUEST-DRAFT.md) is the document for that decision. Any decision to carry the pilots forward requires the stakeholder to revise the phase scope. After the remaining owner checks, SD-132 governs the single frozen-candidate Review for both exits. F-L9G4-3, F-L9G4-4, Q-F6(ii) and the open challenge dispositions remain at the owners named above.
+*As of December 16, 2026; superseded where it differs by [the exit checkpoint](#phase-g-steps-11-and-13-and-the-exit-checkpoint-december-20-2026), which records step 11 as performed.* Retain Phase G's exit requirements while the remaining pilot work is outstanding. The installed-product module has passed; see above. The Case B absorption and A22 Manual import are complete under SD-142. The separate `ssdp.protocol` preflight passed. The SSDP 7.2.1 protocol import is admitted and verified at position 8, which completes step 10's Case B imports. The external pilot starts only once the stakeholder chooses the repository and the owner's written permission is recorded. The existing [Q-G3 permission draft](PHASE-G-Q-G3-PERMISSION-REQUEST-DRAFT.md) is the document for that decision. Any decision to carry the pilots forward requires the stakeholder to revise the phase scope. After the remaining owner checks, SD-132 governs the single frozen-candidate Review for both exits. F-L9G4-3, F-L9G4-4, Q-F6(ii) and the open challenge dispositions remain at the owners named above.
+
+## Phase G steps 11 and 13 and the exit checkpoint, December 20, 2026
+
+This section is written by Claude Opus 5.5 and records Phase G at plan revision 120 and the gate-lift plan at revision 246. Phase G's §9 entries are the detailed record. Its revision 120 is integrated at `9b10b15c7` and published on the integration branch.
+
+### Step 11: the Case C pilot
+
+- *Choice and permission.* The stakeholder chose a repository they own (SD-331–333, record item 170). They recorded the owner's permission under Q-G3 with its publication limits (SD-335). The author made the local copy (SD-336). Repository identities and paths may be published, but the pilot's content may not (SD-332, SD-335 (iii)). Under SD-334 the pilot is a derived repository rebuilt from the copy. The original is never written.
+- *Built on fixtures.* The parts were 11a (the product repository's Git boundary, GR41–GR43), 11b (the derived pilot), 11c (the genesis preparer), 11d-i (the survey tool) and 11e-i (the replay driver). Each was checked across families, repaired until it passed, and recorded at Phase G revisions 62–104.
+- *Windows.* There were three authorized windows in the stakeholder's terminal: 11d-ii (the survey, revision 84), 11e-ii (genesis prepared, revision 105) and 11e-iii (revision 106). The stakeholder signed the genesis with the new pilot key between 11e-ii and 11e-iii.
+  - The pilot was unchanged around every SSDS command and across each invocation, and the copy was never opened.
+  - All 130 upstream commits were absorbed, one position per step, with no stop.
+  - The derivation from scratch equals the incremental result at 131 of 131 positions.
+  - The head shows 16 subjects, all `UNGOVERNED` and `OPAQUE`, and 130 foreign changes, each with an open `INTAKE` obligation.
+  - These are row 11's two tests on a real external history.
+  - *Limit:* the pilot exercises the ungoverned path only. It reaches no governed mode, Review or quarantine beyond one classifier proposal (Phase G revision 106).
+- *Findings.* F-G11-1 and F-G11-2, two Git-boundary hazards, were closed by 11a's hardening (revisions 61–63). F-G11D-1 was fixed at `clone_boundary` (revision 80). F-G11E-2, cost growing with position, went to 13c, which is now deferred.
+  - F-G11E-1 (an intermittent 11a positive control) is open. It did not recur in the full suite at `dd058f856`.
+
+### Step 13: time and storage
+
+- *Built.* 13a, the harness (revision 98). 13b, the in-process tier and the resource limits of SD-343/344 (revision 99): re-derivation fell from 10,901 s to 178 s, and peak memory from 55.6 GB to 0.49 GB. 13d, subtree sharing in the tree reader (revision 120): re-derivation over 13c's synthetic run 1 (131 positions) fell from 188.9 s to 40.5 s, with the digests equal at all 131 positions.
+- *Deferred.* 13c, the ledger's maintenance, is deferred with a trigger (SD-346).
+- *Known limits for the G2 gate review.* GR58's per-process gates (SD-348) and F-G13C-1 (SD-349).
+- *Open.* F-G13D-1: with sharing on, `serve` pays about 10% more for cold shared reads.
+
+### Step 12: the assembly at this checkpoint
+
+Group 7's cases and their owners are as stated in the "Group 7, companion §20 and cutover" row above, in the L9g hand-back and in the disclosure ledger. Steps 11 and 13 add no group 7 case. They add the following to the disclosure ledger, each at its owner:
+
+| Item | Disposition and owner |
+|---|---|
+| Step 11's scope | Case C only, on a derived pilot. Case D's mixed modes were not exercised: no legacy process was named (row 11, Phase G §3.9). No Investigator envelope and no classification record (SD-112, SD-109). |
+| F-G11E-1 | Open at 11a's test. It is intermittent and did not recur at `dd058f856`. |
+| 13c and F-G11E-2 | Deferred with a trigger (SD-346). |
+| SD-348 and F-G13C-1 | Known limits for the G2 gate review (SD-348, SD-349). |
+| F-G13D-1 | Open at 13d's owner (`content/git.py`). It affects cost only: every derived value is unchanged (GR55, GR71). |
+
+### What the exit still owes
+
+1. **Freeze one candidate.** The candidate is this report, merged with the integration at `9b10b15c7`. It contains the L10 evidence branch, Phase G revision 120 and gate-lift revision 246.
+2. **Run its fresh checks:**
+   - the full Orchestrator suite;
+   - the Core modules and the packaged-snapshot check;
+   - `test_installed_product`, which needs package-index network access for build isolation and so needs the stakeholder's authorization, as on December 16;
+   - the workplan consolidation.
+   The product source has changed since `f418bba36` (13b, 13d, 11a's boundary and the 11b–11e tools), so the December 16 Core evidence does not bind the candidate.
+3. **One different-family Review** of that candidate, for both exits (SD-132). It records the reviewer and model identity, the exact candidate, the common inputs and the evidence limits, and confirms independence from authorship.
+4. **The stakeholder's decisions:**
+   - accept the gate-lift exit (L10) and Phase G's exit;
+   - accept the Phase G plan, still draft at revision 120;
+   - dispose of the open challenges and findings above, at their owners.
