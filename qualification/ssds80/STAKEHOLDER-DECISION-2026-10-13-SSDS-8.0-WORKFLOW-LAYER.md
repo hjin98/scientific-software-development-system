@@ -2979,6 +2979,55 @@ caches, which are evicted, emptied under memory pressure, and dropped when an au
   does. After an eviction, GR57's emptying or an auxiliary failure, the next read asks Git afresh or reads today's
   listing. A "missing" answer is never cached. SD-351 is otherwise unchanged.
 
+**184. The joint exit's candidate, its installed-product run, its reviewer and its integration (2026-12-20).** After
+Phase G revision 120's integration the stakeholder said "Continue". Claude Opus 5.5 assembled step 12 (Phase G
+revision 121) and asked four questions, each with a recommended answer. The stakeholder chose the recommended
+answer to each:
+
+- **SD-353 (freeze):** asked "Should commit 982247c7a on the scratch branch claude/l10-exit (revision 120's
+  integration plus the merged L10 evidence and the step 12 readiness refresh) be frozen as the single candidate for
+  the joint L10 and Phase G exit, if its full suite passes?", the stakeholder answered "Freeze it (Recommended)". Its
+  full Orchestrator suite passed (306 modules, none failed), so `982247c7a` was the frozen candidate for SD-132's
+  Review.
+- **SD-354 (installed product):** asked whether the author may run the installed-product Core test at the candidate,
+  with network access to `pypi.org` and `files.pythonhosted.org` only, the stakeholder answered "Yes, run it
+  (Recommended)". It passed (32 tests).
+- **SD-355 (reviewer):** asked who should do SD-132's one different-family Review, given that neither family is
+  independent of all of the candidate, the stakeholder answered "Codex, Claude parts noted (Recommended)". The GPT
+  family (Codex, `gpt-6.2-sol`) reviews the whole candidate, and the record names the parts Codex authored.
+- **SD-356 (integration):** asked when `claude/l10-exit` should be integrated into the working branch and
+  `codex/l8-next` and pushed, the stakeholder answered "After the Review (Recommended)". The author reads this as
+  after a passing Review: the NO-PASS candidate `982247c7a` (item 185) is not integrated.
+
+**185. The exit Review's owner decisions (2026-12-20).** SD-132's Review of `982247c7a` by Codex (`gpt-6.2-sol`,
+`qualification/ssds80/L10-PHASE-G-EXIT-REVIEW-982247C7A-CODEX.md`) was NO-PASS. It raised one new SERIOUS CHALLENGE,
+against SD-343/344's disk guarantee, and four blockers. Claude Opus 5.5 checked each against the record and asked
+four questions, each with a recommended answer. The stakeholder chose the recommended answer to each:
+
+- **SD-357 (the Serious Challenge, "Narrow it"):** SD-343 says a write that would exceed the cap is refused before it
+  starts. GR58 gates a task run once, at its workspace's materialization. Once that gate has passed, the run's
+  writes inside its workspace and its completion writes (the record, `exec_ended`, the journaled request and kept
+  artifacts) may cross the cap or the floor. The answer: SD-343's cap and SD-344's floor are gated before each
+  operation starts (GR58). A task run and its completion writes may overshoot by at most that run's own output, and
+  the next gate refuses. This is a known limit for the G2 gate review, alongside SD-348. A per-run sandbox size limit
+  is decided when task runs reach production; no production composition runs an Executor today. A limit still never
+  changes a derived result. SD-343 and SD-344 are otherwise unchanged.
+- **SD-358 (S-24's pin, "SD-320 discharges it"):** the G2 register's S-24 row owes a production pin at L10. The real
+  shadow system has no publisher (F1, R109), so no real accepted integration can occur there. That pin is discharged
+  at L10 as an unexecuted, disclosed known limitation under SD-320. The signed scratch-publisher evidence read
+  through the production reader (Q12 2b-13e) is credited at its own scope only. The pin moves to the first
+  authorized real publisher (G3 or G4). The register row's text is unchanged.
+- **SD-359 (published digests, "Allow them as an exception"):** some committed records bind approved pilot material
+  by its SHA-256. They are the digest of the signed owner-permission text (the permission record's "What is
+  verbatim") and the `.ssds` manifest drafts' digests (SD-341, and Phase G §9 revisions 83, 85 and 86). These
+  digests stay, as an owner exception to SD-335 (iii) and SD-345. Later pilot records still keep digests out. No
+  history changes.
+- **SD-360 (Case B position 8, "Accept with deviation"):** the `ssdp.protocol` import window stands as recorded. Its
+  label is "admitted and read back, with a boundary-check deviation". The admit process's product check reported
+  false and the process exited with status 1. The only status difference was the window's own marker under the
+  untracked scratch folder, and the recomputation that showed this is kept. No append is repeated. Later windows
+  put their marker outside the product worktree.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
