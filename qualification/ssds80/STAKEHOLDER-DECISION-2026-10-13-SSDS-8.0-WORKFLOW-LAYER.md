@@ -2969,6 +2969,16 @@ having recommended fixing presence per command. The stakeholder answered "Fixed 
   never used for the product repository, or the reverse. Otherwise SD-350 is unchanged: anything not canonical in
   every respect reads today's listing.
 
+**183. Q-G30: the scope of SD-351 (2026-12-19).** The GPT-family re-check of Phase G revision 114 (a SERIOUS
+CHALLENGE to the record's wording) found that SD-351's "reused for the rest of that command" conflicts with bounded
+caches, which are evicted, emptied under memory pressure, and dropped when an auxiliary reader fails. Claude Opus
+5.5 asked which was meant. The stakeholder answered "Reuse while cached (Recommended)".
+
+- **SD-352 (Q-G30):** SD-351 is read as follows. A successful answer (presence, type and size, or a validated
+  subtree listing) is reused only while it remains in its reader's bounded cache, as the composition's 64-tree memo
+  does. After an eviction, GR57's emptying or an auxiliary failure, the next read asks Git afresh or reads today's
+  listing. A "missing" answer is never cached. SD-351 is otherwise unchanged.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
