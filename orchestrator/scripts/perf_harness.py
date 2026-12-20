@@ -387,29 +387,49 @@ def subtrees(setting: str):
         TreeReader.SHARING = saved
 
 
+#: What a GR71 memory sample is, recorded beside the samples in every re-derivation report (review B4).
+GATE_METRIC = ("resident anonymous memory (RssAnon) of this process plus its direct children, summed, in bytes: "
+               "exactly the values GR57's check_memory reads at its checkpoints, before its pressure callbacks and, "
+               "when they run, after them; peaks between checkpoints are not measured")
+
+
 @contextlib.contextmanager
 def checkpoint_peak(found: dict):
-    """The peak resident anonymous memory of this process and its children, sampled at each GR57 check (13d's
-    GR71): peaks between checkpoints are not measured."""
+    """Record the memory samples GR57's own check takes (13d's GR71, review B4): while ``check_memory`` runs, each
+    value it reads from ``resident`` is recorded as it is returned to the gate, so the report holds the gate's own
+    readings, not a separate sample. ``found["gate"]`` counts the checks, the readings, and their peak. A check that
+    returns before reading (no ceiling, or suppressed) is counted with no reading."""
 
     from ssds.ledger import qualification, resources
 
-    check = resources.check_memory
-    owners = (resources, qualification)  # the composition calls it through qualification's re-export
+    gate = found.setdefault("gate", {"metric": GATE_METRIC, "checks": 0, "readings": 0, "peak_bytes": None})
+    check, resident = resources.check_memory, resources.resident
+    owners = (resources, qualification)  # the composition calls check_memory through qualification's re-export
+    inside = []
 
-    def sampled(*args, **kwargs):
-        used = resources.resident()
-        if used is not None:
-            found["checkpoint_peak_bytes"] = max(found.get("checkpoint_peak_bytes", 0), used)
-            found["checkpoints"] = found.get("checkpoints", 0) + 1
-        return check(*args, **kwargs)
+    def read(*args, **kwargs):
+        used = resident(*args, **kwargs)
+        if inside and used is not None:
+            gate["readings"] += 1
+            gate["peak_bytes"] = used if gate["peak_bytes"] is None else max(gate["peak_bytes"], used)
+        return used
+
+    def checked(*args, **kwargs):
+        gate["checks"] += 1
+        inside.append(True)
+        try:
+            return check(*args, **kwargs)
+        finally:
+            inside.pop()
 
     saved = [owner.check_memory for owner in owners]
     for owner in owners:
-        owner.check_memory = sampled
+        owner.check_memory = checked
+    resources.resident = read
     try:
         yield found
     finally:
+        resources.resident = resident
         for owner, value in zip(owners, saved):
             owner.check_memory = value
 
@@ -437,6 +457,7 @@ def rederive_digests(home: Path, pilot: Path, ledger_id: str, tier: str = "on",
     with ssds_home(home), contextlib.ExitStack() as stack:
         stack.enter_context(checkpoint_peak(measures))
         composition = Composition(ledger_id, pilot)
+        pilot_branch = pilot_replay.text(pilot, "rev-parse", "--verify", "--quiet", pilot_replay.PILOT_BRANCH)
         stack.callback(composition.close)
         stack.callback(lambda: measures.update(readers=reader_counters(composition)))
         if tier == "off":
@@ -450,9 +471,23 @@ def rederive_digests(home: Path, pilot: Path, ledger_id: str, tier: str = "on",
             started = time.perf_counter()
             digests.append(digest_of(dataclasses.replace(chain, entries=chain.entries[: position + 1]), composition))
             times.append(time.perf_counter() - started)
-        # Bind the evidence to this chain's first ledger commit (revision 102, Blocker 1).
+        # Bind the evidence to this chain's first ledger commit (revision 102, Blocker 1), and both arms of a
+        # comparison to one chain tip and one product snapshot (13d's GR71, review B4).
         genesis_commit = chain.entries[0].commit
+        measures["binding"] = {"genesis_commit": genesis_commit, "chain_tip_commit": chain.entries[-1].commit,
+                               "chain_entries": len(chain.entries), "pilot_branch_commit": pilot_branch}
     return digests, times, genesis_commit
+
+
+def raw_rows(profiler: cProfile.Profile, name: str, file_suffix: str) -> list[dict]:
+    """The profiler's own unrounded rows for one function: primitive and total calls, own and cumulative seconds
+    (13d's GR71: the fold's raw row)."""
+
+    stats = pstats.Stats(profiler, stream=io.StringIO())
+    return [{"function": f"{Path(file).name}:{line}:{function}", "primitive_calls": primitive, "calls": calls,
+             "own_s": own, "cumulative_s": cumulative}
+            for (file, line, function), (primitive, calls, own, cumulative, _) in stats.stats.items()
+            if function == name and file.endswith(file_suffix)]
 
 
 def profile_of(profiler: cProfile.Profile, top: int = 30) -> list[dict]:
@@ -693,10 +728,10 @@ def rederive(args: argparse.Namespace) -> int:
     report = {"schema": REPORT_SCHEMA, "mode": "rederive", "tier": args.tier, "subtrees": args.subtrees,
               "digests": digests, "ledger_id": args.ledger_id, "genesis_commit": genesis_commit,
               "times_s": [round(value, 6) for value in times], "total_s": time.perf_counter() - started,
-              "profiled": profiler is not None, "measures": measures}
+              "profiled": profiler is not None, "binding": measures.pop("binding"), "measures": measures}
     if profiler is not None:
         report["profile_top"] = profile_of(profiler)
-        report["fold_row"] = [row for row in profile_of(profiler, top=10**9) if row["function"].endswith(":_fold")]
+        report["fold_row"] = raw_rows(profiler, "_fold", "derivation/history.py")
     with report_path.open("x", encoding="utf-8") as handle:
         json.dump(report, handle, indent=2, sort_keys=True)
         handle.write("\n")

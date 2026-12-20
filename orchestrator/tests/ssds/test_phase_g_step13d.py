@@ -169,7 +169,7 @@ class _Scratch(unittest.TestCase):
 
     def assertFallback(self, repo: Repo, commit: str, cause: str | None = None) -> tuple:
         got, stats, expected, reference = self.both(repo, commit)
-        self.assertEqual(got, expected)
+        self.assertEqual(got, expected, "the outcome equals today's")
         self.assertNotIn("shared", stats, "the shared path declined")
         self.assertEqual(stats.get("ls_tree"), 1, "today's sequence ran")
         if cause is not None:
@@ -214,7 +214,7 @@ class Canonical(_Scratch):
             got = outcome(lambda: on.tree(commit))
             with sharing(False):
                 expected = outcome(lambda: off.tree(commit))
-            self.assertEqual(got, expected)
+            self.assertEqual(got, expected, "canonical records equal the reference's")
             self.assertEqual(got[0], "ok")
         self.assertEqual(on.stats.get("shared"), 6, on.stats)
         self.assertNotIn("ls_tree", on.stats)
@@ -271,6 +271,16 @@ class NonCanonical(_Scratch):
             self.assertFallback(self.repo, commit, "type")
         self.assertNotIn(self.a, [call.args[1] for call in streamed.call_args_list], "trees never streams a blob")
 
+    def check_invalid_empty_directory(self) -> None:
+        """GR69's path rule holds for a directory whose subtree is empty: it adds no record, yet its path is
+        checked, so the tree falls back and equals today's listing exactly (review B3)."""
+
+        empty = self.repo.raw_tree([])
+        self.assertEqual(empty, EMPTY_TREE)
+        for name in (b".", b"..", b"bad\\segment"):
+            commit = self.raw_commit([(b"40000", name, empty), (b"100644", b"f", self.a)])
+            self.assertFallback(self.repo, commit, "predicate")
+
     def test_2_each_case_alone(self) -> None:
         self.check_duplicate()
         self.check_out_of_order()
@@ -293,6 +303,7 @@ class NonCanonical(_Scratch):
         for name in (b"\xff", b"a\\b", b".."):
             with self.subTest(name=name):
                 self.assertFallback(self.repo, self.raw_commit([(b"100644", name, self.a)]), "predicate")
+        self.check_invalid_empty_directory()
 
 
 # -- 3. the root --------------------------------------------------------------------------------------------------------
@@ -355,7 +366,7 @@ class Failures(_Scratch):
         got = outcome(lambda: on.tree(self.c1))
         with sharing(False):
             expected = outcome(lambda: off.tree(self.c1))
-        self.assertEqual(got, expected)
+        self.assertEqual(got, expected, "the terminal call's failure equals today's")
         self.assertEqual(got[1], "ObjectReadFailed")
         self.assertNotIn("ls_tree", on.stats, "the shared listing succeeded; the terminal call raised")
 
@@ -414,6 +425,62 @@ class Failures(_Scratch):
 
         with mock.patch.object(TreeReader, "_ask", malformed):
             self.auxiliary_case(lambda reader: None)
+
+    def replies(self, change):
+        """``_exchange`` patched: ``change(reader, process, token)`` returns fields to answer instead of asking, or
+        ``None`` to ask Git."""
+
+        real = TreeReader._exchange
+
+        def exchange(this, process, token):
+            fields = change(this, process, token)
+            return real(this, process, token) if fields is None else fields
+
+        return mock.patch.object(TreeReader, "_exchange", exchange)
+
+    def check_overlong_meta_size(self) -> None:
+        with self.replies(lambda r, p, t: [t, "blob", "9" * 5000] if t == self.blobs[0] else None):
+            self.auxiliary_case(lambda reader: None)
+
+    def check_unrepresentable_body_size(self) -> None:
+        with self.replies(lambda r, p, t: [t, "commit", "9" * 25] if p is r._trees and t == self.c1 else None):
+            self.auxiliary_case(lambda reader: None)
+
+    def check_body_size_disagreeing(self) -> None:
+        with self.replies(lambda r, p, t: [t, "commit", "1"] if p is r._trees and t == self.c1 else None):
+            self.auxiliary_case(lambda reader: None)
+
+    def check_object_read_failed_in_exchange(self) -> None:
+        def fail(reader, process, token):
+            if token == self.blobs[0]:
+                raise ObjectReadFailed("an auxiliary reader failed")
+            return None
+
+        with self.replies(fail):
+            self.auxiliary_case(lambda reader: None)
+
+    def check_non_auxiliary_propagates(self) -> None:
+        """``OSError`` and ``ObjectReadFailed`` raised outside the auxiliary exchanges (here, interning an entry)
+        propagate unchanged: no fallback, sharing stays on and both auxiliaries stay live (GR69, review B1)."""
+
+        for error in (OSError("interning failed"), ObjectReadFailed("interning failed")):
+            reader = self.reader(self.repo)
+            reader.tree(self.c3)
+            meta, trees = reader._meta, reader._trees
+            with mock.patch.object(TreeReader, "_intern", side_effect=error):
+                got = outcome(lambda: reader.tree(self.c1))
+            self.assertEqual(got, ("raise", type(error).__name__, "interning failed"), "propagated unchanged")
+            self.assertEqual([k for k in reader.stats if k.startswith("fallback_")], [], "no fallback")
+            self.assertTrue(reader._sharing, "sharing stays on")
+            self.assertEqual((reader._meta, reader._trees), (meta, trees))
+            self.assertEqual((meta.poll(), trees.poll()), (None, None), "both auxiliaries live")
+
+    def test_4i_reply_sizes_and_the_auxiliary_boundary(self) -> None:
+        self.check_overlong_meta_size()
+        self.check_unrepresentable_body_size()
+        self.check_body_size_disagreeing()
+        self.check_object_read_failed_in_exchange()
+        self.check_non_auxiliary_propagates()
 
     def test_4b_each_auxiliary_failure(self) -> None:
         def kill(name):
@@ -556,7 +623,7 @@ class Failures(_Scratch):
         reader = self.reader(self.repo)
         with mock.patch.object(TreeReader, "_ask", typed):
             reader.tree(self.c1)
-        self.assertEqual(reader.stats.get("fallback_type"), 1)
+        self.assertEqual(reader.stats.get("fallback_type"), 1, "a direct wrong type is a predicate failure")
         reader.tree(self.c3)
         self.assertEqual(reader.stats.get("shared"), 1, "a direct wrong type keeps sharing on")
 
@@ -572,7 +639,7 @@ class Failures(_Scratch):
         reader = self.reader(self.repo)
         with mock.patch.object(TreeReader, "_ask", typed):
             reader.tree(self.c1)
-        self.assertEqual(reader.stats.get("fallback_auxiliary"), 1)
+        self.assertEqual(reader.stats.get("fallback_auxiliary"), 1, "a wrong-type peel is an auxiliary failure")
         reader.tree(self.c3)
         self.assertNotIn("shared", reader.stats, "a wrong-type peel turns sharing off")
 
@@ -727,59 +794,73 @@ class Compositions(_Scratch):
         fresh = self.differential(lambda make: self.sourced(lambda: make().trees(self.commits["B"])))
         self.assertEqual(fresh[2], [str(self.product.path)], "a new composition falls back to the product")
 
+    def evicted_arm(self, arm: str) -> tuple:
+        """Warm A, delete x from the ledger, evict (or empty through GR57) the shared subtree's answers, then read an
+        unseen commit and the ledger-only route of another: both outcomes, and the reader's counters after the
+        first."""
+
+        if not loose(self.ledger.path, self.x).exists():
+            self.product.copy_object(self.ledger, self.x)
+        made = self.composition()
+        made.trees(self.commits["A"])
+        reader = self.ledger_reader(made)
+        self.ledger.delete(self.x)
+        if arm == "evicted":
+            reader._listings.discard(("s/", self.subtree))
+            reader._answers.discard(self.x)
+        else:
+            store.empty()  # GR57's real emptying, which reaches every live reader's caches
+            self.assertEqual([len(c) for c in reader._caches], [0, 0, 0])
+        got = self.sourced(lambda: made.trees(self.commits["C" if arm == "evicted" else "D"]))
+        stats = dict(reader.stats)
+        refused = self.sourced(lambda: made.retained_trees(self.commits["E"]))
+        return got, refused, stats
+
     def check_evicted_and_emptied(self) -> None:
         for arm in ("evicted", "emptied"):  # no subTest: a check must raise for test 8
-            if True:
-                if not loose(self.ledger.path, self.x).exists():
-                    self.product.copy_object(self.ledger, self.x)
-                made = self.composition()
-                made.trees(self.commits["A"])
-                reader = self.ledger_reader(made)
-                self.ledger.delete(self.x)
-                if arm == "evicted":
-                    reader._listings.discard(("s/", self.subtree))
-                    reader._answers.discard(self.x)
-                else:
-                    store.empty()  # GR57's real emptying, which reaches every live reader's caches
-                    self.assertEqual([len(c) for c in reader._caches], [0, 0, 0])
-                key = self.commits["C"] if arm == "evicted" else self.commits["D"]
-                got = self.sourced(lambda: made.trees(key))
-                self.assertEqual(got[2], [str(self.product.path)], "the reference's product fallback")
-                self.assertEqual(reader.stats.get("fallback_missing"), 1)
+            got, refused, stats = self.evicted_arm(arm)
+            with sharing(False):
+                expected, expected_refused, _ = self.evicted_arm(arm)
+            self.assertEqual(got, expected, f"{arm}: exact records and source equal the reference's")
+            self.assertEqual(got[2], [str(self.product.path)], "the reference's product fallback")
+            self.assertEqual(refused, expected_refused, f"{arm}: the ledger-only refusal equals the reference's")
+            self.assertEqual(refused[1], "Refused")
+            self.assertEqual(stats.get("fallback_missing"), 1, f"{arm}: the evicted answers were asked afresh")
 
     def test_5_eviction_and_emptying(self) -> None:
         self.check_evicted_and_emptied()
 
-    def check_restore(self) -> None:
-        for route in ("retained", "unseen"):  # no subTest: a check must raise for test 8
-            if True:
-                if loose(self.ledger.path, self.x).exists():
-                    self.ledger.delete(self.x)
-                made = self.composition()
-                first = self.sourced(lambda: made.retained_trees(self.commits["B"]) if route == "retained"
-                                     else made.trees(self.commits["C"]))
-                self.assertEqual(first[1 if route == "retained" else 2],
-                                 "Refused" if route == "retained" else [str(self.product.path)], "cold, absent")
-                reader = self.ledger_reader(made)
-                self.assertEqual(reader.stats.get("fallback_missing"), 1)
-                self.assertNotIn(self.x, reader._answers)
-                self.product.copy_object(self.ledger, self.x)
-                asked = []
-                real = TreeReader._ask
+    def check_restore(self, route: str) -> None:
+        """One route, with its own composition and history: a cold read with x absent falls back; x is restored; the
+        next read through the same ledger reader asks *meta* for x afresh and shares from the ledger."""
 
-                def ask(this, process, token):
-                    asked.append(token)
-                    return real(this, process, token)
+        if loose(self.ledger.path, self.x).exists():
+            self.ledger.delete(self.x)
+        made = self.composition()
+        first = self.sourced(lambda: made.retained_trees(self.commits["B"]) if route == "retained"
+                             else made.trees(self.commits["C"]))
+        self.assertEqual(first[1 if route == "retained" else 2],
+                         "Refused" if route == "retained" else [str(self.product.path)], "cold, absent")
+        reader = self.ledger_reader(made)
+        self.assertEqual(reader.stats.get("fallback_missing"), 1)
+        self.product.copy_object(self.ledger, self.x)
+        asked = []
+        real = TreeReader._ask
 
-                with mock.patch.object(TreeReader, "_ask", ask):
-                    got = self.sourced(lambda: made.retained_trees(self.commits["B"]) if route == "retained"
-                                       else made.trees(self.commits["D"]))
-                self.assertIn(self.x, asked, "a fresh meta request for the restored blob")
-                self.assertEqual(got[2], [str(self.ledger.path)])
-                self.assertEqual(reader.stats.get("shared"), 1, "the shared path")
+        def ask(this, process, token):
+            asked.append(token)
+            return real(this, process, token)
+
+        with mock.patch.object(TreeReader, "_ask", ask):
+            got = self.sourced(lambda: made.retained_trees(self.commits["B"]) if route == "retained"
+                               else made.trees(self.commits["D"]))
+        self.assertEqual((reader.stats.get("shared"), self.x in asked), (1, True),
+                         f"{route}: restored x is asked afresh and shared")
+        self.assertEqual(got[2], [str(self.ledger.path)])
 
     def test_5_restore(self) -> None:
-        self.check_restore()
+        self.check_restore("retained")
+        self.check_restore("unseen")
 
     def test_8_negative_answer_cached(self) -> None:
         with mutant(TreeReader, "_answer", ('        if len(fields) == 2 and fields[0] == oid and fields[1] == '
@@ -787,34 +868,60 @@ class Compositions(_Scratch):
                                             '        if len(fields) == 2 and fields[0] == oid and fields[1] == '
                                             '"missing":\n            self._answers.put(oid, ("missing", 0))\n'
                                             '            return None')):
-            killed(self, self.check_restore)
+            for route in ("retained", "unseen"):  # each route alone, each with its own discriminator
+                with self.subTest(route=route):
+                    killed(self, lambda: self.check_restore(route), f"{route}: restored x is asked afresh")
 
 
 # -- 6. whole derivations -----------------------------------------------------------------------------------------------
 
-def view_record(view) -> tuple:
-    return (view.manifest_path, sorted(view.structure.decl.items(), key=repr), records(view.tree))
+class Selected:
+    """A tree source that remembers which commit each tree it returned was read for, so a base view's selected
+    commit is recorded beside its contents (review B5)."""
+
+    def __init__(self, trees) -> None:
+        self.trees, self.made = trees, []
+
+    def __call__(self, commit: str):
+        tree = self.trees(commit)
+        self.made.append((tree, commit))
+        return tree
+
+    def commit_of(self, tree) -> list[str]:
+        return sorted({commit for made, commit in self.made if made is tree})
 
 
-def change_record(change) -> tuple:
-    return (change.absorption, change.position, change.paths, change.removed, view_record(change.base))
+def view_record(view, source: Selected) -> tuple:
+    return (source.commit_of(view.tree), view.manifest_path, sorted(view.structure.decl.items(), key=repr),
+            records(view.tree))
+
+
+def change_record(change, source: Selected) -> tuple:
+    return (change.absorption, change.position, change.paths, change.removed, view_record(change.base, source))
 
 
 def derived_records(chain, trees, ancestry=None, parents=None) -> list:
-    """At every prefix: the snapshot, the foreign changes, each absorption's base view and the intake proposals."""
+    """At every prefix: 13a's snapshot digest; the foreign changes; each absorption's base view with the commit its
+    tree was read for; and the intake proposals."""
 
-    from ssds.derivation import Workflow, derive
+    import hashlib
+
+    from ssds.derivation import Workflow, consequences, derive
     from ssds.derivation.queries import intake_proposals
 
     found = []
     for n in range(len(chain.entries)):
-        support = derive(chain, trees, n, ancestry=ancestry, parents=parents)
+        source = Selected(trees)
+        prefix = dataclasses.replace(chain, entries=chain.entries[: n + 1])
+        snapshot = consequences(prefix, source, ancestry=ancestry, parents=parents).snapshot()
+        digest = (snapshot["position"], hashlib.sha256(perf_harness.canonical(snapshot)).hexdigest())
+        support = derive(chain, source, n, ancestry=ancestry, parents=parents)
         s = support.s
         w = Workflow(support)
         changes = s.foreign_changes
-        bases = [(p, view_record(s.foreign_base(p))) for p in range(1, n + 1)
+        bases = [(p, view_record(s.foreign_base(p), source)) for p in range(1, n + 1)
                  if chain.entries[p].entry.get("entry_kind") == "ABSORPTION"]
-        found.append((n, [change_record(c) for c in changes], bases,
+        found.append((n, digest, [change_record(c, source) for c in changes], bases,
                       [intake_proposals(w, c) for c in changes]))
     return found
 
@@ -880,7 +987,7 @@ class Derivations(_Scratch):
             sc.observe(x)
             parent = x
         got, _ = self.git_backed(sc, case.g.ancestry)
-        self.assertTrue(got[-1][1], "the transitions are foreign changes")
+        self.assertTrue(got[-1][2], "the transitions are foreign changes")
 
     def test_6_adoption(self) -> None:
         from ssds.ledger.read import read_chain
@@ -948,8 +1055,25 @@ class HarnessDerivation(unittest.TestCase):
         self.assertEqual(on["measures"]["readers"].get("ls_tree", 0), 0, on["measures"])
         self.assertGreater(on["measures"]["readers"].get("shared", 0), 0)
         self.assertEqual(off["measures"]["readers"].get("shared", 0), 0)
-        self.assertGreater(on["measures"]["checkpoints"], 0)
-        self.assertGreater(on["measures"]["checkpoint_peak_bytes"], 0)
+        for arm in (on, off):
+            gate = arm["measures"]["gate"]
+            self.assertEqual(gate["metric"], perf_harness.GATE_METRIC)
+            self.assertGreater(gate["readings"], 0, "the gate's own readings were recorded")
+            self.assertGreaterEqual(gate["checks"], gate["readings"] // 2)
+            self.assertGreater(gate["peak_bytes"], 0)
+        self.assertEqual(on["binding"], off["binding"], "both arms bind one chain tip and one product snapshot")
+        self.assertEqual(set(on["binding"]), {"genesis_commit", "chain_tip_commit", "chain_entries",
+                                              "pilot_branch_commit"})
+        self.assertEqual(on["binding"]["chain_entries"], len(on["digests"]))
+
+    def test_6_profiled_fold_row(self) -> None:
+        profiled = self.rederive("profiled.json", "--profile")
+        self.assertTrue(profiled["profiled"])
+        rows = profiled["fold_row"]
+        self.assertEqual(len(rows), 1, rows)
+        self.assertEqual(set(rows[0]), {"function", "primitive_calls", "calls", "own_s", "cumulative_s"})
+        self.assertTrue(rows[0]["function"].startswith("history.py:") and rows[0]["function"].endswith(":_fold"))
+        self.assertGreater(rows[0]["calls"], 0)
 
     def test_6_literal_records(self) -> None:
         from ssds.cli import Composition
@@ -965,15 +1089,26 @@ class HarnessDerivation(unittest.TestCase):
                 finally:
                     composition.close()
         self.assertEqual(arms[0], arms[1])
-        self.assertTrue(any(changes for _, changes, _, _ in arms[0]), "the history has foreign changes")
+        self.assertTrue(any(changes for _, _, changes, _, _ in arms[0]), "the history has foreign changes")
+        self.assertTrue(all(commits for row in arms[0] for _, (commits, *_rest) in row[3]),
+                        "every base view names the commit it was read for")
 
 
 # -- 7. memory and lifecycle --------------------------------------------------------------------------------------------
 
 class Lifecycle(Canonical):
     def check_bounded_assembly(self) -> None:
+        """Every listing fits the listings bound alone, yet siblings evict each other and GR57 empties the caches
+        during assembly: records stay exact, so assembly never needed the cache to keep what it built (review B5
+        isolates loss after eviction from a listing that never fitted)."""
+
         repo, commits = self.build()
-        with bounds(2, 2, 2):
+        sizing = self.reader(repo)
+        for commit in commits:
+            sizing.tree(commit)
+        largest = max(units for _, units in sizing._listings._items.values())
+        sizing.close()
+        with bounds(largest, 2, 2):
             low = self.reader(repo)
             off = self.reader(repo)
             calls = []
@@ -989,9 +1124,9 @@ class Lifecycle(Canonical):
                 got = [outcome(lambda: low.tree(c)) for c in commits]
             with sharing(False):
                 expected = [outcome(lambda: off.tree(c)) for c in commits]
-        self.assertEqual(got, expected)
+        self.assertEqual(got, expected, "assembly's records are exact under eviction and emptying")
         self.assertEqual(low.stats.get("shared"), 3)
-        self.assertGreater(low._listings.evictions + low._answers.evictions + low._interned.evictions, 0)
+        self.assertGreater(low._listings.evictions, 0, "listings were evicted")
         self.assertGreater(low._listings.emptied + low._answers.emptied, 0, "the emptying was observed")
 
     def test_7a_bounded_assembly(self) -> None:
@@ -1011,13 +1146,17 @@ class Lifecycle(Canonical):
         caches = reader._caches
         self.assertTrue(all(c in store.LIVE for c in caches))
         self.assertTrue(all(p is not None for p in processes), "the primary and both auxiliaries are live")
-        reader.close()
-        for process in processes:
-            self.assertIsNotNone(process.poll(), "exited")
-            self.assertTrue(process.stdin.closed and process.stdout.closed, "pipes closed")
-        self.assertEqual([len(c) for c in caches], [0, 0, 0], "a kept lazy entry holds no cache contents")
-        self.assertFalse(any(c in store.LIVE for c in caches), "deregistered")
-        self.assertEqual(entry.oid, entry.oid)
+        try:
+            reader.close()
+            for process in processes:
+                self.assertIsNotNone(process.poll(), "every child exited")
+                self.assertTrue(process.stdin.closed and process.stdout.closed, "pipes closed")
+            self.assertEqual([len(c) for c in caches], [0, 0, 0], "a kept lazy entry holds no cache contents")
+            self.assertFalse(any(c in store.LIVE for c in caches), "deregistered")
+            self.assertEqual(entry.oid, entry.oid)
+        finally:
+            for process in processes:  # a mutant may leave children: reap them once observed
+                content_git._stop(process)
 
     def test_7c_close(self) -> None:
         self.check_close()
@@ -1050,7 +1189,32 @@ class Lifecycle(Canonical):
             resources.check_memory(self.root)
         self.assertEqual([len(c) for c in reader._caches], [0, 0, 0], "GR57's real callback empties them")
 
+    def test_7g_the_harness_records_the_gate_s_own_readings(self) -> None:
+        """GR71's memory figure is what GR57's check reads: before its callbacks and after them, the larger kept;
+        a check that returns before reading counts with no reading (review B4)."""
+
+        found: dict = {}
+        with mock.patch.object(resources, "resident", side_effect=[130, 70]), \
+                mock.patch.object(resources, "PRESSURE", [lambda: None]), \
+                mock.patch.object(resources, "configured_ceiling", return_value=100):
+            with perf_harness.checkpoint_peak(found):
+                resources.check_memory(self.root)
+        self.assertEqual({k: found["gate"][k] for k in ("checks", "readings", "peak_bytes")},
+                         {"checks": 1, "readings": 2, "peak_bytes": 130})
+        with mock.patch.object(resources, "configured_ceiling", return_value=None), \
+                perf_harness.checkpoint_peak(found):
+            resources.check_memory(self.root)
+        self.assertEqual((found["gate"]["checks"], found["gate"]["readings"]), (2, 2))
+        self.assertIs(resources.check_memory.__name__, "check_memory", "restored")
+
     def check_exceptional_close(self) -> None:
+        """A fault inside the real stop helper: *meta*'s wait is interrupted by a ``BaseException``. Cleanup of the
+        other children is still done, *meta* is killed and its stdout closed, its handle is kept, all three caches
+        are emptied and deregistered; a second ``close`` reaps *meta* (GR70, review B2)."""
+
+        class Interrupt(BaseException):
+            pass
+
         repo, commits = self.build()
         reader = TreeReader(repo.path)
         entry = reader.tree(commits[0])["a-b"]
@@ -1058,25 +1222,30 @@ class Lifecycle(Canonical):
         primary, meta, trees = reader._process, reader._meta, reader._trees
         caches = reader._caches
         self.assertTrue(all(len(c) for c in caches))
-        stopped = []
-        real = content_git._stop
 
-        def stop(process):
-            stopped.append(process)
-            if process is meta:
-                raise RuntimeError("stopping meta failed")
-            real(process)
+        def interrupted(timeout=None):
+            raise Interrupt("the wait was interrupted")
 
+        meta.wait = interrupted
         try:
-            with mock.patch.object(content_git, "_stop", stop), self.assertRaises(RuntimeError):
+            with self.assertRaises(Interrupt):
                 reader.close()
-            self.assertEqual(stopped, [primary, meta, trees], "the other children's cleanup was attempted")
-            self.assertIsNotNone(trees.poll())
-            self.assertIsNotNone(primary.poll())
-            self.assertEqual([len(c) for c in caches], [0, 0, 0])
-            self.assertFalse(any(c in store.LIVE for c in caches))
+            for process in (primary, trees):
+                self.assertIsNotNone(process.poll(), "the other children were stopped")
+                self.assertTrue(process.stdout.closed, "and their pipes closed")
+            self.assertTrue(meta.stdin.closed and meta.stdout.closed, "the interrupted child's pipes closed")
+            self.assertEqual((reader._process, reader._meta, reader._trees), (None, meta, None),
+                             "the interrupted child's handle is kept for a retry")
+            self.assertEqual([len(c) for c in caches], [0, 0, 0], "caches emptied on the exceptional path")
+            self.assertFalse(any(c in store.LIVE for c in caches), "and deregistered")
+            del meta.wait
+            reader.close()
+            self.assertIsNotNone(meta.returncode, "the retry reaped it")
+            self.assertIsNone(reader._meta)
         finally:
-            real(meta)
+            meta.__dict__.pop("wait", None)
+            for process in (primary, meta, trees):
+                content_git._stop(process)
 
     def test_7f_exceptional_close(self) -> None:
         self.check_exceptional_close()
@@ -1084,14 +1253,18 @@ class Lifecycle(Canonical):
 
 # -- 8. mutants ----------------------------------------------------------------------------------------------------------
 
-def killed(case: unittest.TestCase, check) -> None:
-    """``check`` must fail under the active mutant: an assertion or any exception the mutant causes."""
+def killed(case: unittest.TestCase, check, discriminator: str) -> None:
+    """``check`` must fail under the active mutant for the named reason: ``discriminator`` appears in the failure's
+    type and message, so an incidental crash does not count as a kill (review B5)."""
 
     try:
         check()
-    except (Exception, ObjectReadFailed, Tripwire):  # noqa: BLE001 - any failure kills the mutant
+    except (Exception, ObjectReadFailed, Tripwire) as exc:  # noqa: BLE001 - the failure is checked below
+        seen = f"{type(exc).__name__}: {exc}"
+        if discriminator not in seen:
+            case.fail(f"the mutant failed {getattr(check, '__name__', 'its check')} for another reason: {seen[:400]}")
         return
-    case.fail(f"the mutant survived {check.__name__}")
+    case.fail(f"the mutant survived {getattr(check, '__name__', 'its check')}")
 
 
 class Mutants(_Scratch):
@@ -1103,117 +1276,155 @@ class Mutants(_Scratch):
         self.addCleanup(case.doCleanups)
         return getattr(case, check)
 
-    def kill(self, owner, name, changes, cls, check) -> None:
+    def kill(self, owner, name, changes, cls, check, discriminator: str) -> None:
         with mutant(owner, name, *changes):
-            killed(self, self.fresh(cls, check))
+            killed(self, self.fresh(cls, check), discriminator)
+
+    def run_cases(self, cases) -> None:
+        for label, owner, name, changes, cls, check, discriminator in cases:
+            with self.subTest(mutant=label):
+                self.kill(owner, name, changes, cls, check, discriminator)
 
     def test_8_predicate_mutants(self) -> None:
-        D = "_directory"
-        cases = [
-            ("no uniqueness check", D, [(" or name in names", "")], NonCanonical, "check_duplicate"),
-            ("no order check", D, [("if previous is not None and ordered <= previous:", "if False:")], NonCanonical,
-             "check_out_of_order"),
-            ("no blob presence check", D, [('            if kind is None:\n                raise _NotShared("missing")'
-                                            '\n', "")], NonCanonical, "check_missing_blob"),
-            ("legacy modes accepted", D, [("if mode not in _BLOB_MODES and mode != _GITLINK:", "if False:")],
-             NonCanonical, "check_legacy_mode"),
-            ("no blob type check", D, [('if kind[0] != "blob":', "if False:")], NonCanonical,
-             "check_blob_mode_naming_a_tree"),
-            ("no tree type check", D, [('if answer[0] != "tree":', "if False:")], NonCanonical,
-             "check_tree_mode_naming_a_blob"),
-            ("a wrong-type direct reply as an auxiliary failure", D,
+        D, T = "_directory", TreeReader
+        self.run_cases([
+            ("no uniqueness check", T, D, [(" or name in names", "")], NonCanonical, "check_duplicate", "the shared path declined"),
+            ("no order check", T, D, [("if previous is not None and ordered <= previous:", "if False:")],
+             NonCanonical, "check_out_of_order", "the outcome equals today's"),
+            # Viable: a missing blob is taken as present (size 0), so the route completes and the records decide.
+            ("no blob presence check", T, D, [('            if kind is None:\n                raise _NotShared("missing")',
+                                               '            if kind is None:\n                kind = ("blob", 0)')],
+             NonCanonical, "check_missing_blob", "GitReadError"),
+            # Viable: a legacy mode is accepted and canonicalized as Git does, so the records are today's; only the
+            # path taken differs.
+            ("legacy modes accepted", T, D,
+             [("if mode != _DIRECTORY and mode not in _BLOB_MODES and mode != _GITLINK:", "if False:"),
+              ('self._intern(mode.decode("ascii"), child, kind[1])',
+               'self._intern(("100755" if int(mode, 8) & 0o111 else "100644") if mode.startswith(b"100") '
+               'else mode.decode("ascii"), child, kind[1])')],
+             NonCanonical, "check_legacy_mode", "the shared path declined"),
+            ("no blob type check", T, D, [('if kind[0] != "blob":', "if False:")], NonCanonical,
+             "check_blob_mode_naming_a_tree", "the shared path declined"),
+            ("no tree type check", T, D, [('if answer[0] != "tree":', "if False:")], NonCanonical,
+             "check_tree_mode_naming_a_blob", "trees never streams a blob"),
+            ("a directory path not checked", T, D,
+             [("                check_path(path)  #", "                mode == _DIRECTORY or check_path(path)  #")],
+             NonCanonical, "check_invalid_empty_directory", "the shared path declined"),
+            ("a wrong-type direct reply as an auxiliary failure", T, D,
              [('            if kind[0] != "blob":\n                raise _NotShared("type")',
                '            if kind[0] != "blob":\n                raise _Auxiliary("type")')], Failures,
-             "check_direct_wrong_type"),
-        ]
-        for label, name, changes, cls, check in cases:
-            with self.subTest(mutant=label):
-                self.kill(TreeReader, name, changes, cls, check)
+             "check_direct_wrong_type", "a direct wrong type is a predicate failure"),
+        ])
 
     def test_8_assembly_mutants(self) -> None:
-        A = "_assemble"
-        with self.subTest(mutant="a cache keyed by tree identity alone"):
-            self.kill(TreeReader, A, [('self._listings.get(("", root))', "self._listings.get(root)"),
-                                      ("self._listings.get((child_prefix, value))", "self._listings.get(value)"),
-                                      ("self._listings.put((prefix, oid), done", "self._listings.put(oid, done")],
-                      Canonical, "check_canonical_parity")
-        with self.subTest(mutant="empty subtrees listed"):
-            self.kill(TreeReader, A, [("done = tuple(records)",
-                                       'done = tuple(records) or ((prefix + ".empty", self._intern("100644", oid, 0)),)')],
-                      Canonical, "check_canonical_parity")
-        with self.subTest(mutant="eviction without assembly's own references"):
-            self.kill(TreeReader, A, [("stack[-1][4].extend(done)",
-                                       "stack[-1][4].extend(self._listings.get((prefix, oid)) or ())")],
-                      Lifecycle, "check_bounded_assembly")
+        A, T = "_assemble", TreeReader
+        self.run_cases([
+            ("a cache keyed by tree identity alone", T, A,
+             [('self._listings.get(("", root))', "self._listings.get(root)"),
+              ("self._listings.get((child_prefix, value))", "self._listings.get(value)"),
+              ("self._listings.put((prefix, oid), done", "self._listings.put(oid, done")],
+             Canonical, "check_canonical_parity", "canonical records equal the reference's"),
+            ("empty subtrees listed", T, A,
+             [("done = tuple(records)",
+               'done = tuple(records) or ((prefix + ".empty", self._intern("100644", oid, 0)),)')],
+             Canonical, "check_canonical_parity", "deep/empty2/.empty"),
+            # A parent keeps only its completed children's cache keys and resolves them when it completes.
+            ("eviction without assembly's own references", T, A,
+             [("done = tuple(records)",
+               'done = tuple(r for item in records for r in ((self._listings.get(item[1]) or ()) '
+               'if item[0] == "\\0key" else (item,)))'),
+              ("stack[-1][4].extend(done)", 'stack[-1][4].append(("\\0key", (prefix, oid)))')],
+             Lifecycle, "check_bounded_assembly", "assembly's records are exact"),
+        ])
 
     def test_8_dispatch_mutants(self) -> None:
-        T = "tree"
-        cases = [
-            ("a broad except Exception turned into a fallback", T,
+        T, R = "tree", TreeReader
+        self.run_cases([
+            ("a broad except Exception turned into a fallback", R, T,
              [("except _NotShared as why:", "except Exception as why:"),
               ('self._count("fallback_" + why.cause)', 'self._count("fallback_" + getattr(why, "cause", "other"))')],
-             Failures, "check_sentinel"),
-            ("ResourceExhausted caught", T,
+             Failures, "check_sentinel", "Sentinel not raised"),
+            ("ResourceExhausted caught", R, T,
              [("except _NotShared as why:", "except BaseException as why:"),
               ('self._count("fallback_" + why.cause)', 'self._count("fallback_" + getattr(why, "cause", "other"))')],
-             Failures, "check_resource_exhausted"),
-            ("the terminal self.commit omitted", T,
-             [("identity = self.commit(commit)  #", "identity = None  #")], Failures, "check_dead_primary_canonical"),
-            ("sharing turned off on a predicate rejection", T,
+             Failures, "check_resource_exhausted", "ResourceExhausted not raised"),
+            ("the terminal self.commit omitted", R, T,
+             [("identity = self.commit(commit)  #", "identity = None  #")], Failures, "check_dead_primary_canonical",
+             "the terminal call's failure equals today's"),
+            ("sharing turned off on a predicate rejection", R, T,
              [('self._count("fallback_" + why.cause)', 'self._count("fallback_" + why.cause); self._sharing = False')],
-             Failures, "check_missing_keeps_sharing"),
-            ("a second primary request or a relisting on disagreement", T,
+             Failures, "check_missing_keeps_sharing", "sharing stays on after a predicate failure"),
+            ("a second primary request or a relisting on disagreement", R, T,
              [('                return Tree._validated(',
                '                if identity is not None and identity[0] != self._peel(commit):\n'
                '                    return self._listed(commit)\n                return Tree._validated(')],
-             Failures, "check_disagreement"),
-            ("a terminal None turned into a relisting", T,
+             Failures, "check_disagreement", "Tripwire: a second primary request"),
+            ("a terminal None turned into a relisting", R, T,
              [('                return Tree._validated(',
                '                if identity is None:\n                    return self._listed(commit)\n'
-               '                return Tree._validated(')], Failures, "check_vanished_commit"),
-        ]
-        for label, name, changes, cls, check in cases:
-            with self.subTest(mutant=label):
-                self.kill(TreeReader, name, changes, cls, check)
+               '                return Tree._validated(')], Failures, "check_vanished_commit", "GitReadError"),
+        ])
 
     def test_8_root_and_reply_mutants(self) -> None:
-        S = "_shared"
-        with self.subTest(mutant="peel admission removed"):
-            self.kill(TreeReader, S, [("root = self._peel(commit)", "root = None"),
-                                      ("fields is None or fields[0] != root", "fields is None"),
-                                      ("return self._assemble(root)", "return self._assemble(fields[0])")],
-                      Root, "check_short_commit")
-        with self.subTest(mutant="agreement with _commit_fields removed"):
-            self.kill(TreeReader, S, [("fields is None or fields[0] != root", "fields is None")], Root,
-                      "check_uppercase")
-        with self.subTest(mutant="the primary used for speculative requests"):
-            self.kill(TreeReader, S, [('body = self._object(commit, "commit")', "body = self._read(commit)[1]")],
-                      Failures, "check_primary_trace")
-        with self.subTest(mutant="a successful peel rejected by a literal echo rule"):
-            self.kill(TreeReader, "_peel", [("not _SHA1.fullmatch(fields[0])", "fields[0] != token")], Canonical,
-                      "check_canonical_parity")
-        with self.subTest(mutant="a wrong-identity or malformed reply treated as missing"):
-            for check in ("check_wrong_echo", "check_malformed"):
-                self.kill(TreeReader, "_answer", [('raise _Auxiliary(f"unexpected answer for {oid}")', "return None")],
-                          Failures, check)
-        with self.subTest(mutant="a wrong-type peel treated as a predicate failure"):
-            self.kill(TreeReader, "_peel", [('fields[1] != "tree" or not fields[2].isdigit():',
-                                             'not fields[2].isdigit():'),
-                                            ("        return fields[0]",
-                                             '        if fields[1] != "tree":\n            raise _NotShared("type")\n'
-                                             "        return fields[0]")], Failures, "check_peel_wrong_type")
+        S, R = "_shared", TreeReader
+        self.run_cases([
+            ("peel admission removed", R, S,
+             [("root = self._peel(commit)", "root = None"), ("fields is None or fields[0] != root", "fields is None"),
+              ("return self._assemble(root)", "return self._assemble(fields[0])")], Root, "check_short_commit", "GitReadError"),
+            ("agreement with _commit_fields removed", R, S, [("fields is None or fields[0] != root", "fields is None")],
+             Root, "check_uppercase", "the shared path declined"),
+            ("the primary used for speculative requests", R, S,
+             [('body = self._object(commit, "commit", kind[1])', "body = self._read(commit)[1]")], Failures,
+             "check_primary_trace", "Tripwire: a second primary request"),
+            ("a successful peel rejected by a literal echo rule", R, "_peel",
+             [("not _SHA1.fullmatch(fields[0])", "fields[0] != token")], Canonical, "check_canonical_parity", "'fallback_auxiliary': 1"),
+            ("a wrong identity treated as missing", R, "_answer",
+             [('raise _Auxiliary(f"unexpected answer for {oid}")', "return None")], Failures, "check_wrong_echo",
+             "'fallback_missing': 1"),
+            ("a malformed reply treated as missing", R, "_answer",
+             [('raise _Auxiliary(f"unexpected answer for {oid}")', "return None")], Failures, "check_malformed",
+             "'fallback_missing': 1"),
+            ("a wrong-type peel treated as a predicate failure", R, "_peel",
+             [('fields[1] != "tree":', "False:"),
+              ("        _size(fields[2])\n        return fields[0]",
+               '        _size(fields[2])\n        if fields[1] != "tree":\n            raise _NotShared("type")\n'
+               "        return fields[0]")], Failures, "check_peel_wrong_type", "a wrong-type peel is an auxiliary failure"),
+            ("an unbounded size accepted", content_git, "_size",
+             [("if not _SIZE.fullmatch(text):", "if not text.isdigit():")], Failures, "check_overlong_meta_size",
+             "Exceeds the limit"),
+            ("a non-auxiliary error turned into a fallback", R, S,
+             [("            return self._assemble(root)\n        except _Auxiliary:",
+               "            return self._assemble(root)\n        except (_Auxiliary, ObjectReadFailed, OSError):")],
+             Failures, "check_non_auxiliary_propagates", "propagated unchanged"),
+            ("ObjectReadFailed in an exchange not auxiliary", R, "_ask",
+             [("except (OSError, ValueError, OverflowError, ObjectReadFailed) as exc:",
+               "except (OSError, ValueError, OverflowError) as exc:")], Failures,
+             "check_object_read_failed_in_exchange", "an auxiliary reader failed"),
+        ])
 
     def test_8_lifecycle_mutants(self) -> None:
-        with self.subTest(mutant="caches not emptied by close"):
-            self.kill(TreeReader, "_retire", [("cache.clear()", "pass")], Lifecycle, "check_close")
-        with self.subTest(mutant="caches emptied only on the normal path of close"):
-            self.kill(TreeReader, "close", [("        finally:\n            self._retire()",
-                                             "        except BaseException:\n            raise\n"
-                                             "        else:\n            self._retire()")],
-                      Lifecycle, "check_exceptional_close")
-        with self.subTest(mutant="auxiliary readers left open by close"):
-            self.kill(TreeReader, "close", [("processes = [self._process, self._meta, self._trees]",
-                                             "processes = [self._process]")], Lifecycle, "check_close")
+        R = TreeReader
+        self.run_cases([
+            ("caches not emptied by close", R, "_retire", [("cache.clear()", "pass")], Lifecycle, "check_close",
+             "a kept lazy entry holds no cache contents"),
+            ("caches emptied only on the normal path of close", R, "close",
+             [("        finally:\n            self._retire()",
+               "        except BaseException:\n            raise\n        else:\n            self._retire()")],
+             Lifecycle, "check_exceptional_close", "caches emptied on the exceptional path"),
+            ("auxiliary readers left open by close", R, "close",
+             [('_stop_all(self, ["_process", "_meta", "_trees"])', '_stop_all(self, ["_process"])')],
+             Lifecycle, "check_close", "every child exited"),
+            ("a handle dropped before its stop completed", content_git, "_stop_all",
+             [("        _stop(getattr(owner, names[0]))\n        setattr(owner, names[0], None)",
+               "        process = getattr(owner, names[0])\n        setattr(owner, names[0], None)\n"
+               "        _stop(process)")], Lifecycle, "check_exceptional_close", "the interrupted child's handle is kept for a retry"),
+            ("an interrupted stop leaves the pipe open", content_git, "_stop",
+             [("            if process.stdout is not None:\n                process.stdout.close()",
+               "            pass"),
+              ("            process.wait(timeout=10)\n",
+               "            process.wait(timeout=10)\n            if process.stdout is not None:\n"
+               "                process.stdout.close()\n")], Lifecycle, "check_exceptional_close", "the interrupted child's pipes closed"),
+        ])
 
 
 if __name__ == "__main__":

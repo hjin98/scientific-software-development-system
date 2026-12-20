@@ -227,30 +227,56 @@ class _Auxiliary(Exception):
 
 
 def _stop(process: subprocess.Popen[bytes] | None) -> None:
-    """Close ``process``'s stdin, wait up to 10 s, kill it if needed, and close its stdout."""
+    """Close ``process``'s stdin, wait up to 10 s, kill it if needed, and close its stdout. If anything interrupts
+    the wait (any exception, ``KeyboardInterrupt`` included), the ``finally`` still kills an unreaped child, tries a
+    non-blocking reap and closes its stdout; the interruption then propagates and the caller keeps the handle, so a
+    later ``close`` reaps it (GR70)."""
 
     if process is None:
         return
     try:
-        if process.stdin is not None:
-            process.stdin.close()
-        process.wait(timeout=10)
-    except (OSError, subprocess.TimeoutExpired):
-        process.kill()
-        process.wait()
-    if process.stdout is not None:
-        process.stdout.close()
+        try:
+            if process.stdin is not None:
+                process.stdin.close()
+            process.wait(timeout=10)
+        except (OSError, subprocess.TimeoutExpired):
+            process.kill()
+            process.wait()
+    finally:
+        try:
+            if process.returncode is None:
+                try:
+                    process.kill()
+                except OSError:
+                    pass
+                process.poll()
+        finally:
+            if process.stdout is not None:
+                process.stdout.close()
 
 
-def _stop_all(processes: list) -> None:
-    """Stop each process; an error escaping one stop still lets every later one be attempted (GR70)."""
+def _stop_all(owner: object, names: list[str]) -> None:
+    """Stop each of ``owner``'s named processes; an error escaping one stop still lets every later one be attempted.
+    A handle is dropped only once its stop completed, so an interrupted stop leaves it for a later retry (GR70)."""
 
-    if not processes:
+    if not names:
         return
     try:
-        _stop(processes[0])
+        _stop(getattr(owner, names[0]))
+        setattr(owner, names[0], None)
     finally:
-        _stop_all(processes[1:])
+        _stop_all(owner, names[1:])
+
+
+_SIZE = re.compile(r"[0-9]{1,18}")
+
+
+def _size(text: str) -> int:
+    """A reply's decimal size, or ``_Auxiliary``: at most 18 ASCII digits, so it always converts and fits a read."""
+
+    if not _SIZE.fullmatch(text):
+        raise _Auxiliary(f"malformed size {text[:40]!r}")
+    return int(text)
 
 
 def _tree_entries(body: bytes) -> list[tuple[bytes, bytes, str]] | None:
@@ -334,9 +360,7 @@ class TreeReader:
 
         self._closed = True
         try:
-            processes = [self._process, self._meta, self._trees]
-            self._process = self._meta = self._trees = None
-            _stop_all(processes)
+            _stop_all(self, ["_process", "_meta", "_trees"])
         finally:
             self._retire()
 
@@ -471,8 +495,8 @@ class TreeReader:
             if kind[0] != "commit":
                 raise _NotShared("type")
             root = self._peel(commit)
-            body = self._object(commit, "commit")
-        except (_Auxiliary, ObjectReadFailed, OSError):
+            body = self._object(commit, "commit", kind[1])
+        except _Auxiliary:
             self._auxiliary_failed()
             raise _NotShared("auxiliary") from None
         fields = _commit_fields(body)
@@ -480,7 +504,7 @@ class TreeReader:
             raise _NotShared("root")
         try:
             return self._assemble(root)
-        except (_Auxiliary, ObjectReadFailed, OSError):
+        except _Auxiliary:
             self._auxiliary_failed()
             raise _NotShared("auxiliary") from None
 
@@ -488,12 +512,10 @@ class TreeReader:
         """Close both auxiliary readers; sharing is off for this reader's remaining life (GR69)."""
 
         self._sharing = False
-        processes = [self._meta, self._trees]
-        self._meta = self._trees = None
         try:
-            _stop_all(processes)
+            _stop_all(self, ["_meta", "_trees"])
         except (OSError, ValueError):
-            pass
+            pass  # a handle whose stop failed stays held; ``close`` retries it
 
     def _auxiliaries(self) -> tuple[subprocess.Popen[bytes], subprocess.Popen[bytes]]:
         """Both auxiliary readers, started lazily with the primary's pins and environment; a partly failed start
@@ -518,15 +540,20 @@ class TreeReader:
         return self._meta, self._trees
 
     def _ask(self, process: subprocess.Popen[bytes], token: str) -> list[str]:
-        """One request, one reply line split into fields; any pipe or framing failure is auxiliary."""
+        """One request, one reply line split into fields. This and :meth:`_body` are the auxiliary readers' only
+        exchanges, and the boundary of GR69's auxiliary failures: a pipe error, ``ObjectReadFailed`` or any framing
+        fault inside them becomes ``_Auxiliary``; nothing else in the shared path is turned into a fallback."""
 
-        assert process.stdin is not None and process.stdout is not None
         try:
-            process.stdin.write(token.encode("ascii") + b"\n")
-            process.stdin.flush()
-            line = process.stdout.readline()
-        except (OSError, ValueError) as exc:
+            return self._exchange(process, token)
+        except (OSError, ValueError, OverflowError, ObjectReadFailed) as exc:
             raise _Auxiliary(f"pipe: {exc}") from None
+
+    def _exchange(self, process: subprocess.Popen[bytes], token: str) -> list[str]:
+        assert process.stdin is not None and process.stdout is not None
+        process.stdin.write(token.encode("ascii") + b"\n")
+        process.stdin.flush()
+        line = process.stdout.readline()
         if not line.endswith(b"\n"):
             raise _Auxiliary("end of output")
         try:
@@ -546,9 +573,9 @@ class TreeReader:
         fields = self._ask(meta, oid)
         if len(fields) == 2 and fields[0] == oid and fields[1] == "missing":
             return None
-        if len(fields) != 3 or fields[0] != oid or not fields[1] or not fields[2].isdigit():
+        if len(fields) != 3 or fields[0] != oid or not fields[1]:
             raise _Auxiliary(f"unexpected answer for {oid}")
-        found = (fields[1], int(fields[2]))
+        found = (fields[1], _size(fields[2]))
         self._answers.put(oid, found)
         return found
 
@@ -562,32 +589,39 @@ class TreeReader:
         fields = self._ask(meta, token)
         if len(fields) == 2 and fields[0] == token and fields[1] == "missing":
             raise _NotShared("missing")
-        if len(fields) != 3 or not _SHA1.fullmatch(fields[0]) or fields[1] != "tree" or not fields[2].isdigit():
+        if len(fields) != 3 or not _SHA1.fullmatch(fields[0]) or fields[1] != "tree":
             raise _Auxiliary(f"unexpected answer for {token}")
+        _size(fields[2])
         return fields[0]
 
-    def _object(self, oid: str, kind: str) -> bytes:
+    def _object(self, oid: str, kind: str, expected: int) -> bytes:
         """The bytes of ``oid`` through *trees*, which is asked only for an identity *meta* answered as a tree or a
-        commit. A well-framed ``missing`` or another type is a predicate failure."""
+        commit, of size ``expected``. A well-framed ``missing`` or another type is a predicate failure; another size
+        is an unexpected answer, so no reply allocates more than *meta* announced."""
 
         _, trees = self._auxiliaries()
-        assert trees.stdout is not None
         self._count("trees_queries")
         fields = self._ask(trees, oid)
         if len(fields) == 2 and fields[0] == oid and fields[1] == "missing":
             raise _NotShared("missing")
-        if len(fields) != 3 or fields[0] != oid or not fields[1] or not fields[2].isdigit():
+        if len(fields) != 3 or fields[0] != oid or not fields[1] or _size(fields[2]) != expected:
             raise _Auxiliary(f"unexpected answer for {oid}")
-        size = int(fields[2])
+        body = self._body(trees, oid, expected)
+        if fields[1] != kind:
+            raise _NotShared("type")
+        return body
+
+    def _body(self, process: subprocess.Popen[bytes], oid: str, size: int) -> bytes:
+        """``size`` bytes and their terminator from *trees*; inside GR69's auxiliary boundary, as :meth:`_ask`."""
+
+        assert process.stdout is not None
         try:
-            body = trees.stdout.read(size)
-            terminator = trees.stdout.read(1)
-        except (OSError, ValueError) as exc:
+            body = process.stdout.read(size)
+            terminator = process.stdout.read(1)
+        except (OSError, ValueError, OverflowError, ObjectReadFailed) as exc:
             raise _Auxiliary(f"pipe: {exc}") from None
         if len(body) != size or terminator != b"\n":
             raise _Auxiliary(f"object {oid} is truncated")
-        if fields[1] != kind:
-            raise _NotShared("type")
         return body
 
     def _intern(self, mode: str, oid: str, size: int | None) -> Entry:
@@ -607,7 +641,7 @@ class TreeReader:
             raise _NotShared("missing")
         if answer[0] != "tree":
             raise _NotShared("type")
-        entries = _tree_entries(self._object(oid, "tree"))
+        entries = _tree_entries(self._object(oid, "tree", answer[1]))
         if entries is None:
             raise _NotShared("predicate")
         found: list[tuple[str, str, object]] = []
@@ -625,15 +659,15 @@ class TreeReader:
                 path = prefix + name.decode("utf-8")
             except UnicodeDecodeError:
                 raise _NotShared("predicate") from None
+            if mode != _DIRECTORY and mode not in _BLOB_MODES and mode != _GITLINK:
+                raise _NotShared("predicate")
+            try:
+                check_path(path)  # every full path, a directory's too, even one whose subtree is empty
+            except ValueError:
+                raise _NotShared("predicate") from None
             if mode == _DIRECTORY:
                 found.append(("tree", path, child))
                 continue
-            if mode not in _BLOB_MODES and mode != _GITLINK:
-                raise _NotShared("predicate")
-            try:
-                check_path(path)
-            except ValueError:
-                raise _NotShared("predicate") from None
             if mode == _GITLINK:
                 found.append(("file", path, self._intern("160000", child, None)))
                 continue
