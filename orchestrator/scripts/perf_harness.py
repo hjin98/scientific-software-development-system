@@ -13,7 +13,7 @@ digest list is the value 13b must reproduce.
         --exclude-key <live ledger public key> [--exclude-key ...] [--files 3000] [--megabytes 150] \\
         [--commits 184] [--baseline-index 53] [--merge-every 10] [--seed 1] [--key <private key>]
     python orchestrator/scripts/perf_harness.py rederive --home <SSDS home> --pilot <pilot repository> \\
-        --report <new file> [--ledger-id pilot] [--profile]
+        --report <new file> [--ledger-id pilot] [--profile] [--tier on|off] [--subtrees on|off]
 
 ``rederive`` is read-only: it reads the chain once and derives each prefix with the composition's readers, never
 Admission, so it writes no high-water mark. It reads only a pilot home: never the default home ``~/.ssds`` (equal,
@@ -23,7 +23,10 @@ with a ``rederive`` of its own home under ``cProfile``: the replay's own times s
 functions come from that pass (derivation only), and the report says whether its digests equal the replay's;
 ``--profile-replay`` profiles the replay instead (admission, import, append and witness writes too), and its times
 then include the profiler. The per-step peak memory is this process's; Git's children appear only as one run-wide
-peak. Synthetic content only: generated names and bytes, never a real project's. Outputs are new paths outside
+peak. ``--subtrees off`` turns 13d's subtree sharing off (``TreeReader.SHARING``); a re-derivation reports the
+readers' counters (shared trees, fallbacks by cause, ``ls-tree`` processes, *meta* and *trees* queries, cache hits
+and evictions), the fold's raw profile row when profiled, and the peak resident anonymous memory of the process and
+its children together, sampled only at GR57's checkpoints. Synthetic content only: generated names and bytes, never a real project's. Outputs are new paths outside
 every repository and outside the default home. Exit status: 0 done, 2 refused, 3 failed (an I/O error, say).
 """
 
@@ -370,15 +373,72 @@ def tier_off(composition):
         store.empty()
 
 
-def rederive_digests(home: Path, pilot: Path, ledger_id: str, tier: str = "on") -> tuple[list[dict], list[float], str]:
+@contextlib.contextmanager
+def subtrees(setting: str):
+    """13d's class switch for the duration: ``off`` is today's listing sequence on every tree read."""
+
+    from ssds.content.git import TreeReader
+
+    saved = TreeReader.SHARING
+    TreeReader.SHARING = setting == "on"
+    try:
+        yield
+    finally:
+        TreeReader.SHARING = saved
+
+
+@contextlib.contextmanager
+def checkpoint_peak(found: dict):
+    """The peak resident anonymous memory of this process and its children, sampled at each GR57 check (13d's
+    GR71): peaks between checkpoints are not measured."""
+
+    from ssds.ledger import qualification, resources
+
+    check = resources.check_memory
+    owners = (resources, qualification)  # the composition calls it through qualification's re-export
+
+    def sampled(*args, **kwargs):
+        used = resources.resident()
+        if used is not None:
+            found["checkpoint_peak_bytes"] = max(found.get("checkpoint_peak_bytes", 0), used)
+            found["checkpoints"] = found.get("checkpoints", 0) + 1
+        return check(*args, **kwargs)
+
+    saved = [owner.check_memory for owner in owners]
+    for owner in owners:
+        owner.check_memory = sampled
+    try:
+        yield found
+    finally:
+        for owner, value in zip(owners, saved):
+            owner.check_memory = value
+
+
+def reader_counters(composition) -> dict:
+    """The composition's readers' 13d counters, summed."""
+
+    total: dict[str, int] = {}
+    for reader in composition._readers.values():
+        for name, value in {**getattr(reader, "stats", {}), **(reader.cache_stats() if hasattr(reader, "cache_stats")
+                                                                else {})}.items():
+            total[name] = total.get(name, 0) + value
+    return dict(sorted(total.items()))
+
+
+def rederive_digests(home: Path, pilot: Path, ledger_id: str, tier: str = "on",
+                     measures: dict | None = None) -> tuple[list[dict], list[float], str]:
     """Derive each prefix with fresh composition readers and return its timings and the chain's genesis commit.
-    Tier ``off`` derives under :func:`tier_off`. The chain read is side-effect-free."""
+    Tier ``off`` derives under :func:`tier_off`. The chain read is side-effect-free. ``measures``, when given,
+    receives the readers' counters and the checkpoint peak (13d)."""
 
     from ssds.cli import Composition
 
+    measures = {} if measures is None else measures
     with ssds_home(home), contextlib.ExitStack() as stack:
+        stack.enter_context(checkpoint_peak(measures))
         composition = Composition(ledger_id, pilot)
         stack.callback(composition.close)
+        stack.callback(lambda: measures.update(readers=reader_counters(composition)))
         if tier == "off":
             stack.enter_context(tier_off(composition))
         chain = composition.access.chain()
@@ -625,14 +685,18 @@ def rederive(args: argparse.Namespace) -> int:
     started = time.perf_counter()
     if profiler is not None:
         profiler.enable()
-    digests, times, genesis_commit = rederive_digests(home, pilot, args.ledger_id, args.tier)
+    measures: dict = {}
+    with subtrees(args.subtrees):
+        digests, times, genesis_commit = rederive_digests(home, pilot, args.ledger_id, args.tier, measures)
     if profiler is not None:
         profiler.disable()
-    report = {"schema": REPORT_SCHEMA, "mode": "rederive", "tier": args.tier, "digests": digests,
-              "ledger_id": args.ledger_id, "genesis_commit": genesis_commit,
-              "times_s": [round(value, 6) for value in times], "total_s": time.perf_counter() - started}
+    report = {"schema": REPORT_SCHEMA, "mode": "rederive", "tier": args.tier, "subtrees": args.subtrees,
+              "digests": digests, "ledger_id": args.ledger_id, "genesis_commit": genesis_commit,
+              "times_s": [round(value, 6) for value in times], "total_s": time.perf_counter() - started,
+              "profiled": profiler is not None, "measures": measures}
     if profiler is not None:
         report["profile_top"] = profile_of(profiler)
+        report["fold_row"] = [row for row in profile_of(profiler, top=10**9) if row["function"].endswith(":_fold")]
     with report_path.open("x", encoding="utf-8") as handle:
         json.dump(report, handle, indent=2, sort_keys=True)
         handle.write("\n")
@@ -667,6 +731,8 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--profile", action="store_true")
     d.add_argument("--tier", choices=("on", "off"), default="on",
                    help="off: today's eager reader, with no blob store or memo (the oracle; 13b)")
+    d.add_argument("--subtrees", choices=("on", "off"), default="on",
+                   help="off: 13d's subtree sharing off, today's listing on every tree read")
     d.set_defaults(run=rederive)
     args = parser.parse_args(argv)
     from ssds.interface.operations import Refused as OwnerRefused

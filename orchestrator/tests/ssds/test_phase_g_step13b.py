@@ -558,11 +558,13 @@ class Hardening(Hostile):
         self.assertEqual(self.fired(), [], "nothing fires")
         self.assertEqual(clone_boundary.differences(json.loads(before.read_text()),
                                                     clone_boundary.snapshot(self.clone)), [], "the clone is unchanged")
-        persistent = [call.args[0] for call in started.call_args_list if "--batch" in call.args[0]]
-        self.assertEqual(len(persistent), 1, "one persistent reader")
-        argv = persistent[0]
-        for option in content_git._NO_REPLACE + content_git._PINNED:
-            self.assertIn(option, argv)
+        persistent = [call.args[0] for call in started.call_args_list
+                      if "--batch" in call.args[0] or "--batch-check" in call.args[0]]
+        # The primary reader and 13d's two auxiliary readers (GR68), each pinned alike.
+        self.assertEqual(sorted(argv[-1] for argv in persistent), ["--batch", "--batch", "--batch-check"])
+        for argv in persistent:
+            for option in content_git._NO_REPLACE + content_git._PINNED:
+                self.assertIn(option, argv)
         effective = subprocess.run(["git", "-C", str(self.clone), *content_git._NO_REPLACE, *content_git._PINNED,
                                     "config", "core.deltaBaseCacheLimit"], capture_output=True,
                                    env=content_git._environment(), check=True).stdout.decode().strip()

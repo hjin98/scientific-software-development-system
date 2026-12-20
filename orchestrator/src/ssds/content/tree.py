@@ -122,6 +122,17 @@ class Tree(Mapping[str, Entry]):
         self._entries = dict(sorted(normalized.items(), key=lambda item: item[0].encode("utf-8")))
         self.identity = identity
 
+    @classmethod
+    def _validated(cls, records: tuple[tuple[str, Entry], ...], identity: str | None = None) -> Tree:
+        """A tree from records already validated and strictly increasing as UTF-8 bytes (13d's shared listing,
+        GR68): each path passed ``check_path`` and each value is an ``Entry``, so nothing is checked or sorted
+        again."""
+
+        made = cls.__new__(cls)
+        made._entries = dict(records)
+        made.identity = identity
+        return made
+
     def __getitem__(self, path: str) -> Entry:
         return self._entries[path]
 
