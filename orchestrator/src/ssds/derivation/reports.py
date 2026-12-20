@@ -23,6 +23,7 @@ from ssds.ledger.read import JOINT_FIXTURE_SYSTEMS
 
 from .conformance import DISCREPANCY, FAILING
 from .library import HEURISTIC, TEMPLATES
+from .obligations import COORDINATE, HUMAN_ATTENTION
 from .state import F, MATERIALITY
 
 REPORT_KINDS = ("FINDING", "AMENDMENT_REQUEST", "BLOCKER", "HUMAN_QUESTION", "CHALLENGE")
@@ -278,10 +279,10 @@ class Reports:
         from .workflow import HUMAN, make
 
         if active(self.s) and not control_target(target):
-            o = make("HUMAN_ATTENTION", target, {}, holder=HUMAN, plan=plan, detail=detail)
+            o = make(HUMAN_ATTENTION, target, {}, holder=HUMAN, plan=plan, detail=detail)
             Attentions.of(self.w).note(o, materiality)
             return o
-        return make("HUMAN_ATTENTION", target, {"materiality": materiality}, holder=HUMAN, plan=plan, detail=detail)
+        return make(HUMAN_ATTENTION, target, {"materiality": materiality}, holder=HUMAN, plan=plan, detail=detail)
 
     def _notice(self, o: Any, out: list[Any]) -> None:
         """Derive a notification until it is answered: under ``/1`` and ``/2`` by any in-force human decision naming it
@@ -340,7 +341,7 @@ class Reports:
             if coordinate and kind != "CHALLENGE":
                 holder, owner = self.principal(plan)
                 if not self._resolved_by_decision(rid, self.report_outcomes(rid), holder):
-                    out.append(make("COORDINATE", {"report": rid}, holder=holder, plan=owner, detail=detail))
+                    out.append(make(COORDINATE, {"report": rid}, holder=holder, plan=owner, detail=detail))
         out += self._escalations()
         out += self._floor_events()
         out += self._recurrence()
@@ -372,7 +373,7 @@ class Reports:
             newer = latest.get("newer") if latest is not None else None
             if newer is None or newer["rev"] == latest["of"]["rev"]:
                 continue
-            o = make("COORDINATE", {"external": subject, "newer": newer}, holder=holder, plan=plan,
+            o = make(COORDINATE, {"external": subject, "newer": newer}, holder=holder, plan=plan,
                      detail=f"advisory newer external revision for {subject}; blocks nothing")
             answered = any(self.s.record(rid)["outcome"] in NEWER_EXTERNAL_OUTCOMES
                            and (self.s.record(rid)["actor_class"] == "HUMAN"
@@ -391,7 +392,7 @@ class Reports:
         out: list[Any] = []
         for rid in self.reports:
             holder, owner = self.principal(self.plan_of(rid))
-            out.append(make("COORDINATE", {"report": rid}, holder=holder, plan=owner))
+            out.append(make(COORDINATE, {"report": rid}, holder=holder, plan=owner))
             out.append(self._attention({"report": rid}, self.materiality(rid)[0]))
         out += self._escalations(every=True)
         out += self._stale_bindings(every=True)  # a principal's result may answer one (S-10 item 9)
@@ -635,7 +636,7 @@ class Reports:
             if not reverted:
                 continue
             holder, plan = self.principal(self._plan_of_result(first))
-            o = make("COORDINATE", {"recurrence": "revert", "transformation": x_id}, holder=holder, plan=plan,
+            o = make(COORDINATE, {"recurrence": "revert", "transformation": x_id}, holder=holder, plan=plan,
                      detail=f"recurrence: {x_id[:19]} reverts {', '.join(reverted)}")
             if every or not self._answered(o.id):
                 out.append(o)
@@ -682,7 +683,7 @@ class Reports:
             for signal, templates, member in (("template", repeated, "result"), ("family", widened, "finding"),
                                               ("discrepancy", again, "result")):
                 if templates:
-                    o = make("COORDINATE", {"recurrence": signal, member: rid}, holder=holder_, plan=plan,
+                    o = make(COORDINATE, {"recurrence": signal, member: rid}, holder=holder_, plan=plan,
                              detail=f"recurrence: {signal} {', '.join(templates)} on {rid[:19]}"
                                     + (also if signal == "template" else ""))
                     if every or not self._answered(o.id):
@@ -706,7 +707,7 @@ class Reports:
         holder, plan = self.principal(None)
         out = []
         for entry, unit, position in Bindings.of(self.w.d).stale_decisions():
-            o = make("COORDINATE", {"pem": "stale_binding", "entry": entry, "owner": unit}, {"position": position},
+            o = make(COORDINATE, {"pem": "stale_binding", "entry": entry, "owner": unit}, {"position": position},
                      holder=holder, plan=plan,
                      detail=f"memory: {entry}'s owner {unit} changed at position {position}; its binding is stale")
             answered = any(self.s.record(c)["outcome"] in STALE_BINDING_OUTCOMES for c in self.w.items.answers_to(o.id))
@@ -795,7 +796,7 @@ class Reports:
         if held:
             holder, detail = HUMAN, detail + " (held for human attention)"
         target = {"realign": {"absorption": duty.absorption, "key": list(duty.key)}, "after": after}
-        return make("COORDINATE", target, holder=holder, plan=plan, detail=detail)
+        return make(COORDINATE, target, holder=holder, plan=plan, detail=detail)
 
     def _realign_answer(self, o: Any, held: bool) -> str | None:
         """R142's counting: the first admitted ``COORDINATION_DECISION`` naming ``o`` whose outcome is ``AMEND``,
@@ -1098,7 +1099,7 @@ class Reports:
             plan = next((subject for subject, p in plans_of(found[0]).items() if named["unit"] in p.items), None) \
                 if found is not None and isinstance(found[1].parsed, Item) else None
             holder_, owner = self.principal(plan)
-            o = make("COORDINATE", {"pem": "update_proposed", "result": rid}, holder=holder_, plan=owner,
+            o = make(COORDINATE, {"pem": "update_proposed", "result": rid}, holder=holder_, plan=owner,
                      detail=f"memory: {rid[:19]} proposes a memory update (closeout learning); answering it writes "
                             "no memory")
             answered = any(self.s.record(x)["outcome"] in UPDATE_PROPOSED_OUTCOMES for x in self.w.items.answers_to(o.id))
@@ -1131,7 +1132,7 @@ class Reports:
             if found is None or c.route != 2:
                 continue
             bound = c.bound  # the index, else the issue position's (a realignment-bound result; R141, re-check N6)
-            a = make("HUMAN_ATTENTION", {"pem": "unavailable", "obligation": obligation}, {"cause": found[1]},
+            a = make(HUMAN_ATTENTION, {"pem": "unavailable", "obligation": obligation}, {"cause": found[1]},
                      holder=HUMAN, plan=bound.plan if bound is not None else None,
                      detail=f"memory unavailable ({found[1]}) stated by {rid[:19]}: accept or reject the uncertainty "
                             "for this obligation")
@@ -1416,7 +1417,7 @@ class Reports:
 
         item = self._integrated_item(n)
         holder, plan = self.principal(item.plan if item is not None else self._admission_plan(n))
-        return make("COORDINATE", {"plan": plan, key: self.s.h.chain.entries[n].digest}, holder=holder, plan=plan,
+        return make(COORDINATE, {"plan": plan, key: self.s.h.chain.entries[n].digest}, holder=holder, plan=plan,
                     detail="revert a late publication" if key == "late" else "re-apply a fenced change")
 
     def _undoes(self, n: int, m: int) -> bool:
@@ -1505,7 +1506,7 @@ class Reports:
             for r in j.standing_rejections(o):
                 reached = j.plan_reached(self.s.record(r)["fields"], o.target)
                 out.setdefault(o.id, []).append(make(
-                    "COORDINATE", {"plan": plan, "rejection": r, "reached": reached}, holder=holder, plan=plan,
+                    COORDINATE, {"plan": plan, "rejection": r, "reached": reached}, holder=holder, plan=plan,
                     detail="an adverse plan acceptance: change a reached revision"))
         cache["_rejection_coordinations"] = out
         return out
@@ -1562,7 +1563,7 @@ class Reports:
             if o.kind not in ("JOINT_INVARIANT", "SPEC_REVIEW") or self.w.discharge(o) != REFUSED:
                 continue
             holder, plan = self.principal(self._plan_of_change(o.params.get("change") or o.target.get("change")))
-            decision = make("COORDINATE", {"refused": o.id}, holder=holder, plan=plan, detail=f"refused {o.kind}")
+            decision = make(COORDINATE, {"refused": o.id}, holder=holder, plan=plan, detail=f"refused {o.kind}")
             if not self._answered(decision.id):
                 out.append(decision)
         return out

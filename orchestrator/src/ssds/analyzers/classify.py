@@ -11,6 +11,7 @@ import codecs
 import json
 import re
 from dataclasses import dataclass, field
+from enum import StrEnum
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # annotations only: ``ssds.content`` imports ``analyzers`` while it initializes
@@ -20,8 +21,30 @@ if TYPE_CHECKING:  # annotations only: ``ssds.content`` imports ``analyzers`` wh
 CLASSIFIER_VERSION = "ssds-classifier/1"
 BOUND = 64 * 1024  # one entry's parsing bound, which Manual §25.4 delegates (GR20)
 
-OPAQUE = frozenset({"BINARY", "ARCHIVE", "NATIVE_EXECUTABLE", "EXECUTABLE", "SERIALIZED", "NOTEBOOK_WITH_OUTPUTS",
-                    "UNKNOWN"})  # Manual §18.2's list, read literally (GR21)
+
+
+class ContentClass(StrEnum):
+    ARCHIVE = "ARCHIVE"
+    BINARY = "BINARY"
+    EXECUTABLE = "EXECUTABLE"
+    GITLINK = "GITLINK"
+    LINK = "LINK"
+    NATIVE_EXECUTABLE = "NATIVE_EXECUTABLE"
+    NOTEBOOK_WITH_OUTPUTS = "NOTEBOOK_WITH_OUTPUTS"
+    SERIALIZED = "SERIALIZED"
+    TEXT = "TEXT"
+    UNKNOWN = "UNKNOWN"
+
+
+# Manual §18.2's list, read literally (GR21).
+OPAQUE = frozenset({
+    ContentClass.ARCHIVE.value, ContentClass.BINARY.value, ContentClass.EXECUTABLE.value,
+    ContentClass.NATIVE_EXECUTABLE.value, ContentClass.NOTEBOOK_WITH_OUTPUTS.value,
+    ContentClass.SERIALIZED.value, ContentClass.UNKNOWN.value,
+})
+QUARANTINE = "QUARANTINE"
+PROPOSAL_DISPOSITIONS = frozenset({QUARANTINE, None})
+
 SERIALIZED_EXTENSIONS = (".pkl", ".pickle", ".joblib")  # text pickle protocols 0-1 escape sniffing
 _BZIP2 = re.compile(rb"BZh[1-9]1AY&SY")
 _ARCHIVES = (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08", b"\x1f\x8b", b"\xfd7zXZ\x00", b"\x28\xb5\x2f\xfd",
@@ -31,15 +54,15 @@ _MACH_O = (b"\xfe\xed\xfa\xce", b"\xfe\xed\xfa\xcf", b"\xce\xfa\xed\xfe", b"\xcf
 
 def _magic(head: bytes) -> str | None:
     if head.startswith(_ARCHIVES) or _BZIP2.match(head) or head[257:263] in (b"ustar\0", b"ustar "):  # POSIX, GNU
-        return "ARCHIVE"
+        return ContentClass.ARCHIVE.value
     if head.startswith(b"\x7fELF") or head.startswith(_MACH_O):
-        return "NATIVE_EXECUTABLE"
+        return ContentClass.NATIVE_EXECUTABLE.value
     if head[:2] == b"MZ" and len(head) >= 64:
         offset = int.from_bytes(head[60:64], "little")
         if head[offset:offset + 4] == b"PE\0\0":
-            return "NATIVE_EXECUTABLE"
+            return ContentClass.NATIVE_EXECUTABLE.value
     if len(head) >= 2 and head[0] == 0x80 and head[1] in (2, 3, 4, 5):
-        return "SERIALIZED"
+        return ContentClass.SERIALIZED.value
     return None
 
 
@@ -61,11 +84,11 @@ def _notebook(data: bytes) -> str:
     not parse; ``json.loads`` builds only data (GR20)."""
 
     if len(data) > BOUND:
-        return "UNKNOWN"
+        return ContentClass.UNKNOWN.value
     try:
         document = json.loads(data.decode("utf-8"))
     except (ValueError, RecursionError):
-        return "UNKNOWN"
+        return ContentClass.UNKNOWN.value
     cells = []
     if isinstance(document, dict):
         if isinstance(document.get("cells"), list):  # nbformat 4
@@ -74,29 +97,31 @@ def _notebook(data: bytes) -> str:
         for sheet in sheets:  # nbformat 3
             if isinstance(sheet, dict) and isinstance(sheet.get("cells"), list):
                 cells += sheet["cells"]
-    return "NOTEBOOK_WITH_OUTPUTS" if any(isinstance(c, dict) and c.get("outputs") for c in cells) else "TEXT"
+    if any(isinstance(c, dict) and c.get("outputs") for c in cells):
+        return ContentClass.NOTEBOOK_WITH_OUTPUTS.value
+    return ContentClass.TEXT.value
 
 
 def content_class(path: str, entry: Entry) -> str:
     """One class, by precedence (plan §3.3 3a)."""
 
     if entry.mode == "120000":
-        return "LINK"
+        return ContentClass.LINK.value
     if entry.mode == "160000":
-        return "GITLINK"
+        return ContentClass.GITLINK.value
     data = entry.data
     found = _magic(data[:BOUND])
     if found is not None:
         return found
     if path.endswith(SERIALIZED_EXTENSIONS):
-        return "SERIALIZED"
+        return ContentClass.SERIALIZED.value
     if not _text(data):
-        return "BINARY"
+        return ContentClass.BINARY.value
     if path.endswith(".ipynb"):
         notebook = _notebook(data)
-        if notebook != "TEXT":
+        if notebook != ContentClass.TEXT.value:
             return notebook
-    return "EXECUTABLE" if entry.mode == "100755" else "TEXT"
+    return ContentClass.EXECUTABLE.value if entry.mode == "100755" else ContentClass.TEXT.value
 
 
 @dataclass(frozen=True)
@@ -125,7 +150,8 @@ def propose(path: str, entry: Entry, renamed_from: tuple[str, str, str, str | No
     if renamed_from is not None:
         former, unit, kind, domain = renamed_from
         evidence.append(f"exact rename from {former}, owned by {unit}")
-    return Proposal(path, cls, "QUARANTINE" if cls in OPAQUE else None, kind, domain, tuple(evidence))
+    return Proposal(path, cls, QUARANTINE if cls in OPAQUE else None, kind, domain, tuple(evidence))
 
 
-__all__ = ["BOUND", "CLASSIFIER_VERSION", "OPAQUE", "Proposal", "content_class", "propose"]
+__all__ = ["BOUND", "CLASSIFIER_VERSION", "OPAQUE", "PROPOSAL_DISPOSITIONS", "ContentClass",
+           "Proposal", "content_class", "propose"]

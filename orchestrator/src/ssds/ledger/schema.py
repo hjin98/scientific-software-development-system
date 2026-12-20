@@ -131,16 +131,21 @@ CONTENT_REF = shape({"store": one_of("LEDGER", "REPO", "HOME", "RUNNER"), "diges
                     {"locator": is_token})
 
 
+_GOVERNANCE_BINDINGS = {"NATIVE": "ruleset", "LEGACY": "protocol"}
+_UNBOUND_MODES = frozenset({"UNGOVERNED", "UNCLASSIFIED"})
+SUBJECT_MODES = frozenset(_GOVERNANCE_BINDINGS) | _UNBOUND_MODES
+
+
 def is_governs(v: Any) -> bool:
-    return shape({"mode": one_of("NATIVE"), "ruleset": is_token})(v) \
-        or shape({"mode": one_of("LEGACY"), "protocol": is_token})(v)
+    return any(shape({"mode": one_of(mode), binding: is_token})(v)
+               for mode, binding in _GOVERNANCE_BINDINGS.items())
 
 
 def is_mode(v: Any) -> bool:
     """A subject's mode (Manual §19.1), closed (D-C7-OBJECTS; Phase G plan GR28): the ``governs`` forms, or
     ``UNGOVERNED`` or ``UNCLASSIFIED`` alone."""
 
-    return is_governs(v) or shape({"mode": one_of("UNGOVERNED", "UNCLASSIFIED")})(v)
+    return is_governs(v) or shape({"mode": one_of(*_UNBOUND_MODES)})(v)
 
 
 def is_quiescence(v: Any) -> bool:

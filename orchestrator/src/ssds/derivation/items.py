@@ -50,6 +50,7 @@ from ssds.ledger.read import CUTOVER_RULESET
 from .context import derived_context
 from .plans import contained, partition_violations, resolve, work_key
 from .frames import in_enactment_frame
+from .obligations import COORDINATE
 from .state import F, P, T, a19, triple_key
 
 RECURRENCE = 3  # SD-55
@@ -1361,7 +1362,7 @@ class ItemObligation(PendingReading):
             target["part"] = [self.share[0], self.share[1]]
         if fence is not None:
             target["fence"] = fence  # each kept fence is its own condition (§10.2; R85, survey A6)
-        return make("COORDINATE", target, holder=PRINCIPAL, plan=self.plan, detail=f"{condition} on {self.unit}")
+        return make(COORDINATE, target, holder=PRINCIPAL, plan=self.plan, detail=f"{condition} on {self.unit}")
 
     def _finding_decision(self, kind: str, record: str) -> Any:
         return self.items.record_decision(self.plan, self.unit, kind, record)
@@ -1727,7 +1728,7 @@ class Items:
             holder, plan = (PRINCIPAL, standing) if standing else (HUMAN, None)
         else:
             holder = PRINCIPAL
-        return make("COORDINATE", {"plan": plan, "item": unit, kind: record}, holder=holder, plan=plan,
+        return make(COORDINATE, {"plan": plan, "item": unit, kind: record}, holder=holder, plan=plan,
                     detail=f"{kind} {record[:19]} on {unit}")
 
     def counts_for(self, decision: Any, answer: str, holder: ItemObligation) -> bool:
