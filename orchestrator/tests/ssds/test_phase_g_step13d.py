@@ -23,6 +23,7 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import time
 import unittest
 from collections import OrderedDict
 from pathlib import Path
@@ -47,6 +48,40 @@ AUTHOR = b"author a <a@a.invalid> 0 +0000\ncommitter a <a@a.invalid> 0 +0000\n\n
 
 
 # -- helpers ----------------------------------------------------------------------------------------------------------
+
+#: Process launches observed through CPython's ``subprocess.Popen`` audit event, which ``Popen`` raises itself however
+#: the class was reached (an imported alias included). An audit hook cannot be removed, so one hook is added once
+#: and records only while a ``launches()`` scope is open (review R3-B1).
+_LAUNCH_SCOPES: list[list] = []
+
+
+def _audit(event: str, args: tuple) -> None:
+    if event == "subprocess.Popen" and _LAUNCH_SCOPES:
+        _LAUNCH_SCOPES[-1].append(args[1])
+
+
+sys.addaudithook(_audit)
+
+
+@contextlib.contextmanager
+def launches():
+    """Every child process launched inside, as its argv words."""
+
+    found: list = []
+    _LAUNCH_SCOPES.append(found)
+    try:
+        yield found
+    finally:
+        _LAUNCH_SCOPES.remove(found)
+
+
+def listings_in(launched: list) -> int:
+    count = 0
+    for argv in launched:
+        words = argv.split() if isinstance(argv, (str, bytes)) else list(argv)
+        count += any(word in ("ls-tree", b"ls-tree") for word in words)
+    return count
+
 
 @contextlib.contextmanager
 def sharing(on: bool):
@@ -573,21 +608,11 @@ class Failures(_Scratch):
         if before is not None:
             arm.delete(before)
         saved, self.repo = self.repo, arm
-        listings = []
-        real = subprocess.Popen
-
-        def popen(argv, *args, **kwargs):  # every child process, run's included, whatever form its argv takes
-            words = argv.split() if isinstance(argv, (str, bytes)) else list(argv)
-            if any(word in ("ls-tree", b"ls-tree") for word in words):
-                listings.append(words)
-            return real(argv, *args, **kwargs)
-
         try:
             reader = self.reader(arm)
-            with self.schedule(reader, **schedule) as requests, sharing(sharing_on), \
-                    mock.patch.object(subprocess, "Popen", popen):
+            with self.schedule(reader, **schedule) as requests, sharing(sharing_on), launches() as launched:
                 got = outcome(lambda: reader.tree(self.c1))
-            return got, list(requests), dict(reader.stats), len(listings)
+            return got, list(requests), dict(reader.stats), listings_in(launched)
         finally:
             self.repo = saved
 
@@ -619,6 +644,7 @@ class Failures(_Scratch):
         self.assertEqual(control_on[0][1], "GitReadError")
         self.assertEqual((control_on[1], control_off[1]), ([], []), "no primary request when the listing fails")
         self.assertEqual(control_on[2].get("fallback_missing"), 1, "its cold meta answer is missing")
+        self.assertEqual((control_on[3], control_off[3]), (1, 1), "the observer sees each arm's one listing")
 
     def test_4e_terminal_call_schedules(self) -> None:
         self.check_vanished_commit()
@@ -1315,10 +1341,16 @@ class Lifecycle(Canonical):
         try:
             with self.assertRaises(Interrupt):
                 reader.close()
-            try:
-                meta.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                self.fail("the child was killed despite the repeated interruption: it is still running")
+            if meta.returncode is None:  # not yet reaped: wait for its exit without reaping, so the retry reaps it
+                exited = None
+                for _ in range(1000):
+                    exited = os.waitid(os.P_PID, meta.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG)
+                    if exited is not None:
+                        break
+                    time.sleep(0.01)
+                self.assertIsNotNone(exited, "the child was killed despite the repeated interruption: it is still "
+                                             "running")
+                self.assertIsNone(meta.returncode, "left for the retry to reap")
             self.assertTrue(meta.stdout.closed, "the interrupted child's stdout closed")
             for process in (primary, trees):
                 self.assertIsNotNone(process.poll(), "the other children were stopped")
@@ -1327,6 +1359,7 @@ class Lifecycle(Canonical):
             self.assertFalse(any(c in store.LIVE for c in caches))
             meta.stdin = real_stdin
             reader.close()
+            self.assertIsNotNone(meta.returncode, "the retry reaped it")
             self.assertIsNone(reader._meta, "the retry completed and dropped the handle")
         finally:
             meta.stdin = real_stdin
@@ -1426,6 +1459,10 @@ class Mutants(_Scratch):
 
     def test_8_dispatch_mutants(self) -> None:
         T, R = "tree", TreeReader
+        # The alias mutant's binding exists in the reader module before the mutant copies its globals.
+        bound = mock.patch.object(content_git, "_BOUND_POPEN", subprocess.Popen, create=True)
+        bound.start()
+        self.addCleanup(bound.stop)
         self.run_cases([
             ("a broad except Exception turned into a fallback", R, T,
              [("except _NotShared as why:", "except Exception as why:"),
@@ -1451,6 +1488,13 @@ class Mutants(_Scratch):
                '                if identity is not None and identity[0] != self._peel(commit):\n'
                '                    subprocess.run(("git", "-C", str(self.repository), "ls-tree", "-r", "-l", "-z", '
                '"--full-tree", commit), capture_output=True, check=False)\n'
+               '                return Tree._validated(')],
+             Failures, "check_disagreement", "no listing in the shared arm"),
+            ("an extra listing alone on disagreement, through a Popen bound before the test", R, T,
+             [('                return Tree._validated(',
+               '                if identity is not None and identity[0] != self._peel(commit):\n'
+               '                    _BOUND_POPEN(["git", "-C", str(self.repository), "ls-tree", "-r", "-l", "-z", '
+               '"--full-tree", commit], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).wait()\n'
                '                return Tree._validated(')],
              Failures, "check_disagreement", "no listing in the shared arm"),
             ("an extra listing alone on disagreement", R, T,
