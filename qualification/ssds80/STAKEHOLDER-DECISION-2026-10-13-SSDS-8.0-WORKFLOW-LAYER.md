@@ -2941,6 +2941,18 @@ questions, each with a recommended answer, and the stakeholder chose the recomme
   claim is made for a host whose Git is older than 2.36. Qualifying a newer Git is a later step. The Manual's §21.3
   text is unchanged.
 
+**181. Q-G28: 13d's mechanism (2026-12-19).** The GPT-family check of 13d's detailing (Phase G revision 111) was
+NO-PASS. Its blockers traced to a diff-based fast path whose failures and inputs differ from the listing it
+replaces (Phase G §9, revision 112). Claude Opus 5.5 asked "Switch 13d to subtree sharing inside the tree reader?",
+having recommended it. The stakeholder answered "Yes, switch".
+
+- **SD-350 (Q-G28):** 13d's mechanism is Merkle subtree sharing inside the tree reader (GR56's deferred mechanism),
+  in place of SD-347's Git tree diff. The tree reader builds each listing from tree objects it has read and
+  validated, reusing unchanged subtrees. A tree that is not canonical in every respect, or whose objects cannot all
+  be found, is read by today's listing, so every failure, message and fallback stays as today. No consumer of trees
+  changes. SD-347 is otherwise unchanged: in memory only, nothing written, every derived value identical, the build
+  on a later authorization.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
