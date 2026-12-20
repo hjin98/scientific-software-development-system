@@ -1327,10 +1327,10 @@ class DerivationReader(Admitted):
         from ssds.content.git import TreeReader
 
         self.assertEqual(self.replay(), 0, self.err)
-        real = subprocess.Popen.__init__
 
         def counted(sharing: bool) -> tuple[Counter, Counter, int, dict]:
             counters, batches, checks = perf_harness.Counters(), Counter(), Counter()
+            real = None  # the counters' own ``__init__``, so their count sees every launch (revision 120's check)
 
             def count(process, args, *rest, **kwargs):
                 if isinstance(args, (list, tuple)) and "cat-file" in args and "protocol.allow=never" in args:
@@ -1341,13 +1341,15 @@ class DerivationReader(Admitted):
                         checks[repository] += 1
                 real(process, args, *rest, **kwargs)
 
-            with counters.installed(), mock.patch.object(subprocess.Popen, "__init__", count), \
-                    mock.patch.object(TreeReader, "SHARING", sharing):
-                self.assertEqual(self.derive_(), 0, self.err + self.out)
+            with counters.installed():
+                real = subprocess.Popen.__init__
+                with mock.patch.object(subprocess.Popen, "__init__", count), \
+                        mock.patch.object(TreeReader, "SHARING", sharing):
+                    self.assertEqual(self.derive_(), 0, self.err + self.out)
             written = json.loads((self.pilot_home / "genesis" / LEDGER / "derivation.json").read_text())
             return batches, checks, counters.take()["git_processes"], written
 
-        batches, checks, _, written_off = counted(False)
+        batches, checks, lazy_off, written_off = counted(False)
         self.assertEqual(set(batches.values()), {1}, f"one persistent tree reader per repository: {batches}")
         self.assertEqual(checks, Counter(), "no auxiliary reader with sharing off")
         self.assertIn(str(self.pilot.resolve()), batches)
@@ -1362,7 +1364,10 @@ class DerivationReader(Admitted):
         with self.env(), counters.installed():
             eager = shadow.derivation_report(pilot_genesis.AdmissionHome(self.pilot_home), LEDGER, self.pilot.resolve())
         self.assertEqual(written, json.loads(json.dumps(eager, sort_keys=True)))
-        self.assertLess(lazy, counters.take()["git_processes"], "fewer Git processes than the eager reader")
+        eager_processes = counters.take()["git_processes"]
+        self.assertGreater(lazy, 0, "the counters saw the command's launches")
+        self.assertLess(lazy_off, eager_processes, "fewer Git processes than the eager reader, sharing off")
+        self.assertLess(lazy, eager_processes, "fewer Git processes than the eager reader, sharing on")
 
 
 class GenesisStops(Admitted):

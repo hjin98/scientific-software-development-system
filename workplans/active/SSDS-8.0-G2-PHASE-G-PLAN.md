@@ -4092,7 +4092,11 @@ on authorization (SD-347, SD-350). Its evidence comes from that build:
     - with `TreeReader.SHARING` off, the test keeps 11e-i's oracle exactly;
     - with it on, it requires the same repositories, at most two `--batch` and one `--batch-check` each, and an
       equal report;
-    - a mutant that restarts the auxiliary readers for every tree fails it.
+    - a mutant that restarts the auxiliary readers for every tree fails it;
+    - the same-family check of this revision found that the test's "fewer Git processes than the eager reader"
+      had never been able to fail (the counters sat beneath the test's own patch, so they counted nothing; so at
+      revision 119 too). Repaired: the count now sees every launch, is asserted in both arms, and fails on a
+      mutant that launches Git for each shared tree.
     11e-i's row is amended to match.
 - *GR71's measurements.*
   - *Re-derivation* over run 1's home, 131 positions. All arms bind the same genesis, chain tip, 131 entries,
@@ -4114,12 +4118,13 @@ on authorization (SD-347, SD-350). Its evidence comes from that build:
     - Digest time with sharing on: 65.1-72.1 s over five unprofiled runs, and 184.1 s profiled. With sharing off:
       236.0 s and 248.1 s, against run 1's 233.6 s.
     - Git processes: 4,291 on, against 12,810 off and in run 1.
-    - The largest step's peak: about 399 MB on, against about 496 MB off and 497.5 MB in run 1.
-    - *`serve` is slower with sharing on.* On a quiet machine (load average 1-3), an on, off, on triple took
+    - The largest step's peak resident size: 399,404 KiB on (run a), against 495,680 KiB off (run d) and 497,516 KiB
+      in run 1. The re-derivation peaks above are in decimal megabytes.
+    - *`serve` is slower with sharing on.* On a quiet machine (load average 0.9-3.3), an on, off, on triple took
       79.8 s, 72.6 s and 79.6 s, against run 1's 72.8 s: about 7 s, or 10%, more. §3.12 expected this ("a cold
       read can be slower"). Each step's `serve` uses a new composition, so its readers start cold. The whole run
-      still took 295 s against 676 s. Runs made at load averages of 10-18 took 108.6-194.6 s with sharing on and
-      150.5 s with it off, so `serve`'s time is dominated by load there.
+      still took 295 s against 676 s. Unprofiled runs made at load averages of 10-18 took 108.6-194.6 s with
+      sharing on and 150.5 s with it off (the profiled run, 223.6 s), so `serve`'s time is dominated by load there.
     - **F-G13D-1** (open, low consequence): `serve` pays about 7 s, or 10%, for cold shared reads. A later
       optimization may start sharing only after a reader's first tree, or keep the readers warm across a command's
       compositions. Nothing is changed now.
