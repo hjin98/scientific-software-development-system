@@ -2953,6 +2953,22 @@ having recommended it. The stakeholder answered "Yes, switch".
   changes. SD-347 is otherwise unchanged: in memory only, nothing written, every derived value identical, the build
   on a later authorization.
 
+**182. Q-G29: object presence in 13d's subtree sharing (2026-12-19).** The GPT-family check of 13d's redetailing
+(Phase G revision 113) found that caching an object's presence lets a later tree of the same command reuse a
+subtree whose object was deleted from that store in between. Today's listing would report the object missing and
+refuse, or try the product repository. The author measured that re-checking every blob on every tree read takes
+about 20 ms per tree, against about 26 ms for today's listing (3,015 blobs). Claude Opus 5.5 asked which to choose,
+having recommended fixing presence per command. The stakeholder answered "Fixed per command (Recommended)".
+
+- **SD-351 (Q-G29):** in 13d's tree reader, an object's presence, type and size, and a validated subtree's listing,
+  are read once per reader, that is once per repository per composition (one command), and reused for the rest of
+  that command, as the composition's whole-tree memo already does. Every derived value is identical. The accepted
+  difference arises only when objects are deleted from a store during a command: a tree read that today refuses,
+  or falls back to the product repository, may instead succeed with the same content-addressed values, or stop
+  later when the bytes are read. Answers are never shared between readers, so the ledger repository's answers are
+  never used for the product repository, or the reverse. Otherwise SD-350 is unchanged: anything not canonical in
+  every respect reads today's listing.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
