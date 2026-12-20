@@ -458,6 +458,7 @@ def rederive_digests(home: Path, pilot: Path, ledger_id: str, tier: str = "on",
         stack.enter_context(checkpoint_peak(measures))
         composition = Composition(ledger_id, pilot)
         pilot_branch = pilot_replay.text(pilot, "rev-parse", "--verify", "--quiet", pilot_replay.PILOT_BRANCH)
+        pilot_objects = pilot_replay.text(pilot, "count-objects", "-v")
         stack.callback(composition.close)
         stack.callback(lambda: measures.update(readers=reader_counters(composition)))
         if tier == "off":
@@ -475,7 +476,10 @@ def rederive_digests(home: Path, pilot: Path, ledger_id: str, tier: str = "on",
         # comparison to one chain tip and one product snapshot (13d's GR71, review B4).
         genesis_commit = chain.entries[0].commit
         measures["binding"] = {"genesis_commit": genesis_commit, "chain_tip_commit": chain.entries[-1].commit,
-                               "chain_entries": len(chain.entries), "pilot_branch_commit": pilot_branch}
+                               "chain_entries": len(chain.entries), "pilot_repository": str(Path(pilot).resolve()),
+                               "pilot_branch_commit": pilot_branch,
+                               "pilot_objects_before": pilot_objects,
+                               "pilot_objects_after": pilot_replay.text(pilot, "count-objects", "-v")}
     return digests, times, genesis_commit
 
 

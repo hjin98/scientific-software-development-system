@@ -244,6 +244,11 @@ def _stop(process: subprocess.Popen[bytes] | None) -> None:
             process.wait()
     finally:
         try:
+            if process.stdin is not None and not process.stdin.closed:
+                try:
+                    process.stdin.close()
+                except OSError:
+                    pass
             if process.returncode is None:
                 try:
                     process.kill()
@@ -596,20 +601,44 @@ class TreeReader:
 
     def _object(self, oid: str, kind: str, expected: int) -> bytes:
         """The bytes of ``oid`` through *trees*, which is asked only for an identity *meta* answered as a tree or a
-        commit, of size ``expected``. A well-framed ``missing`` or another type is a predicate failure; another size
-        is an unexpected answer, so no reply allocates more than *meta* announced."""
+        commit, of size ``expected``. A well-framed ``missing`` is a predicate failure. A well-framed reply of
+        another type is one too (GR68): its body is consumed in bounded pieces, so the stream stays in step and
+        sharing stays on. A reply of the expected type but another size is an unexpected answer, so no body is
+        allocated beyond what *meta* announced."""
 
         _, trees = self._auxiliaries()
         self._count("trees_queries")
         fields = self._ask(trees, oid)
         if len(fields) == 2 and fields[0] == oid and fields[1] == "missing":
             raise _NotShared("missing")
-        if len(fields) != 3 or fields[0] != oid or not fields[1] or _size(fields[2]) != expected:
+        if len(fields) != 3 or fields[0] != oid or not fields[1]:
             raise _Auxiliary(f"unexpected answer for {oid}")
-        body = self._body(trees, oid, expected)
+        size = _size(fields[2])
         if fields[1] != kind:
+            self._discard(trees, oid, size)
             raise _NotShared("type")
-        return body
+        if size != expected:
+            raise _Auxiliary(f"unexpected size for {oid}")
+        return self._body(trees, oid, size)
+
+    def _discard(self, process: subprocess.Popen[bytes], oid: str, size: int, piece: int = 1 << 16) -> None:
+        """Consume a well-framed body of ``size`` bytes and its terminator in pieces of at most ``piece`` bytes,
+        keeping nothing; a short stream or a wrong terminator is auxiliary, inside GR69's boundary as
+        :meth:`_body`."""
+
+        assert process.stdout is not None
+        remaining = size
+        try:
+            while remaining:
+                got = process.stdout.read(min(piece, remaining))
+                if not got:
+                    raise _Auxiliary(f"object {oid} is truncated")
+                remaining -= len(got)
+            terminator = process.stdout.read(1)
+        except (OSError, ValueError, OverflowError, ObjectReadFailed) as exc:
+            raise _Auxiliary(f"pipe: {exc}") from None
+        if terminator != b"\n":
+            raise _Auxiliary(f"object {oid} is truncated")
 
     def _body(self, process: subprocess.Popen[bytes], oid: str, size: int) -> bytes:
         """``size`` bytes and their terminator from *trees*; inside GR69's auxiliary boundary, as :meth:`_ask`."""

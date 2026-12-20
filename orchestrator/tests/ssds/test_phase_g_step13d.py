@@ -391,7 +391,8 @@ class Failures(_Scratch):
         got = outcome(lambda: reader.tree(self.c1))
         off = self.reader(self.repo)
         with sharing(False):
-            self.assertEqual(got, outcome(lambda: off.tree(self.c1)))
+            self.assertEqual(got, outcome(lambda: off.tree(self.c1)), "the outcome equals today's after an auxiliary "
+                                                                      "failure")
         self.assertEqual(reader.stats.get("fallback_auxiliary"), 1, reader.stats)
         self.assertFalse(reader._sharing)
         self.assertIsNone(reader._meta)
@@ -572,11 +573,20 @@ class Failures(_Scratch):
         if before is not None:
             arm.delete(before)
         saved, self.repo = self.repo, arm
+        listings = []
+        real = subprocess.run
+
+        def run(argv, *args, **kwargs):  # every Git process, whatever module's globals dispatched it
+            if isinstance(argv, list) and "ls-tree" in argv:
+                listings.append(argv)
+            return real(argv, *args, **kwargs)
+
         try:
             reader = self.reader(arm)
-            with self.schedule(reader, **schedule) as requests, sharing(sharing_on):
+            with self.schedule(reader, **schedule) as requests, sharing(sharing_on), \
+                    mock.patch.object(subprocess, "run", run):
                 got = outcome(lambda: reader.tree(self.c1))
-            return got, list(requests), dict(reader.stats)
+            return got, list(requests), dict(reader.stats), len(listings)
         finally:
             self.repo = saved
 
@@ -587,6 +597,7 @@ class Failures(_Scratch):
         self.assertEqual(on[0][0], "ok")
         self.assertIsNone(on[0][1][1], "identity=None, as today")
         self.assertEqual((on[1], on[2].get("shared")), ([self.c1], 1), "one primary request, the shared path")
+        self.assertEqual((on[3], off[3]), (0, 1), "no listing in the shared arm, one in today's")
 
     def check_disagreement(self) -> None:
         other_root = self.repo.tree([("100644", "q", self.blobs[5])])
@@ -600,6 +611,7 @@ class Failures(_Scratch):
                 self.assertEqual(on[1], off[1])
                 self.assertEqual(on[1], [self.c1], "one primary request")
                 self.assertEqual(on[2].get("shared"), 1)
+                self.assertEqual((on[3], off[3]), (0, 1), "no listing in the shared arm, one in today's")
         control_on = self.scheduled(True, before=self.blobs[0], answer=answer)
         control_off = self.scheduled(False, before=self.blobs[0], answer=answer)
         self.assertEqual(control_on[0], control_off[0])
@@ -627,6 +639,35 @@ class Failures(_Scratch):
         reader.tree(self.c3)
         self.assertEqual(reader.stats.get("shared"), 1, "a direct wrong type keeps sharing on")
 
+    def check_trees_wrong_type_framed(self) -> None:
+        """*trees* answers a commit or tree request with a complete, well-framed body of another type and size (the
+        real child streams another object's body under the requested identity). GR68: a predicate failure, its body
+        consumed so the stream stays in step, sharing kept on; the next canonical read shares (review R1-B1)."""
+
+        large = self.repo.blob(b"z" * 200_000)  # several of _discard's pieces
+        root = git(self.repo.path, "rev-parse", self.c1 + "^{tree}")
+        for target, substitute in ((self.c1, self.blobs[5]), (root, large)):
+            sizes = [git(self.repo.path, "cat-file", "-s", oid) for oid in (target, substitute)]
+            self.assertNotEqual(sizes[0], sizes[1], "another size as well as another type")
+            real = TreeReader._exchange
+
+            def exchange(this, process, token, target=target, substitute=substitute):
+                if process is this._trees and token == target:
+                    return [target, *real(this, process, substitute)[1:]]
+                return real(this, process, token)
+
+            reader = self.reader(self.repo)
+            with mock.patch.object(TreeReader, "_exchange", exchange):
+                got = outcome(lambda: reader.tree(self.c1))
+            off = self.reader(self.repo)
+            with sharing(False):
+                self.assertEqual(got, outcome(lambda: off.tree(self.c1)), "the outcome equals today's")
+                expected = outcome(lambda: off.tree(self.c3))
+            self.assertEqual(reader.stats.get("fallback_type"), 1, "a well-framed wrong type is a predicate failure")
+            self.assertTrue(reader._sharing)
+            self.assertEqual(outcome(lambda: reader.tree(self.c3)), expected)
+            self.assertEqual(reader.stats.get("shared"), 1, "the stream stayed in step: the next canonical read shares")
+
     def check_peel_wrong_type(self) -> None:
         real = TreeReader._ask
 
@@ -646,6 +687,7 @@ class Failures(_Scratch):
     def test_4f_wrong_types(self) -> None:
         self.check_direct_wrong_type()
         self.check_peel_wrong_type()
+        self.check_trees_wrong_type_framed()
 
     def check_primary_trace(self) -> None:
         reader = self.reader(self.repo)
@@ -904,17 +946,16 @@ def derived_records(chain, trees, ancestry=None, parents=None) -> list:
     """At every prefix: 13a's snapshot digest; the foreign changes; each absorption's base view with the commit its
     tree was read for; and the intake proposals."""
 
-    import hashlib
-
-    from ssds.derivation import Workflow, consequences, derive
+    from ssds.derivation import Workflow, derive
     from ssds.derivation.queries import intake_proposals
 
     found = []
     for n in range(len(chain.entries)):
         source = Selected(trees)
         prefix = dataclasses.replace(chain, entries=chain.entries[: n + 1])
-        snapshot = consequences(prefix, source, ancestry=ancestry, parents=parents).snapshot()
-        digest = (snapshot["position"], hashlib.sha256(perf_harness.canonical(snapshot)).hexdigest())
+        shim = SimpleNamespace(trees=source, access=SimpleNamespace(ancestry=lambda: ancestry),
+                               parents=lambda: parents)
+        digest = perf_harness.digest_of(prefix, shim)  # 13a's own oracle
         support = derive(chain, source, n, ancestry=ancestry, parents=parents)
         s = support.s
         w = Workflow(support)
@@ -1062,8 +1103,9 @@ class HarnessDerivation(unittest.TestCase):
             self.assertGreaterEqual(gate["checks"], gate["readings"] // 2)
             self.assertGreater(gate["peak_bytes"], 0)
         self.assertEqual(on["binding"], off["binding"], "both arms bind one chain tip and one product snapshot")
-        self.assertEqual(set(on["binding"]), {"genesis_commit", "chain_tip_commit", "chain_entries",
-                                              "pilot_branch_commit"})
+        self.assertEqual(set(on["binding"]), {"genesis_commit", "chain_tip_commit", "chain_entries", "pilot_repository",
+                                              "pilot_branch_commit", "pilot_objects_before", "pilot_objects_after"})
+        self.assertEqual(on["binding"]["pilot_objects_before"], on["binding"]["pilot_objects_after"])
         self.assertEqual(on["binding"]["chain_entries"], len(on["digests"]))
 
     def test_6_profiled_fold_row(self) -> None:
@@ -1354,6 +1396,17 @@ class Mutants(_Scratch):
             ("sharing turned off on a predicate rejection", R, T,
              [('self._count("fallback_" + why.cause)', 'self._count("fallback_" + why.cause); self._sharing = False')],
              Failures, "check_missing_keeps_sharing", "sharing stays on after a predicate failure"),
+            ("a second primary request alone on disagreement", R, T,
+             [('                return Tree._validated(',
+               '                if identity is not None and identity[0] != self._peel(commit):\n'
+               '                    self.commit(commit)\n                return Tree._validated(')],
+             Failures, "check_disagreement", "Tripwire: a second primary request"),
+            ("an extra listing alone on disagreement", R, T,
+             [('                return Tree._validated(',
+               '                if identity is not None and identity[0] != self._peel(commit):\n'
+               '                    _git(self.repository, [*_PINNED, "ls-tree", "-r", "-l", "-z", "--full-tree", commit])\n'
+               '                return Tree._validated(')],
+             Failures, "check_disagreement", "no listing in the shared arm"),
             ("a second primary request or a relisting on disagreement", R, T,
              [('                return Tree._validated(',
                '                if identity is not None and identity[0] != self._peel(commit):\n'
@@ -1391,7 +1444,16 @@ class Mutants(_Scratch):
                "        return fields[0]")], Failures, "check_peel_wrong_type", "a wrong-type peel is an auxiliary failure"),
             ("an unbounded size accepted", content_git, "_size",
              [("if not _SIZE.fullmatch(text):", "if not text.isdigit():")], Failures, "check_overlong_meta_size",
-             "Exceeds the limit"),
+             "the outcome equals today's after an auxiliary failure"),
+            ("the size checked before the type", R, "_object",
+             [('        if fields[1] != kind:\n            self._discard(trees, oid, size)\n            raise _NotShared("type")\n'
+               '        if size != expected:\n            raise _Auxiliary(f"unexpected size for {oid}")\n',
+               '        if size != expected:\n            raise _Auxiliary(f"unexpected size for {oid}")\n'
+               '        if fields[1] != kind:\n            self._discard(trees, oid, size)\n            raise _NotShared("type")\n')],
+             Failures, "check_trees_wrong_type_framed", "a well-framed wrong type is a predicate failure"),
+            ("a wrong-type body left in the stream", R, "_object",
+             [("            self._discard(trees, oid, size)\n", "")], Failures, "check_trees_wrong_type_framed",
+             "the stream stayed in step"),
             ("a non-auxiliary error turned into a fallback", R, S,
              [("            return self._assemble(root)\n        except _Auxiliary:",
                "            return self._assemble(root)\n        except (_Auxiliary, ObjectReadFailed, OSError):")],
