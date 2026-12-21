@@ -3147,6 +3147,30 @@ is told so with the result.
   statement that is authentic for the ledger under its trust roots, without matching it to the replica's chain. This
   amends SD-373 for the gate only; an ordinary reader keeps the match. It is built in step H1, which still needs its own authorization (SD-372).
 
+**191. After the GPT-family re-check of the Phase H plan (2026-12-21).** The one re-check SD-367 allowed, of
+`1cac4d369` (revision 11), returned NO-PASS with three blockers and left part of SC-H-RETIRE-1 open: the Manual does not
+say what an ordinary reader reports when it sees both a genuine retirement statement and a conflicting entry in its own
+chain. Claude Opus 5.5 asked three questions. The first was whether ordinary readers should then report `RETIRED` or
+`FORK`, noting that Q-H6's answer kept `FORK`, that a halted ledger still reads `INTEGRITY_HALT`, and the cost: a
+statement forged with the Admission key plus witness access makes every reader say `RETIRED`. The stakeholder answered
+"Report RETIRED (Recommended)". The second was whether refusing one rare recovery the Manual allows (a retirement that
+never took effect, on the losing side of a split history) is acceptable for Phase H. The stakeholder answered "Accept as
+unsupported (Recommended)". The third was whether Codex should check the plan again after the repairs and a fresh Claude
+confirmation. The stakeholder answered "One narrow check (Recommended)".
+
+- **SD-375 (SC-H-RETIRE-1, reader precedence):** Manual §23.4's "from any mirror" and §24.2's "every read quorum" are
+  read so that a reader that sees an authentic retirement statement for the ledger reads `RETIRED`, whatever its own
+  chain holds, except under `INTEGRITY_HALT`, which is read first. Readers and the recovery gate share one statement
+  test. This amends SD-373, and SD-374's sentence that an ordinary reader keeps the match. No Manual text changes. Built
+  in step H1.
+- **SD-376 (an unsupported recovery):** in Phase H, a recovery entry that would abandon a retirement that never took
+  effect is refused. The exit evidence and the G3 package list it as unsupported and unqualified. The Manual is
+  unchanged.
+- **SD-377:** one narrow GPT-family check of the repairs and of SD-375 and SD-376 is authorized, with network access
+  off, after a fresh same-family confirmation.
+
+Accepting the plan, building any step, integrating and pushing stay separate decisions.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
