@@ -3102,14 +3102,16 @@ network access stay separate decisions.
 
 **189. The Phase H plan's questions Q-H1 to Q-H6 (2026-12-21).** The GPT-family check of the draft at `b453bfaba`
 raised SERIOUS CHALLENGE SC-H-RETIRE-1, and the draft reached revision 6 with a same-family PASS. Claude Opus 5.5 put
-the plan's six questions to the stakeholder. To "How should a reader recognize a retired lineage: one verified
+the plan's six questions to the stakeholder. Its messages on Q-H6 described the effect on Admission's recovery gate,
+option (a)'s key-compromise cost and the publisher's separate completion rule. To "How should a reader recognize a retired lineage: one verified
 statement (a), or a Manual amendment (c)?" the stakeholder answered "One verified statement". The other five were then
 asked, in plain words, with the plan's options. The stakeholder answered "Classify, then test (Recommended)" (Q-H1),
 "Build Git witnesses (Recommended)" (Q-H2), "Accept both (Recommended)" (Q-H3 and Q-H4, asked together) and "One step
 at a time (Recommended)" (Q-H5).
 
 - **SD-368 (Q-H1 (a)):** Phase H classifies each threat class as defended, refused, detected or out of the declared
-  model, then builds its harness against that claim. The draft classification itself is accepted with the plan.
+  model, then builds its harness against that claim. The draft classification is
+  accepted only if and when the plan is.
 - **SD-369 (Q-H2 (a)):** Phase H builds the `GIT` witness kind (step H3) and runs the quorum cases at it, on local bare
   repositories on this host with no network. This widens the G2 workplan's Phase H row. `LOG` stays unbuilt. One host
   does not qualify the separate administration `TEAM` and `HARDENED` declare, and the exit evidence says so.
