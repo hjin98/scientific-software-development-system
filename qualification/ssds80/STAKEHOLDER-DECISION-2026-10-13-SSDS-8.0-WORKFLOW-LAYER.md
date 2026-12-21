@@ -3058,6 +3058,29 @@ answered "Gate at that moment (Recommended)".
   which cleanup has since removed, is not remembered and does not by itself defer a later write. SD-357 is otherwise
   unchanged.
 
+**187. The joint L10 and Phase G exit accepted (2026-12-20).** SD-132's different-family round passed on its
+third pass: Codex's confirmation of `6209f0225` was PASS (`qualification/ssds80/L10-PHASE-G-EXIT-CONFIRM-6209F0225-CODEX.md`),
+after the Review NO-PASS and two re-checks answered by SD-357 to SD-361. The record is Phase G revision 125
+(`41b02378f`), integrated as `058cbb9e2` under SD-356. Claude Opus 5.5 asked "Accept both exits and the Phase G plan
+at revision 125, with open challenges kept at their owners?" The stakeholder answered "Accept all three".
+
+- **SD-362:** the gate-lift plan's exit (L10) is accepted, on the evidence and disclosures of
+  `qualification/ssds80/L10-PHASE-G-READINESS.md` at `058cbb9e2`.
+- **SD-363:** Phase G's exit is accepted on the same evidence.
+- **SD-364:** the Phase G plan is accepted at revision 125, the revision its front matter named at the decision.
+  Revision 126 records this acceptance and adds no plan content.
+- **SD-365:** each open challenge, known limit and finding stays at the owner and with the disposition the readiness
+  report names. The challenges are SC-F1, SC-F-REBASE-REVIEW-1, SC-L9T1-1 and SC-U4, plus SC-COVER-1 and
+  SC-RR-CONTAIN, whose closure stays provisional, and SC-G2, which is resolved for activated schema-2 `/4` only.
+  The known limits are F-G13C-1 (SD-349) and the disk gaps (SD-348, SD-357, SD-361). The findings are F-G11E-1,
+  F-G13D-1, F-L9G4-3, F-L9G4-4 and Q-F6(ii). The S-24 pin moves to the first authorized real publisher (SD-358).
+  None of them is closed by this acceptance.
+
+These acceptances end Stage D of G2's shadow implementation for these two plans. They accept nothing beyond them:
+the G2 gate review, the shadow genesis gate, campaigns, G3 and G4, any F1 lift and any change to
+`PROTOCOL-RELEASE-STATE.yaml` remain later decisions. The rehearsal files are kept until the G2 gate review closes
+(SD-335).
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
