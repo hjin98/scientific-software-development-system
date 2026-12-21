@@ -3221,8 +3221,8 @@ planned parts, with crash tests for each and a Codex review of the real code bef
 risk (a design mistake could surface during the build and cost rework), offered another Codex round on paper instead, and
 said it would still ask before building anything. The stakeholder answered "Fix, then test in code".
 
-- **SD-383:** the five blockers are repaired and confirmed by the same-family reviewer, and H1's design gets no further
-  review on paper. Each of H1a, H1b and H1c, once its build is authorized, is tested with crash cases and reviewed by
+- **SD-383:** the five blockers are repaired and confirmed by the same-family reviewer, and the design of H1a to H1c gets no
+  further review on paper (H1d keeps its own detailing and check, SD-382). Each of H1a, H1b and H1c, once its build is authorized, is tested with crash cases and reviewed by
   Codex on the built code before the next part starts. No build is authorized (SD-372).
 
 ## Not covered
