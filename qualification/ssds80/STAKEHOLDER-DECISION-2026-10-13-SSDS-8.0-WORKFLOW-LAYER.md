@@ -3045,6 +3045,19 @@ The decisions:
   untracked scratch folder, and the recomputation that showed this is kept. No append is repeated. Later windows
   put their marker outside the product worktree.
 
+**186. Q on SD-357's "next gate" (2026-12-20).** The GPT-family re-check of the repaired exit candidate
+`638f6d266` (SD-132) raised a SERIOUS CHALLENGE to SD-357's wording. "The next gate refuses" overstates GR58. The
+next gate measures the home as it stands then, so a run's temporary output that cleanup removed no longer counts.
+Only output that remains makes the gate refuse. Claude Opus 5.5 had written that phrase in the option text. They
+asked "Which reading should SD-357 have?" The options were "Gate at that moment" (today's behavior, only the
+wording changes) and "Refuse after any crossing" (new code to observe peak usage during a run). The stakeholder
+answered "Gate at that moment (Recommended)".
+
+- **SD-361:** SD-357's "the next gate refuses" is read as follows. The next gate refuses only if its proposed write
+  would cross the cap or the floor as the home stands at that gate. A transient crossing during an earlier run,
+  which cleanup has since removed, is not remembered and does not by itself defer a later write. SD-357 is otherwise
+  unchanged.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
