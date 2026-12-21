@@ -3081,6 +3081,118 @@ the G2 gate review, the shadow genesis gate, campaigns, G3 and G4, any F1 lift a
 `PROTOCOL-RELEASE-STATE.yaml` remain later decisions. The rehearsal files are kept until the G2 gate review closes
 (SD-335).
 
+**188. Drafting the Phase H plan (2026-12-21).** With L10 and Phase G's exit accepted, the G2 workplan's next phase
+is Phase H, adversarial and fault qualification (G2 workplan §5.2), which had no plan. Before leaving for a few
+hours, the stakeholder was asked two questions by Claude Opus 5.5. The first was "While you're away, should I draft
+the Phase H plan (adversarial and fault qualification, the last G2 phase before the G3 package)? A draft builds
+nothing, touches no real ledger and pushes nothing." The stakeholder answered "Draft it (Recommended)": survey, draft,
+a fresh same-family check and its repair, on a scratch branch, stopping with questions batched. The second was "When
+the Phase H draft passes the same-family check, should Codex (Sol) also run a cross-family check while you're away?"
+The stakeholder answered "Yes, one Codex check (Recommended)": one check and at most one re-check after a repair, with
+no network access. The stakeholder then added "I'll leave for hours. Continue working autonomously. Leave questions
+that you cannot decide to the end."
+
+- **SD-366:** the Phase H plan's drafting and its same-family check are authorized on a scratch branch. Nothing is
+  built, no real ledger is touched, nothing is integrated or pushed.
+- **SD-367:** one GPT-family check of the draft is authorized, plus at most one re-check after a repair, with no
+  network access.
+
+These authorize the draft only. Accepting the plan, building any Phase H step, any real-ledger window, and any
+network access stay separate decisions.
+
+**189. The Phase H plan's questions Q-H1 to Q-H6 (2026-12-21).** The GPT-family check of the draft at `b453bfaba`
+raised SERIOUS CHALLENGE SC-H-RETIRE-1, and the draft reached revision 6 with a same-family PASS. Claude Opus 5.5 put
+the plan's six questions to the stakeholder. Its messages on Q-H6 described the effect on Admission's recovery gate,
+option (a)'s key-compromise cost and the publisher's separate completion rule. To "How should a reader recognize a retired lineage: one verified
+statement (a), or a Manual amendment (c)?" the stakeholder answered "One verified statement". The other five were then
+asked, in plain words, with the plan's options. The stakeholder answered "Classify, then test (Recommended)" (Q-H1),
+"Build Git witnesses (Recommended)" (Q-H2), "Accept both (Recommended)" (Q-H3 and Q-H4, asked together) and "One step
+at a time (Recommended)" (Q-H5).
+
+- **SD-368 (Q-H1 (a)):** Phase H classifies each threat class as defended, refused, detected or out of the declared
+  model, then builds its harness against that claim. The draft classification is
+  accepted only if and when the plan is.
+- **SD-369 (Q-H2 (a)):** Phase H builds the `GIT` witness kind (step H3) and runs the quorum cases at it, on local bare
+  repositories on this host with no network. This widens the G2 workplan's Phase H row. `LOG` stays unbuilt. One host
+  does not qualify the separate administration `TEAM` and `HARDENED` declare, and the exit evidence says so.
+- **SD-370 (Q-H3 (a)):** Phase H claims durability against process crashes only. Git 2.36 or later is a condition for
+  G3 and for any later real-ledger use, with a qualification on that Git still owed.
+- **SD-371 (Q-H4 (a)):** the disk-limit overshoots are measured and stay known limits. If the measurements meet
+  SD-348's trigger, the question returns to the stakeholder.
+- **SD-372 (Q-H5 (a)):** each Phase H step is detailed and checked when it starts and built only on the stakeholder's
+  yes.
+- **SD-373 (Q-H6 (a), SC-H-RETIRE-1):** a reader, and Admission's recovery gate, recognize a retirement from one
+  verified statement. Phase F reading F45's `q_a`-copies rule for recognition is revised; the publisher still completes
+  at `q_a` witnesses. No Manual text changes. The plan's two stated consequences go with it, including that a
+  compromised Admission key plus one faulty witness can force `RETIRED` on a reader behind the retirement. The
+  challenge stays open until the change is built and qualified (step H1).
+
+These answer the plan's questions only. Accepting the plan, building any step, integrating and pushing stay separate
+decisions.
+
+**190. The recovery gate and the retirement statement (2026-12-21).** The same-family confirmation of the Phase H
+plan's revision 8 found, and Claude Opus 5.5 reproduced on a fixture ledger, that today's code admits a `LEDGER_LOSS`
+on a retired `LOCAL_TRUST` ledger whose replica holds its own valid entry at the retirement's position (R8-B1). Manual
+§23.6 forbids that loss. Q-H6 (a), as SD-373 accepted it, kept reading F45's match of the statement against the
+replica's chain, and that match is what rejects the genuine statement. The stakeholder was asked whether the recovery
+gate should drop the match, with the cost stated: someone with the Admission key and write access to a witness could
+permanently block recovery on that ledger, and could still not make a stale copy look current. The stakeholder answered
+"Drop the match, fix in H1 (Recommended)". That option's text also said it closes every case found so far; a further
+case, which needs a second check at the gate, was found the same day (the plan's R9-B1) and is reported with the
+result. The question said that the live ledger is not retired. That is so for
+`ssdp-shadow-3`, but it did not say that the real ledgers `ssdp-shadow` and `ssdp-shadow-2` are retired; the stakeholder
+is told so with the result.
+
+- **SD-374:** Admission's recovery gate refuses every recovery entry when a responding witness holds a retirement
+  statement that is authentic for the ledger under its trust roots, without matching it to the replica's chain. This
+  amends SD-373 for the gate only; an ordinary reader keeps the match. It is built in step H1, which still needs its own authorization (SD-372).
+
+**191. After the GPT-family re-check of the Phase H plan (2026-12-21).** The one re-check SD-367 allowed, of
+`1cac4d369` (revision 11), returned NO-PASS with three blockers and left part of SC-H-RETIRE-1 open: the Manual does not
+say what an ordinary reader reports when it sees both a genuine retirement statement and a conflicting entry in its own
+chain. Claude Opus 5.5 asked three questions. The first was whether ordinary readers should then report `RETIRED` or
+`FORK`, noting that Q-H6's answer kept `FORK`, that a halted ledger still reads `INTEGRITY_HALT`, and the cost: a
+statement forged with the Admission key plus witness access makes every reader say `RETIRED`. The stakeholder answered
+"Report RETIRED (Recommended)". The second was whether refusing one rare recovery the Manual allows (a retirement that
+never took effect, on the losing side of a split history) is acceptable for Phase H. The stakeholder answered "Accept as
+unsupported (Recommended)". The third was whether Codex should check the plan again after the repairs and a fresh Claude
+confirmation. The stakeholder answered "One narrow check (Recommended)".
+
+- **SD-375 (SC-H-RETIRE-1, reader precedence):** Manual §23.4's "from any mirror" and §24.2's "every read quorum" are
+  read so that a reader that sees an authentic retirement statement for the ledger reads `RETIRED`, whatever its own
+  chain holds, except under `INTEGRITY_HALT`, which is read first. Readers and the recovery gate share one statement
+  test. This amends SD-373, and SD-374's sentence that an ordinary reader keeps the match. No Manual text changes. Built
+  in step H1.
+- **SD-376 (an unsupported recovery):** in Phase H, a recovery entry that would abandon a retirement that never took
+  effect, on the losing side of a fork, is refused. The exit evidence and the G3 package list it as unsupported and
+  unqualified. The Manual is unchanged. The question did not mention the same refusal when such a retirement lies past
+  an `INTEGRITY_HALT`; the plan puts that case to the stakeholder with its acceptance.
+- **SD-377:** one narrow GPT-family check of the repairs and of SD-375 and SD-376 is authorized, with network access
+  off, after a fresh same-family confirmation.
+
+Accepting the plan, building any step, integrating and pushing stay separate decisions.
+
+**192. The Phase H plan accepted (2026-12-21).** SD-377's check, of `d7b017ed0` (revision 13), returned NO-PASS with two
+blockers, R3-B1 and R3-B2. Revision 14 repairs them, a fresh same-family reviewer passed it, and the PASS and notes are
+recorded at `c74596eed`. Claude Opus 5.5 then asked three questions, saying that Codex had not seen the repairs.
+
+The first listed four rare cases in which the retirement rule leaves a ledger closed for good: a misused Admission key
+signs a false retirement entry; a retirement is interrupted and its host or too many witnesses are then lost; a
+retirement that never took effect lies beyond a corrupted entry; and a ledger is recovered while a witness is missing,
+which then returns with a genuine retirement notice, so later entries become history only. The stakeholder answered
+"Accept all four (Recommended)". The second was whether to accept the plan at revision 14, which also accepts its draft
+classification of attacks and authorizes no build. The stakeholder answered "Accept it (Recommended)". The third was
+whether to merge `claude/phase-h` into the working branch and push both to the public repository. The stakeholder
+answered "Merge and push (Recommended)".
+
+- **SD-378 (C-RET's costs):** the plan's §3.1 costs (i), (ii) and (iii), and case (9), are accepted as stated there.
+  Cost (iii) past an `INTEGRITY_HALT` is accepted as unsupported and unqualified, as SD-376 has it for a fork.
+- **SD-379:** the Phase H plan is accepted at revision 14, with §7's draft classification of the threat classes
+  (Q-H1, SD-368). No step is authorized; each step's detailing and build need their own authorization (SD-372). SC-H-RETIRE-1
+  stays open until H1 and H2 build and qualify its repair.
+- **SD-380:** `claude/phase-h` is merged into `ssds-8.0-graph-native-architecture`, the local `codex/l8-next` moves with
+  it, and the working branch and `claude/phase-h` are pushed without force after a scan.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
