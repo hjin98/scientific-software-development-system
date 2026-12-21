@@ -3130,6 +3130,21 @@ at a time (Recommended)" (Q-H5).
 These answer the plan's questions only. Accepting the plan, building any step, integrating and pushing stay separate
 decisions.
 
+**190. The recovery gate and the retirement statement (2026-12-21).** The same-family confirmation of the Phase H
+plan's revision 8 found, and Claude Opus 5.5 reproduced on a fixture ledger, that today's code admits a `LEDGER_LOSS`
+on a retired `LOCAL_TRUST` ledger whose replica holds its own valid entry at the retirement's position (R8-B1). Manual
+§23.6 forbids that loss. Q-H6 (a), as SD-373 accepted it, kept reading F45's match of the statement against the
+replica's chain, and that match is what rejects the genuine statement. The stakeholder was asked whether the recovery
+gate should drop the match, with the cost stated: someone with the Admission key and write access to a witness could
+permanently block recovery on that ledger, and could still not make a stale copy look current. The stakeholder answered
+"Drop the match, fix in H1 (Recommended)". The question said that the live ledger is not retired. That is so for
+`ssdp-shadow-3`, but it did not say that the real ledgers `ssdp-shadow` and `ssdp-shadow-2` are retired; the stakeholder
+is told so with the result.
+
+- **SD-374:** Admission's recovery gate refuses every recovery entry when a responding witness holds a retirement
+  statement that is authentic for the ledger under its trust roots, without matching it to the replica's chain. This
+  amends SD-373 for the gate only; an ordinary reader keeps the match. It is built in step H1.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
