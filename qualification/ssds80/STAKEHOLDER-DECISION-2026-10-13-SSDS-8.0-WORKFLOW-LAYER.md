@@ -3164,8 +3164,9 @@ confirmation. The stakeholder answered "One narrow check (Recommended)".
   test. This amends SD-373, and SD-374's sentence that an ordinary reader keeps the match. No Manual text changes. Built
   in step H1.
 - **SD-376 (an unsupported recovery):** in Phase H, a recovery entry that would abandon a retirement that never took
-  effect is refused. The exit evidence and the G3 package list it as unsupported and unqualified. The Manual is
-  unchanged.
+  effect, on the losing side of a fork, is refused. The exit evidence and the G3 package list it as unsupported and
+  unqualified. The Manual is unchanged. The question did not mention the same refusal when such a retirement lies past
+  an `INTEGRITY_HALT`; the plan puts that case to the stakeholder with its acceptance.
 - **SD-377:** one narrow GPT-family check of the repairs and of SD-375 and SD-376 is authorized, with network access
   off, after a fresh same-family confirmation.
 
