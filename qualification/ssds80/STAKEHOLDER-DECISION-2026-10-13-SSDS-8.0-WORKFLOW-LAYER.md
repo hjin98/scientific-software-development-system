@@ -3094,7 +3094,8 @@ that you cannot decide to the end."
 
 - **SD-366:** the Phase H plan's drafting and its same-family check are authorized on a scratch branch. Nothing is
   built, no real ledger is touched, nothing is integrated or pushed.
-- **SD-367:** one GPT-family check of the draft is authorized, plus at most one re-check after a repair.
+- **SD-367:** one GPT-family check of the draft is authorized, plus at most one re-check after a repair, with no
+  network access.
 
 These authorize the draft only. Accepting the plan, building any Phase H step, any real-ledger window, and any
 network access stay separate decisions.
