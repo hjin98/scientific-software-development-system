@@ -3081,6 +3081,24 @@ the G2 gate review, the shadow genesis gate, campaigns, G3 and G4, any F1 lift a
 `PROTOCOL-RELEASE-STATE.yaml` remain later decisions. The rehearsal files are kept until the G2 gate review closes
 (SD-335).
 
+**188. Drafting the Phase H plan (2026-12-21).** With L10 and Phase G's exit accepted, the G2 workplan's next phase
+is Phase H, adversarial and fault qualification (G2 workplan §5.2), which had no plan. Before leaving for a few
+hours, the stakeholder was asked two questions by Claude Opus 5.5. The first was "While you're away, should I draft
+the Phase H plan (adversarial and fault qualification, the last G2 phase before the G3 package)? A draft builds
+nothing, touches no real ledger and pushes nothing." The stakeholder answered "Draft it (Recommended)": survey, draft,
+a fresh same-family check and its repair, on a scratch branch, stopping with questions batched. The second was "When
+the Phase H draft passes the same-family check, should Codex (Sol) also run a cross-family check while you're away?"
+The stakeholder answered "Yes, one Codex check (Recommended)": one check and at most one re-check after a repair, with
+no network access. The stakeholder then added "I'll leave for hours. Continue working autonomously. Leave questions
+that you cannot decide to the end."
+
+- **SD-366:** the Phase H plan's drafting and its same-family check are authorized on a scratch branch. Nothing is
+  built, no real ledger is touched, nothing is integrated or pushed.
+- **SD-367:** one GPT-family check of the draft is authorized, plus at most one re-check after a repair.
+
+These authorize the draft only. Accepting the plan, building any Phase H step, any real-ledger window, and any
+network access stay separate decisions.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
