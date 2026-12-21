@@ -3048,7 +3048,7 @@ The decisions:
 **186. Q on SD-357's "next gate" (2026-12-20).** The GPT-family re-check of the repaired exit candidate
 `638f6d266` (SD-132) raised a SERIOUS CHALLENGE to SD-357's wording. "The next gate refuses" overstates GR58. The
 next gate measures the home as it stands then, so a run's temporary output that cleanup removed no longer counts.
-Only output that remains makes the gate refuse. Claude Opus 5.5 had written that phrase in the option text. They
+Only bytes still in the home count at that gate. Claude Opus 5.5 had written that phrase in the option text. They
 asked "Which reading should SD-357 have?" The options were "Gate at that moment" (today's behavior, only the
 wording changes) and "Refuse after any crossing" (new code to observe peak usage during a run). The stakeholder
 answered "Gate at that moment (Recommended)".

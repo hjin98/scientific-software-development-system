@@ -4,8 +4,8 @@
 
 **Current state (December 20, 2026; supersedes the "Exit pending" paragraph below, which is kept as written at `f418bba36`).** Phase G steps 10, 11 and 13 are complete, except 13c, which is deferred with a trigger (SD-346). Step 10's Case B imports are admitted and verified at positions 7 and 8. Position 8 was admitted and read back with a boundary-check deviation, accepted under SD-360. Step 11's Case C pilot ran on a derived pilot of the stakeholder-owned repository chosen under SD-331–333, with the owner's permission recorded (Q-G3, SD-335). All 130 commits were absorbed, and the derivation from scratch equals the incremental result at all 131 positions. Step 12, the assembly of group 7, is this report. The single candidate was frozen (SD-353), its fresh runs passed, and its SD-132 Review was NO-PASS. The exit now waits for a re-check of the repaired records, then the integration (SD-356), then the stakeholder's decisions. See the next paragraph and [the exit checkpoint](#phase-g-steps-11-and-13-and-the-exit-checkpoint-december-20-2026).
 
-**The exit Review and its repair (December 20, 2026).** SD-132's Review of the frozen candidate `982247c7a` was NO-PASS: Codex, `gpt-6.2-sol`, [its report](L10-PHASE-G-EXIT-REVIEW-982247C7A-CODEX.md). It raised one Serious Challenge, answered by SD-357, and four blockers. The stakeholder's answers are SD-357 to SD-360 (record item 185), with SD-361 (item 186) on the re-check. The repair changes records only: this report, the stakeholder record, the Review report's copy and Phase G's plan (revision 122). This report now binds:
-- the gate-lift plan at revision 246, the G2 register at revision 21 and Phase G's plan at revision 122;
+**The exit Review and its repair (December 20, 2026).** SD-132's Review of the frozen candidate `982247c7a` was NO-PASS: Codex, `gpt-6.2-sol`, [its report](L10-PHASE-G-EXIT-REVIEW-982247C7A-CODEX.md). It raised one Serious Challenge, answered by SD-357, and four blockers. The stakeholder's answers are SD-357 to SD-360 (record item 185), with SD-361 (item 186) on the re-check. The repair changes records only: this report, the stakeholder record, the Review reports' copies and Phase G's plan (revisions 122 to 124). The first re-check ([report](L10-PHASE-G-EXIT-RECHECK-638F6D266-CODEX.md)) closed blockers 2-4 and challenged SD-357's wording, which SD-361 answers. The second re-check closed blocker 1. It found this report still binding revision 122, which is repaired (Phase G revision 124). This report now binds:
+- the gate-lift plan at revision 246, the G2 register at revision 21 and Phase G's plan at revision 124;
 - the fresh receipts at `982247c7a`: full Orchestrator suite 306 modules, none failed; `test_installed_product` 32 tests passed (SD-354); 363 Core tests in 12 modules; the packaged-snapshot, release-state, PEM, package build and validation and distribution checks; root `tests/` 435 OK, 3 skipped.
 
 The repaired candidate's re-check confirms that its product source equals `982247c7a`'s, so those receipts carry over. The gate-lift §5 evidence is routed through:
@@ -429,9 +429,9 @@ Group 7's cases and their owners are as stated in the "Group 7, companion §20 a
 
 *Updated after the exit Review (December 20, 2026).*
 1. **Done.** `982247c7a` was frozen (SD-353). Its fresh checks passed, as listed under "The exit Review and its repair" above. Its Review was NO-PASS. SD-357 to SD-360 answer the Review's challenge and the owner questions behind its blockers. The records are repaired.
-2. **A re-check of the repaired candidate** by the same reviewer family. It confirms that the product source is unchanged from `982247c7a` and that the four blockers are closed.
-3. **Integration** after a passing re-check (SD-356).
+2. **Re-checks of the repaired candidate** by the same reviewer family. Both confirmed that the product source is unchanged from `982247c7a`. The first closed blockers 2-4; the second closed blocker 1 and found a stale binding, now repaired. A confirmation of that repair is owed.
+3. **Integration** after a passing confirmation (SD-356).
 4. **The stakeholder's decisions:**
    - accept the gate-lift exit (L10) and Phase G's exit;
-   - accept the Phase G plan, still draft at revision 122;
+   - accept the Phase G plan at the revision its front matter names when they decide: draft revision 124 at this checkpoint. A later revision that only records review results or this acceptance adds no plan content;
    - dispose of the open challenges and findings above, at their owners.
