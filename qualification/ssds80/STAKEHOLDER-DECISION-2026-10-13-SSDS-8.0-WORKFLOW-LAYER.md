@@ -3193,6 +3193,13 @@ answered "Merge and push (Recommended)".
 - **SD-380:** `claude/phase-h` is merged into `ssds-8.0-graph-native-architecture`, the local `codex/l8-next` moves with
   it, and the working branch and `claude/phase-h` are pushed without force after a scan.
 
+**193. Phase H step H1's detailing authorized (2026-12-21).** After item 192's integration and push, Claude reported them
+and asked whether to detail step H1. The stakeholder answered "Yes, detail H1". Claude Opus 5.6 answered that it would
+write and check the design only, with no code.
+
+- **SD-381:** step H1 of the Phase H plan is detailed and checked. No build is authorized; that needs its own decision
+  (SD-372).
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
