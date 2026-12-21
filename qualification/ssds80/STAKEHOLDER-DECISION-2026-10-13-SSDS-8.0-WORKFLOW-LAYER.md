@@ -3213,6 +3213,18 @@ stakeholder answered "Repair once more". The repair (revision 19) failed its che
 After the decision, the check of revision 20 found a third gap in today's code, F-H-6 (Phase H plan §10 S-13). It is not
 part of what the stakeholder was told when choosing.
 
+**195. How step H1's checking goes on (2026-12-21).** The GPT-family review of H1's design (revision 23) found seven
+blockers and its recheck (revision 26) five more, with no new SERIOUS CHALLENGE. Claude Opus 5.6 stopped, as it had said
+it would, and explained that each round closed its gaps and then found rarer ones beside them. It recommended repairing
+the five, having the first reviewer confirm them and ending the reviews on paper there; H1 would then be built in its three
+planned parts, with crash tests for each and a Codex review of the real code before the next part starts. It named the
+risk (a design mistake could surface during the build and cost rework), offered another Codex round on paper instead, and
+said it would still ask before building anything. The stakeholder answered "Fix, then test in code".
+
+- **SD-383:** the five blockers are repaired and confirmed by the same-family reviewer, and H1's design gets no further
+  review on paper. Each of H1a, H1b and H1c, once its build is authorized, is tested with crash cases and reviewed by
+  Codex on the built code before the next part starts. No build is authorized (SD-372).
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
