@@ -3100,6 +3100,34 @@ that you cannot decide to the end."
 These authorize the draft only. Accepting the plan, building any Phase H step, any real-ledger window, and any
 network access stay separate decisions.
 
+**189. The Phase H plan's questions Q-H1 to Q-H6 (2026-12-21).** The GPT-family check of the draft at `b453bfaba`
+raised SERIOUS CHALLENGE SC-H-RETIRE-1, and the draft reached revision 6 with a same-family PASS. Claude Opus 5.5 put
+the plan's six questions to the stakeholder. To "How should a reader recognize a retired lineage: one verified
+statement (a), or a Manual amendment (c)?" the stakeholder answered "One verified statement". The other five were then
+asked, in plain words, with the plan's options. The stakeholder answered "Classify, then test (Recommended)" (Q-H1),
+"Build Git witnesses (Recommended)" (Q-H2), "Accept both (Recommended)" (Q-H3 and Q-H4, asked together) and "One step
+at a time (Recommended)" (Q-H5).
+
+- **SD-368 (Q-H1 (a)):** Phase H classifies each threat class as defended, refused, detected or out of the declared
+  model, then builds its harness against that claim. The draft classification itself is accepted with the plan.
+- **SD-369 (Q-H2 (a)):** Phase H builds the `GIT` witness kind (step H3) and runs the quorum cases at it, on local bare
+  repositories on this host with no network. This widens the G2 workplan's Phase H row. `LOG` stays unbuilt. One host
+  does not qualify the separate administration `TEAM` and `HARDENED` declare, and the exit evidence says so.
+- **SD-370 (Q-H3 (a)):** Phase H claims durability against process crashes only. Git 2.36 or later is a condition for
+  G3 and for any later real-ledger use, with a qualification on that Git still owed.
+- **SD-371 (Q-H4 (a)):** the disk-limit overshoots are measured and stay known limits. If the measurements meet
+  SD-348's trigger, the question returns to the stakeholder.
+- **SD-372 (Q-H5 (a)):** each Phase H step is detailed and checked when it starts and built only on the stakeholder's
+  yes.
+- **SD-373 (Q-H6 (a), SC-H-RETIRE-1):** a reader, and Admission's recovery gate, recognize a retirement from one
+  verified statement. Phase F reading F45's `q_a`-copies rule for recognition is revised; the publisher still completes
+  at `q_a` witnesses. No Manual text changes. The plan's two stated consequences go with it, including that a
+  compromised Admission key plus one faulty witness can force `RETIRED` on a reader behind the retirement. The
+  challenge stays open until the change is built and qualified (step H1).
+
+These answer the plan's questions only. Accepting the plan, building any step, integrating and pushing stay separate
+decisions.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
