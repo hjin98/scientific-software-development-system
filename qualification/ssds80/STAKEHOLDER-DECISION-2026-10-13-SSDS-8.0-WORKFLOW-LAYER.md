@@ -3200,6 +3200,16 @@ write and check the design only, with no code.
 - **SD-381:** step H1 of the Phase H plan is detailed and checked. No build is authorized; that needs its own decision
   (SD-372).
 
+**194. Witness-set changes moved out of step H1's first parts (2026-12-21).** Three same-family checks of step H1's design
+had each found new problems, the last two in one paragraph, on changing a ledger's witness set. Claude Opus 5.6 stopped
+and offered two options: repair that paragraph once more, and, if the repair failed, switch to the second; or move
+witness-set changes out of H1 to a step of their own, with the two known gaps in today's code staying until then. The
+stakeholder answered "Repair once more". The repair (revision 19) failed its check, so the second option applies.
+
+- **SD-382:** witness-set changes leave H1a to H1c and become H1d, detailed, authorized and built on its own (Phase H plan
+  §3.2 HR16, §3.3). Until H1d is built, findings F-H-4 and F-H-5 stay open and no change of witnesses is approved on a
+  real ledger. No build is authorized.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
