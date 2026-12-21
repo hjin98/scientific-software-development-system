@@ -25,7 +25,8 @@ STATUS: DRAFT, revision 6 (2026-12-21). Proposed, not accepted. Nothing is built
         be admitted on a retired lineage (production LOCAL_TRUST cannot reach this).
         GPT-family check of revision 3 (b453bfaba): NO-PASS, the challenge plus blockers 1-6; revision 4
         repairs the blockers (§3.1); the same-family check of revision 4 (NO-PASS, R4-B1-B4) is repaired
-        at revision 5, and its re-check (NO-PASS, R5-B1-B2) at revision 6. The one re-check SD-367 allows waits for the stakeholder's Q-H6 answer.
+        at revision 5, and its re-check (NO-PASS, R5-B1-B2) at revision 6, confirmed PASS. The one
+        re-check SD-367 allows waits for the stakeholder's Q-H6 answer.
         Drafted under SD-366 (record item 188); one GPT-family check and at most one re-check under SD-367.
         Same-family check NO-PASS (B1-B5) repaired at revision 2; its re-check NO-PASS (R2-B1) repaired at revision 3;
         confirmed PASS (§9).
@@ -36,7 +37,7 @@ STATUS: DRAFT, revision 6 (2026-12-21). Proposed, not accepted. Nothing is built
 START:  Phase G's exit and the gate-lift's L10 exit were accepted (SD-362, SD-363). Under G2 workplan §5.2,
         phases run in order and each starts after the previous phase's Review, so Phase H may now be planned.
         Nothing in it starts before the stakeholder accepts this plan and authorizes the step.
-NEXT:   the stakeholder's answer to Q-H6 (SC-H-RETIRE-1); a same-family confirmation of revision 6; then the one
+NEXT:   the stakeholder's answer to Q-H6 (SC-H-RETIRE-1) and Q-H1 to Q-H5; then the one
         GPT-family re-check SD-367 allows; then the stakeholder's
         answers to Q-H1 to Q-H5 and acceptance of the plan. Building any step needs its own authorization.
 ```
@@ -236,6 +237,8 @@ Until the answer, H5's stale-mirror claim, H1-H2's loss-after-retirement cases a
 - **Notes taken up.** F58 in H1's source; Q-H2's single-domain limit and the smaller option; Q-H3's separate statuses and later qualification; Q-H4's observed-maximum wording and SD-343's invariant; Q-H5's scope of option (b).
 - **Author's note on Q-H6.** Codex's counterexample uses an unavailable holder. Checking the options, a threshold of `q_a + r - N` copies would close that case but not an adversarial holder that denies its copy, which Manual §23.3 allows within `f`; only one honest copy is guaranteed. Q-H6 therefore recommends one verified statement.
 
+**Revision 4 (2026-12-21).** Repairs blockers 1-6 and records SC-H-RETIRE-1 with Q-H6. The one GPT-family re-check SD-367 allows is held until the stakeholder answers Q-H6, so that it checks the plan with the challenge's disposition in place.
+
 **Same-family check of revision 4 (`5334e9e9d`): NO-PASS, no new Serious Challenge.** Report `/tmp/claude-1000/phaseh-review/SAME-FAMILY-CHECK-R4.md`. Blockers 2, 3, 4 and 6 closed; 1 and 5 closed in §3.1 with contradicting residue elsewhere.
 - **R4-B1.** Admission's recovery gate and trial use the same `q_a` count, so in `TEAM` or `HARDENED` a `LEDGER_LOSS` could be admitted on a retired lineage. Repaired: front matter, status block, §6 and Q-H6 name the gate, hold H1-H2's loss-after-retirement cases open, place the change in the first dependent step (H1) and carry the interrupted and completed cases. Production `LOCAL_TRUST` cannot reach it (`q_a = 1`, genesis).
 - **R4-B2.** Q-H6 (a) omitted the key-compromise consequence for readers short of the retirement and the publisher's completion threshold; (b)'s rolled-back holder. Repaired in Q-H6; the recommendation stands with both stated.
@@ -252,7 +255,8 @@ Until the answer, H5's stale-mirror claim, H1-H2's loss-after-retirement cases a
 
 **Revision 6 (2026-12-21).** Repairs R5-B1-B2 and the notes.
 
-**Revision 4 (2026-12-21).** Repairs blockers 1-6 and records SC-H-RETIRE-1 with Q-H6. The one GPT-family re-check SD-367 allows is held until the stakeholder answers Q-H6, so that it checks the plan with the challenge's disposition in place.
+**Same-family confirmation of revision 6 (`2cc58aaa2`): PASS, no Serious Challenge, no blockers.** Report `/tmp/claude-1000/phaseh-review/SAME-FAMILY-CONFIRM-R6.md`. R5-B1 and R5-B2 closed; the notes on `held_head`, the human-gated loss and option (c) confirmed against the code. Its layout notes (a long status line; the revision 4 entry's place in this record) are taken up at the commit that records this. SC-H-RETIRE-1 stays open with the Manual's owner and the stakeholder. The plan waits for the stakeholder's answers to Q-H1 to Q-H6; the one GPT-family re-check SD-367 allows then checks it with Q-H6's disposition in place.
+
 
 ## 10. Survey record (revisions 1-6, read-only; code at `dabe4a6b2`; S-6 rewritten and S-7 added at revision 2, S-7 revised at revisions 4 and 5)
 
