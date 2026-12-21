@@ -3172,6 +3172,27 @@ confirmation. The stakeholder answered "One narrow check (Recommended)".
 
 Accepting the plan, building any step, integrating and pushing stay separate decisions.
 
+**192. The Phase H plan accepted (2026-12-21).** SD-377's check, of `d7b017ed0` (revision 13), returned NO-PASS with two
+blockers, R3-B1 and R3-B2. Revision 14 repairs them, a fresh same-family reviewer passed it, and the PASS and notes are
+recorded at `c74596eed`. Claude Opus 5.5 then asked three questions, saying that Codex had not seen the repairs.
+
+The first listed four rare cases in which the retirement rule leaves a ledger closed for good: a misused Admission key
+signs a false retirement entry; a retirement is interrupted and its host or too many witnesses are then lost; a
+retirement that never took effect lies beyond a corrupted entry; and a ledger is recovered while a witness is missing,
+which then returns with a genuine retirement notice, so later entries become history only. The stakeholder answered
+"Accept all four (Recommended)". The second was whether to accept the plan at revision 14, which also accepts its draft
+classification of attacks and authorizes no build. The stakeholder answered "Accept it (Recommended)". The third was
+whether to merge `claude/phase-h` into the working branch and push both to the public repository. The stakeholder
+answered "Merge and push (Recommended)".
+
+- **SD-378 (C-RET's costs):** the plan's §3.1 costs (i), (ii) and (iii), and case (9), are accepted as stated there.
+  Cost (iii) past an `INTEGRITY_HALT` is accepted as unsupported and unqualified, as SD-376 has it for a fork.
+- **SD-379:** the Phase H plan is accepted at revision 14, with §7's draft classification of the threat classes
+  (Q-H1, SD-368). No step is authorized; each step's detailing and build need their own authorization (SD-372). SC-H-RETIRE-1
+  stays open until H1 and H2 build and qualify its repair.
+- **SD-380:** `claude/phase-h` is merged into `ssds-8.0-graph-native-architecture`, the local `codex/l8-next` moves with
+  it, and the working branch and `claude/phase-h` are pushed without force after a scan.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
