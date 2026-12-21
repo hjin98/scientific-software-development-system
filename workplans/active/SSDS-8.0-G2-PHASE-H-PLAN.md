@@ -28,7 +28,7 @@ STATUS: DRAFT, revision 3 (2026-12-21). Proposed, not accepted. Nothing is built
 START:  Phase G's exit and the gate-lift's L10 exit were accepted (SD-362, SD-363). Under G2 workplan §5.2,
         phases run in order and each starts after the previous phase's Review, so Phase H may now be planned.
         Nothing in it starts before the stakeholder accepts this plan and authorizes the step.
-NEXT:   fresh same-family check of this revision; repair; GPT-family check (SD-367); then the stakeholder's
+NEXT:   GPT-family check (SD-367) of this commit; repair if needed and one re-check; then the stakeholder's
         answers to Q-H1 to Q-H5 and acceptance of the plan. Building any step needs its own authorization.
 ```
 
@@ -71,7 +71,7 @@ Q-H1 asks what Phase H claims for each class. §3 assigns each to a step: hostil
 | governing workplan | G2 workplan blob `5d0fe153ce6f6f47c22c178ac4bae4fef9868506` (revision 21) |
 | mechanism input | catalogue blob `40760a7734a95dfdb6a04ace68c329c36527dbb7` (binds only through the register) |
 | discriminator source | `qualification/ssds80/G2-S4-FINDING-INDEX.md` blob `231717f4e4f52073764410fc1ecbee08bb1e980d` (group 8: none named) |
-| stakeholder record | blob `52093d1955e4138125a60ea6f2ea4444ffbaa6ca` at drafting (items 1-187); item 188 is added with this revision |
+| stakeholder record | blob `52093d1955e4138125a60ea6f2ea4444ffbaa6ca` at drafting (items 1-187); item 188 was added at revision 1 and SD-367's wording amended at revision 2 |
 | carried disclosures | Phase F exit evidence blob `7bd4dac5338259fb26d25c0b759dac85dab59bb9` §5; L10/Phase G readiness blob `f8ee31fa7029dc7031788f41f509a31b287d83e3`; Phase G plan blob `66392cacc2d35b5cfdfce2acc4754ec3530461bd` §6; gate-lift plan blob `31532a24a42ab1a327e16dbcbbdc0f39c1dbf3bf` §6 |
 | live real ledger | `ssdp-shadow-3`. Phase H reads and writes it in no step (§8); F1 still refuses everything the gate-lift added there |
 | PEM | cold. The G2 workplan's basis (`main` at `af04557`; HAS PC-001, DS-001, SP-001, SP-002, FF-001) stays the recorded basis. Reopen triggers: a step that replaces or consolidates mature Phase D-G machinery (H1 extends the ledger's append path, so its detailing checks this trigger), or a recurring failure family. SD-59 itself came from such a family (four Reviews whose containment findings each moved to a new filesystem edge), so §8's simplification trigger is named for H6 |
@@ -192,6 +192,8 @@ Until H1-H2, the gate refuses every recovery kind under `INTEGRITY_HALT`, `REPLI
 - **Notes taken up.** N-R2-1 (H1 names a real serialization for the monotone mark: §10 S-7); N-R2-2 (the restore's importer rule and hardened fetch: HR2); N-R2-3 (external credentials rotate outside SSDS: H5); N-R2-4 (F58, not F54: §1); N-R2-5 (hostile witness transport is tolerated within `f`: Q-H1); N-R2-6 (H3 also extends `cli.py`'s witness reader and Admission's witness map); N-R2-7 and N-R2-8 (the §10 heading and the bindings row).
 
 **Revision 3 (2026-12-21).** Repairs the re-check above.
+
+**Same-family confirmation of `7b9208d31`: PASS, no blocker, no SERIOUS CHALLENGE.** Report `/tmp/claude-1000/phaseh-review/SAME-FAMILY-CONFIRM-R3.md` (copied beside the Codex handoff). R2-B1 closed; N-R2-1 to N-R2-8 taken up; HR2's hardened fetch, S-7's "no lock exists" and Q-H1's "tolerated within `f`" confirmed. Its one wording note, N-R3-1 (the bindings row's item 188 wording), is taken up in this record. The draft goes to the GPT-family check (SD-367) at the commit that records this.
 
 ## 10. Survey record (revisions 1-3, read-only; code at `dabe4a6b2`; S-6 rewritten and S-7 added at revision 2)
 
