@@ -3137,13 +3137,15 @@ on a retired `LOCAL_TRUST` ledger whose replica holds its own valid entry at the
 replica's chain, and that match is what rejects the genuine statement. The stakeholder was asked whether the recovery
 gate should drop the match, with the cost stated: someone with the Admission key and write access to a witness could
 permanently block recovery on that ledger, and could still not make a stale copy look current. The stakeholder answered
-"Drop the match, fix in H1 (Recommended)". The question said that the live ledger is not retired. That is so for
+"Drop the match, fix in H1 (Recommended)". That option's text also said it closes every case found so far; a further
+case, which needs a second check at the gate, was found the same day (the plan's R9-B1) and is reported with the
+result. The question said that the live ledger is not retired. That is so for
 `ssdp-shadow-3`, but it did not say that the real ledgers `ssdp-shadow` and `ssdp-shadow-2` are retired; the stakeholder
 is told so with the result.
 
 - **SD-374:** Admission's recovery gate refuses every recovery entry when a responding witness holds a retirement
   statement that is authentic for the ledger under its trust roots, without matching it to the replica's chain. This
-  amends SD-373 for the gate only; an ordinary reader keeps the match. It is built in step H1.
+  amends SD-373 for the gate only; an ordinary reader keeps the match. It is built in step H1, which still needs its own authorization (SD-372).
 
 ## Not covered
 
