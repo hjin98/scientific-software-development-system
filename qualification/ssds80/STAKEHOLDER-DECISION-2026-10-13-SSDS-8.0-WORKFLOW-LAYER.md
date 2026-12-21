@@ -3210,6 +3210,9 @@ stakeholder answered "Repair once more". The repair (revision 19) failed its che
   §3.2 HR16, §3.3). Until H1d is built, findings F-H-4 and F-H-5 stay open and no change of witnesses is approved on a
   real ledger. No build is authorized.
 
+After the decision, the check of revision 20 found a third gap in today's code, F-H-6 (Phase H plan §10 S-13). It is not
+part of what the stakeholder was told when choosing.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
