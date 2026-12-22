@@ -687,11 +687,12 @@ class Admission:
                 {w: files[w].statement(self.ledger_id) if w in files else None for w in witnesses})
 
     def _look(self, chain, witnesses: Iterable[WitnessSpec],
-              pin: PinnedGenesis | None = None) -> tuple[dict[WitnessSpec, Any], dict[WitnessSpec, Any]]:
-        """What ``witnesses`` answer about ``chain`` (:meth:`_ask`), the retirement evidence in it kept."""
+              pin: PinnedGenesis | None) -> tuple[dict[WitnessSpec, Any], dict[WitnessSpec, Any]]:
+        """What ``witnesses`` answer about ``chain`` (:meth:`_ask`), the retirement evidence in it kept: what
+        :func:`currentness` takes for one, by the same keys."""
 
         reports, statements = self._ask(witnesses)
-        keys = host_keys(chain) if chain.genesis is not None else pin.keys if pin is not None else {}
+        keys = host_keys(chain) if readable_ledger(chain, pin) else pin.keys if pin is not None else {}
         self._keep(statements_shown(statements, self.ledger_id, keys))
         return reports, statements
 
@@ -773,7 +774,7 @@ class Admission:
         """The checkpoint rules' verdict alone, beneath any retirement (Phase H HR9). With ``extra``, the trial of
         reading F51: each witness this host can write is also taken to hold that checkpoint."""
 
-        reports, _ = self._look(chain, lineage_witnesses(chain))
+        reports, _ = self._look(chain, lineage_witnesses(chain), self._pinned())
         if extra is not None:
             files = self._files(segment_witnesses(chain, extra.position))
             reports = {w: (cps + [extra] if cps is not None and w in files and _writable(files[w], self.ledger_id)
@@ -786,7 +787,7 @@ class Admission:
         """What the responses of every segment's witnesses, and of ``witnesses`` beside them, and the mark show about
         ``chain``, whose genesis is readable."""
 
-        reports, statements = self._look(chain, dict.fromkeys((*lineage_witnesses(chain), *witnesses)))
+        reports, statements = self._ask(dict.fromkeys((*lineage_witnesses(chain), *witnesses)))
         seen: dict[str, Any] = {}
 
         def side(commit: str) -> Any:
@@ -943,14 +944,15 @@ class Admission:
     def _completable(self, chain, held: Qualification) -> LedgerEntry | None:
         """The entry whose missing checkpoints this host writes now, or None. Only for an entry of this host's own at
         the end of a chain of this ledger with no halt, no unreadable entry, no earlier retirement and no corrupt entry
-        (R116), and only in HR11's three cases:
+        (R116), and only in HR11's three cases. Once anything read shows the ledger retired, nothing but the
+        retirement is completed; that is asked last, so that every look made here counts:
 
         1. a provisional entry of any kind but a retirement, or the un-held entries a witness-set change was appended
            over, in order, and then the change; a ``FORK_RESOLUTION`` only while :meth:`Reading.resolution_stands`;
         2. a retirement not yet held, when the trial with its checkpoint holds it and no statement names another one;
-        3. a ``LEDGER_LOSS`` or ``FORK_RESOLUTION`` changing no witness set, none being open, that is not held: when no
-           retirement is in evidence, the mark is not at it, the trial holds it, and today's evidence, read on the chain
-           before it, still allows it."""
+        3. a ``LEDGER_LOSS`` or ``FORK_RESOLUTION`` changing no witness set, none being open, that is not held: when
+           the mark is not at it, the trial holds it, and today's evidence, read on the chain before it, still allows
+           it."""
 
         if not chain.entries or chain.halt is not None or chain.unreadable is not None:
             return None
@@ -974,7 +976,7 @@ class Admission:
                 and self._record_interrupted(chain):
             entry = last
         if entry is None or any(e.entry["host_key_id"] != self.key.key_id for e in chain.entries[entry.position:]) \
-                or self._corrupt(chain):
+                or self._corrupt(chain) or self._retirement and not _retiring(entry):
             return None
         return entry
 
@@ -990,15 +992,14 @@ class Admission:
             and all(e.get("statement", own) == own for e in self._retirement.values())
 
     def _record_interrupted(self, chain) -> bool:
-        """HR11's case 3, for the ``LEDGER_LOSS`` or ``FORK_RESOLUTION`` at the chain's end. Retirement evidence is asked
-        for last, so that the trial's look counts as well."""
+        """HR11's case 3, for the ``LEDGER_LOSS`` or ``FORK_RESOLUTION`` at the chain's end."""
 
         last, reading = chain.entries[-1], self.reading(chain)
         if reading.mark is not None and reading.mark.entry_digest == last.digest:
             return False  # an entry that was admitted here and is no longer held is a lost witness: the human gate's
         before = reading.before_last()
         return before.open_change is None and before.record_stands(last.lifecycle, self._was_judged(last)) \
-            and _settles(self._verdict(chain, self._checkpoint(last)), last.position) and not self._retirement
+            and _settles(self._verdict(chain, self._checkpoint(last)), last.position)
 
     def _was_judged(self, entry: LedgerEntry) -> bool:
         """Whether this gate noted that it judged the ``FORK_RESOLUTION`` of ``entry``, after the same entry and over

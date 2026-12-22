@@ -817,7 +817,7 @@ class OneLook(Restart):
 
         start, looks = self.written(led), []
         kept = [(folder, shutil.copytree(folder, self.root / f"kept-{led.name}-{i}", symlinks=True))
-                for i, folder in enumerate((led.home.root, *led.folders.values()))]
+                for i, folder in enumerate((led.home.root, *led.folders.values())) if folder.is_dir()]
         with self.shown_at(led, None, looks), contextlib.suppress(AdmissionHalted):
             run()
         self.assertEqual(self.written(led) != start, writes)
@@ -866,6 +866,46 @@ class OneLook(Restart):
                 else:
                     self.interrupt(led, kind, 0)
                 self.assertGreater(self.every_look(led, lambda: led.admission().held_head(), ""), 2)
+
+    @each()
+    def test_every_completion_of_a_provisional_entry(self, led: Ledger) -> None:
+        """HR11's case 1; a resolution is provisional once the head it abandons is silent."""
+
+        for kind in ("ordinary", "redesignation", "resolution"):
+            if led.cls == "LOCAL_TRUST" and kind == "resolution":
+                continue
+            with self.subTest(kind=kind):
+                led = self.ledger(led.cls)
+                self.interrupt(led, kind, 0)
+                if kind == "resolution":
+                    led.silence("a0")
+                self.assertIsNotNone(led.read().provisional)
+                self.assertGreater(self.every_look(led, lambda: led.admission().held_head(), ""), 1)
+
+    def test_a_statement_read_beside_another_genesis(self) -> None:
+        """It counts by the pinned genesis's keys, as the state does, and is kept or dropped with the state."""
+
+        for genuine in (True, False):
+            with self.subTest(genuine=genuine):
+                led = self.ledger("TEAM")
+                led.read()
+                new = led.witnesses("TEAM", "b")
+                admission, right, other = led.admission(), led.ref, HostKey.generate()
+                body = json.loads(json.dumps({k: v for k, v in led.genesis.items() if k != "id"}))
+                body["fields"]["trust_roots"]["admission_keys"] = [{"id": other.key_id, "public_key": other.public_hex}]
+                foreign = approve(with_id({**body, "provenance": None}), self.private)
+                led.move(append_entry(led.repository, entry(led.name, 0, None, other, lifecycle=foreign), other,
+                                      right).commit)
+                write_retirement(led.at("a0"), self.signed(led, key=led.key if genuine else other))
+                self.assertEqual(admission.qualification(led.chain()).state, "RETIRED" if genuine else "UNQUALIFIED")
+                led.move(right)
+                (led.at("a0").directory(led.name) / qualification.RETIREMENT_FILE).unlink()
+                rec = led.redesignation(new)
+                if genuine:
+                    self.assertRaises(RetirementRefused, led.admit, rec, admission)
+                else:
+                    led.admit(rec, admission)
+                self.assertEqual(led.ref == right, genuine)
 
     def test_a_retirement_only_a_side_chain_shows_at_one_look(self) -> None:
         """The chain read through one checkpoint shows it at the first look; then its witness is silent."""
@@ -1658,6 +1698,9 @@ class Malformed(Fixture):
 
         with mock.patch.object(os, "stat", unreachable):
             self.assertIsNone(led.at("a0").read(led.name), "nor one whose root cannot be looked at")
+        root = folder
+        with mock.patch.object(os, "stat", unreachable):
+            self.assertFalse(engine._writable(led.at("a0"), led.name), "nor is one to write")
         shutil.rmtree(folder)
         self.assertEqual(led.at("a0").read(led.name), [], "a root without the folder holds nothing")
         folder.symlink_to(folder.with_name("elsewhere"))
