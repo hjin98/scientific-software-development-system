@@ -14,16 +14,20 @@ from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
+from typer.testing import CliRunner
+
+from ssds import cli
 from ssds.admission import engine
 from ssds.admission.engine import RECOVERY_STATES, Admission, AdmissionHalted, EntryInvalid, RetirementRefused
-from ssds.admission.genesis import AdmissionHome, GenesisRefused, admit_genesis, host_key, prepare_genesis
+from ssds.admission.genesis import GenesisRefused, admit_genesis, host_key, prepare_genesis
 from ssds.admission.loss import NO_RETIREMENT_SHOWN, in_force
 from ssds.cli import HomeAccess
+from ssds.core.api.v1 import canonical_json
 from ssds.dispatcher.consult import OUTCOMES
 from ssds.dispatcher.schedule import observe
 from ssds.interface.operations import present, qualified
 from ssds.ledger import qualification
-from ssds.ledger.append import (AppendFailed, HostKey, append_entry, create_ledger_repository, import_commits,
+from ssds.ledger.append import (HostKey, append_entry, create_ledger_repository, import_commits,
                                 retirement_statement, write_checkpoint, write_retirement)
 from ssds.ledger.qualification import (FileWitness, HighWaterMark, RetirementStatement, StateRefused, WitnessSpec,
                                        currentness, gate_qualification_receipt, lineage_witnesses, qualify_gate_receipt,
@@ -345,6 +349,24 @@ class Retirement(Fixture):
                     led.admission().held_head()
                 self.assertGreaterEqual(len(led.statements()), led.model["q_a"])
                 self.assertEqual(len(led.chain().entries), 2)
+
+    @each()
+    def test_01_preparing_a_record_completes_it_too(self, led: Ledger) -> None:
+        self.kill(lambda: led.admit(led.retirement()), 0)
+        with self.assertRaises(RetirementRefused):
+            led.admission().prepare_loss()
+        self.assertGreaterEqual(min(len(led.holders(1)), len(led.statements())), led.model["q_a"])
+        self.assertEqual(led.state(), "RETIRED")
+
+    @each()
+    def test_01_nothing_after_a_retirement_is_completed(self, led: Ledger) -> None:
+        """Not even another retirement, while the first one's statement is at no witness yet."""
+
+        self.kill(lambda: led.admit(led.retirement()), 0, "write_retirement")
+        led.append(led.retirement())
+        with self.assertRaises(AdmissionHalted):
+            led.admission().held_head()
+        self.assertEqual((led.holders(2), led.statements()), ([], []))
 
     @each(*QUORUMS)
     def test_01_a_statement_at_the_older_set_does_not_complete_the_publication(self, led: Ledger) -> None:
@@ -719,6 +741,70 @@ class Interrupted(Restart):
         led.forget_mark()
         if led.cls != "LOCAL_TRUST":
             self.settled(led, position)
+
+    @each()
+    def test_a_witness_holding_another_file_is_one_not_written(self, led: Ledger) -> None:
+        """The first witness asked holds other bytes under the interrupted entry's own checkpoint name. The others are
+        written, and with too few of them the ledger stays as it reads; either way each request is judged (HR11)."""
+
+        for kind in ("ordinary", "loss", "resolution", "retirement"):
+            if led.cls == "LOCAL_TRUST" and kind == "resolution":
+                continue
+            with self.subTest(kind=kind):
+                led = self.ledger(led.cls)
+                if kind == "retirement":
+                    self.kill(lambda: led.admit(led.retirement()), 0)
+                else:
+                    self.interrupt(led, kind, 0)
+                folder = led.at("a0").directory(led.name)
+                folder.mkdir(parents=True, exist_ok=True)
+                digest = led.chain().entries[1].digest.removeprefix("sha256:")
+                (folder / f"{1:012d}-{digest}.json").write_bytes(b"{}")
+                before, others = led.ref, [w["id"] for w in led.model["witnesses"]][1:]
+                retires = others and kind != "retirement"  # the completed ledger is whole, and may be retired
+                for request, rec in self.requests(led):
+                    if retires and request == "LINEAGE_RETIREMENT":
+                        continue
+                    with self.subTest(request=request), self.assertRaises((AdmissionHalted, EntryInvalid)):
+                        led.admit(rec)
+                self.assertEqual((led.ref, led.holders(1)), (before, others))
+                if kind == "retirement":
+                    self.assertEqual(led.state(), "RETIRED" if others else "QUALIFIED")
+                    self.assertEqual(led.statements(), ["a0", *others] if others else [])
+                elif others:
+                    self.settled(led, 1)
+                    self.assertEqual(led.admit(led.retirement()), 2)
+                else:
+                    with self.assertRaises(AdmissionHalted):
+                        led.admission().held_head()
+
+    @each()
+    def test_a_loss_that_changes_the_witness_set_is_not_completed(self, led: Ledger) -> None:
+        """HR11's case 3 leaves it, and the mixed state it can end in, to H1d."""
+
+        for writes in (0,) if led.cls == "LOCAL_TRUST" else (0, 1):
+            with self.subTest(writes=writes):
+                led = self.ledger(led.cls)
+                led.stray()
+                rec = led.loss(witnesses=led.witnesses(led.cls, "b"))
+                self.kill(lambda: led.admit(rec), writes)
+                self.assertEqual((led.state(), len(led.holders(1))), ("FORK", writes))
+                self.held_back(led, requests=False)
+
+    @each(*QUORUMS)
+    def test_a_head_the_mark_names_takes_a_loss(self, led: Ledger) -> None:
+        """One witness holds it, which alone would prove it never admitted; the mark says this host saw it admitted."""
+
+        led.read()
+        x = led.stray("a0")
+        plant_mark(led.home.high_water(led.name), x.position, x.digest)
+        rec, before = led.resolution(), led.ref
+        self.assertEqual([(a["digest"], a["status"]) for a in rec["fields"]["abandoned"]],
+                         [(x.digest, "POSSIBLY_ADMITTED")])
+        with self.assertRaisesRegex(EntryInvalid, "only by a LEDGER_LOSS"):
+            led.admit(rec)
+        self.assertEqual(led.ref, before)
+        self.assertEqual(led.admit(led.loss()), 1)
 
     @each(*QUORUMS)
     def test_a_resolution_whose_head_proves_admitted_later_takes_a_loss(self, led: Ledger) -> None:
@@ -1231,6 +1317,28 @@ class Pinned(Fixture):
         write_retirement(led.at("a0"), self.signed(led))
         self.assertEqual(led.state(), "RETIRED")
 
+    def test_the_commands_read_a_rejected_chain_so_too(self) -> None:
+        """``ssds status`` and ``dispatcher serve`` through the composition root, which itself looks at no chain."""
+
+        led = self.ledger()
+        led.read()
+        last, stranger = led.chain().entries[-1], HostKey.generate()
+        append_entry(led.repository, entry(led.name, 1, last.digest, stranger, kind="ABSORPTION", obs=self.baseline,
+                                           absorption={"fence": None}), stranger, last.commit)
+
+        def run(*command: str):
+            with mock.patch.object(cli, "ssds_home", lambda: led.home.root):
+                return CliRunner().invoke(cli.app, [*command, "--ledger", led.name, "--repository", str(self.product)])
+
+        for command in (("status",), ("dispatcher", "serve")):
+            with self.subTest(command=command):
+                self.assertIsInstance(run(*command).exception, ChainRejected, "raised as today")
+        write_retirement(led.at("a0"), self.signed(led))
+        for command in (("status",), ("dispatcher", "serve")):
+            with self.subTest(command=command):
+                done = run(*command)
+                self.assertEqual((done.exit_code, json.loads(done.stdout)["qualification"]), (1, "RETIRED"))
+
     def test_a_damaged_pin_is_named_and_never_taken_as_none(self) -> None:
         led = self.ledger()
         led.read()
@@ -1249,6 +1357,39 @@ class Pinned(Fixture):
 
 
 # -- HR8: responses by witness ----------------------------------------------------------------------------------------
+
+
+class Malformed(Fixture):
+    @each(*QUORUMS)
+    def test_one_witness_holding_files_nobody_could_sign_stops_nothing(self, led: Ledger) -> None:
+        """Neither a reader nor the gate: such a file is no checkpoint and no statement."""
+
+        led.read()
+        good = {"ledger_id": led.name, "position": 5, "entry_digest": NOWHERE, "entry_commit": "0" * 40,
+                "host_key_id": led.key.key_id, "signature": "00" * 64}
+        statement = self.signed(led).to_json()
+        deep = b"[" * 200_000
+        cases = [("x.json", json.dumps({**good, **bad}).encode()) for bad in (
+            {"signature": "zz"}, {"signature": 7}, {"position": "a"}, {"position": True}, {"position": float("nan")},
+            {"position": 10**30}, {"entry_digest": ["a"]}, {"entry_commit": "\ud800"}, {"host_key_id": {}},
+            {"ledger_id": None})]
+        cases += [("x.json", deep), ("RETIREMENT", deep),
+                  *(("RETIREMENT", json.dumps({**statement, "last_position": bad}).encode())
+                    for bad in (float("nan"), "\ud800")),
+                  ("RETIREMENT", json.dumps({**statement, "signatures": [{"key_id": "\ud800",
+                                                                          "signature": "00"}]}).encode())]
+        folder = led.at("a0").directory(led.name)
+        for name, data in cases:
+            with self.subTest(name=name, data=data[-60:]):
+                (folder / name).write_bytes(data)
+                _, reports, statements, mark, held = qualified(Access(led))
+                self.assertEqual(held.state, "QUALIFIED")
+                canonical_json(gate_qualification_receipt(reports, statements, mark))
+                led.ordinary()
+                (folder / name).unlink()
+        (folder / "x.json").write_bytes(deep), (folder / "RETIREMENT").write_bytes(deep)
+        led.admit(led.redesignation(led.witnesses(led.cls, "b")))
+        self.assertEqual(led.state(), "QUALIFIED")
 
 
 class ByWitness(Fixture):

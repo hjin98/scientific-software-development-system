@@ -1081,8 +1081,8 @@ class Admission:
         for witness in files.values():
             try:
                 write_checkpoint(witness, checkpoint)
-            except (OSError, ValueError):
-                continue  # the quorum decides below whether enough witnesses hold it
+            except (OSError, ValueError, AppendFailed):
+                continue  # one holding another file of that name holds nothing of this entry; the quorum decides
 
     def commit(self, entry: Mapping[str, Any], head: LedgerEntry, objects: Mapping[str, bytes] | None = None,
                referenced: Iterable[str] = (), *, observed: str | None = None, evidence: Any = _STORED,

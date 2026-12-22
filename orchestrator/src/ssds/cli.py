@@ -14,6 +14,7 @@ import json
 import time
 from collections import OrderedDict
 from collections.abc import Iterable
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
@@ -171,11 +172,17 @@ class Composition:
         resources.disk_gate(home).forget()  # one walk per command, at its first gate (GR58)
         resources.check_memory(home)  # at command start (GR57)
         self.repository = repository.resolve()
-        genesis = self.access.chain().genesis
-        self._baseline = genesis["fields"]["baseline_commit"] if genesis is not None else None
         self._baseline_checked = False
         self._readers: dict[Path, TreeReader] = {}
         self._tree_memo: OrderedDict[str, object] = OrderedDict()
+
+    @cached_property
+    def _baseline(self) -> str | None:
+        """The product baseline the ledger's genesis names, read with the first tree and not before: a chain the
+        Ledger Store rejects is ``qualified``'s to judge, by the pinned genesis (Phase H HR10)."""
+
+        genesis = self.access.chain().genesis
+        return genesis["fields"]["baseline_commit"] if genesis is not None else None
 
     def _reader(self, repository: Path) -> TreeReader:
         """One persistent reader per repository for this composition (GR55); a repository that cannot be opened
@@ -197,7 +204,7 @@ class Composition:
         # retained_trees itself stays independent of the product host for recovery (§22.4). The check runs once per
         # composition, at its first tree, through the persistent reader (GR55).
         resources.check_memory(self.access.home.root)  # at each tree read (GR57)
-        if self._baseline is not None and not self._baseline_checked:
+        if not self._baseline_checked and self._baseline is not None:
             try:
                 found = self._reader(self.repository).commit(self._baseline)
             except GitReadError:

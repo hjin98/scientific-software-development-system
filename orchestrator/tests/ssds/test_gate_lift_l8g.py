@@ -584,8 +584,8 @@ class TheSharedGenesisFork(Producer):
 
     def fork_reports(self, chain):
         witnesses = lineage_witnesses(chain)
-        return ({w.id: self.fork_witness.read("demo") for w in witnesses},
-                {w.id: self.fork_witness.statement("demo") for w in witnesses})
+        return ({w: self.fork_witness.read("demo") for w in witnesses},
+                {w: self.fork_witness.statement("demo") for w in witnesses})
 
     def test_the_fork_does_not_answer_for_the_producers_pin(self) -> None:
         self.producer.accept()

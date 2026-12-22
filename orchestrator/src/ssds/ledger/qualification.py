@@ -105,6 +105,16 @@ class Checkpoint:
     def to_json(self) -> dict[str, Any]:
         return {**self.body(), "signature": self.signature}
 
+    def signable(self) -> bool:
+        """Whether its fields have a checkpoint's types. One without them was never signed, and could not be checked."""
+
+        with contextlib.suppress(TypeError, ValueError):
+            bytes.fromhex(self.signature)
+            return type(self.position) is int and 0 <= self.position < 2**53 and all(
+                isinstance(v, str) and v.isascii() for v in (self.ledger_id, self.entry_digest, self.entry_commit,
+                                                             self.host_key_id))
+        return False
+
     def authentic(self, host_keys: Mapping[str, str]) -> bool:
         key = host_keys.get(self.host_key_id)
         return key is not None and verify_host(key, checkpoint_message(self.body()), bytes.fromhex(self.signature))
@@ -130,8 +140,10 @@ class FileWitness:
         out = []
         for path in sorted(folder.glob("*.json")):
             try:
-                out.append(Checkpoint.from_json(json.loads(path.read_bytes())))
-            except (KeyError, TypeError, ValueError):
+                found = Checkpoint.from_json(json.loads(path.read_bytes()))
+                if found.signable():
+                    out.append(found)
+            except (KeyError, TypeError, ValueError, RecursionError):
                 continue  # unreadable files are not checkpoints; they hold nothing
         return out
 
@@ -143,8 +155,10 @@ class FileWitness:
         if path.is_symlink() or not path.is_file():
             return None
         try:
-            return RetirementStatement.from_json(json.loads(path.read_bytes()))
-        except (KeyError, TypeError, ValueError, AttributeError):
+            found = RetirementStatement.from_json(json.loads(path.read_bytes()))
+            canonical_json(found.to_json())  # one with no such form was never signed, and no gate receipt can hold it
+            return found
+        except (KeyError, TypeError, ValueError, AttributeError, RecursionError):
             return None
 
 
