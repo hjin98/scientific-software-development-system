@@ -51,6 +51,7 @@ from ssds.ledger.read import (
     SYSTEM_RULESET,
     entry_violations,
     human_key_id,
+    is_digest,
     ledger_ref,
     read_chain,
     is_unit,
@@ -306,6 +307,14 @@ class AdmissionHome(Home):
         resources.check_disk(self.root, len(data), f"writing the genesis draft {name}")  # GR58, SB1
         publish_private(path, data)  # never through an existing file
         return path
+
+    def judged(self, ledger_id: str, record_id: str) -> Path:
+        """This Admission's note of one ``FORK_RESOLUTION`` its gate judged (Phase H HR11): one small file each."""
+
+        self.check_ledger_id(ledger_id)
+        if not is_digest(record_id):
+            raise HomeRefused(f"{record_id!r} is not a record id")
+        return self._file("state", ledger_id, "judged", record_id.removeprefix("sha256:") + ".json")
 
     def _check_paths(self, ledger_id: str) -> None:
         super()._check_paths(ledger_id)
@@ -587,8 +596,8 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str, *,
         home.check(ledger_id)  # again before the first write of all, the lock's own file
         # One gate for the whole genesis, before that write, so a refusal leaves the home as it was and a retry is not
         # refused as "already exists" (Phase G GR58, RB3). The import inside takes no gate of its own and has no
-        # post-import stop (SN1).
-        resources.check_disk(home.root, len(canonical_json(entry)) + len(policy) + len(analyzers)
+        # post-import stop (SN1). The entry counts again for the copy the home pins, a JSON string of it (HR10).
+        resources.check_disk(home.root, 3 * len(canonical_json(entry)) + len(policy) + len(analyzers)
                              + resources.APPEND_MARGIN + import_estimate(None, Path(source["product_repository"]),
                                                                          [record["fields"]["baseline_commit"]]),
                              "the genesis")
@@ -610,6 +619,8 @@ def _append_genesis(home: "AdmissionHome", ledger_id: str, record: dict[str, Any
     store = home.high_water(ledger_id)
     if store.get() is not None:
         raise GenesisRefused([f"this host already keeps a high-water mark for {ledger_id}: that ledger existed here"])
+    if home.pinned(ledger_id) is not None:  # nor a pin, which would make the new chain another ledger's (HR10)
+        raise GenesisRefused([f"this host already pins a genesis for {ledger_id}: that ledger existed here"])
     baseline = fields["baseline_commit"]
     with store.moving(writer) as locks:  # taken first: a wait that ends refuses with no repository left behind
         create_ledger_repository(repository)

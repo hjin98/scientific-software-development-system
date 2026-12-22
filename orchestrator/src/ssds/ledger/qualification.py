@@ -22,7 +22,7 @@ from typing import Any
 
 from ssds.core.api.v1 import canonical_json
 
-from .read import Chain, is_digest, is_unit, ledger_head
+from .read import Chain, ChainRejected, LedgerEntry, entry_digest, is_digest, is_unit, ledger_head
 from .signatures import CHECKPOINT_DOMAIN, verify_host
 
 DEPLOYMENT_CLASSES = {"LOCAL_TRUST": (1, 1, 1, 0), "TEAM": (3, 2, 2, 0), "HARDENED": (4, 3, 3, 1)}
@@ -152,7 +152,8 @@ class FileWitness:
 #
 # A ledger is retired by a human-gated LINEAGE_RETIREMENT lifecycle entry; Admission then publishes a retirement
 # statement to the witnesses, signed by its host key like a checkpoint, naming that entry as the ledger's last, whose
-# approval the chain carries. A participant reads RETIRED when q_a declared witnesses hold a statement that verifies.
+# approval the chain carries. A participant reads RETIRED when any witness of the lineage holds one that verifies
+# (SD-373, SD-375; Phase H HR9). A publication is complete when q_a witnesses of the set in force hold it (HR11).
 
 #: Retirement statements are signed apart from entries and checkpoints.
 RETIREMENT_DOMAIN = b"ssds.retirement.v1"
@@ -201,9 +202,9 @@ class RetirementStatement:
 
 def retirement_verified(statement: RetirementStatement | None, ledger_id: str, host_keys: Mapping[str, str],
                         chain: Chain | None = None) -> bool:
-    """Whether ``statement`` retires ``ledger_id``: authentic under the trust roots ``host_keys`` and, where ``chain``
-    holds its last position, naming the ``LINEAGE_RETIREMENT`` entry there. A participant behind the retirement, or
-    one holding no chain (which passes the trust roots of the genesis it pins), verifies by the trust roots alone."""
+    """Whether ``statement`` names ``ledger_id``, is well formed and is signed under the trust roots ``host_keys``.
+    With ``chain``, only the replay of a ``/1`` gate receipt's rule, it must also name the ``LINEAGE_RETIREMENT`` entry
+    where that chain holds its last position; no live reader asks that (SD-375; Phase H HR8, HR9)."""
 
     if statement is None or statement.body["ledger_id"] != ledger_id or statement.body["kind"] != "RETIREMENT" \
             or not statement.authentic(host_keys):
@@ -218,17 +219,20 @@ def retirement_verified(statement: RetirementStatement | None, ledger_id: str, h
     return last.digest == statement.body["last_entry_digest"] and lifecycle.get("kind") == "LINEAGE_RETIREMENT"
 
 
-def retirement_statements(model: WitnessModel, ledger_id: str) -> dict[str, RetirementStatement | None]:
-    """Each declared witness's statement; only ``FILE`` witnesses are reachable here (F3)."""
+def retires(statement: RetirementStatement | None, ledger_id: str, host_keys: Mapping[str, str]) -> bool:
+    """The statement test every reader and the recovery gate share (SD-373, SD-375; Phase H HR9): one statement that
+    names this ledger, is well formed and is signed by a genesis Admission key. It is matched to no chain."""
 
-    return {w.id: FileWitness(Path(w.location)).statement(ledger_id) if w.kind == "FILE" else None
-            for w in model.witnesses}
+    try:
+        return retirement_verified(statement, ledger_id, host_keys)
+    except (TypeError, ValueError):  # a body canonical JSON cannot encode was signed by nobody
+        return False
 
 
 def retirement_held(statements: Iterable[RetirementStatement | None], q_a: int, ledger_id: str,
                     host_keys: Mapping[str, str], chain: Chain | None = None) -> bool:
-    """``RETIRED``: ``q_a`` witnesses hold one and the same verified statement (§24.2), one statement per witness;
-    distinct statements never add up to a quorum (review 749b37d N2)."""
+    """The rule ``/1`` gate receipts were made under, kept for their replay alone (Phase H HR8): ``q_a`` witnesses hold
+    one and the same verified statement, one statement per witness; distinct ones never add up (review 749b37d N2)."""
 
     held: dict[bytes, int] = {}
     for s in statements:
@@ -316,26 +320,80 @@ class HighWaterStore:
         with exclusive(self.lock) as mark:
             yield writer, mark
 
-    def advance(self, seen: HighWaterMark | None, head: HighWaterMark, unmoved: Callable[[], bool]) -> bool:
+    def advance(self, seen: HighWaterMark | None, head: HighWaterMark, unmoved: Callable[[], bool],
+                pin: Callable[[], None] | None = None) -> bool:
         """Keep ``head``, qualified with the mark ``seen``. Under the mark's lock it is written only when the stored
         mark is still ``seen`` and ``unmoved()`` says the ledger ref is still where the qualified chain was read;
         otherwise nothing is written and the answer is False: read and qualify again. It may lower the mark, where an
-        admitted loss abandoned the old one. A mark already at ``head`` is kept without a write."""
+        admitted loss abandoned the old one. A mark already at ``head`` is kept without a write. ``pin`` writes the
+        genesis of the chain that qualified, where none is pinned yet: under the same lock, before the mark, and also
+        where the mark does not move (Phase H HR10)."""
 
-        if self.get() == head:
+        if pin is None and self.get() == head:
             return True
         with exclusive(self.lock):
             stored = self.get()
+            if stored != head and (stored != seen or not unmoved()):
+                return False
+            if pin is not None:
+                pin()
             if stored == head:
                 return True
-            if stored != seen or not unmoved():
-                return False
             try:
                 publish_private(self.path, canonical_json({"position": head.position,
                                                            "entry_digest": head.entry_digest}))
             except OSError as exc:
                 raise StateRefused(f"the high-water mark {self.path} cannot be written: {exc.strerror}") from None
             return True
+
+
+@dataclass(frozen=True)
+class PinnedGenesis:
+    """The genesis entry this host's operator state pins (Phase H HR10; F45): its digest, and the Admission keys and
+    the witness set its content declares. ``missing`` names each of these the stored object does not give; a digest
+    that is missing (None) matches no chain."""
+
+    digest: str | None
+    keys: Mapping[str, str]
+    witnesses: tuple[WitnessSpec, ...]
+    missing: tuple[str, ...] = ()
+
+    @staticmethod
+    def encode(genesis: LedgerEntry) -> bytes:
+        """What is stored: the entry's own bytes and signature, which its digest covers, and that digest."""
+
+        return canonical_json({"entry": genesis.entry_json.decode("utf-8"), "signature": genesis.signature.hex(),
+                               "digest": genesis.digest})
+
+    @classmethod
+    def decode(cls, data: bytes, ledger_id: str) -> PinnedGenesis:
+        try:
+            raw = json.loads(data)
+            if not isinstance(raw, dict) or set(raw) != {"entry", "signature", "digest"}:
+                raise ValueError("not a pinned genesis")
+            entry_json = raw["entry"].encode("utf-8")
+            if entry_digest(entry_json, bytes.fromhex(raw["signature"])) != raw["digest"]:
+                raise ValueError("another digest")
+            entry = json.loads(entry_json)
+            if entry["ledger_id"] != ledger_id or entry["position"] != 0:
+                raise ValueError("another entry")
+            fields = entry["lifecycle"]["fields"]
+        except (AttributeError, KeyError, TypeError, ValueError, RecursionError):
+            return cls(None, {}, (), ("the pinned genesis does not match its own digest or is not this ledger's",))
+        missing, keys, witnesses = [], {}, ()
+        try:
+            keys = {k["id"]: k["public_key"] for k in fields["trust_roots"]["admission_keys"]}
+        except (AttributeError, KeyError, TypeError):
+            pass
+        if not keys:
+            missing.append("the pinned genesis declares no Admission key")
+        try:
+            model = WitnessModel.from_json(fields["witnesses"])
+            model.validate()
+            witnesses = model.witnesses
+        except (AttributeError, KeyError, TypeError, ValueError):
+            missing.append("the pinned genesis declares no sound witness set")
+        return cls(raw["digest"], keys, witnesses, tuple(missing))
 
 
 def write_all(descriptor: int, data: bytes) -> None:
@@ -386,6 +444,7 @@ class Qualification:
     head_digest: str | None = None
     provisional: int | None = None  # the replica's single provisional successor of H*
     critical: tuple[str, ...] = ()  # integrity obligations with CRITICAL attention
+    missing: tuple[str, ...] = ()  # with no chain of this ledger to read, what a reader still lacks (Phase H HR10)
 
     @property
     def current(self) -> bool:
@@ -513,33 +572,33 @@ def segment_witnesses(chain: Chain, position: int) -> list[WitnessSpec]:
     """The witnesses an entry at ``position`` is checkpointed to: those of every segment it lies in (F59)."""
 
     found = segments(chain)
-    out: dict[str, WitnessSpec] = {}
+    out: dict[WitnessSpec, None] = {}
     for i, (start, model) in enumerate(found):
         end = found[i + 1][0] if i + 1 < len(found) else None
         if model is not None and start <= position and (end is None or position <= end):
-            out.update((w.id, w) for w in model.witnesses)
-    return list(out.values())
+            out.update(dict.fromkeys(model.witnesses))
+    return list(out)
 
 
 def lineage_witnesses(chain: Chain) -> list[WitnessSpec]:
-    """Every witness any segment declares, each once: what a reader gathers reports from (F59)."""
+    """Every witness any segment declares, each once: what a reader gathers responses from (F59). A witness is its
+    whole ``WitnessSpec``: an identifier that names two locations is two witnesses (Phase H HR8)."""
 
-    out: dict[str, WitnessSpec] = {}
+    out: dict[WitnessSpec, None] = {}
     for _, model in segments(chain):
         if model is not None:
-            out.update((w.id, w) for w in model.witnesses)
-    return list(out.values())
+            out.update(dict.fromkeys(model.witnesses))
+    return list(out)
 
 
 def qualify_segments(
     chain: Chain,
-    reports: Mapping[str, Sequence[Checkpoint] | None],
+    reports: Mapping[WitnessSpec, Sequence[Checkpoint] | None],
     host_keys: Mapping[str, str],
     high_water: HighWaterMark | None = None,
     authoritative: bool = True,
-    retired: bool = False,
 ) -> Qualification:
-    """Qualify ``chain`` across its witness segments (reading F59), newest first, each under its own model and its own
+    """The checkpoint rules alone, the verdict beneath a retirement (Phase H HR9). Qualify ``chain`` across its witness segments (reading F59), newest first, each under its own model and its own
     declared witnesses' reports. A later segment starting at ``p`` passes to the older one only when its holding from
     ``p`` is proved never admitted (§23.6's bound, ``h + m + f < q_a``, ``h`` counting its witnesses reporting an
     authentic checkpoint at ``p`` or later and ``m`` those not responding); the older segment then reads the
@@ -550,8 +609,6 @@ def qualify_segments(
 
     if chain.halt is not None:
         return Qualification("INTEGRITY_HALT")
-    if retired:
-        return Qualification("RETIRED")
     found = segments(chain)
     if not found:
         return Qualification("UNQUALIFIED")
@@ -559,14 +616,13 @@ def qualify_segments(
         start, model = found[i]
         if model is None:
             return Qualification("UNQUALIFIED")
-        declared = {w.id for w in model.witnesses}
-        own = {w: r for w, r in reports.items() if w in declared}
+        own = {w.id: reports[w] for w in model.witnesses if w in reports}  # one model's identifiers are distinct
         verdict = qualify(chain, own, model, host_keys, high_water, authoritative)
         if i > 0:
             responders = [cps for cps in own.values() if cps is not None]
             h = sum(1 for cps in responders if any(c.ledger_id == chain.ledger_id and c.position >= start
                                                    and c.authentic(host_keys) for c in cps))
-            m = len(declared) - len(responders)
+            m = len({w.id for w in model.witnesses}) - len(responders)
             if loss_status(h, m, model.f, model.q_a) == "PROVED_NEVER_ADMITTED":
                 continue  # proved never held from its start: the older segment reads the redesignation as provisional
         # this segment governs, FORK and ROLLBACK included; when a newer one was skipped, its start is the end of this
@@ -589,23 +645,56 @@ def host_keys(chain: Chain) -> dict[str, str]:
     return {k["id"]: k["public_key"] for k in fields["trust_roots"]["admission_keys"]}
 
 
-def currentness(chain: Chain, reports: Mapping[str, Sequence[Checkpoint] | None],
-                statements: Mapping[str, RetirementStatement | None], high_water: HighWaterMark | None = None,
-                authoritative: bool = True) -> Qualification:
-    """The ledger's qualification, composed once for every reader (Phase F step 8a, reading F65): every segment's
-    witnesses' reports, the retirement statements of the set in force counted under its model, and the mark.
-    Admission, the Interface and the Dispatcher all call it."""
+def same_ledger(chain: Chain, pin: PinnedGenesis | None) -> bool:
+    """Whether ``chain`` is not known to be another ledger's: it begins with the genesis entry this host pins, or no
+    genesis is pinned, or it is empty (Phase H HR10)."""
 
-    if not chain.entries or chain.genesis is None:
-        return Qualification("UNQUALIFIED")
-    found = [m for _, m in segments(chain)]
-    model = found[-1] if found and found[-1] is not None else \
-        WitnessModel.from_json(chain.genesis["fields"]["witnesses"])
-    keys = host_keys(chain)
-    in_force = {w.id for w in model.witnesses}
-    retired = retirement_held([s for w, s in statements.items() if w in in_force], model.q_a, chain.ledger_id, keys,
-                              chain)
-    return qualify_segments(chain, reports, keys, high_water, authoritative, retired=retired)
+    return pin is None or not chain.entries or chain.entries[0].digest == pin.digest
+
+
+def readable_ledger(chain: Chain, pin: PinnedGenesis | None) -> bool:
+    """Whether ``chain`` is this ledger's as far as this host can tell, with a genesis it can read."""
+
+    return chain.genesis is not None and same_ledger(chain, pin)
+
+
+def asked(chain: Chain, pin: PinnedGenesis | None) -> list[WitnessSpec]:
+    """The witnesses a reader asks: every segment's; with no chain of this ledger to read, the pinned genesis's."""
+
+    if readable_ledger(chain, pin):
+        return lineage_witnesses(chain)
+    return list(pin.witnesses) if pin is not None else []
+
+
+def currentness(chain: Chain, reports: Mapping[WitnessSpec, Sequence[Checkpoint] | None],
+                statements: Mapping[WitnessSpec, RetirementStatement | None], high_water: HighWaterMark | None = None,
+                authoritative: bool = True, pin: PinnedGenesis | None = None) -> Qualification:
+    """The ledger's qualification, composed once for every reader (Phase F step 8a, reading F65; Phase H HR9): from
+    what the witnesses of :func:`asked` report and hold, the mark and the pinned genesis. In order: ``INTEGRITY_HALT``
+    for any halt, genesis included; ``RETIRED`` when any response holds a statement that retires this ledger; then the
+    checkpoint rules (:func:`qualify_segments`). Admission, the Interface and the Dispatcher all call it.
+
+    With no chain of this ledger to read (none, no readable genesis, or one that begins with another genesis than the
+    pinned one), the statement test runs from the pin alone, and ``UNQUALIFIED`` names what is missing (HR10)."""
+
+    if chain.halt is not None and (same_ledger(chain, pin) or pin.digest is None):
+        return Qualification("INTEGRITY_HALT")
+    witnesses = set(asked(chain, pin))
+    held = [s for w, s in statements.items() if w in witnesses]
+    if readable_ledger(chain, pin):
+        keys = host_keys(chain)
+        if any(retires(s, chain.ledger_id, keys) for s in held):
+            return Qualification("RETIRED")
+        return qualify_segments(chain, reports, keys, high_water, authoritative)
+    if pin is not None and any(retires(s, chain.ledger_id, pin.keys) for s in held):
+        return Qualification("RETIRED")
+    missing = ["no genesis is pinned"] if pin is None else list(pin.missing)
+    if not same_ledger(chain, pin) and pin.digest is not None:
+        missing.insert(0, f"the chain read begins with {chain.entries[0].digest}, not with the pinned genesis "
+                          f"{pin.digest}")
+    elif chain.genesis is None:
+        missing.insert(0, "no readable genesis")
+    return Qualification("UNQUALIFIED", missing=tuple(missing))
 
 
 def loss_status(h: int, m: int, f: int, q_a: int) -> str:
@@ -620,13 +709,14 @@ def loss_status(h: int, m: int, f: int, q_a: int) -> str:
 
 __all__ = [
     "gate_qualification_receipt", "qualify_gate_receipt", "GATE_QUALIFICATION_FORMAT",
+    "Chain", "ChainRejected",  # what a reader of the ledger handles, for the Interface (``ledger.read`` owns them)
     "Checkpoint", "DEPLOYMENT_CLASSES", "FileWitness", "HighWaterMark", "HighWaterStore", "Home", "HomeRefused",
     "LOCK_WAIT", "SETTLE_ATTEMPTS", "StateRefused", "exclusive",
     "Qualification", "RETIREMENT_DOMAIN", "RETIREMENT_FILE", "RetirementStatement",
     "STATES", "WitnessModel", "WitnessSpec", "checkpoint_body", "checkpoint_message", "loss_status",
-    "currentness", "host_keys", "lineage_witnesses", "publish_private", "qualify", "qualify_segments",
-    "retirement_held", "segment_witnesses",
-    "segments", "retirement_message", "retirement_statements",
+    "asked", "currentness", "host_keys", "lineage_witnesses", "publish_private", "qualify", "qualify_segments",
+    "PinnedGenesis", "readable_ledger", "retirement_held", "retires", "same_ledger", "segment_witnesses",
+    "segments", "retirement_message",
     "retirement_verified", "write_all",
     "quorum_sound",
     # the home's resource limits (Phase G GR57, GR58)
@@ -706,10 +796,26 @@ class Home:
         self.check_ledger_id(ledger_id)
         return exclusive(self._file("state", ledger_id, "writer.lock"))
 
+    def _pin(self, ledger_id: str) -> Path:
+        self.check_ledger_id(ledger_id)
+        return self._file("state", ledger_id, "genesis.json")
+
+    def pinned(self, ledger_id: str) -> PinnedGenesis | None:
+        """The genesis entry this host pins for the ledger, or None when none is pinned (Phase H HR10); one that cannot
+        be read refuses and is never "none"."""
+
+        path = self._pin(ledger_id)
+        try:
+            return PinnedGenesis.decode(path.read_bytes(), ledger_id)
+        except FileNotFoundError:
+            return None
+        except OSError as exc:
+            raise StateRefused(f"the pinned genesis {path} cannot be read: {exc.strerror}") from None
+
     def settle(self, ledger_id: str, chain: Chain, seen: HighWaterMark | None, held: "Qualification") -> bool:
         """Whether ``held``, read from ``chain`` with the mark ``seen``, still stands: a current head is kept as the
-        mark (:meth:`HighWaterStore.advance`); any other state writes nothing and stands while the ref and the mark
-        are the ones it was read from. False: read and qualify again."""
+        mark (:meth:`HighWaterStore.advance`), and its genesis pinned where none is; any other state writes nothing
+        and stands while the ref and the mark are the ones it was read from. False: read and qualify again."""
 
         repository, store = self.ledger_repository(ledger_id), self.high_water(ledger_id)
         end = chain.entries[-1].commit if chain.entries else None
@@ -718,7 +824,18 @@ class Home:
             return ledger_head(repository, ledger_id) == end
 
         if held.current and held.head is not None and held.head_digest is not None:
-            return store.advance(seen, HighWaterMark(held.head, held.head_digest), unmoved)
+            path = self._pin(ledger_id)
+
+            def pin() -> None:  # written once and never replaced: under the mark's lock, asked again there
+                if os.path.lexists(path):
+                    return
+                try:
+                    publish_private(path, PinnedGenesis.encode(chain.entries[0]))
+                except OSError as exc:
+                    raise StateRefused(f"the genesis {path} cannot be pinned: {exc.strerror}") from None
+
+            return store.advance(seen, HighWaterMark(held.head, held.head_digest), unmoved,
+                                 None if os.path.lexists(path) else pin)
         return store.get() == seen and unmoved()
 
     def operator_tree(self, ledger_id: str) -> tuple[Path, ...]:
@@ -785,7 +902,7 @@ class Home:
         """Every path this home names for the ledger resolves inside it."""
 
         self.ledger_repository(ledger_id), self.witness_root, self.witness_directory(ledger_id)
-        self.high_water(ledger_id)
+        self.high_water(ledger_id), self._pin(ledger_id)
         self._file("state", ledger_id, "writer.lock")
 
 
@@ -842,19 +959,40 @@ class StateRefused(HomeRefused):
 GATE_QUALIFICATION_FORMAT = 'ssds-gate-qualification/1'
 
 
-def gate_qualification_receipt(reports, statements, high_water) -> dict:
-    """Retain the exact inputs to currentness, without a second witness read."""
+def gate_qualification_receipt(reports, statements, high_water) -> dict | None:
+    """Retain the exact inputs to currentness, without a second witness read. The closed ``/1`` format names a witness
+    by its identifier alone, so where one identifier names two witnesses there is no receipt (Phase H HR8)."""
+    if any(len({w.id for w in found}) != len(found) for found in (reports, statements)):
+        return None
     return {'format': GATE_QUALIFICATION_FORMAT,
-            'reports': {key: None if value is None else [c.to_json() for c in value]
-                        for key, value in sorted(reports.items())},
-            'statements': {key: None if value is None else value.to_json()
-                           for key, value in sorted(statements.items())},
+            'reports': {w.id: None if value is None else [c.to_json() for c in value]
+                        for w, value in sorted(reports.items(), key=lambda item: item[0].id)},
+            'statements': {w.id: None if value is None else value.to_json()
+                           for w, value in sorted(statements.items(), key=lambda item: item[0].id)},
             'high_water': None if high_water is None else
                           {'position': high_water.position, 'entry_digest': high_water.entry_digest}}
 
 
+def _qualify_v1(chain: Chain, reports: Mapping[str, Any], statements: Mapping[str, Any],
+                high_water: HighWaterMark | None) -> Qualification:
+    """The rule ``/1`` receipts were made under, so that a kept one gives the answer it always gave (Phase H HR8):
+    each report given to every witness of its identifier, and ``RETIRED`` only from ``q_a`` matching statements at the
+    set in force that also match the chain. No live reader uses it."""
+
+    if chain.genesis is None:
+        return Qualification("UNQUALIFIED")
+    found = [m for _, m in segments(chain)]
+    model = found[-1] if found and found[-1] is not None else \
+        WitnessModel.from_json(chain.genesis["fields"]["witnesses"])
+    keys = host_keys(chain)
+    if chain.halt is None and retirement_held([statements[w.id] for w in model.witnesses if w.id in statements],
+                                              model.q_a, chain.ledger_id, keys, chain):
+        return Qualification("RETIRED")
+    return qualify_segments(chain, {w: reports[w.id] for w in lineage_witnesses(chain)}, keys, high_water)
+
+
 def qualify_gate_receipt(chain: Chain, receipt: dict, position: int, digest: str) -> Qualification:
-    """Replay the real qualification owner on a retained, closed /1 receipt."""
+    """Replay a retained, closed /1 receipt under the rule it was made under."""
     try:
         if type(position) is not int or not 0 <= position <= chain.readable_through \
                 or chain.entries[position].digest != digest:
@@ -880,7 +1018,7 @@ def qualify_gate_receipt(chain: Chain, receipt: dict, position: int, digest: str
         if mark is not None and (not isinstance(mark, dict) or set(mark) != {'position', 'entry_digest'}
                                  or type(mark['position']) is not int or mark['position'] < 0):
             raise ValueError('malformed retained high-water mark')
-        result = currentness(chain,
+        result = _qualify_v1(chain,
             {key: None if value is None else [Checkpoint.from_json(c) for c in value]
              for key, value in reports.items()},
             {key: None if value is None else RetirementStatement.from_json(value)

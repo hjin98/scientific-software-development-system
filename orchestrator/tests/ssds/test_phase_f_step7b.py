@@ -16,7 +16,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from ssds.admission.engine import RECOVERY_STATES, Admission, AdmissionHalted, EntryInvalid, admissible
+from ssds.admission.engine import (RECOVERY_STATES, Admission, AdmissionHalted, EntryInvalid, RetirementRefused,
+                                   admissible)
 from ssds.admission.genesis import host_key
 from ssds.ledger.append import append_entry, create_ledger_repository, import_commits, write_checkpoint
 from ssds.ledger.qualification import FileWitness, Qualification
@@ -160,16 +161,23 @@ class Gate(RequestFixture):
         self.assertEqual(position, held.provisional + 1)
 
     def test_an_unpublished_retirement_halts_every_recovery_kind(self) -> None:
-        """A settled head goes through the held head, which completes a retirement's statement and halts (7a)."""
+        """Before it refuses, a request of every recovery kind, a second retirement included, completes the statement
+        a crash left unwritten (7a; extended to every kind by Phase H HR11 and HR12)."""
 
         with mock.patch("ssds.admission.engine.write_retirement", side_effect=OSError("crash")):
             with self.assertRaises(AdmissionHalted):
                 self.recovery("LINEAGE_RETIREMENT")
         before = len(self.entries())
-        with self.assertRaisesRegex(AdmissionHalted, "retired"):
-            self.recovery("WITNESS_SET_REDESIGNATION")
-        self.assertEqual(len(self.entries()), before)
-        self.assertEqual(self.admission.qualification(self.admission.chain()).state, "RETIRED")
+        statement = self.home.witness_root / "demo" / "RETIREMENT"
+        for kind in RECOVERY_STATES:
+            with self.subTest(kind=kind):
+                statement.unlink(missing_ok=True)
+                self.assertEqual(self.admission.qualification(self.admission.chain()).state, "QUALIFIED")
+                with self.assertRaises(RetirementRefused) as refused:
+                    self.recovery(kind)
+                self.assertTrue(refused.exception.evidence)
+                self.assertEqual(len(self.entries()), before)
+                self.assertEqual(self.admission.qualification(self.admission.chain()).state, "RETIRED")
 
 
 class Trial(RequestFixture):

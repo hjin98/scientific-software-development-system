@@ -197,23 +197,9 @@ class Retirement(RequestFixture):
         self.assertFalse(retirement_verified(good, "other", keys, chain), "another ledger")
         self.assertFalse(retirement_verified(None, "demo", keys, chain))
         key = HostKey.from_private_bytes((self.home.root / "keys" / "admission" / "demo.ed25519").read_bytes())
-        previous = chain.entries[-2]
-        earlier = retirement_statement(key, "demo", dataclasses.replace(previous, entry={**previous.entry,
-                                                                                     "lifecycle": last.lifecycle}))
-        self.assertFalse(retirement_verified(earlier, "demo", keys, chain), "not the chain's retirement entry")
-        wrong_digest = RetirementStatement({**good.body, "last_entry_digest": "sha256:" + "9" * 64}, ())
-        signed = RetirementStatement(wrong_digest.body, ((key.key_id, key.sign(
-            retirement_message(wrong_digest.body)).hex()),))
-        self.assertFalse(retirement_verified(signed, "demo", keys, chain), "another entry at that position")
         behind = chain.__class__(chain.ledger_id, chain.entries[:-1])
         self.assertTrue(retirement_verified(good, "demo", keys, behind), "a participant behind the retirement")
         self.assertTrue(retirement_verified(good, "demo", keys), "a chainless participant, its genesis pinned")
-        self.assertFalse(retirement_held([good], 2, "demo", keys, chain))
-        self.assertFalse(retirement_held([forged, None], 1, "demo", keys, chain))
-        self.assertTrue(retirement_held([good, good], 2, "demo", keys, chain))
-        other = RetirementStatement({**good.body, "successor_ledger_id": "demo-9"}, ((key.key_id, key.sign(
-            retirement_message({**good.body, "successor_ledger_id": "demo-9"})).hex()),))
-        self.assertFalse(retirement_held([good, other], 2, "demo", keys, chain), "distinct statements (749b37d N2)")
 
         def signed_body(**changes):
             body = {**good.body, **changes}
@@ -222,6 +208,32 @@ class Retirement(RequestFixture):
         self.assertFalse(retirement_verified(signed_body(kind="CHECKPOINT"), "demo", keys), "another kind")
         self.assertFalse(retirement_verified(signed_body(last_position=0), "demo", keys), "genesis is never last")
         self.assertFalse(retirement_verified(signed_body(last_position=True), "demo", keys))
+
+    def test_the_rule_a_v1_receipt_replays(self) -> None:
+        """The chain match and the count of ``q_a`` identical statements, which no live reader asks since SD-375: kept
+        for the replay of ``/1`` gate receipts alone (Phase H HR8)."""
+
+        self.retire()
+        chain = self.admission.chain()
+        good = FileWitness(self.home.witness_root).statement("demo")
+        keys = self.keys()
+        last = chain.entries[-1]
+        forged = retirement_statement(HostKey.generate(), "demo", last)
+        key = HostKey.from_private_bytes((self.home.root / "keys" / "admission" / "demo.ed25519").read_bytes())
+        previous = chain.entries[-2]
+        earlier = retirement_statement(key, "demo", dataclasses.replace(previous, entry={**previous.entry,
+                                                                                     "lifecycle": last.lifecycle}))
+        self.assertFalse(retirement_verified(earlier, "demo", keys, chain), "not the chain's retirement entry")
+        wrong_digest = RetirementStatement({**good.body, "last_entry_digest": "sha256:" + "9" * 64}, ())
+        signed = RetirementStatement(wrong_digest.body, ((key.key_id, key.sign(
+            retirement_message(wrong_digest.body)).hex()),))
+        self.assertFalse(retirement_verified(signed, "demo", keys, chain), "another entry at that position")
+        self.assertFalse(retirement_held([good], 2, "demo", keys, chain))
+        self.assertFalse(retirement_held([forged, None], 1, "demo", keys, chain))
+        self.assertTrue(retirement_held([good, good], 2, "demo", keys, chain))
+        other = RetirementStatement({**good.body, "successor_ledger_id": "demo-9"}, ((key.key_id, key.sign(
+            retirement_message({**good.body, "successor_ledger_id": "demo-9"})).hex()),))
+        self.assertFalse(retirement_held([good, other], 2, "demo", keys, chain), "distinct statements (749b37d N2)")
 
     def test_a_statement_file_is_closed_and_never_a_link(self) -> None:
         self.retire()

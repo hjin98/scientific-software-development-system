@@ -30,7 +30,8 @@ from ssds.derivation import trust_roots
 from ssds.interface.commands import make_commands
 from ssds.interface.operations import Refused, Session, qualified
 from ssds.dispatcher import CollectionRefused, Collector, DispatcherHome, Issuer, Journal, JournalCorrupt, Workspaces, observe
-from ssds.ledger.qualification import FileWitness, HighWaterMark, Home, HomeRefused, Qualification, WitnessSpec
+from ssds.ledger.qualification import (FileWitness, HighWaterMark, Home, HomeRefused, PinnedGenesis, Qualification,
+                                       WitnessSpec)
 from ssds.ledger.read import read_chain, with_id
 
 #: What a pass, or a request admitted through one, refuses with: reported as JSON and exit 1, never a traceback
@@ -127,18 +128,21 @@ class HomeAccess:
 
     def witness_reports(self, witnesses: Iterable[WitnessSpec]):
         witnesses = list(witnesses)
-        reports = {w.id: FileWitness(Path(w.location)).read(self.ledger_id) if w.kind == "FILE" else None
+        reports = {w: FileWitness(Path(w.location)).read(self.ledger_id) if w.kind == "FILE" else None
                    for w in witnesses}
-        statements = {w.id: FileWitness(Path(w.location)).statement(self.ledger_id) if w.kind == "FILE" else None
+        statements = {w: FileWitness(Path(w.location)).statement(self.ledger_id) if w.kind == "FILE" else None
                       for w in witnesses}
         return reports, statements
+
+    def pinned(self) -> PinnedGenesis | None:
+        return self.home.pinned(self.ledger_id)
 
     def high_water(self) -> HighWaterMark | None:
         return self.home.high_water(self.ledger_id).get()
 
     def settle(self, chain, seen: HighWaterMark | None, held: Qualification) -> bool:
-        if held.current and seen != HighWaterMark(held.head, held.head_digest):
-            self.home.check(self.ledger_id)  # the whole home again, before the mark is written (SD-59)
+        if held.current and (seen != HighWaterMark(held.head, held.head_digest) or self.pinned() is None):
+            self.home.check(self.ledger_id)  # the whole home again, before the mark or the pin is written (SD-59)
         return self.home.settle(self.ledger_id, chain, seen, held)
 
     def ancestry(self):

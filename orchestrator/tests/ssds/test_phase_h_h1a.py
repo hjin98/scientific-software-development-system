@@ -218,7 +218,7 @@ class MarkTable(DemoLedger):
         shutil.move(self.home.witness_root / "demo", self.root / "away")
         self.home.witness_root.chmod(0o000)
         self.addCleanup(self.home.witness_root.chmod, 0o700)
-        with mock.patch.object(HomeAccess, "witness_reports", lambda s, ws: ({w.id: None for w in ws}, {})), \
+        with mock.patch.object(HomeAccess, "witness_reports", lambda s, ws: ({w: None for w in ws}, {})), \
                 mock.patch.object(Home, "check"):
             self.unwritten(self.read, "UNQUALIFIED")
         self.home.witness_root.chmod(0o700)
@@ -345,7 +345,7 @@ class Locks(DemoLedger):
                 return real(*args, **kw)
             return call
 
-        with mock.patch.object(engine, "loss_evidence", under("evidence", engine.loss_evidence)), \
+        with mock.patch.object(engine, "Reading", under("evidence", engine.Reading)), \
                 mock.patch.object(engine, "currentness", under("state", engine.currentness)), \
                 mock.patch.object(engine, "append_entry", under("append", engine.append_entry)), \
                 mock.patch.object(engine, "write_checkpoint", under("checkpoint", engine.write_checkpoint)):
@@ -639,18 +639,18 @@ class Races(DemoLedger):
             self.admit(self.finding_request("one"))
         self.assertEqual(self.read().head, base.position + 2, "a higher head is held")
 
-    def rolled_back_after_the_first_reading(self):
-        """The mark moves beyond the chain just after the first settled reading: what follows must read again."""
+    def rolled_back_after_the_first_reading(self, reading: str = "_settled", nth: int = 1):
+        """The mark moves beyond the chain just after the ``nth`` such reading: what follows must read again."""
 
-        real, calls = Admission._settled, []
+        real, calls = getattr(Admission, reading), []
 
         def settled(admission, *args):
             result = real(admission, *args)
-            if not calls:
-                calls.append(1)
+            calls.append(1)
+            if len(calls) == nth:
                 plant_mark(self.home.high_water("demo"), len(self.entries()) + 3, OTHER)
             return result
-        return mock.patch.object(Admission, "_settled", settled)
+        return mock.patch.object(Admission, reading, settled)
 
     def test_a_completion_judges_the_ledger_again_under_the_lock(self) -> None:
         with mock.patch.object(engine, "write_checkpoint", side_effect=OSError("crash")), \
@@ -667,7 +667,9 @@ class Races(DemoLedger):
         with mock.patch.object(engine, "write_retirement", side_effect=OSError("crash")), \
                 self.assertRaises(AdmissionHalted):
             self.admission.admit_lifecycle(rec, sshsig(self.private, self.admission.lifecycle_message(rec)), None)
-        with self.rolled_back_after_the_first_reading(), self.assertRaisesRegex(AdmissionHalted, "ROLLBACK"):
+        # the completion asks first whether the retirement is held, then the held head does, then the publication
+        with self.rolled_back_after_the_first_reading("_ends_retired", 2), \
+                self.assertRaisesRegex(AdmissionHalted, "ROLLBACK"):
             self.writer().held_head()
         self.assertIsNone(FileWitness(self.home.witness_root).statement("demo"))
 

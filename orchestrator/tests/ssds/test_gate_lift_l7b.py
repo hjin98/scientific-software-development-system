@@ -783,7 +783,8 @@ class ParentReaderThreaded(Threaded):
         from ssds.interface import operations
 
         access = SimpleNamespace(ledger_id="demo", chain=lambda: self.chain, witness_reports=lambda w: ({}, {}),
-                                 high_water=lambda: None, settle=lambda chain, seen, held: True, ancestry=lambda: None)
+                                 high_water=lambda: None, pinned=lambda: None,
+                                 settle=lambda chain, seen, held: True, ancestry=lambda: None)
 
         qualified = SimpleNamespace(current=True, head=self.n, head_digest=self.held.head_digest, state="QUALIFIED",
                                     provisional=None, critical=())
@@ -791,8 +792,8 @@ class ParentReaderThreaded(Threaded):
         def run(parents, threaded):
             spy = Spy(derivation.consequences)
             with mock.patch.object(derivation, "consequences", spy), \
-                    mock.patch.object(operations, "lineage_witnesses", lambda chain: []), \
-                    mock.patch.object(operations, "currentness", lambda *args: qualified):
+                    mock.patch.object(operations, "asked", lambda chain, pin: []), \
+                    mock.patch.object(operations, "currentness", lambda *args, **pinned: qualified):
                 session = operations.Session(access, self.trees, None, parents)
             self.assertEqual(session.presented.workflow.s.n, self.n, "the qualified prefix")
             self.check(spy, threaded)

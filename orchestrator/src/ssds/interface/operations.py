@@ -28,8 +28,9 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from ssds import derivation
-from ssds.ledger.qualification import (SETTLE_ATTEMPTS, HighWaterMark, Qualification, StateRefused, WitnessSpec,
-                                       currentness, lineage_witnesses, gate_qualification_receipt, qualify_gate_receipt)
+from ssds.ledger.qualification import (SETTLE_ATTEMPTS, Chain, ChainRejected, HighWaterMark, PinnedGenesis,
+                                       Qualification, StateRefused, WitnessSpec, asked, currentness,
+                                       gate_qualification_receipt, qualify_gate_receipt, same_ledger)
 from ssds.core.api.v1 import canonical_json
 
 from .render import Doctrine, Renderer, gate_core_display
@@ -101,9 +102,13 @@ class LedgerAccess(Protocol):
 
     def witness_reports(self, witnesses: Iterable[WitnessSpec]) -> tuple[dict[str, Any], dict[str, Any]]:
         """Each witness's report (None when it does not respond), and the retirement statement it holds
-        (``FileWitness.statement``; None when it holds none); the witnesses are every segment's (reading F59)."""
+        (``FileWitness.statement``; None when it holds none), by its whole ``WitnessSpec`` (Phase H HR8); the witnesses
+        are every segment's (reading F59)."""
 
     def high_water(self) -> HighWaterMark | None: ...
+
+    def pinned(self) -> PinnedGenesis | None:
+        """The genesis entry this host pins for the ledger (``Home.pinned``; Phase H HR10)."""
 
     def ancestry(self) -> Callable[[str, str], bool | None] | None:
         """The commit-graph reader over the ledger repository that publication classification reads (§22.2;
@@ -111,7 +116,7 @@ class LedgerAccess(Protocol):
 
     def settle(self, chain: Any, seen: HighWaterMark | None, held: Qualification) -> bool:
         """Whether ``held``, read from ``chain`` with the mark ``seen``, still stands, a current head being kept as the
-        mark (``Home.settle``, the Ledger Store's owner of it)."""
+        mark and its genesis pinned (``Home.settle``, the Ledger Store's owner of it)."""
 
 
 class TaskAccess(Protocol):
@@ -157,16 +162,28 @@ class Presented:
 def qualified(access: LedgerAccess) -> tuple[Any, dict[str, Any], dict[str, Any], HighWaterMark | None, Qualification]:
     """The chain, the witness reports and statements, the mark read with them, and the qualification they give (the
     Ledger Store's one composition, F65), read again while the ledger or the mark moves. §23.4: whoever presents
-    current state keeps the last head it qualified; one that cannot refuses (Phase H HR6)."""
+    current state keeps the last head it qualified; one that cannot refuses (Phase H HR6).
+
+    A chain that begins with another genesis than the pinned one is treated as no chain: an empty one is returned. One
+    the Ledger Store rejects is too where the pinned genesis's witnesses show the ledger retired; otherwise its
+    rejection is raised (HR10)."""
 
     for _ in range(SETTLE_ATTEMPTS):
-        mark = access.high_water()
-        chain = access.chain()
-        witnesses = lineage_witnesses(chain) if chain.entries and chain.genesis is not None else []
+        mark, pin, rejected = access.high_water(), access.pinned(), None
+        try:
+            chain = access.chain()
+        except ChainRejected as why:
+            chain, rejected = Chain(access.ledger_id, ()), why
+        witnesses = asked(chain, pin)
         reports, statements = access.witness_reports(witnesses) if witnesses else ({}, {})
-        held = currentness(chain, reports, statements, mark)
-        if access.settle(chain, mark, held):
+        held = currentness(chain, reports, statements, mark, pin=pin)
+        if rejected is not None:
+            if held.state != "RETIRED":
+                raise rejected
             return chain, reports, statements, mark, held
+        if access.settle(chain, mark, held):
+            shown = chain if same_ledger(chain, pin) or held.state == "INTEGRITY_HALT" else Chain(access.ledger_id, ())
+            return shown, reports, statements, mark, held
     raise StateRefused(f"ledger {access.ledger_id} kept moving while it was read; ask again")
 
 
@@ -176,8 +193,9 @@ def present(access: LedgerAccess, trees: Callable[[str], Any],
     plan §4.9, R113: R97's readback filter; absent, the full fallback)."""
 
     chain, reports, statements, mark, qualification = qualified(access)
-    if not chain.entries or chain.genesis is None:
-        return Presented(access.ledger_id, len(chain.entries), None, None, ("no readable genesis",))
+    if chain.genesis is None:
+        return Presented(access.ledger_id, len(chain.entries), qualification, None,
+                         qualification.missing or (f"qualification {qualification.state}", "no readable genesis"))
     if qualification.current and qualification.head is not None:
         prefix = dataclasses.replace(chain, entries=chain.entries[: qualification.head + 1])
         view = derivation.consequences(prefix, trees, ancestry=access.ancestry(), parents=parents)
