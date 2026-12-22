@@ -621,8 +621,14 @@ def _append_genesis(home: "AdmissionHome", ledger_id: str, record: dict[str, Any
     qualification = qualify(chain, {"local-file": witness.read(ledger_id)}, model, host_keys)
     if not qualification.current or qualification.head != 0:
         raise GenesisRefused([f"the appended genesis did not qualify: {qualification.state}"])
-    if not home.settle(ledger_id, chain, None, qualification):  # nothing else can have moved this ledger or its mark
-        raise GenesisRefused(["the ledger or its high-water mark moved while its genesis was admitted"])
+    try:
+        settled = home.settle(ledger_id, chain, None, qualification)
+    except HomeRefused as why:
+        raise GenesisRefused([f"the genesis of {ledger_id} is admitted, but its high-water mark is not kept yet: {why}; "
+                              "the next command that reads the ledger keeps it"]) from None
+    if not settled:  # nothing else can have moved this ledger or its mark
+        raise GenesisRefused([f"the genesis of {ledger_id} is appended, but the ledger or its high-water mark moved "
+                              "meanwhile"])
     return Admitted(ledger_id, repository, appended.commit, appended.digest, genesis_digest(record), qualification.state)
 
 

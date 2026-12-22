@@ -704,19 +704,21 @@ class Admission:
                 raise _MarkMoved("the high-water mark moved after the evidence was read")
             yield
 
-    def _settled(self) -> tuple[Any, Qualification, HighWaterMark | None]:
+    def _settled(self, chain=None) -> tuple[Any, Qualification, HighWaterMark | None]:
         """The chain, its qualification and the mark they leave, read again until neither the ref nor the mark moved
-        meanwhile, a current head kept as the mark (Phase H HR6); after a bounded number of readings Admission halts."""
+        meanwhile, a current head kept as the mark (Phase H HR6); after a bounded number of readings Admission halts. A
+        ``chain`` the caller has just read is qualified first."""
 
         for _ in range(SETTLE_ATTEMPTS):
             seen = self._mark()
-            chain = self.chain()
+            chain = chain or self.chain()
             held = self.qualification(chain, seen=seen)
             try:
                 if self.home.settle(self.ledger_id, chain, seen, held):
                     return chain, held, HighWaterMark(held.head, held.head_digest) if held.current else seen
             except StateRefused as why:
                 raise AdmissionHalted(f"the qualified head cannot be kept: {why}") from None
+            chain = None
         raise AdmissionHalted("the ledger kept moving while it was read (§23.4)")
 
     def qualification(self, chain, extra: Checkpoint | None = None, *, seen: Any = _STORED) -> Qualification:
@@ -902,9 +904,12 @@ class Admission:
                                             referenced=list(referenced), moving=lambda: self._moving(evidence))
                 except StateRefused as why:
                     raise AdmissionHalted(f"nothing is appended: {why}") from None
-                chain = self.chain()
-                self.distribute(chain.entries[appended.position], chain)
-                chain, held, _ = self._settled()
+                try:
+                    chain = self.chain()
+                    self.distribute(chain.entries[appended.position], chain)
+                    chain, held, _ = self._settled(chain)
+                except AdmissionHalted as why:
+                    raise AdmissionHalted(f"entry {appended.position} is appended to the ledger, but {why}") from None
                 # held at its own position, or under a later entry of the very chain that contains it: a higher head on
                 # another branch proves nothing about this entry
                 if not held.current or held.head < appended.position \

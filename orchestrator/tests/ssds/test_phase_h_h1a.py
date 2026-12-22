@@ -17,7 +17,7 @@ from unittest import mock
 
 from ssds.admission import engine
 from ssds.admission.engine import Admission, AdmissionHalted, EntryInvalid
-from ssds.admission.genesis import admit_genesis, prepare_genesis
+from ssds.admission.genesis import GenesisRefused, admit_genesis, prepare_genesis
 from ssds.cli import Composition, HomeAccess
 from ssds.interface.operations import qualified
 from ssds.ledger import append, qualification
@@ -160,7 +160,26 @@ class MarkTable(DemoLedger):
     def test_an_unmoved_mark_is_not_enough_when_the_ref_moved(self) -> None:
         self.assertFalse(self.store.advance(self.mark(), HighWaterMark(0, OTHER), lambda: False))
         self.assertFalse(self.store.advance(None, HighWaterMark(0, OTHER), lambda: True))
+        looked = []
+        plant_mark(self.store, 0, self.entries()[0].digest)
+        self.assertTrue(self.store.advance(self.mark(), self.head(),
+                                           lambda: looked.append(free(self.store.lock)) or True))
+        self.assertEqual(looked, [False], "the ref is looked at under the mark's lock")
         self.assertEqual(self.mark(), self.head())
+
+    def test_a_state_that_is_not_current_stands_only_while_nothing_moved(self) -> None:
+        self.admit_finding("one")
+        full = self.ref()
+        self.rewind()
+        access = self.access()
+        seen, chain = access.high_water(), access.chain()
+        held = self.admission.qualification(chain, seen=seen)
+        self.assertEqual((held.state, access.settle(chain, seen, held)), ("ROLLBACK", True))
+        git(self.home.ledger_repository("demo"), "update-ref", ledger_ref("demo"), full)
+        self.assertFalse(access.settle(chain, seen, held), "the ref moved")
+        self.rewind()
+        plant_mark(self.store, chain.entries[-1].position, chain.entries[-1].digest)
+        self.assertFalse(access.settle(chain, seen, held), "the mark moved")
 
     def test_another_digest_at_the_marks_position_is_a_fork(self) -> None:
         plant_mark(self.store, self.head().position, OTHER)
@@ -310,6 +329,58 @@ class Locks(DemoLedger):
         self.assertEqual(seen, step * 3 + ["ref", "completed next", "write_checkpoint"] + step * 2
                          + ["write_retirement"])
 
+    def test_a_recovery_holds_the_writers_lock_from_its_evidence_on(self) -> None:
+        self.admit_finding("one")
+        self.rewind()
+        rec = record("LEDGER_LOSS", target=None, actor=self.human(), fields=self.admission.prepare_loss())
+        signature = sshsig(self.private, self.admission.lifecycle_message(rec))
+        lock, seen = self.home.root / "state" / "demo" / "writer.lock", []
+
+        def under(name, real):
+            def call(*args, **kw):
+                seen.append((name, free(lock)))
+                return real(*args, **kw)
+            return call
+
+        with mock.patch.object(engine, "loss_evidence", under("evidence", engine.loss_evidence)), \
+                mock.patch.object(engine, "currentness", under("state", engine.currentness)), \
+                mock.patch.object(engine, "append_entry", under("append", engine.append_entry)), \
+                mock.patch.object(engine, "write_checkpoint", under("checkpoint", engine.write_checkpoint)):
+            self.admission.admit_lifecycle(rec, signature, None)
+        self.assertEqual({name for name, _ in seen}, {"evidence", "state", "append", "checkpoint"})
+        self.assertEqual([name for name, was_free in seen if was_free], [])
+
+    def test_a_wait_that_ends_after_the_append_says_the_entry_is_in_the_ledger(self) -> None:
+        real, request = engine.write_checkpoint, self.finding_request("one")
+        taken = self.home.high_water("demo").moving()
+
+        def then_lose_the_lock(*args):
+            real(*args)
+            taken.__enter__()
+
+        with mock.patch.object(engine, "write_checkpoint", then_lose_the_lock), short_wait(), \
+                self.assertRaisesRegex(AdmissionHalted, r"entry \d+ is appended to the ledger, but .*another process"):
+            self.admit(request)
+        taken.__exit__(None, None, None)
+        again = self.writer().admit(request, self.baseline)
+        self.assertEqual((again.appended, again.position, self.mark()), (False, self.head().position, self.head()))
+
+    def test_a_genesis_whose_mark_is_not_kept_says_it_is_admitted(self) -> None:
+        self.home = type(self.home)(self.root / "second-home")
+        prepared = prepare_genesis(self.spec(), self.home, self.trees)
+        real, taken = engine.write_checkpoint, self.home.high_water("demo").moving()
+
+        def then_lose_the_lock(*args):
+            real(*args)
+            taken.__enter__()
+
+        with mock.patch("ssds.admission.genesis.write_checkpoint", then_lose_the_lock), short_wait(), \
+                self.assertRaisesRegex(GenesisRefused, "is admitted, but its high-water mark is not kept yet"):
+            admit_genesis(self.home, "demo", sshsig(self.private, prepared.message))
+        taken.__exit__(None, None, None)
+        self.assertIsNone(self.mark())
+        self.assertEqual((self.read().state, self.mark()), ("QUALIFIED", self.head()))
+
     def test_a_writer_that_cannot_take_the_lock_appends_nothing(self) -> None:
         before = self.ref()
         with self.home.writer("demo"), short_wait(), self.assertRaisesRegex(AdmissionHalted, "writer's lock"):
@@ -356,8 +427,7 @@ class Processes(DemoLedger):
             say("done")
 
         child, heads = Child(self, body), []
-        with mock.patch.object(Home, "check"), mock.patch.object(qualification, "LOCK_WAIT", 20), \
-                mock.patch("ssds.interface.operations.SETTLE_ATTEMPTS", 200):
+        with mock.patch.object(Home, "check"):  # it may refuse beside a writer: a temporary file vanished (plan §3.2)
             while not select.select([child._said], [], [], 0)[0]:
                 held = qualified(access)[-1]
                 self.assertEqual(held.state, "QUALIFIED", "never a ROLLBACK read across an append")
@@ -516,6 +586,51 @@ class Races(DemoLedger):
                 self.assertRaisesRegex(AdmissionHalted, "not yet held"):
             self.admit(self.finding_request("one"))
         self.assertEqual(self.read().head, base.position + 2, "a higher head is held")
+
+    def rolled_back_after_the_first_reading(self):
+        """The mark moves beyond the chain just after the first settled reading: what follows must read again."""
+
+        real, calls = Admission._settled, []
+
+        def settled(admission, *args):
+            result = real(admission, *args)
+            if not calls:
+                calls.append(1)
+                plant_mark(self.home.high_water("demo"), len(self.entries()) + 3, OTHER)
+            return result
+        return mock.patch.object(Admission, "_settled", settled)
+
+    def test_a_completion_judges_the_ledger_again_under_the_lock(self) -> None:
+        with mock.patch.object(engine, "write_checkpoint", side_effect=OSError("crash")), \
+                self.assertRaises(AdmissionHalted):
+            self.admit(self.finding_request("one"))
+        held = self.checkpoints()
+        with self.rolled_back_after_the_first_reading(), self.assertRaisesRegex(AdmissionHalted, "ROLLBACK"):
+            self.writer().held_head()
+        self.assertEqual(self.checkpoints(), held)
+
+    def test_a_publication_judges_the_ledger_again_under_the_lock(self) -> None:
+        rec = record("LINEAGE_RETIREMENT", target=None, actor=self.human(), fields={
+            "successor": {"ledger_id": "demo-2", "genesis_digest": "sha256:" + "2" * 64}})
+        with mock.patch.object(engine, "write_retirement", side_effect=OSError("crash")), \
+                self.assertRaises(AdmissionHalted):
+            self.admission.admit_lifecycle(rec, sshsig(self.private, self.admission.lifecycle_message(rec)), None)
+        with self.rolled_back_after_the_first_reading(), self.assertRaisesRegex(AdmissionHalted, "ROLLBACK"):
+            self.writer().held_head()
+        self.assertIsNone(FileWitness(self.home.witness_root).statement("demo"))
+
+    def test_nothing_is_appended_after_a_provisional_entry(self) -> None:
+        with mock.patch.object(engine, "write_checkpoint", side_effect=OSError("crash")), \
+                self.assertRaises(AdmissionHalted):
+            self.admit(self.finding_request("one"))
+        last, before = self.entries()[-1], self.ref()
+        body = entry("demo", last.position + 1, last.digest, self.admission.key, kind="ABSORPTION", obs=self.baseline,
+                     absorption={"fence": None})
+        held = self.entries()[-2]
+        for head in (last, held):
+            with self.subTest(head=head.position), self.assertRaises((AdmissionHalted, append.AppendRefused)):
+                self.admission.commit(body, head)
+        self.assertEqual(self.ref(), before)
 
     def test_a_checkpoint_is_written_only_for_an_entry_of_the_ledger(self) -> None:
         self.admit_finding("one")

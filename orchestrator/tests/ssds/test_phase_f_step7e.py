@@ -402,6 +402,10 @@ class TeamRedesign(TeamLedger):
         engine = Admission(self.home, "pair", self.trees, fixture_witnesses={**self.roots, **new})
         held = engine.qualification(engine.chain())
         self.assertEqual((held.state, held.head, held.provisional), ("QUALIFIED", 0, 1))
+        with self.assertRaisesRegex(AdmissionHalted, "under another host key"):  # never redistributed by this host
+            engine.distribute(engine.chain().entries[1])
+        self.assertEqual([[c.position for c in FileWitness(folder).read("pair")] for folder in self.roots.values()],
+                         [[0]] * 3)
         fields, refs = engine.prepare_redesignation(TEAM_NEW)
         rec = redesignation(self.human(), fields, refs)
         position = engine.admit_lifecycle(rec, sshsig(self.private, engine.lifecycle_message(rec)), None)
