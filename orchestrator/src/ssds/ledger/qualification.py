@@ -129,17 +129,23 @@ class FileWitness:
     def directory(self, ledger_id: str) -> Path:
         return self.root / ledger_id
 
+    def _reachable(self) -> bool:
+        try:
+            return stat.S_ISDIR(os.stat(self.root).st_mode)
+        except (OSError, ValueError):
+            return False
+
     def read(self, ledger_id: str) -> list[Checkpoint] | None:
         """Every checkpoint the witness holds for the ledger, or None when the witness is unreachable. One whose
         folder cannot be listed is: that it holds nothing is said only by a listing, or by a root without the folder."""
 
-        if not self.root.is_dir():
+        if not self._reachable():
             return None
         folder = self.directory(ledger_id)
         try:
             names = sorted(name for name in os.listdir(folder) if name.endswith(".json"))
         except FileNotFoundError:  # not a link to nowhere, nor a root gone meanwhile
-            return [] if self.root.is_dir() and not folder.is_symlink() else None
+            return [] if self._reachable() and not folder.is_symlink() else None
         except OSError:
             return None
         out = []
@@ -356,7 +362,7 @@ class HighWaterStore:
             return True
         with exclusive(self.lock):
             stored = self.get()
-            if stored != head and (stored != seen or not unmoved()):
+            if stored != head and stored != seen or (stored != head or pin is not None) and not unmoved():
                 return False
             if pin is not None:
                 pin()
@@ -681,9 +687,18 @@ def readable_ledger(chain: Chain, pin: PinnedGenesis | None) -> bool:
     return chain.genesis is not None and same_ledger(chain, pin)
 
 
-def asked(chain: Chain, pin: PinnedGenesis | None) -> list[WitnessSpec]:
-    """The witnesses a reader asks: every segment's; with no chain of this ledger to read, the pinned genesis's."""
+def _halted(chain: Chain, pin: PinnedGenesis | None) -> bool:
+    """Whether ``chain`` alone gives ``INTEGRITY_HALT``: it is halted, and not known to be another ledger's."""
 
+    return chain.halt is not None and (same_ledger(chain, pin) or pin.digest is None)
+
+
+def asked(chain: Chain, pin: PinnedGenesis | None) -> list[WitnessSpec]:
+    """The witnesses a reader asks: every segment's; with no chain of this ledger to read, the pinned genesis's. None
+    where the chain is halted: nothing a witness says, or fails to say, changes that state (HR9)."""
+
+    if _halted(chain, pin):
+        return []
     if readable_ledger(chain, pin):
         return lineage_witnesses(chain)
     return list(pin.witnesses) if pin is not None else []
@@ -700,7 +715,7 @@ def currentness(chain: Chain, reports: Mapping[WitnessSpec, Sequence[Checkpoint]
     With no chain of this ledger to read (none, no readable genesis, or one that begins with another genesis than the
     pinned one), the statement test runs from the pin alone, and ``UNQUALIFIED`` names what is missing (HR10)."""
 
-    if chain.halt is not None and (same_ledger(chain, pin) or pin.digest is None):
+    if _halted(chain, pin):
         return Qualification("INTEGRITY_HALT")
     witnesses = set(asked(chain, pin))
     held = [s for w, s in statements.items() if w in witnesses]

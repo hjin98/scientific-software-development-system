@@ -243,6 +243,28 @@ def killed_after(writes: int, name: str = "write_checkpoint"):
         yield done
 
 
+@contextlib.contextmanager
+def writes(cut: int | None = None):
+    """Every durable write of the ledger, the witnesses and the operator state, by name; killed before number ``cut``."""
+
+    done: list[str] = []
+
+    def watched(real, name):
+        def write(*args, **kw):
+            if len(done) == cut:
+                raise Killed
+            done.append(name or Path(args[0]).name)
+            return real(*args, **kw)
+        return write
+
+    with contextlib.ExitStack() as patches:
+        for owner, name in ((engine, "append_entry"), (engine, "write_checkpoint"), (engine, "write_retirement"),
+                            (engine, "publish_private"), (qualification, "publish_private")):
+            patches.enter_context(mock.patch.object(owner, name, watched(
+                getattr(owner, name), None if name == "publish_private" else name)))
+        yield done
+
+
 def each(*classes: str):
     """Run the test on a ledger of each deployment class."""
 
@@ -267,6 +289,12 @@ class Fixture(GenesisFixture):
     def kill(self, call, writes: int, name: str = "write_checkpoint") -> None:
         with killed_after(writes, name), self.assertRaises(Killed):
             call()
+
+    def command(self, led: Ledger, *command: str):
+        """An ``ssds`` command on ``led``, through the program's own composition root."""
+
+        with mock.patch.object(cli, "ssds_home", lambda: led.home.root):
+            return CliRunner().invoke(cli.app, [*command, "--ledger", led.name, "--repository", str(self.product)])
 
     def requests(self, led: Ledger):
         """A request of every recovery kind, well enough formed to reach the gate."""
@@ -359,6 +387,23 @@ class Retirement(Fixture):
             led.admission().prepare_loss()
         self.assertGreaterEqual(min(len(led.holders(1)), len(led.statements())), led.model["q_a"])
         self.assertEqual(led.state(), "RETIRED")
+
+    @each()
+    def test_01_an_undecided_content_check_stops_the_statement_too(self, led: Ledger) -> None:
+        """R116's check precedes every write of a completion, for a retirement its quorum already holds as well."""
+
+        self.kill(lambda: led.admit(led.retirement()), 0, "write_retirement")
+        self.assertGreaterEqual(len(led.holders(1)), led.model["q_a"])
+        with mock.patch.object(engine, "corrupt_from", side_effect=OSError(5, "Input/output error")):
+            with self.assertRaisesRegex(AdmissionHalted, "R116"):
+                led.admission().held_head()
+            with self.assertRaises(RetirementRefused):
+                led.admission().prepare_loss()
+            self.refused(led)
+            self.assertEqual(led.statements(), [])
+        with self.assertRaisesRegex(AdmissionHalted, "retired"):
+            led.admission().held_head()
+        self.assertEqual((len(led.statements()), led.state()), (SHAPE[led.cls][0], "RETIRED"))
 
     @each()
     def test_01_nothing_after_a_retirement_is_completed(self, led: Ledger) -> None:
@@ -465,6 +510,42 @@ class Retirement(Fixture):
             for kind, rec in self.requests(led):
                 with self.subTest(kind=kind), self.assertRaisesRegex(AdmissionHalted, "no readable genesis"):
                     led.admission().admit_lifecycle(rec, "", None)
+
+    def test_04_a_halt_the_chain_reader_finds_needs_no_witness(self) -> None:
+        """A signed entry that breaks a rule, stored in the ledger and read by the commands: at genesis, pinned as a
+        reader without that rule left it, and after a readable genesis. The state is the chain's, whatever a witness
+        holds and also when none can be read."""
+
+        for position in (0, 1):
+            led = self.ledger()
+            led.read()
+            last = led.chain().entries[-1]
+            body = {**(last.entry if position == 0 else entry(led.name, 1, last.digest, led.key, obs=self.baseline,
+                                                              lifecycle=led.register())), "unknown": True}
+            bad = append_entry(led.repository, body, led.key, last.commit)
+            if position == 0:
+                alone = git(led.repository, "commit-tree", f"{bad.commit}^{{tree}}", "-m", "genesis")
+                led.move(alone)
+                pin = led.home.root / "state" / led.name / "genesis.json"
+                pin.write_bytes(qualification.PinnedGenesis.encode(led.chain().entries[0]))
+            chain = led.chain()
+            self.assertEqual((chain.halt, led.home.pinned(led.name).digest), (position, chain.entries[0].digest))
+            folder = led.at("a0").directory(led.name)
+            for witness in ("as it was", "a statement", "unreadable"):
+                if witness == "a statement":
+                    write_retirement(led.at("a0"), self.signed(led))
+                elif witness == "unreadable":
+                    folder.chmod(0)
+                    self.addCleanup(folder.chmod, 0o700)
+                    with self.assertRaises(PermissionError):
+                        led.at("a0").statement(led.name)
+                for command in (("status",), ("dispatcher", "serve")):
+                    with self.subTest(position=position, witness=witness, command=command):
+                        done = self.command(led, *command)
+                        self.assertEqual(json.loads(done.stdout)["qualification"], "INTEGRITY_HALT")
+                with self.subTest(position=position, witness=witness), \
+                        self.assertRaisesRegex(AdmissionHalted, "INTEGRITY_HALT"):
+                    led.admission().held_head()
 
     @each()
     def test_05_a_replica_rewound_behind_a_redesignation(self, led: Ledger) -> None:
@@ -708,6 +789,100 @@ class Restart(Fixture):
         return position
 
 
+class OneLook(Restart):
+    """HR12, "on anything read during the attempt" (the Codex review, B1): a genuine statement that one look finds,
+    and no other, refuses the attempt, whichever look it is."""
+
+    def shown_at(self, led: Ledger, look: int | None, looks: list):
+        """Admission's looks at the witnesses, each noted with the ref and the last entry's holders at that moment; look
+        number ``look`` finds a genuine statement at one of them."""
+
+        real, statement = Admission._ask, self.signed(led)
+
+        def ask(admission, witnesses):
+            reports, statements = real(admission, witnesses)
+            if statements:
+                if len(looks) == look:
+                    statements = {**statements, next(iter(statements)): statement}
+                looks.append(self.written(led))
+            return reports, statements
+
+        return mock.patch.object(Admission, "_ask", ask)
+
+    def written(self, led: Ledger) -> tuple[str, list[str]]:
+        return led.ref, led.holders(len(led.chain().entries) - 1)
+
+    def every_look(self, led: Ledger, run, why: str = "RETIRED|retired", writes: bool = True) -> int:
+        """``run`` with no statement anywhere, then with one at each look it made before its first write."""
+
+        start, looks = self.written(led), []
+        kept = [(folder, shutil.copytree(folder, self.root / f"kept-{led.name}-{i}", symlinks=True))
+                for i, folder in enumerate((led.home.root, *led.folders.values()))]
+        with self.shown_at(led, None, looks), contextlib.suppress(AdmissionHalted):
+            run()
+        self.assertEqual(self.written(led) != start, writes)
+        before = looks.count(start)
+        for look in range(before):
+            for folder, copy in kept:
+                shutil.rmtree(folder), shutil.copytree(copy, folder, symlinks=True)
+            with self.subTest(look=look):
+                with self.shown_at(led, look, []), self.assertRaisesRegex(AdmissionHalted, why):
+                    run()
+                self.assertEqual(self.written(led), start)
+        return before
+
+    @each()
+    def test_every_kind_at_its_admission(self, led: Ledger) -> None:
+        for kind in ("loss", "resolution", "redesignation", "retirement"):
+            if led.cls == "LOCAL_TRUST" and kind == "resolution":
+                continue
+            with self.subTest(kind=kind):
+                led = self.ledger(led.cls)
+                if kind in ("loss", "resolution"):
+                    led.stray(*(["a0"] if kind == "resolution" else []))
+                rec = led.redesignation(led.witnesses(led.cls, "b")) if kind == "redesignation" else getattr(led, kind)()
+                self.assertGreater(self.every_look(led, lambda: led.admit(rec)), 2)
+
+    @each()
+    def test_every_preparation(self, led: Ledger) -> None:
+        led.stray()
+        self.assertTrue(self.every_look(led, lambda: led.admission().prepare_loss(), writes=False))
+        led = self.ledger(led.cls)
+        new = led.witnesses(led.cls, "b")
+        self.assertTrue(self.every_look(led, lambda: led.admission().prepare_redesignation(new), writes=False))
+
+    @each()
+    def test_every_completion_of_a_record(self, led: Ledger) -> None:
+        """An interrupted loss or resolution (HR11's case 3) and an interrupted retirement (case 2, where the statement
+        names another one), at the next start."""
+
+        for kind in ("loss", "resolution", "retirement"):
+            if led.cls == "LOCAL_TRUST" and kind == "resolution":
+                continue
+            with self.subTest(kind=kind):
+                led = self.ledger(led.cls)
+                if kind == "retirement":
+                    self.kill(lambda: led.admit(led.retirement()), 0)
+                else:
+                    self.interrupt(led, kind, 0)
+                self.assertGreater(self.every_look(led, lambda: led.admission().held_head(), ""), 2)
+
+    def test_a_retirement_only_a_side_chain_shows_at_one_look(self) -> None:
+        """The chain read through one checkpoint shows it at the first look; then its witness is silent."""
+
+        led = self.ledger("TEAM")
+        led.read()
+        led.hold(led.append(led.retirement()), "a0")
+        led.rewind()
+        admission = led.admission()
+        self.assertTrue(admission.reading(led.chain()).retirement)
+        led.silence("a0")
+        self.assertEqual(led.state(), "QUALIFIED", "nothing read now shows it")
+        for kind, rec in self.requests(led):
+            with self.subTest(kind=kind), self.assertRaises(RetirementRefused):
+                led.admit(rec, admission)
+
+
 class Interrupted(Restart):
     @each()
     def test_every_kind_completes_after_none_or_one_of_its_checkpoints(self, led: Ledger) -> None:
@@ -908,6 +1083,45 @@ class Interrupted(Restart):
         self.assertEqual(led.ref, before)
         led.admit(rec)
         self.settled(led, 1)
+
+
+class Changed(Restart):
+    #: HR16: what one start leaves closed after a witness-set change was killed, by the checkpoints it had written, the
+    #: old set's first. As at d926ac9e8, before H1b; everything else completes or was already whole.
+    CLOSED = {("LOCAL_TRUST", "redesignation"): (), ("LOCAL_TRUST", "loss"): (0,),
+              ("TEAM", "redesignation"): (1,), ("TEAM", "loss"): (0, 1),
+              ("HARDENED", "redesignation"): (1, 2, 6), ("HARDENED", "loss"): (0, 1, 2, 6)}
+
+    def change(self, cls: str, kind: str):
+        led = self.ledger(cls)
+        led.read()
+        new = led.witnesses(cls, "b")
+        if kind == "loss":
+            led.stray()
+        rec = led.loss(witnesses=new) if kind == "loss" else led.redesignation(new)
+        return led, rec
+
+    def test_a_witness_set_change_killed_before_every_write(self) -> None:
+        """Every durable write from the append on: the entry, each checkpoint, the mark (HR16)."""
+
+        for (cls, kind), closed in self.CLOSED.items():
+            led, rec = self.change(cls, kind)
+            with writes() as done:
+                led.admit(rec)
+            total = 2 * SHAPE[cls][0]
+            self.assertEqual(done, ["append_entry", *["write_checkpoint"] * total, "high-water.json"])
+            for cut in range(len(done)):
+                with self.subTest(cls=cls, kind=kind, cut=cut):
+                    led, rec = self.change(cls, kind)
+                    with writes(cut), self.assertRaises(Killed):
+                        led.admit(rec)
+                    length, held = len(led.chain().entries), cut - 1
+                    self.assertEqual(length, 1 if cut == 0 else 2, "nothing before the append")
+                    with contextlib.suppress(AdmissionHalted):
+                        led.admission().held_head()
+                    self.assertEqual(len(led.chain().entries), length, "a start appends nothing")
+                    if cut:
+                        self.assertEqual(led.read().head == 1 and led.state() == "QUALIFIED", held not in closed)
 
 
 class Judged(Restart):
@@ -1255,6 +1469,17 @@ class Pinned(Fixture):
             led.read()
         self.assertEqual(self.pin(led).read_bytes(), b"another reader's")
 
+    def test_a_ledger_that_moved_since_it_was_read_pins_nothing(self) -> None:
+        """Also where the mark is already at the head that qualified."""
+
+        led = self.ledger()
+        held, mark, chain = led.read(), led.home.high_water(led.name).get(), led.chain()
+        self.assertEqual((mark.position, mark.entry_digest), (held.head, held.head_digest))
+        self.pin(led).unlink()
+        led.append()
+        self.assertFalse(led.home.settle(led.name, chain, mark, held))
+        self.assertFalse(self.pin(led).exists())
+
     def test_only_a_qualified_reading_pins(self) -> None:
         led = self.ledger("TEAM")
         led.silence("a0", "a1")
@@ -1329,10 +1554,7 @@ class Pinned(Fixture):
         append_entry(led.repository, entry(led.name, 1, last.digest, stranger, kind="ABSORPTION", obs=self.baseline,
                                            absorption={"fence": None}), stranger, last.commit)
 
-        def run(*command: str):
-            with mock.patch.object(cli, "ssds_home", lambda: led.home.root):
-                return CliRunner().invoke(cli.app, [*command, "--ledger", led.name, "--repository", str(self.product)])
-
+        run = functools.partial(self.command, led)
         for command in (("status",), ("dispatcher", "serve")):
             with self.subTest(command=command):
                 self.assertIsInstance(run(*command).exception, ChainRejected, "raised as today")
@@ -1427,6 +1649,15 @@ class Malformed(Fixture):
                 with self.assertRaises((AdmissionHalted, EntryInvalid)):
                     led.admit(record("FORK_RESOLUTION", target=None, actor=self.human(), fields=asked))
                 self.assertEqual(led.ref, before)
+        root, look = led.at("a0").root, os.stat
+
+        def unreachable(path, *args, **kw):
+            if Path(path) == root:
+                raise OSError(errno.EIO, "Input/output error")
+            return look(path, *args, **kw)
+
+        with mock.patch.object(os, "stat", unreachable):
+            self.assertIsNone(led.at("a0").read(led.name), "nor one whose root cannot be looked at")
         shutil.rmtree(folder)
         self.assertEqual(led.at("a0").read(led.name), [], "a root without the folder holds nothing")
         folder.symlink_to(folder.with_name("elsewhere"))

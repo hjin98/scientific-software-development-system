@@ -64,6 +64,13 @@ _STATUSES = ("PROVED_NEVER_ADMITTED", "POSSIBLY_ADMITTED", "KNOWN_ADMITTED")
 NO_RETIREMENT_SHOWN = "No response and no chain read shows a retirement of this ledger. This does not exclude one."
 
 
+def statements_shown(statements: Mapping[WitnessSpec, Any], ledger_id: str, keys: Mapping[str, str]) -> list[dict[str, Any]]:
+    """The retirement evidence in what witnesses hold: each authentic statement, with the witness holding it."""
+
+    return [{"witness": {"id": w.id, "kind": w.kind, "location": w.location}, "statement": dict(s.body)}
+            for w, s in sorted(statements.items(), key=lambda item: _order(item[0])) if retires(s, ledger_id, keys)]
+
+
 class _Side:
     """One authenticated chain that is read, with the witness sets it declares."""
 
@@ -254,9 +261,7 @@ class Reading:
         """Everything read here that shows the ledger retired: an authentic statement in any response, and a
         ``LINEAGE_RETIREMENT`` in any authenticated chain read, past a halt included."""
 
-        out = [{"witness": {"id": w.id, "kind": w.kind, "location": w.location}, "statement": dict(s.body)}
-               for w, s in sorted(self.statements.items(), key=lambda item: _order(item[0]))
-               if retires(s, self.chain.ledger_id, self.keys)]
+        out = statements_shown(self.statements, self.chain.ledger_id, self.keys)
         entries = {e.digest: e for side in (self.replica, *self.sides) for e in side.chain.entries
                    if (e.lifecycle or {}).get("kind") == "LINEAGE_RETIREMENT"}
         return (*out, *({"position": e.position, "digest": e.digest, "commit": e.commit} for e in entries.values()))
