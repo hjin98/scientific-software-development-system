@@ -68,8 +68,8 @@ from .checks import (changes_content, content_identity, gate_reference_diagnosti
 from .genesis import AdmissionHome, host_key
 from .lifecycle import (IDENTITY_KINDS, identity_problems, lifecycle_message, lifecycle_problems, migration_problems,
                         redaction_problems, retirement_problems)
-from .loss import Reading, in_force as loss_in_force, loss_problems, redesignation_problems, report_ref, \
-    resolution_problems, reused_identifiers, statements_shown
+from .loss import Reading, entries_shown, in_force as loss_in_force, loss_problems, redesignation_problems, \
+    report_ref, resolution_problems, reused_identifiers, statements_shown
 from .currency import Currency
 from .evidence import (assessment_references, custody_problems, reading_shape, realization_references,
                        realization_shape)
@@ -678,27 +678,39 @@ class Admission:
                 files[w] = fixture if isinstance(fixture, FileWitness) else FileWitness(Path(fixture))
         return files
 
-    def _ask(self, witnesses: Iterable[WitnessSpec]) -> tuple[dict[WitnessSpec, Any], dict[WitnessSpec, Any]]:
-        """What each of ``witnesses`` reports (None when it does not respond), and the statement it holds."""
+    def _ask(self, chain, witnesses: Iterable[WitnessSpec],
+             pin: PinnedGenesis | None) -> tuple[dict[WitnessSpec, Any], dict[WitnessSpec, Any]]:
+        """What each of ``witnesses`` reports about ``chain`` (None when it does not respond), and the statement it
+        holds. One that :func:`currentness` would take, by the same keys, is kept before the next witness is asked: a
+        later read that fails does not lose it."""
 
         witnesses = list(witnesses)
         files = self._files(witnesses)
-        return ({w: files[w].read(self.ledger_id) if w in files else None for w in witnesses},
-                {w: files[w].statement(self.ledger_id) if w in files else None for w in witnesses})
-
-    def _look(self, chain, witnesses: Iterable[WitnessSpec],
-              pin: PinnedGenesis | None) -> tuple[dict[WitnessSpec, Any], dict[WitnessSpec, Any]]:
-        """What ``witnesses`` answer about ``chain`` (:meth:`_ask`), the retirement evidence in it kept: what
-        :func:`currentness` takes for one, by the same keys."""
-
-        reports, statements = self._ask(witnesses)
         keys = host_keys(chain) if readable_ledger(chain, pin) else pin.keys if pin is not None else {}
-        self._keep(statements_shown(statements, self.ledger_id, keys))
+        reports = {w: files[w].read(self.ledger_id) if w in files else None for w in witnesses}
+        statements: dict[WitnessSpec, Any] = {}
+        for w in witnesses:
+            statements[w] = files[w].statement(self.ledger_id) if w in files else None
+            self._keep(statements_shown({w: statements[w]}, self.ledger_id, keys))
         return reports, statements
 
     def _keep(self, evidence: Iterable[dict[str, Any]]) -> None:
         for item in evidence:
             self._retirement.setdefault(canonical_json(item), item)
+
+    @contextlib.contextmanager
+    def _refusing(self, trial: Qualification | None = None) -> Iterator[None]:
+        """What a recovery request does before its append: once something read shows the ledger retired, that is what
+        refuses it, with the ``trial`` made, whatever fails afterwards. With nothing shown the failure stands (HR12)."""
+
+        try:
+            yield
+        except RetirementRefused:
+            raise
+        except Exception as why:
+            if not self._retirement:
+                raise
+            raise RetirementRefused(tuple(self._retirement.values()), trial) from why
 
     def _pinned(self) -> PinnedGenesis | None:
         try:
@@ -767,14 +779,16 @@ class Admission:
         """The ledger's qualification (§23.4), with the stored high-water mark or the one ``seen``."""
 
         pin = self._pinned()
-        reports, statements = self._look(chain, asked(chain, pin), pin)
+        if readable_ledger(chain, pin):
+            self._keep(entries_shown([chain]))
+        reports, statements = self._ask(chain, asked(chain, pin), pin)
         return currentness(chain, reports, statements, self._mark() if seen is _STORED else seen, pin=pin)
 
     def _verdict(self, chain, extra: Checkpoint | None = None) -> Qualification:
         """The checkpoint rules' verdict alone, beneath any retirement (Phase H HR9). With ``extra``, the trial of
         reading F51: each witness this host can write is also taken to hold that checkpoint."""
 
-        reports, _ = self._look(chain, lineage_witnesses(chain), self._pinned())
+        reports, _ = self._ask(chain, lineage_witnesses(chain), self._pinned())
         if extra is not None:
             files = self._files(segment_witnesses(chain, extra.position))
             reports = {w: (cps + [extra] if cps is not None and w in files and _writable(files[w], self.ledger_id)
@@ -787,7 +801,8 @@ class Admission:
         """What the responses of every segment's witnesses, and of ``witnesses`` beside them, and the mark show about
         ``chain``, whose genesis is readable."""
 
-        reports, statements = self._ask(dict.fromkeys((*lineage_witnesses(chain), *witnesses)))
+        self._keep(entries_shown([chain]))
+        reports, statements = self._ask(chain, dict.fromkeys((*lineage_witnesses(chain), *witnesses)), self._pinned())
         seen: dict[str, Any] = {}
 
         def side(commit: str) -> Any:
@@ -812,7 +827,8 @@ class Admission:
 
         if not readable_ledger(chain, self._pinned()):
             raise AdmissionHalted("no readable genesis of this ledger: every recovery kind is refused (C-H1/H2; HR12)")
-        reading = self.reading(chain, witnesses)
+        with self._refusing(trial):
+            reading = self.reading(chain, witnesses)
         if self._retirement:
             raise RetirementRefused(tuple(self._retirement.values()), trial)
         return reading
@@ -826,7 +842,8 @@ class Admission:
             return self._unretired(chain)
         except RetirementRefused:
             if _retiring(chain.entries[-1]):
-                self._finish_retirement(*self._settled())
+                with self._refusing():
+                    self._finish_retirement(*self._settled())
             raise
 
     def _abandoning(self, reading: Reading) -> tuple[dict[str, Any], bytes]:
@@ -1081,7 +1098,7 @@ class Admission:
 
     def _published_at_quorum(self, chain, body: Mapping[str, Any]) -> bool:
         model, keys = loss_in_force(chain), host_keys(chain)
-        _, statements = self._ask(model.witnesses)
+        _, statements = self._ask(chain, model.witnesses, self._pinned())
         return sum(1 for s in statements.values() if retires(s, self.ledger_id, keys) and s.body == body) >= model.q_a
 
     def distribute(self, appended: LedgerEntry, chain=None) -> None:
@@ -1453,17 +1470,19 @@ class Admission:
             # What a crash interrupted is completed first (HR11). What stays un-held does not refuse the request, which
             # is judged on what is read: a redesignation is appended over another host's provisional entry, and its
             # admission settles that prefix (§22.4; review 7d2d1c0 N1)
-            chain, held, evidence = self._completed(*self._settled())
-            if self._ends_retired(chain):
-                with contextlib.suppress(AdmissionHalted):  # the refusal follows either way
-                    self.publish_retirement(chain)
+            with self._refusing():
+                chain, held, evidence = self._completed(*self._settled())
+                if self._ends_retired(chain):
+                    with contextlib.suppress(AdmissionHalted):  # the refusal follows either way
+                        self.publish_retirement(chain)
             self._unretired(chain)
             if not admissible(kind, held):
                 raise AdmissionHalted(f"a {kind} is not admitted while the ledger is {held.state}"
                                       f"{' with a provisional entry' if held.provisional is not None else ''} "
                                       f"(reading F50)")
             if held.current and held.provisional is None:
-                chain = self.held_head()  # the settled head (§24.2): the mark raised, a retired ledger halted
+                with self._refusing():
+                    chain = self.held_head()  # the settled head (§24.2): the mark raised, a retired ledger halted
         entries = chain.entries[: chain.readable_through + 1]
         observing = kind in _HEAD_KINDS or opted
         # R116 before validation, recovery kinds included (§5.7's route is Phase H's). A null-obs recovery entry is
@@ -1620,7 +1639,8 @@ class Admission:
         if problems:
             raise EntryInvalid(f"the lifecycle entry would not verify: {problems}")
         if kind not in _HEAD_KINDS and not opted:
-            trial = self.trial_qualification(chain, entry)
+            with self._refusing():
+                trial = self.trial_qualification(chain, entry)
             # asked again here, of a proposed set's witnesses too: a retirement first seen now refuses the request
             # whatever the trial says, which extends the chain and can read QUALIFIED over one (C-RET; HR12)
             self._unretired(chain, lineage_witnesses(self._extended(chain, entry)[0]), trial)

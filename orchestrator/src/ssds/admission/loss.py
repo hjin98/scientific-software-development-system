@@ -71,6 +71,14 @@ def statements_shown(statements: Mapping[WitnessSpec, Any], ledger_id: str, keys
             for w, s in sorted(statements.items(), key=lambda item: _order(item[0])) if retires(s, ledger_id, keys)]
 
 
+def entries_shown(chains: Iterable[Any]) -> list[dict[str, Any]]:
+    """The retirement evidence in authenticated chains: each ``LINEAGE_RETIREMENT``, past a halt included."""
+
+    entries = {e.digest: e for chain in chains for e in chain.entries
+               if (e.lifecycle or {}).get("kind") == "LINEAGE_RETIREMENT"}
+    return [{"position": e.position, "digest": e.digest, "commit": e.commit} for e in entries.values()]
+
+
 class _Side:
     """One authenticated chain that is read, with the witness sets it declares."""
 
@@ -261,10 +269,8 @@ class Reading:
         """Everything read here that shows the ledger retired: an authentic statement in any response, and a
         ``LINEAGE_RETIREMENT`` in any authenticated chain read, past a halt included."""
 
-        out = statements_shown(self.statements, self.chain.ledger_id, self.keys)
-        entries = {e.digest: e for side in (self.replica, *self.sides) for e in side.chain.entries
-                   if (e.lifecycle or {}).get("kind") == "LINEAGE_RETIREMENT"}
-        return (*out, *({"position": e.position, "digest": e.digest, "commit": e.commit} for e in entries.values()))
+        return (*statements_shown(self.statements, self.chain.ledger_id, self.keys),
+                *entries_shown(side.chain for side in (self.replica, *self.sides)))
 
     # -- a loss's fields (F54 to F56) ------------------------------------------------------------------------------
 
@@ -396,5 +402,6 @@ def resolution_problems(fields: Any, expected: Mapping[str, Any]) -> list[str]:
     return problems
 
 
-__all__ = ["NO_RETIREMENT_SHOWN", "Reading", "controls", "controls_problems", "in_force", "loss_problems", "new_model",
-           "redesignation_problems", "report_ref", "resolution_problems", "reused_identifiers"]
+__all__ = ["NO_RETIREMENT_SHOWN", "Reading", "controls", "controls_problems", "entries_shown", "in_force",
+           "loss_problems", "new_model", "redesignation_problems", "report_ref", "resolution_problems",
+           "reused_identifiers"]

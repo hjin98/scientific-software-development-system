@@ -798,30 +798,54 @@ class Restart(Fixture):
 
 
 class OneLook(Restart):
-    """HR12, "on anything read during the attempt" (the Codex review, B1): a genuine statement that one look finds,
-    and no other, refuses the attempt, whichever look it is."""
+    """HR12, "on anything read during the attempt" (the Codex review, B1; its recheck, R2-B1): a genuine statement that
+    one look finds, and no other, refuses the attempt, whichever look it is, and whatever cannot be read after it. The
+    looks are those before the first append or checkpoint of the last entry; a pin, a mark or a note may come earlier."""
 
-    def shown_at(self, led: Ledger, look: int | None, looks: list):
-        """Admission's looks at the witnesses, each noted with the ref and the last entry's holders at that moment; look
-        number ``look`` finds a genuine statement at one of them."""
+    def shown_at(self, led: Ledger, look: int | None, looks: list, failing: str = ""):
+        """Admission's looks at the witnesses, each noted with the ref and the last entry's holders at that moment. In
+        look number ``look`` the first witness asked holds a genuine statement; from the next ``failing`` on (``read``
+        or ``look``) no witness can be read any more."""
 
-        real, statement = Admission._ask, self.signed(led)
+        ask, held, read = Admission._ask, FileWitness.statement, FileWitness.read
+        genuine, now = self.signed(led), {"shown": None}
 
-        def ask(admission, witnesses):
-            reports, statements = real(admission, witnesses)
-            if statements:
-                if len(looks) == look:
-                    statements = {**statements, next(iter(statements)): statement}
-                looks.append(self.written(led))
-            return reports, statements
+        def asked(admission, chain, witnesses, pin):
+            witnesses = list(witnesses)
+            now["look"] = len(looks) if witnesses else None
+            found = ask(admission, chain, witnesses, pin)
+            if witnesses:
+                with mock.patch.object(FileWitness, "read", read):
+                    looks.append(self.written(led))
+            return found
 
-        return mock.patch.object(Admission, "_ask", ask)
+        def readable():
+            if failing and now["shown"] is not None and (failing == "read" or now["look"] != now["shown"]):
+                raise OSError(errno.EIO, "unreadable")
+
+        def statement(witness, ledger_id):
+            readable()
+            if look is not None and now.get("look") == look and now["shown"] is None:
+                now["shown"] = look
+                return genuine
+            return held(witness, ledger_id)
+
+        def checkpoints(witness, ledger_id):
+            readable()
+            return read(witness, ledger_id)
+
+        patched = contextlib.ExitStack()
+        patched.enter_context(mock.patch.object(Admission, "_ask", asked))
+        patched.enter_context(mock.patch.object(FileWitness, "statement", statement))
+        patched.enter_context(mock.patch.object(FileWitness, "read", checkpoints))
+        return patched
 
     def written(self, led: Ledger) -> tuple[str, list[str]]:
         return led.ref, led.holders(len(led.chain().entries) - 1)
 
     def every_look(self, led: Ledger, run, why: str = "RETIRED|retired", writes: bool = True) -> int:
-        """``run`` with no statement anywhere, then with one at each look it made before its first write."""
+        """``run`` with no statement anywhere, then with one at each look it made before its first append or checkpoint
+        of the last entry."""
 
         start, looks = self.written(led), []
         kept = [(folder, shutil.copytree(folder, self.root / f"kept-{led.name}-{i}", symlinks=True))
@@ -858,6 +882,74 @@ class OneLook(Restart):
         led = self.ledger(led.cls)
         new = led.witnesses(led.cls, "b")
         self.assertTrue(self.every_look(led, lambda: led.admission().prepare_redesignation(new), writes=False))
+
+    @each()
+    def test_every_read_that_fails_after_it(self, led: Ledger) -> None:
+        """The refusal and its evidence stand when nothing can be read any more, from the next witness or from the next
+        look on, with the trial's verdict once one was made; and so they do for the same instance afterwards, when the
+        statement is gone. With no statement shown the failure stays a failure."""
+
+        kinds = ("loss", "redesignation", "retirement", "prepared loss", "prepared redesignation",
+                 *(["resolution"] if led.cls != "LOCAL_TRUST" else []))
+        for kind in kinds:
+            led = self.ledger(led.cls)
+            name = kind.split()[-1]
+            new = led.witnesses(led.cls, "b") if name == "redesignation" else None
+            if name in ("loss", "resolution"):
+                led.stray(*(["a0"] if name == "resolution" else []))
+            led.read()
+            if kind.startswith("prepared"):
+                run = lambda a: a.prepare_redesignation(new) if new else a.prepare_loss()  # noqa: B023, E731
+            else:
+                rec = led.redesignation(new) if new else getattr(led, name)()
+                run = lambda a: led.admit(rec, a)  # noqa: B023, E731
+            start, look, trials = self.written(led), 0, {"read": [], "look": []}
+            while True:
+                reached = None
+                for failing in ("read", "look"):
+                    with self.subTest(kind=kind, look=look, failing=failing):
+                        admission = led.admission()
+                        with self.shown_at(led, look, [], failing), \
+                                mock.patch.object(Admission, "commit", side_effect=Killed):
+                            try:
+                                run(admission)
+                                reached = "end"
+                            except Killed:
+                                reached = "append"
+                            except RetirementRefused as why:
+                                self.assertIn("a0", [e["witness"]["id"] for e in why.evidence if "witness" in e])
+                                trials[failing].append(why.trial)
+                        self.assertEqual(self.written(led), start)
+                        if reached is None:
+                            with self.assertRaises(RetirementRefused):
+                                run(admission)
+                if reached is not None:
+                    break
+                look += 1
+            with self.subTest(kind=kind):
+                self.assertGreaterEqual(look, 1 if kind.startswith("prepared") else 3)
+                if not kind.startswith("prepared"):
+                    self.assertIsNotNone(trials["read"][-1], "shown after the trial")
+                    self.assertIsNone(trials["read"][0])
+                    self.assertTrue(all(trials["look"][-2:]), "shown in the trial, or after it")
+                with mock.patch.object(FileWitness, "statement", side_effect=OSError(errno.EIO, "unreadable")), \
+                        self.assertRaises(OSError):
+                    run(led.admission())
+                self.assertEqual(self.written(led), start)
+
+    @each()
+    def test_a_retirement_in_the_chain_itself_when_no_witness_can_be_read(self, led: Ledger) -> None:
+        led.read()
+        requests = self.requests(led)
+        retired = led.append(led.retirement())
+        for kind, run in (*((k, lambda a, r=r: led.admit(r, a)) for k, r in requests),
+                          ("prepared", lambda a: a.prepare_loss())):
+            with self.subTest(kind=kind), \
+                    mock.patch.object(FileWitness, "statement", side_effect=OSError(errno.EIO, "unreadable")), \
+                    self.assertRaises(RetirementRefused) as why:
+                run(led.admission())
+            self.assertEqual([e.get("digest") for e in why.exception.evidence], [retired.digest])
+            self.assertEqual(led.ref, retired.commit)
 
     @each()
     def test_every_completion_of_a_record(self, led: Ledger) -> None:
