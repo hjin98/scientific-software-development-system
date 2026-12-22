@@ -1066,7 +1066,8 @@ class OneLook(Restart):
         led.hold(led.append(led.retirement()), "a0")
         led.rewind()
         admission = led.admission()
-        self.assertTrue(admission.reading(led.chain()).retirement)
+        admission.reading(led.chain())
+        self.assertTrue(admission._retirement)
         led.silence("a0")
         self.assertEqual(led.state(), "QUALIFIED", "nothing read now shows it")
         for kind, rec in self.requests(led):

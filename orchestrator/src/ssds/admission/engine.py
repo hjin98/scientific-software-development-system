@@ -816,7 +816,7 @@ class Admission:
             return seen[commit]
 
         found = Reading(chain, reports, statements, self._mark(), side, self._was_judged)
-        self._keep(found.retirement)
+        self._keep(entries_shown(side.chain for side in found.sides))
         return found
 
     def _unretired(self, chain, witnesses: Iterable[WitnessSpec] = (), trial: Qualification | None = None) -> Reading:

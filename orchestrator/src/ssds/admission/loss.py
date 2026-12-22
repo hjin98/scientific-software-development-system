@@ -93,8 +93,8 @@ class _Side:
 
 class Reading:
     """What one look at the replica's ``chain``, the witnesses and this host's ``mark`` shows (Phase H HR9 to HR13):
-    each entry's admission status, the heads that continuing from ``chain`` would abandon, an open witness-set change,
-    and the evidence that the ledger is retired. ``reports`` and ``statements`` are keyed by ``WitnessSpec``, a report
+    each entry's admission status, the heads that continuing from ``chain`` would abandon, the chains they lie on, and
+    an open witness-set change. ``reports`` and ``statements`` are keyed by ``WitnessSpec``, a report
     None where the witness does not respond; ``side`` reads the chain of this ledger that ends at a commit, or None;
     ``judged`` says whether this host's gate noted that it judged a ``FORK_RESOLUTION`` entry (HR11).
 
@@ -261,16 +261,6 @@ class Reading:
             return False
         return record["kind"] == "LEDGER_LOSS" or self.resolution_stands(abandoned, judged) \
             and all(n["status"] == "PROVED_NEVER_ADMITTED" for n in self.named)
-
-    # -- retirement (C-RET; HR12) ----------------------------------------------------------------------------------
-
-    @cached_property
-    def retirement(self) -> tuple[dict[str, Any], ...]:
-        """Everything read here that shows the ledger retired: an authentic statement in any response, and a
-        ``LINEAGE_RETIREMENT`` in any authenticated chain read, past a halt included."""
-
-        return (*statements_shown(self.statements, self.chain.ledger_id, self.keys),
-                *entries_shown(side.chain for side in (self.replica, *self.sides)))
 
     # -- a loss's fields (F54 to F56) ------------------------------------------------------------------------------
 
