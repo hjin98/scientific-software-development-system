@@ -650,7 +650,10 @@ class Restart(Fixture):
         with contextlib.suppress(AdmissionHalted):
             led.admission().held_head()
         self.assertEqual(led.holders(last), holders)
-        for kind, rec in self.requests(led) if requests else ():
+        self._made += 1
+        real = lambda: (("a new set", led.redesignation(led.witnesses(led.cls, f"n{self._made}-"))),  # noqa: E731
+                        ("loss", led.loss()), ("resolution", led.resolution()))
+        for kind, rec in (*self.requests(led), *real()) if requests else ():
             with self.subTest(request=kind), self.assertRaises((AdmissionHalted, EntryInvalid)):
                 led.admit(rec)
         self.assertEqual((led.holders(last), led.ref), (holders, before))
@@ -846,6 +849,13 @@ class Judged(Restart):
         led.append(led.resolving(x, z))
         self.assertNotEqual(led.state(), "QUALIFIED")
         self.held_back(led, requests=False)
+        # nor does a record after it settle it unseen: the head it names is named again, unproved
+        self.assertEqual({(a["digest"], a["status"]) for a in led.loss()["fields"]["abandoned"]},
+                         {(x.digest, "POSSIBLY_ADMITTED"), (z.digest, "PROVED_NEVER_ADMITTED")})
+        for rec in (led.resolution(), led.resolving(z), led.redesignation(led.witnesses(led.cls, "c"))):
+            with self.assertRaises((AdmissionHalted, EntryInvalid)):
+                led.admit(rec)
+        self.settled(led, led.admit(led.loss()))
 
     @each(*QUORUMS)
     def test_nor_in_a_home_older_than_the_change(self, led: Ledger) -> None:

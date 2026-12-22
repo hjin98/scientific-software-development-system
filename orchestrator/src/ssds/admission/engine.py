@@ -783,7 +783,7 @@ class Admission:
                     else None
             return seen[commit]
 
-        return Reading(chain, reports, statements, self._mark(), side)
+        return Reading(chain, reports, statements, self._mark(), side, self._was_judged)
 
     def _unretired(self, chain, witnesses: Iterable[WitnessSpec] = (), trial: Qualification | None = None) -> Reading:
         """The recovery gate's one question (Phase H HR12; C-RET): nothing read shows the ledger retired. Any evidence

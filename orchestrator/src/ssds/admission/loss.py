@@ -80,14 +80,17 @@ class Reading:
     """What one look at the replica's ``chain``, the witnesses and this host's ``mark`` shows (Phase H HR9 to HR13):
     each entry's admission status, the heads that continuing from ``chain`` would abandon, an open witness-set change,
     and the evidence that the ledger is retired. ``reports`` and ``statements`` are keyed by ``WitnessSpec``, a report
-    None where the witness does not respond; ``side`` reads the chain of this ledger that ends at a commit, or None.
+    None where the witness does not respond; ``side`` reads the chain of this ledger that ends at a commit, or None;
+    ``judged`` says whether this host's gate noted that it judged a ``FORK_RESOLUTION`` entry (HR11).
 
     Silence never loosens: whatever relaxes a check needs *shown admitted* or *proved never admitted*, and everything
     between them keeps the stricter side."""
 
     def __init__(self, chain: Any, reports: Mapping[WitnessSpec, Any], statements: Mapping[WitnessSpec, Any],
-                 mark: HighWaterMark | None, side: Callable[[str], Any]) -> None:
+                 mark: HighWaterMark | None, side: Callable[[str], Any],
+                 judged: Callable[[Any], bool] = lambda entry: False) -> None:
         self.chain, self.reports, self.statements, self.mark, self._read = chain, reports, statements, mark, side
+        self._judged = judged
         self.keys = host_keys(chain)
         self.entries = chain.entries[: chain.readable_through + 1]
         self.held = {w: sorted((c for c in cps if c.ledger_id == chain.ledger_id and c.authentic(self.keys)),
@@ -105,7 +108,7 @@ class Reading:
                                                 if (c.position, c.entry_digest) != (last.position, last.digest)]
                    for w, cps in self.reports.items()}
         return Reading(replace(self.chain, entries=self.chain.entries[:-1]), reports, self.statements, self.mark,
-                       self._read)
+                       self._read, self._judged)
 
     # -- counting (§23.6; HR9; HR13 *Statuses*) -------------------------------------------------------------------
 
@@ -206,11 +209,22 @@ class Reading:
                 for a in e.lifecycle["fields"]["abandoned"] if isinstance(a, Mapping)}
 
     @cached_property
+    def _claimed(self) -> set[tuple[int, str]]:
+        """The heads a ``FORK_RESOLUTION`` of the chain names that is neither shown admitted nor noted as judged here.
+        Its word for them is unproved, and any record admitted after it would settle it: so they stay in evidence also
+        when nothing answers with them (*silence never loosens*; HR11, R27-B1)."""
+
+        return {(a["position"], a["digest"]) for e in self.entries
+                if (e.lifecycle or {}).get("kind") == "FORK_RESOLUTION" and not self.shown(e.position)
+                and not self._judged(e)
+                for a in e.lifecycle["fields"]["abandoned"] if self._off_chain(a["position"], a["digest"])}
+
+    @cached_property
     def named(self) -> list[dict[str, Any]]:
         """The named set: every head that continuing from the replica's chain would abandon, with its status (HR13)."""
 
         return [{"position": p, "digest": d, "status": self.status(p, d)}
-                for p, d in sorted(self.heads) if d not in self._gone]
+                for p, d in sorted(self._claimed.union(self.heads)) if d not in self._gone]
 
     # -- what an interrupted record still rests on (HR11) ----------------------------------------------------------
 
