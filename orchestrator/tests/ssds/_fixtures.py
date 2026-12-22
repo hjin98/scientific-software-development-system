@@ -22,6 +22,16 @@ GIT_ENV = {
 }
 
 
+def plant_mark(store, position: int, digest: str) -> None:
+    """Write a high-water mark as if an earlier process had kept it: the product writes one only through
+    ``HighWaterStore.advance`` (Phase H HR6)."""
+
+    from ssds.core.api.v1 import canonical_json
+    from ssds.ledger.qualification import publish_private
+
+    publish_private(store.path, canonical_json({"position": position, "entry_digest": digest}))
+
+
 RESERVED_LEAVES = {
     "ssds.manifest": '''
 [[unit]]

@@ -134,7 +134,7 @@ class CompleteWrites(LedgerFixture):
         real = os.write
         with mock.patch.object(qualification.os, "write", lambda fd, data: real(fd, bytes(data[:1]))):
             store = HighWaterStore(self.root / "state" / "high-water.json")
-            store.set(HighWaterMark(7, "sha256:" + "7" * 64))
+            self.assertTrue(store.advance(None, HighWaterMark(7, "sha256:" + "7" * 64), lambda: True))
             first = self.append_genesis()
             witness = FileWitness(self.root / "w2")
             write_checkpoint(witness, first.checkpoint)
@@ -143,13 +143,15 @@ class CompleteWrites(LedgerFixture):
 
     def test_a_failing_write_keeps_the_old_mark_and_leaves_no_temporary(self) -> None:
         path = self.root / "state" / "high-water.json"
-        HighWaterStore(path).set(HighWaterMark(1, "sha256:" + "1" * 64))
+        self.assertTrue(HighWaterStore(path).advance(None, HighWaterMark(1, "sha256:" + "1" * 64), lambda: True))
         old = path.read_bytes()
         result = self.child(self.MARK + f"HighWaterStore(__import__('pathlib').Path({str(path)!r}))"
-                                        ".set(HighWaterMark(2, 'sha256:' + '2' * 64))\n")
-        self.assertNotEqual(result.returncode, 0, "the write cannot complete under a one-byte file limit")
+                                        ".advance(HighWaterMark(1, 'sha256:' + '1' * 64), "
+                                        "HighWaterMark(2, 'sha256:' + '2' * 64), lambda: True)\n")
+        self.assertIn("StateRefused", result.stderr, "the write cannot complete under a one-byte file limit")
         self.assertEqual(path.read_bytes(), old, "the old mark is intact")
-        self.assertEqual(sorted(p.name for p in path.parent.iterdir()), ["high-water.json"], "no temporary left")
+        self.assertEqual(sorted(p.name for p in path.parent.iterdir()), ["high-water.json", "high-water.lock"],
+                         "no temporary left")
 
     def test_a_failing_checkpoint_write_acknowledges_nothing(self) -> None:
         first = self.append_genesis()

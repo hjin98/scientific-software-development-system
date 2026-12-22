@@ -17,11 +17,11 @@ from unittest import mock
 from ssds.admission.engine import Admission, AdmissionHalted, EntryInvalid
 from ssds.admission.genesis import host_key
 from ssds.derivation import Consequences, History, derive
-from ssds.ledger.append import AppendRefused, append_entry, create_ledger_repository, import_commits, write_checkpoint
+from ssds.ledger.append import append_entry, create_ledger_repository, import_commits, write_checkpoint
 from ssds.ledger.qualification import FileWitness
 from ssds.ledger.read import ledger_ref, read_chain, with_id
 
-from ._fixtures import approve, commit, entry, genesis_record, git, record, sshsig
+from ._fixtures import approve, commit, entry, genesis_record, git, plant_mark, record, sshsig
 from .test_admission_requests import RequestFixture, finding
 
 
@@ -199,7 +199,8 @@ class Loss(LossFixture):
             self.loss({"retained": {}, "abandoned": [], "report": "sha256:" + "0" * 64, "controls": {}})
 
     def test_the_compare_and_swap_refuses_a_ref_past_the_readable_prefix(self) -> None:
-        """Note 1 / N2: an unreadable suffix keeps the ref beyond A; moving it is F47's restore."""
+        """Note 1 / N2: an unreadable suffix keeps the ref beyond A; moving it is F47's restore. Since Phase H's HR6
+        the recovery halts before the compare-and-swap: its chain does not end where the ref is."""
 
         self.admit_finding("one")
         real = Admission.chain
@@ -211,7 +212,7 @@ class Loss(LossFixture):
 
         with mock.patch.object(Admission, "chain", readable_prefix):
             self.assertEqual(self.state().state, "ROLLBACK")
-            with self.assertRaises(AppendRefused):
+            with self.assertRaises(AdmissionHalted):
                 self.loss()
         self.assertEqual(len(self.entries()), before)
 
@@ -302,9 +303,7 @@ class TeamLoss(TeamLedger):
         self.assertEqual(len(admission.chain().entries), 1)
 
     def test_a_mark_no_witness_reports_is_named(self) -> None:
-        from ssds.ledger.qualification import HighWaterMark
-
-        self.home.high_water("team").set(HighWaterMark(1, "sha256:" + "7" * 64))
+        plant_mark(self.home.high_water("team"), 1, "sha256:" + "7" * 64)
         admission = self.team({"w0": self.roots["w0"], "w1": self.roots["w1"]})  # w2 does not respond
         abandoned = admission.prepare_loss()["abandoned"]
         self.assertEqual([(a["position"], a["digest"]) for a in abandoned], [(1, "sha256:" + "7" * 64)])

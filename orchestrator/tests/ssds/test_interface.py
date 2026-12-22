@@ -374,14 +374,14 @@ class Commands(unittest.TestCase):
 
     def test_the_mark_is_raised_only_through_a_rechecked_home(self) -> None:
         from ssds.cli import HomeAccess
-        from ssds.ledger.qualification import HighWaterMark, Home, HomeRefused
+        from ssds.ledger.qualification import Home, HomeRefused, Qualification
 
         access = HomeAccess(Home(self.home), "demo")
         mark = self.home / "state" / "demo" / "high-water.json"
         held = mark.read_bytes()
         (self.home / "genesis" / "demo" / "planted").symlink_to(self.repo)
         with self.assertRaises(HomeRefused):
-            access.raise_high_water(HighWaterMark(5, "sha256:" + "5" * 64))
+            access.settle(access.chain(), access.high_water(), Qualification("QUALIFIED", 5, "sha256:" + "5" * 64))
         self.assertEqual(mark.read_bytes(), held)
 
 

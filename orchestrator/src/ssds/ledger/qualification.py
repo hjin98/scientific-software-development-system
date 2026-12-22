@@ -8,18 +8,21 @@ Dispatcher consult this module before presenting anything as current.
 
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import json
 import os
 import secrets
 import stat
-from collections.abc import Iterable, Mapping, Sequence
+import time
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
 from ssds.core.api.v1 import canonical_json
 
-from .read import Chain, is_unit
+from .read import Chain, is_digest, is_unit, ledger_head
 from .signatures import CHECKPOINT_DOMAIN, verify_host
 
 DEPLOYMENT_CLASSES = {"LOCAL_TRUST": (1, 1, 1, 0), "TEAM": (3, 2, 2, 0), "HARDENED": (4, 3, 3, 1)}
@@ -241,20 +244,93 @@ class HighWaterMark:
     entry_digest: str
 
 
+#: How long a process waits for another's lock before it refuses, in seconds, and how often it asks.
+LOCK_WAIT = 30.0
+_LOCK_POLL = 0.02
+#: How many times a head is read again because the ledger or the mark moved meanwhile, before its reader refuses.
+SETTLE_ATTEMPTS = 5
+
+
+@contextlib.contextmanager
+def exclusive(path: Path) -> Iterator[None]:
+    """Hold the exclusive ``flock`` on the regular file ``path``, created private if absent (Phase H HR6).
+
+    The kernel releases it when its holder ends, however it ends. The wait is bounded by ``LOCK_WAIT``, then refuses
+    (:class:`StateRefused`). Two openings conflict even in one process, so an operation takes a lock once."""
+
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        descriptor = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    except OSError as exc:
+        raise StateRefused(f"the lock {path} cannot be opened: {exc.strerror}") from None
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise StateRefused(f"the lock {path} is not a regular file")
+        deadline = time.monotonic() + LOCK_WAIT
+        while True:
+            try:
+                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    raise StateRefused(f"another process holds {path}; waited {LOCK_WAIT:g} seconds") from None
+                time.sleep(_LOCK_POLL)
+            except OSError as exc:
+                raise StateRefused(f"the lock {path} cannot be taken: {exc.strerror}") from None
+        yield
+    finally:
+        os.close(descriptor)
+
+
 class HighWaterStore:
-    """A participant's high-water mark, in its private operator state."""
+    """A participant's high-water mark, in its private operator state: a compare-and-set (Phase H HR6; C-H1).
+
+    What a mark means is decided by qualification alone; this store only refuses to replace a mark, or to keep a head
+    of a chain, that is no longer the one the qualification read."""
 
     def __init__(self, path: Path) -> None:
         self.path = path
+        self.lock = path.with_name("high-water.lock")
 
     def get(self) -> HighWaterMark | None:
-        if not self.path.is_file():
+        """The stored mark, or None when none is stored; one that cannot be read refuses and is never "no mark"."""
+
+        try:
+            raw = json.loads(self.path.read_bytes())
+        except FileNotFoundError:
             return None
-        raw = json.loads(self.path.read_bytes())
+        except (OSError, ValueError, RecursionError) as exc:
+            raise StateRefused(f"the high-water mark {self.path} cannot be read: {exc}") from None
+        if not isinstance(raw, dict) or set(raw) != {"position", "entry_digest"} or type(raw["position"]) is not int \
+                or raw["position"] < 0 or not is_digest(raw["entry_digest"]):
+            raise StateRefused(f"the high-water mark {self.path} is malformed")
         return HighWaterMark(raw["position"], raw["entry_digest"])
 
-    def set(self, mark: HighWaterMark) -> None:
-        publish_private(self.path, canonical_json({"position": mark.position, "entry_digest": mark.entry_digest}))
+    def moving(self) -> contextlib.AbstractContextManager[None]:
+        """The mark's lock, which every move of the ledger's ref holds: no reader's check and write straddle one."""
+
+        return exclusive(self.lock)
+
+    def advance(self, seen: HighWaterMark | None, head: HighWaterMark, unmoved: Callable[[], bool]) -> bool:
+        """Keep ``head``, qualified with the mark ``seen``. Under the mark's lock it is written only when the stored
+        mark is still ``seen`` and ``unmoved()`` says the ledger ref is still where the qualified chain was read;
+        otherwise nothing is written and the answer is False: read and qualify again. It may lower the mark, where an
+        admitted loss abandoned the old one. A mark already at ``head`` is kept without a write."""
+
+        if self.get() == head:
+            return True
+        with exclusive(self.lock):
+            stored = self.get()
+            if stored == head:
+                return True
+            if stored != seen or not unmoved():
+                return False
+            try:
+                publish_private(self.path, canonical_json({"position": head.position,
+                                                           "entry_digest": head.entry_digest}))
+            except OSError as exc:
+                raise StateRefused(f"the high-water mark {self.path} cannot be written: {exc.strerror}") from None
+            return True
 
 
 def write_all(descriptor: int, data: bytes) -> None:
@@ -540,6 +616,7 @@ def loss_status(h: int, m: int, f: int, q_a: int) -> str:
 __all__ = [
     "gate_qualification_receipt", "qualify_gate_receipt", "GATE_QUALIFICATION_FORMAT",
     "Checkpoint", "DEPLOYMENT_CLASSES", "FileWitness", "HighWaterMark", "HighWaterStore", "Home", "HomeRefused",
+    "LOCK_WAIT", "SETTLE_ATTEMPTS", "StateRefused", "exclusive",
     "Qualification", "RETIREMENT_DOMAIN", "RETIREMENT_FILE", "RetirementStatement",
     "STATES", "WitnessModel", "WitnessSpec", "checkpoint_body", "checkpoint_message", "loss_status",
     "currentness", "host_keys", "lineage_witnesses", "publish_private", "qualify", "qualify_segments",
@@ -614,7 +691,30 @@ class Home:
 
     def high_water(self, ledger_id: str) -> HighWaterStore:
         self.check_ledger_id(ledger_id)
+        self._file("state", ledger_id, "high-water.lock")
         return HighWaterStore(self._file("state", ledger_id, "high-water.json"))
+
+    def writer(self, ledger_id: str) -> contextlib.AbstractContextManager[None]:
+        """The writer's lock (Phase H HR6, S-14): held over every write that can admit something. It is taken before
+        the mark's lock, never after, and once, by the outermost operation."""
+
+        self.check_ledger_id(ledger_id)
+        return exclusive(self._file("state", ledger_id, "writer.lock"))
+
+    def settle(self, ledger_id: str, chain: Chain, seen: HighWaterMark | None, held: "Qualification") -> bool:
+        """Whether ``held``, read from ``chain`` with the mark ``seen``, still stands: a current head is kept as the
+        mark (:meth:`HighWaterStore.advance`); any other state writes nothing and stands while the ref and the mark
+        are the ones it was read from. False: read and qualify again."""
+
+        repository, store = self.ledger_repository(ledger_id), self.high_water(ledger_id)
+        end = chain.entries[-1].commit if chain.entries else None
+
+        def unmoved() -> bool:
+            return ledger_head(repository, ledger_id) == end
+
+        if held.current and held.head is not None and held.head_digest is not None:
+            return store.advance(seen, HighWaterMark(held.head, held.head_digest), unmoved)
+        return store.get() == seen and unmoved()
 
     def operator_tree(self, ledger_id: str) -> tuple[Path, ...]:
         """Every directory tree this ledger's operator data lives in."""
@@ -681,6 +781,7 @@ class Home:
 
         self.ledger_repository(ledger_id), self.witness_root, self.witness_directory(ledger_id)
         self.high_water(ledger_id)
+        self._file("state", ledger_id, "writer.lock")
 
 
 def _mode(path: Path) -> int | None:
@@ -726,6 +827,11 @@ def _is_repository(directory: Path) -> bool:
 
 class HomeRefused(ValueError):
     """An input that would place operator data outside the SSDS home."""
+
+
+class StateRefused(HomeRefused):
+    """The home's own state cannot be read, locked or kept now: its caller presents nothing as current and appends
+    nothing (Phase H HR6)."""
 
 
 GATE_QUALIFICATION_FORMAT = 'ssds-gate-qualification/1'
