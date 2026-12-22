@@ -432,6 +432,14 @@ class Retirement(Fixture):
         self.assertGreaterEqual(len([w for w in led.statements() if w.startswith("b")]), led.model["q_a"])
 
     @each()
+    def test_01_its_own_statement_stops_no_completion(self, led: Ledger) -> None:
+        self.kill(lambda: led.admit(led.retirement()), 0)
+        write_retirement(led.at("a0"), retirement_statement(led.key, led.name, led.chain().entries[-1]))
+        with self.assertRaisesRegex(AdmissionHalted, "retired|RETIRED"):
+            led.admission().held_head()
+        self.assertEqual((len(led.holders(1)), len(led.statements())), (SHAPE[led.cls][0],) * 2)
+
+    @each()
     def test_01_a_statement_naming_another_retirement_stops_the_completion(self, led: Ledger) -> None:
         self.kill(lambda: led.admit(led.retirement()), 0)
         write_retirement(led.at("a0"), self.signed(led))
@@ -881,6 +889,57 @@ class OneLook(Restart):
                     led.silence("a0")
                 self.assertIsNotNone(led.read().provisional)
                 self.assertGreater(self.every_look(led, lambda: led.admission().held_head(), ""), 1)
+
+    def test_a_retirement_nobody_admitted_stops_no_provisional_entry(self) -> None:
+        """An old witness returns with a chain that holds one: recovery is closed (C-RET), ordinary work goes on."""
+
+        for kind in ("ordinary", "redesignation", "resolution"):
+            with self.subTest(kind=kind):
+                led = self.ledger("TEAM")
+                led.read()
+                led.hold(led.append(led.retirement()), "a0")
+                led.rewind()
+                led.silence("a0")
+                led.admit(led.redesignation(led.witnesses("TEAM", "b")))
+                led.read()
+                if kind == "resolution":
+                    led.stray("b0")
+                rec = led.redesignation(led.witnesses("TEAM", "c")) if kind == "redesignation" else \
+                    led.resolution() if kind == "resolution" else led.register()
+                self.kill(lambda: led.admit(rec, obs=self.baseline if kind == "ordinary" else None), 0)
+                if kind == "resolution":
+                    led.silence("b0")
+                led.answer("a0")
+                last = len(led.chain().entries) - 1
+                self.assertEqual(led.read().provisional, last)
+                self.assertEqual(led.ordinary(), last + 1)
+                with self.assertRaises(RetirementRefused):
+                    led.admission().prepare_loss()
+
+    def test_a_retirement_an_admitted_loss_abandons_stops_the_next_record(self) -> None:
+        """Its commit was missing when both records were judged and is back at the next start (HR11's case 3)."""
+
+        led = self.ledger("TEAM")
+        led.read()
+        lost, real = led.append(led.retirement()), engine.read_chain
+        led.hold(lost, "a0")
+        led.rewind()
+
+        def missing(repository, ledger_id, commit=None, **kw):
+            if commit == lost.commit:
+                raise ChainRejected("missing")
+            return real(repository, ledger_id, commit, **kw) if commit else real(repository, ledger_id, **kw)
+
+        with mock.patch.object(engine, "read_chain", missing):
+            led.admit(led.loss())
+            led.stray("a1")
+            self.kill(lambda: led.admit(led.resolution()), 0)
+            admission = led.admission()
+            chain, held, _ = admission._settled()
+            self.assertEqual(admission._completable(chain, held).position, 2, "nothing else holds it back")
+        admission = led.admission()
+        chain, held, _ = admission._settled()
+        self.assertIsNone(admission._completable(chain, held))
 
     def test_a_statement_read_beside_another_genesis(self) -> None:
         """It counts by the pinned genesis's keys, as the state does, and is kept or dropped with the state."""

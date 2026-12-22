@@ -944,15 +944,15 @@ class Admission:
     def _completable(self, chain, held: Qualification) -> LedgerEntry | None:
         """The entry whose missing checkpoints this host writes now, or None. Only for an entry of this host's own at
         the end of a chain of this ledger with no halt, no unreadable entry, no earlier retirement and no corrupt entry
-        (R116), and only in HR11's three cases. Once anything read shows the ledger retired, nothing but the
+        (R116), and only in HR11's three cases. Once a retirement statement was read, nothing but the
         retirement is completed; that is asked last, so that every look made here counts:
 
         1. a provisional entry of any kind but a retirement, or the un-held entries a witness-set change was appended
            over, in order, and then the change; a ``FORK_RESOLUTION`` only while :meth:`Reading.resolution_stands`;
         2. a retirement not yet held, when the trial with its checkpoint holds it and no statement names another one;
-        3. a ``LEDGER_LOSS`` or ``FORK_RESOLUTION`` changing no witness set, none being open, that is not held: when
-           the mark is not at it, the trial holds it, and today's evidence, read on the chain before it, still allows
-           it."""
+        3. a ``LEDGER_LOSS`` or ``FORK_RESOLUTION`` changing no witness set, none being open, that is not held: when no
+           chain read holds a retirement either, the mark is not at it, the trial holds it, and today's evidence, read
+           on the chain before it, still allows it."""
 
         if not chain.entries or chain.halt is not None or chain.unreadable is not None:
             return None
@@ -976,9 +976,10 @@ class Admission:
                 and self._record_interrupted(chain):
             entry = last
         if entry is None or any(e.entry["host_key_id"] != self.key.key_id for e in chain.entries[entry.position:]) \
-                or self._corrupt(chain) or self._retirement and not _retiring(entry):
+                or self._corrupt(chain):
             return None
-        return entry
+        stated = any("statement" in e for e in self._retirement.values())
+        return None if stated and not _retiring(entry) else entry
 
     def _retirement_interrupted(self, chain) -> bool:
         """HR11's case 2, for the ``LINEAGE_RETIREMENT`` at the chain's end: not held, and held once every witness this
@@ -999,7 +1000,7 @@ class Admission:
             return False  # an entry that was admitted here and is no longer held is a lost witness: the human gate's
         before = reading.before_last()
         return before.open_change is None and before.record_stands(last.lifecycle, self._was_judged(last)) \
-            and _settles(self._verdict(chain, self._checkpoint(last)), last.position)
+            and _settles(self._verdict(chain, self._checkpoint(last)), last.position) and not self._retirement
 
     def _was_judged(self, entry: LedgerEntry) -> bool:
         """Whether this gate noted that it judged the ``FORK_RESOLUTION`` of ``entry``, after the same entry and over
