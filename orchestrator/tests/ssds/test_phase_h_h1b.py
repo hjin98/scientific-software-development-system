@@ -1429,6 +1429,16 @@ class Malformed(Fixture):
                 self.assertEqual(led.ref, before)
         shutil.rmtree(folder)
         self.assertEqual(led.at("a0").read(led.name), [], "a root without the folder holds nothing")
+        folder.symlink_to(folder.with_name("elsewhere"))
+        self.assertIsNone(led.at("a0").read(led.name), "a link to nowhere")
+        folder.unlink()
+
+        def vanished(path="."):
+            folder.parent.rename(folder.parent.with_name("gone"))
+            return real(path)
+
+        with mock.patch.object(os, "listdir", vanished):
+            self.assertIsNone(led.at("a0").read(led.name), "the medium went away after the root was looked at")
 
     def test_a_folder_that_cannot_be_searched_is_not_taken_as_no_statement(self) -> None:
         led = self.ledger()

@@ -138,8 +138,8 @@ class FileWitness:
         folder = self.directory(ledger_id)
         try:
             names = sorted(name for name in os.listdir(folder) if name.endswith(".json"))
-        except FileNotFoundError:
-            return []
+        except FileNotFoundError:  # not a link to nowhere, nor a root gone meanwhile
+            return [] if self.root.is_dir() and not folder.is_symlink() else None
         except OSError:
             return None
         out = []
