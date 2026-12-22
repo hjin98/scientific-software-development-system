@@ -152,7 +152,7 @@ class Presented:
         """The head an answer names (§16.2, §23.4)."""
 
         if self.workflow is None:
-            return {"label": "UNQUALIFIED", "position": None, "digest": None}
+            return {"label": "UNQUALIFIED", "position": None, "digest": None, "qualification": self.state}
         s = self.workflow.s
         qualified = self.qualification is not None and self.qualification.current
         label = "QUALIFIED" if qualified else "UNQUALIFIED"

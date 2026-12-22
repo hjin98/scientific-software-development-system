@@ -130,17 +130,22 @@ class FileWitness:
         return self.root / ledger_id
 
     def read(self, ledger_id: str) -> list[Checkpoint] | None:
-        """Every checkpoint the witness holds for the ledger, or None when the witness is unreachable."""
+        """Every checkpoint the witness holds for the ledger, or None when the witness is unreachable. One whose
+        folder cannot be listed is: that it holds nothing is said only by a listing, or by a root without the folder."""
 
         if not self.root.is_dir():
             return None
         folder = self.directory(ledger_id)
-        if not folder.is_dir():
+        try:
+            names = sorted(name for name in os.listdir(folder) if name.endswith(".json"))
+        except FileNotFoundError:
             return []
+        except OSError:
+            return None
         out = []
-        for path in sorted(folder.glob("*.json")):
+        for name in names:
             try:
-                found = Checkpoint.from_json(json.loads(path.read_bytes()))
+                found = Checkpoint.from_json(json.loads((folder / name).read_bytes()))
                 if found.signable():
                     out.append(found)
             except (KeyError, TypeError, ValueError, RecursionError):
@@ -149,15 +154,19 @@ class FileWitness:
 
     def statement(self, ledger_id: str) -> RetirementStatement | None:
         """The retirement statement the witness holds for the ledger, or None: an unreachable witness, no file, or one
-        that is not a closed-shape regular file (a bare marker is none)."""
+        that is not a closed-shape regular file (a bare marker is none). A folder that cannot be searched raises: what
+        may be there is not taken as nothing."""
 
         path = self.directory(ledger_id) / RETIREMENT_FILE
-        if path.is_symlink() or not path.is_file():
+        try:
+            if not stat.S_ISREG(os.lstat(path).st_mode):
+                return None
+        except (FileNotFoundError, NotADirectoryError):
             return None
         try:
             found = RetirementStatement.from_json(json.loads(path.read_bytes()))
-            canonical_json(found.to_json())  # one with no such form was never signed, and no gate receipt can hold it
-            return found
+            canonical_json(found.body)  # a body with no such form was signed by nobody
+            return replace(found, signatures=tuple(s for s in found.signatures if "".join(s).isascii()))
         except (KeyError, TypeError, ValueError, AttributeError, RecursionError):
             return None
 

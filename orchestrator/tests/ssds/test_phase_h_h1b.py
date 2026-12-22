@@ -6,8 +6,10 @@ ledgers in each deployment class; expected values are the readings'."""
 from __future__ import annotations
 
 import contextlib
+import errno
 import functools
 import json
+import os
 import shutil
 import unittest
 from dataclasses import replace
@@ -622,6 +624,7 @@ class Recognized(Fixture):
         self.assertEqual(held.state, "RETIRED")
         shown = present(Access(led), self.trees)
         self.assertEqual((shown.state, shown.current, shown.head["label"]), ("RETIRED", False, "UNQUALIFIED"))
+        self.assertEqual(shown.head["qualification"], "RETIRED", "every answer names the state")
         chain, reports, statements, mark, _ = qualified(Access(led))
         self.assertEqual(currentness(chain, reports, statements, mark).state, "UNQUALIFIED",
                          "a consultation has the other ledger's digest only")
@@ -1367,7 +1370,7 @@ class Malformed(Fixture):
         led.read()
         good = {"ledger_id": led.name, "position": 5, "entry_digest": NOWHERE, "entry_commit": "0" * 40,
                 "host_key_id": led.key.key_id, "signature": "00" * 64}
-        statement = self.signed(led).to_json()
+        statement, stray = self.signed(led).to_json(), {"key_id": "\ud800", "signature": "00"}
         deep = b"[" * 200_000
         cases = [("x.json", json.dumps({**good, **bad}).encode()) for bad in (
             {"signature": "zz"}, {"signature": 7}, {"position": "a"}, {"position": True}, {"position": float("nan")},
@@ -1376,8 +1379,7 @@ class Malformed(Fixture):
         cases += [("x.json", deep), ("RETIREMENT", deep),
                   *(("RETIREMENT", json.dumps({**statement, "last_position": bad}).encode())
                     for bad in (float("nan"), "\ud800")),
-                  ("RETIREMENT", json.dumps({**statement, "signatures": [{"key_id": "\ud800",
-                                                                          "signature": "00"}]}).encode())]
+                  ("RETIREMENT", json.dumps({**statement, "signatures": [stray]}).encode())]
         folder = led.at("a0").directory(led.name)
         for name, data in cases:
             with self.subTest(name=name, data=data[-60:]):
@@ -1390,6 +1392,51 @@ class Malformed(Fixture):
         (folder / "x.json").write_bytes(deep), (folder / "RETIREMENT").write_bytes(deep)
         led.admit(led.redesignation(led.witnesses(led.cls, "b")))
         self.assertEqual(led.state(), "QUALIFIED")
+        # beside a genuine signature one that nothing can encode hides no retirement
+        both = {**statement, "signatures": [stray, *statement["signatures"]]}
+        (folder / "RETIREMENT").write_bytes(json.dumps(both).encode())
+        self.assertEqual(led.state(), "RETIRED")
+
+    @each()
+    def test_a_witness_whose_folder_cannot_be_listed_is_silent(self, led: Ledger) -> None:
+        """It does not answer that it holds nothing: a head it may have admitted takes a loss (HR13)."""
+
+        led.read()
+        q_a, folder = led.model["q_a"], led.at("a0").directory(led.name)
+        x = led.stray(*[w["id"] for w in led.model["witnesses"]][:q_a])  # admitted, then lost here with its mark
+        led.forget_mark()
+        found = {"position": x.position, "digest": x.digest}
+        asked = {"abandoned": [{**found, "status": "PROVED_NEVER_ADMITTED"}]}
+        real = os.listdir
+
+        def unlisted(path="."):
+            if Path(path) == folder:
+                raise OSError(errno.EIO, "Input/output error")
+            return real(path)
+
+        for how in ("mode", "error"):
+            with self.subTest(how=how), contextlib.ExitStack() as after:
+                if how == "mode":
+                    folder.chmod(0o300)
+                    after.callback(folder.chmod, 0o700)
+                else:
+                    after.enter_context(mock.patch.object(os, "listdir", unlisted))
+                self.assertIsNone(led.at("a0").read(led.name))
+                reading, before = led.admission().reading(led.chain()), led.ref
+                self.assertNotEqual(reading.status(x.position, x.digest), "PROVED_NEVER_ADMITTED")
+                with self.assertRaises((AdmissionHalted, EntryInvalid)):
+                    led.admit(record("FORK_RESOLUTION", target=None, actor=self.human(), fields=asked))
+                self.assertEqual(led.ref, before)
+        shutil.rmtree(folder)
+        self.assertEqual(led.at("a0").read(led.name), [], "a root without the folder holds nothing")
+
+    def test_a_folder_that_cannot_be_searched_is_not_taken_as_no_statement(self) -> None:
+        led = self.ledger()
+        folder = led.at("a0").directory(led.name)
+        folder.chmod(0)
+        self.addCleanup(folder.chmod, 0o700)
+        with self.assertRaises(PermissionError):
+            led.at("a0").statement(led.name)
 
 
 class ByWitness(Fixture):
