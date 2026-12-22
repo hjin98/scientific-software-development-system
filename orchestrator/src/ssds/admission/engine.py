@@ -836,16 +836,16 @@ class Admission:
 
     def _prepared(self) -> Reading:
         """What a recovery record is prepared from. Preparation writes nothing, except that a retirement at the chain's
-        end is completed before it refuses (C-RET *Completion*)."""
+        end is completed before it refuses (C-RET *Completion*); the refusal then shows what that read, too."""
 
         with self._refusing():
             chain = self.chain()
             try:
                 return self._unretired(chain)
-            except RetirementRefused:
+            except RetirementRefused as why:
                 if chain.entries and _retiring(chain.entries[-1]):
                     self._finish_retirement(*self._settled())
-                raise
+                raise RetirementRefused(tuple(self._retirement.values())) from why.__cause__
 
     def _abandoning(self, reading: Reading) -> tuple[dict[str, Any], bytes]:
         """The fields of a ``LEDGER_LOSS`` over ``reading``, and its report. On a chain with an open witness-set change

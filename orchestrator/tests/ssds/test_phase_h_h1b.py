@@ -389,6 +389,35 @@ class Retirement(Fixture):
         self.assertEqual(led.state(), "RETIRED")
 
     @each()
+    def test_01_the_refusal_shows_what_completing_it_read(self, led: Ledger) -> None:
+        """Both preparations, with a publication that reaches its quorum and one that falls short of it."""
+
+        real = engine.write_retirement
+        for short in (False, True):
+            for name in ("loss", "redesignation"):
+                with self.subTest(short=short, preparing=name):
+                    led = self.ledger(led.cls)
+                    new = led.witnesses(led.cls, "b")
+                    self.kill(lambda: led.admit(led.retirement()), 0, "write_retirement")
+                    self.assertEqual(led.statements(), [])
+                    before, admission = led.ref, led.admission()
+
+                    def write(witness, statement):
+                        if short and (led.cls == "LOCAL_TRUST" or witness.root != led.at("a0").root):
+                            raise OSError(errno.EIO, "unwritable")
+                        real(witness, statement)
+
+                    with mock.patch.object(engine, "write_retirement", write), \
+                            self.assertRaises(RetirementRefused) as why:
+                        admission.prepare_redesignation(new) if name == "redesignation" else admission.prepare_loss()
+                    held = led.statements()
+                    self.assertEqual(len(held) >= led.model["q_a"], not short)
+                    evidence = why.exception.evidence
+                    self.assertEqual(sorted(e["witness"]["id"] for e in evidence if "witness" in e), held)
+                    self.assertEqual([e["digest"] for e in evidence if "digest" in e], [led.chain().entries[-1].digest])
+                    self.assertEqual(led.ref, before)
+
+    @each()
     def test_01_an_undecided_content_check_stops_the_statement_too(self, led: Ledger) -> None:
         """R116's check precedes every write of a completion, for a retirement its quorum already holds as well."""
 
