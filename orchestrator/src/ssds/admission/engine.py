@@ -825,9 +825,10 @@ class Admission:
         verdict kept apart where there is one. A chain that is not this ledger's, or whose genesis cannot be read,
         takes no recovery either (C-H1/H2). What a record is prepared from or judged on is the look returned here."""
 
-        if not readable_ledger(chain, self._pinned()):
-            raise AdmissionHalted("no readable genesis of this ledger: every recovery kind is refused (C-H1/H2; HR12)")
         with self._refusing(trial):
+            if not readable_ledger(chain, self._pinned()):
+                raise AdmissionHalted("no readable genesis of this ledger: every recovery kind is refused (C-H1/H2; "
+                                      "HR12)")
             reading = self.reading(chain, witnesses)
         if self._retirement:
             raise RetirementRefused(tuple(self._retirement.values()), trial)
@@ -837,14 +838,14 @@ class Admission:
         """What a recovery record is prepared from. Preparation writes nothing, except that a retirement at the chain's
         end is completed before it refuses (C-RET *Completion*)."""
 
-        chain = self.chain()
-        try:
-            return self._unretired(chain)
-        except RetirementRefused:
-            if _retiring(chain.entries[-1]):
-                with self._refusing():
+        with self._refusing():
+            chain = self.chain()
+            try:
+                return self._unretired(chain)
+            except RetirementRefused:
+                if chain.entries and _retiring(chain.entries[-1]):
                     self._finish_retirement(*self._settled())
-            raise
+                raise
 
     def _abandoning(self, reading: Reading) -> tuple[dict[str, Any], bytes]:
         """The fields of a ``LEDGER_LOSS`` over ``reading``, and its report. On a chain with an open witness-set change
