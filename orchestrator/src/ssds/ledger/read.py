@@ -284,10 +284,10 @@ def verify_chain(ledger_id: str, raws: Sequence[RawEntry]) -> Chain:
 
 
 #: The options of every Git process the Ledger Store starts, on the ledger's side and the product's (Phase G GR41;
-#: Phase H HR7): no hook, fsmonitor, replace object or commit-graph. A read adds ``_NO_TRANSPORT``.
+#: Phase H HR7): no hook, fsmonitor, replace object or commit-graph, and no transport; the one import allows itself the
+#: local one.
 _HARDENED = ["-c", "core.hooksPath=" + os.devnull, "-c", "core.fsmonitor=", "-c", "core.useReplaceRefs=false",
-             "-c", "core.commitGraph=false"]
-_NO_TRANSPORT = ["-c", "protocol.allow=never"]
+             "-c", "core.commitGraph=false", "-c", "protocol.allow=never"]
 
 
 def _environment(extra: Mapping[str, str] | None = None) -> dict[str, str]:
@@ -303,7 +303,7 @@ def _environment(extra: Mapping[str, str] | None = None) -> dict[str, str]:
 
 def _git(repo: Path, args: list[str], data: bytes | None = None, check: bool = True) -> subprocess.CompletedProcess[bytes]:
     result = subprocess.run(  # noqa: S603 - fixed argv
-        ["git", *_HARDENED, *_NO_TRANSPORT, "-C", str(repo), *args], input=data, capture_output=True, check=False,
+        ["git", *_HARDENED, "-C", str(repo), *args], input=data, capture_output=True, check=False,
         env=_environment(),
     )
     if check and result.returncode != 0:
@@ -328,7 +328,7 @@ class _Objects:
 
     def __init__(self, repo: Path) -> None:
         self._process = subprocess.Popen(  # noqa: S603 - fixed argv
-            ["git", *_HARDENED, *_NO_TRANSPORT, "-C", str(repo), "cat-file", "--batch"],
+            ["git", *_HARDENED, "-C", str(repo), "cat-file", "--batch"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=_environment(),
         )
         self._stderr: bytes | None = None

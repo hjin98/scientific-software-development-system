@@ -81,11 +81,13 @@ from .request import (REPORT_KINDS, AdmissionHalted, BoundaryRefused, EntryInval
 
 #: How many times a writer that loses the ledger's compare-and-swap re-reads and revalidates before it halts.
 _CAS_ATTEMPTS = 3
-#: An attempt that appended nothing because the live integration ref moved between R93's two reads (gate-lift plan
-#: §4.9): it returns to the start of the attempt, a kind of retry bounded on its own.
-_MOVED = object()
 #: ``qualification``'s default: the mark is read there.
 _STORED: Any = object()
+
+
+class _ObservationMoved(AdmissionHalted):
+    """The live integration ref moved between R93's two reads (gate-lift plan §4.9): nothing was appended. A request
+    returns to the start of its attempt, a kind of retry bounded on its own; a signed lifecycle record is refused."""
 
 
 class _MarkMoved(AppendRefused):
@@ -298,7 +300,7 @@ class Admission:
         self.repository = self.home.ledger_repository(self.ledger_id)
         self.key = host_key(self.home, self.ledger_id)
         self.queue: list[Mapping[str, Any]] = []
-        self._writing = False  # this instance holds the writer's lock (Phase H HR6)
+        self._writing: int | None = None  # the writer's lock, while this instance holds it (Phase H HR6)
         self._held_history: tuple[Any, History] | None = None
         self._one: OneRequest | None = None  # validate's decision of the principal's one-request path (R120, R121)
         if self.publisher is not None:
@@ -392,9 +394,7 @@ class Admission:
         self._absorb(entries, obs, support)
 
     def _absorb(self, entries: list[LedgerEntry], obs: str, support: Any) -> Any:
-        """``absorb`` once the ledger's derivation ``support`` is known not corrupt. With a publisher composed, the
-        live ref is read again immediately before the ledger's compare-and-swap: if it moved, nothing is appended
-        and ``_MOVED`` returned (R93)."""
+        """``absorb`` once the ledger's derivation ``support`` is known not corrupt."""
 
         pending = pending_effect(support.s.h)
         if pending is not None and obs == pending.base:
@@ -408,9 +408,7 @@ class Admission:
         problems = entry_violations(entry)
         if problems:
             raise EntryInvalid(f"the absorption of {obs} would not verify: {problems}")
-        if self.publisher is not None and self._observe() != obs:
-            return _MOVED
-        self.commit(entry, head, referenced=[obs])  # an absorption is an entry: 6b's commit point (plan check N1)
+        self.commit(entry, head, referenced=[obs], observed=obs)  # an absorption is an entry: 6b's commit point (plan check N1)
         return None
 
     # -- the publisher's procedure (catalogue §22.3-§22.4; the integration design I9; gate-lift plan §4.9, L7c) ----
@@ -571,7 +569,7 @@ class Admission:
     def _reconcile(self, chain, entries: list[LedgerEntry], support: Any, obs: Any) -> Any:
         """I6 (1) and §8.3 step 9, the reconcile at the start of an attempt: ``obs`` (with a publisher, ``L`` read now,
         R93) is accepted when it is ``E`` or an accepted equivalent publication (R100), and returned; otherwise an
-        entry is appended (``None``) or nothing (``_MOVED``), and the attempt starts again.
+        entry is appended (``None``) and the attempt starts again, as it does when nothing is (``_ObservationMoved``).
 
         On the latest pending publication effect ``n`` (or a fence ``k``: ``F_k`` for ``C_n``) it is §22.3's procedure
         (R101), in its order:
@@ -639,9 +637,7 @@ class Admission:
         problems = entry_violations(entry)
         if problems:
             raise EntryInvalid(f"the fencing absorption of {pending.base} would not verify: {problems}")
-        if self._observe() != pending.base:  # R93: L moved since it was read; nothing is appended
-            return _MOVED
-        appended = self.commit(entry, head, referenced=referenced)
+        appended = self.commit(entry, head, referenced=referenced, observed=pending.base)
         self._published(appended.position, (pending.base, fence))
         return None
 
@@ -674,19 +670,18 @@ class Admission:
         takes it and what it calls runs inside; the value says whether it was taken here, so that whatever was read
         before is read again. A wait that ends without it halts."""
 
-        if self._writing:
+        if self._writing is not None:
             yield False
             return
         held = self.home.writer(self.ledger_id)
         try:
-            held.__enter__()
+            self._writing = held.__enter__()
         except StateRefused as why:
             raise AdmissionHalted(f"no writer's lock: {why}") from None
-        self._writing = True
         try:
             yield True
         finally:
-            self._writing = False
+            self._writing = None
             held.__exit__(None, None, None)
 
     def _mark(self) -> HighWaterMark | None:
@@ -696,13 +691,18 @@ class Admission:
             raise AdmissionHalted(str(why)) from None
 
     @contextlib.contextmanager
-    def _moving(self, seen: Any) -> Iterator[None]:
-        """The mark's lock while the ledger ref moves; with a mark ``seen``, only while it is still the stored one."""
+    def _moving(self, seen: Any, observed: str | None) -> Iterator[tuple[int, int]]:
+        """Both locks while the ledger ref moves, for the process that moves it. After the last wait, and before the
+        move: a mark ``seen`` must still be the stored one, and with a publisher composed the live integration ref is
+        read again and must still be ``observed`` (R93's second read, §22.1)."""
 
-        with self.home.high_water(self.ledger_id).moving():
+        assert self._writing is not None
+        with self.home.high_water(self.ledger_id).moving(self._writing) as locks:
             if seen is not _STORED and self._mark() != seen:
                 raise _MarkMoved("the high-water mark moved after the evidence was read")
-            yield
+            if observed is not None and self.publisher is not None and self._observe() != observed:
+                raise _ObservationMoved("the live integration ref moved before the append (R93): nothing is appended")
+            yield locks
 
     def _settled(self, chain=None) -> tuple[Any, Qualification, HighWaterMark | None]:
         """The chain, its qualification and the mark they leave, read again until neither the ref nor the mark moved
@@ -874,7 +874,7 @@ class Admission:
                 continue  # the quorum decides below whether enough witnesses hold it
 
     def commit(self, entry: Mapping[str, Any], head: LedgerEntry, objects: Mapping[str, bytes] | None = None,
-               referenced: Iterable[str] = (), *, evidence: Any = _STORED) -> Any:
+               referenced: Iterable[str] = (), *, observed: str | None = None, evidence: Any = _STORED) -> Any:
         """Append ``entry`` by the ledger's single-ref compare-and-swap (§21.3; a loss raises ``AppendRefused``),
         distribute its checkpoint, and report it only once a witness quorum holds it, raising the high-water mark
         (§22.4: "only then is the request reported admitted"). An entry not yet held stays provisional: Admission
@@ -888,7 +888,8 @@ class Admission:
         appended only if the ledger still qualifies, with nothing provisional, at ``head``, the one it was decided at:
         a moved ledger raises ``AppendRefused``, and one that no longer qualifies halts, even with the ref back at
         ``head``. A recovery's caller has held the lock since it read its evidence, and ``evidence`` is the mark that
-        was read with it: if that mark moved, nothing is appended (``_MarkMoved``)."""
+        was read with it: if that mark moved, nothing is appended (``_MarkMoved``). ``observed`` is the integration head
+        the entry records: if the live one is another by then, nothing is appended (``_ObservationMoved``)."""
 
         resources.check_memory(self.home.root)
         estimate = len(canonical_json(dict(entry))) + resources.APPEND_MARGIN + sum(
@@ -901,7 +902,7 @@ class Admission:
             with resources.suppressed():
                 try:
                     appended = append_entry(self.repository, entry, self.key, head.commit, objects=objects,
-                                            referenced=list(referenced), moving=lambda: self._moving(evidence))
+                                            referenced=list(referenced), moving=lambda: self._moving(evidence, observed))
                 except StateRefused as why:
                     raise AdmissionHalted(f"nothing is appended: {why}") from None
                 try:
@@ -950,7 +951,7 @@ class Admission:
             except AppendRefused:
                 lost += 1
                 continue
-            if decision is _MOVED:
+            except _ObservationMoved:
                 moved += 1
                 continue
             if decision is not None:
@@ -974,7 +975,7 @@ class Admission:
         # publication") and after a completed provisional entry (``held_head``)
         reconciled = self._reconcile(chain, entries, support, obs)
         if not isinstance(reconciled, str):
-            # an absorption or a fence was appended, or L moved: from the held head again, since another writer may
+            # an absorption or a fence was appended: from the held head again, since another writer may
             # have appended, retired the ledger or left a provisional entry since (§22.4, §24.2; review XR-C1)
             return reconciled
         obs = reconciled
@@ -1100,9 +1101,7 @@ class Admission:
                     entry_record_problems(r, active_schema(entries), entries)]
         if problems:  # nothing that would break the chain is ever appended
             raise EntryInvalid(f"the entry for {rid} would not verify: {problems}")
-        if self.publisher is not None and self._observe() != obs:
-            return _MOVED  # R93: L moved since the reconcile; nothing is appended, and the attempt starts again
-        appended = self.commit(entry, head, objects=objects, referenced=referenced)
+        appended = self.commit(entry, head, objects=objects, referenced=referenced, observed=obs)
         section = entry["admission"]
         self._published(appended.position, (section["base_commit"], section["admitted_commit"])
                         if decision == "ACCEPT" and section["admitted_commit"] != section["base_commit"] else None)
@@ -1383,9 +1382,8 @@ class Admission:
             if dual and not self.old_set_holds(chain, entry):
                 raise AdmissionHalted(f"this {kind} would not be held by the reachable set it replaces: it is admitted "
                                       f"under both (§23.8; reading F61)")
-        if observing and self.publisher is not None and self._observe() != obs:
-            raise AdmissionHalted("the live integration ref moved before the append (R93): nothing is appended")
-        appended = self.commit(entry, head, objects=objects, referenced=referenced, evidence=evidence)
+        appended = self.commit(entry, head, objects=objects, referenced=referenced, evidence=evidence,
+                               observed=obs if observing else None)
         if kind == "LINEAGE_RETIREMENT":
             self.publish_retirement(self.chain())
         return appended.position
@@ -1404,9 +1402,7 @@ class Admission:
         problems = entry_violations(entry)
         if problems:
             raise EntryInvalid(f'the adoption refusal would not verify: {problems}')
-        if self.publisher is not None and self._observe() != obs:
-            raise AdmissionHalted('the live integration ref moved before the refusal append (R93)')
-        appended = self.commit(entry, head, objects=objects, referenced=referenced)
+        appended = self.commit(entry, head, objects=objects, referenced=referenced, observed=obs)
         raise LifecycleRefused(appended.position, appended.digest, identity, why.code)
 
     def validate(self, request: Any, chain, entries, observed: str | None = None, support: Any = None):

@@ -22,11 +22,12 @@ from ssds.cli import Composition, HomeAccess
 from ssds.interface.operations import qualified
 from ssds.ledger import append, qualification
 from ssds.ledger.qualification import FileWitness, HighWaterMark, Home, HomeRefused, StateRefused
-from ssds.ledger.read import ledger_head, ledger_ref, with_id
+from ssds.ledger.read import _Objects, ledger_head, ledger_ref, with_id
 
 from ._fixtures import commit, entry, git, plant_mark, record, sshsig
 from .test_admission_genesis import GenesisFixture
 from .test_admission_requests import finding
+from .test_gate_lift_l7c import WAIT, PublicationWaiting, Publishing
 from .test_phase_f_step7c import LossFixture, TeamLedger
 
 OTHER = "sha256:" + "7" * 64
@@ -296,6 +297,8 @@ class Locks(DemoLedger):
         def git_call(repo, args, *rest, **kw):
             if args[0] == "update-ref":
                 self.assertEqual((free(writer), free(marks)), (False, False))
+                self.assertEqual([os.fstat(fd).st_ino for fd in kw["locks"]],
+                                 [lock.stat().st_ino for lock in (writer, marks)], "Git holds both itself")
                 seen.append("ref")
             return real["_git"](repo, args, *rest, **kw)
 
@@ -352,7 +355,7 @@ class Locks(DemoLedger):
 
     def test_a_wait_that_ends_after_the_append_says_the_entry_is_in_the_ledger(self) -> None:
         real, request = engine.write_checkpoint, self.finding_request("one")
-        taken = self.home.high_water("demo").moving()
+        taken = qualification.exclusive(self.home.high_water("demo").lock)
 
         def then_lose_the_lock(*args):
             real(*args)
@@ -368,7 +371,7 @@ class Locks(DemoLedger):
     def test_a_genesis_whose_mark_is_not_kept_says_it_is_admitted(self) -> None:
         self.home = type(self.home)(self.root / "second-home")
         prepared = prepare_genesis(self.spec(), self.home, self.trees)
-        real, taken = engine.write_checkpoint, self.home.high_water("demo").moving()
+        real, taken = engine.write_checkpoint, qualification.exclusive(self.home.high_water("demo").lock)
 
         def then_lose_the_lock(*args):
             real(*args)
@@ -381,11 +384,22 @@ class Locks(DemoLedger):
         self.assertIsNone(self.mark())
         self.assertEqual((self.read().state, self.mark()), ("QUALIFIED", self.head()))
 
+    def test_a_genesis_that_cannot_take_a_lock_leaves_nothing_and_is_admitted_later(self) -> None:
+        self.home = type(self.home)(self.root / "second-home")
+        prepared = prepare_genesis(self.spec(), self.home, self.trees)
+        signature = sshsig(self.private, prepared.message)
+        for lock in (self.home.high_water("demo").lock, self.home.high_water("demo").lock.with_name("writer.lock")):
+            with self.subTest(lock=lock.name), qualification.exclusive(lock), short_wait(), \
+                    self.assertRaisesRegex(GenesisRefused, "another process holds"):
+                admit_genesis(self.home, "demo", signature)
+            self.assertFalse(self.home.ledger_repository("demo").exists())
+        self.assertEqual(admit_genesis(self.home, "demo", signature).qualification, "QUALIFIED")  # the same proposal
+
     def test_a_writer_that_cannot_take_the_lock_appends_nothing(self) -> None:
         before = self.ref()
         with self.home.writer("demo"), short_wait(), self.assertRaisesRegex(AdmissionHalted, "writer's lock"):
             self.admit(self.finding_request("one"))
-        with self.home.high_water("demo").moving(), short_wait(), \
+        with qualification.exclusive(self.home.high_water("demo").lock), short_wait(), \
                 self.assertRaisesRegex(AdmissionHalted, "nothing is appended"):
             self.admit(self.finding_request("one"))
         self.assertEqual(self.ref(), before)
@@ -478,6 +492,44 @@ class Processes(DemoLedger):
             self.writer().held_head()
         self.assertIn(position, self.checkpoints())
         self.assertEqual(self.mark(), self.head())
+
+    def test_a_ref_move_that_outlives_its_killed_writer_keeps_both_locks(self) -> None:
+        """The Git process that moves the ref is delayed and its writer killed: until that process ends nobody else
+        takes a lock, so the ref never moves inside another holder's turn."""
+
+        started, go_on = self.root / "started", self.root / "go-on"
+        slow = self.root / "slow-git"
+        slow.write_text(f'#!/bin/sh\ntouch {started}\nn=0\nwhile [ ! -e {go_on} ] && [ $n -lt 1500 ]; do\n'
+                        '  sleep 0.02; n=$((n+1))\ndone\nexec "$@"\n')
+        slow.chmod(0o755)
+        admission, request, real = self.writer(), self.finding_request("one"), subprocess.run
+
+        def body(say, wait):
+            def run(argv, *args, **kw):
+                return real([str(slow), *argv] if "update-ref" in argv else argv, *args, **kw)
+            with mock.patch.object(append.subprocess, "run", run):
+                admission.admit(request, self.baseline)
+
+        def until(done) -> None:
+            deadline = time.monotonic() + 30
+            while not done():
+                self.assertLess(time.monotonic(), deadline)
+                time.sleep(0.02)
+
+        child, before, store = Child(self, body), self.ref(), self.home.high_water("demo")
+        until(started.exists)
+        child.kill()
+        locks = (store.path.with_name("writer.lock"), store.lock)
+        self.assertEqual([free(lock) for lock in locks], [False, False], "the writer is dead, its ref move is not")
+        with short_wait(), self.assertRaisesRegex(AdmissionHalted, "writer's lock"):
+            self.admit(self.finding_request("two"))
+        self.assertEqual(self.ref(), before)
+        go_on.touch()
+        until(lambda: all(free(lock) for lock in locks))
+        self.assertNotEqual(self.ref(), before, "the move landed before anyone could take a lock")
+        self.assertNotIn(self.head().position, self.checkpoints())
+        self.writer().held_head()
+        self.assertEqual((self.read().state, self.mark()), ("QUALIFIED", self.head()))
 
     def test_no_entry_is_appended_between_a_readers_check_and_its_mark(self) -> None:
         store, access, admission = self.home.high_water("demo"), self.access(), self.writer()
@@ -639,6 +691,81 @@ class Races(DemoLedger):
         with self.assertRaisesRegex(AdmissionHalted, "no longer in the ledger"):
             self.admission.distribute(gone)
         self.assertEqual(self.checkpoints(), held)
+
+
+class LiveObservation(Publishing):
+    """R93's second read of the live integration ref (§22.1: "immediately before appending it") comes after the last
+    wait. Here the ref moves while the writer waits for the mark's lock; the ledger's own ref stands still."""
+
+    def moved_while_waiting(self, to: str):
+        """The integration ref moves to ``to`` as the first ref move is about to take the mark's lock. Every entry
+        appended must record the live ref."""
+
+        real, calls = qualification.HighWaterStore.moving, []
+
+        def moving(store, writer):
+            if not calls:
+                calls.append(len(self.entries()))
+                self.set_ref(to)
+            return real(store, writer)
+
+        return mock.patch.object(qualification.HighWaterStore, "moving", moving), calls
+
+    def test_a_request_starts_again_and_records_the_new_head(self) -> None:
+        pub = self.publisher()
+        admission, new = self.composed(pub), self.child(self.baseline, "# Guide\n\nforeign\n")
+        waiting, calls = self.moved_while_waiting(new)
+        with waiting:
+            decision = admission.admit(self.human_request())
+        appended = self.bodies()[calls[0]:]
+        self.assertEqual([(b["entry_kind"], b["obs"]) for b in appended], [("ABSORPTION", new), ("ADMISSION", new)])
+        self.assertEqual(decision.position, self.entries()[-1].position)
+
+    def test_an_absorption_starts_again(self) -> None:
+        pub = self.publisher()
+        admission, first = self.composed(pub), self.child(self.baseline, "# Guide\n\nfirst\n")
+        second = self.child(first, "# Guide\n\nsecond\n")
+        self.set_ref(first)
+        waiting, calls = self.moved_while_waiting(second)
+        with waiting:
+            admission.admit(self.human_request())
+        self.assertEqual([(b["entry_kind"], b["obs"]) for b in self.bodies()[calls[0]:]],
+                         [("ABSORPTION", second), ("ADMISSION", second)])
+
+    def test_a_fence_is_not_appended_once_the_effect_was_published(self) -> None:
+        pub = self.publisher()
+        admission = self.composed(pub)
+        n, _, candidate = self.effect()
+        with self.assertRaises(PublicationWaiting):
+            admission.admit(self.human_request())
+        self.now = WAIT
+        waiting, _ = self.moved_while_waiting(candidate)
+        with waiting:
+            admission.admit(self.human_request())
+        self.assertEqual([(b["entry_kind"], b["obs"]) for b in self.bodies()[n + 1:]], [("ADMISSION", candidate)])
+
+    def test_a_signed_lifecycle_record_is_refused(self) -> None:
+        pub = self.publisher()
+        admission = self.composed(pub)
+        rec = record("KEY_LIFECYCLE", target=None, actor=self.human(),
+                     fields={"action": "REGISTER", "key": self.issuer_at("second").trust_root()})
+        signature, before = sshsig(self.private, admission.lifecycle_message(rec)), len(self.entries())
+        waiting, _ = self.moved_while_waiting(self.child(self.baseline, "# Guide\n\nforeign\n"))
+        with waiting, self.assertRaisesRegex(AdmissionHalted, "R93"):
+            admission.admit_lifecycle(rec, signature, self.baseline)
+        self.assertEqual(len(self.entries()), before)
+
+    def test_every_observing_append_passes_its_observation(self) -> None:
+        """The five calls of the one commit point, the refused adoption's included."""
+
+        import ast
+        import inspect
+
+        calls = [node for node in ast.walk(ast.parse(inspect.getsource(engine))) if isinstance(node, ast.Call)
+                 and ast.unparse(node.func) == "self.commit"]
+        self.assertEqual(len(calls), 5)
+        for call in calls:
+            self.assertIn("observed", [k.arg for k in call.keywords], ast.unparse(call))
 
 
 class RecoveryEvidence(TeamLedger):
@@ -826,13 +953,29 @@ class HostileHome(GenesisFixture):
         with mock.patch.object(append.subprocess, "run", spy(real_run)), \
                 mock.patch("ssds.ledger.read.subprocess.Popen", spy(real_popen)):
             repository = append.create_ledger_repository(self.root / "seen.git")
+            append.import_estimate(repository, self.product, [self.baseline])
             append.import_commits(repository, self.product, [self.baseline])
             ledger_head(repository, "demo")
-        self.assertGreater(len(seen), 5)
+            objects = _Objects(repository)
+            self.addCleanup(objects.close)
+            objects.read(self.baseline, "commit")
+        commands = {name for argv, _ in seen for name in argv if name in (
+            "init", "rev-list", "cat-file", "rev-parse", "fetch")}
+        self.assertEqual(commands, {"init", "rev-list", "cat-file", "rev-parse", "fetch"})
         for argv, env in seen:
             self.assertNotIn("HOME", env)
             self.assertEqual((env["GIT_CONFIG_GLOBAL"], env["GIT_NO_REPLACE_OBJECTS"]), (os.devnull, "1"))
             self.assertIn("core.hooksPath=" + os.devnull, argv)
+            self.assertIn("protocol.allow=never", argv)
+            self.assertEqual("protocol.file.allow=always" in argv, "fetch" in argv, "only the import has a transport")
+
+    def test_no_ledger_command_but_the_import_can_use_a_transport(self) -> None:
+        repository = append.create_ledger_repository(self.root / "closed.git")
+        for command in (["ls-remote", str(self.product)], ["fetch", "--quiet", str(self.product), self.baseline]):
+            refused = append._git(repository, command, check=False)
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertIn(b"not allowed", refused.stderr)
+        append.import_commits(repository, self.product, [self.baseline])
 
 
 if __name__ == "__main__":

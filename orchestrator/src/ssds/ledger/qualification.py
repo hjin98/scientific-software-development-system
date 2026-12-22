@@ -252,8 +252,9 @@ SETTLE_ATTEMPTS = 5
 
 
 @contextlib.contextmanager
-def exclusive(path: Path) -> Iterator[None]:
-    """Hold the exclusive ``flock`` on the regular file ``path``, created private if absent (Phase H HR6).
+def exclusive(path: Path) -> Iterator[int]:
+    """Hold the exclusive ``flock`` on the regular file ``path``, created private if absent (Phase H HR6); the value is
+    its descriptor. A child process given that descriptor holds the lock too, until it ends.
 
     The kernel releases it when its holder ends, however it ends. The wait is bounded by ``LOCK_WAIT``, then refuses
     (:class:`StateRefused`). Two openings conflict even in one process, so an operation takes a lock once."""
@@ -277,7 +278,7 @@ def exclusive(path: Path) -> Iterator[None]:
                 time.sleep(_LOCK_POLL)
             except OSError as exc:
                 raise StateRefused(f"the lock {path} cannot be taken: {exc.strerror}") from None
-        yield
+        yield descriptor
     finally:
         os.close(descriptor)
 
@@ -306,10 +307,14 @@ class HighWaterStore:
             raise StateRefused(f"the high-water mark {self.path} is malformed")
         return HighWaterMark(raw["position"], raw["entry_digest"])
 
-    def moving(self) -> contextlib.AbstractContextManager[None]:
-        """The mark's lock, which every move of the ledger's ref holds: no reader's check and write straddle one."""
+    @contextlib.contextmanager
+    def moving(self, writer: int) -> Iterator[tuple[int, int]]:
+        """The mark's lock, which every move of the ledger's ref holds: no reader's check and write straddle one. The
+        value is both locks, the held ``writer``'s and this one, for the process that moves the ref: it keeps them if
+        this one is killed, so nobody else takes them while the ref can still move."""
 
-        return exclusive(self.lock)
+        with exclusive(self.lock) as mark:
+            yield writer, mark
 
     def advance(self, seen: HighWaterMark | None, head: HighWaterMark, unmoved: Callable[[], bool]) -> bool:
         """Keep ``head``, qualified with the mark ``seen``. Under the mark's lock it is written only when the stored
@@ -694,7 +699,7 @@ class Home:
         self._file("state", ledger_id, "high-water.lock")
         return HighWaterStore(self._file("state", ledger_id, "high-water.json"))
 
-    def writer(self, ledger_id: str) -> contextlib.AbstractContextManager[None]:
+    def writer(self, ledger_id: str) -> contextlib.AbstractContextManager[int]:
         """The writer's lock (Phase H HR6, S-14): held over every write that can admit something. It is taken before
         the mark's lock, never after, and once, by the outermost operation."""
 
