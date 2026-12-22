@@ -966,6 +966,7 @@ class OneLook(Restart):
             with self.subTest(kind=kind), self.assertRaises(RetirementRefused) as why:
                 run(admission)
             self.assertEqual([e["witness"]["id"] for e in why.exception.evidence], ["a0"])
+            self.assertRegex(str(why.exception.__cause__), "no readable genesis")
             with self.subTest(kind=kind, chain="unreadable"), self.assertRaises(RetirementRefused), \
                     mock.patch.object(engine, "read_chain", side_effect=OSError(errno.EIO, "unreadable")):
                 run(admission)
