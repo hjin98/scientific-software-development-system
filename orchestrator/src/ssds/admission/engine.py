@@ -891,8 +891,8 @@ class Admission:
             # a held LINEAGE_RETIREMENT is the ledger's last entry: its statement's publication is completed, also when
             # readers already read RETIRED from one copy, and nothing is appended after it (§24.2; F45; HR11)
             self.publish_retirement(chain)
-            raise AdmissionHalted(f"the ledger is retired at {chain.entries[-1].position} (§24.2): Admission appends "
-                                  "nothing")
+            raise AdmissionHalted(f"the ledger is RETIRED (retired at {chain.entries[-1].position}, §24.2): Admission "
+                                  "appends nothing")
         if not held.current or held.provisional is not None:
             raise AdmissionHalted(f"the ledger is {held.state} at {held.head}, provisional {held.provisional} (§23.4)")
         if any(_retiring(e) for e in chain.entries[: held.head + 1]):
@@ -982,8 +982,8 @@ class Admission:
             and _settles(self._verdict(chain, self._checkpoint(last)), last.position)
 
     def _was_judged(self, entry: LedgerEntry) -> bool:
-        """Whether this gate noted that it judged the ``FORK_RESOLUTION`` of ``entry``, after the same entry and over the
-        same heads (HR11). A note that cannot be read, or that says anything else, is none."""
+        """Whether this gate noted that it judged the ``FORK_RESOLUTION`` of ``entry``, after the same entry and over
+        the same heads (HR11). A note that cannot be read, or that says anything else, is none."""
 
         record = entry.lifecycle or {}
         if record.get("kind") != "FORK_RESOLUTION":

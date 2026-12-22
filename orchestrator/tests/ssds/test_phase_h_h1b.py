@@ -1,0 +1,1293 @@
+"""Phase H step H1b (plan §3.2, readings HR8 to HR12 and HR16, and HR13's *Statuses*; C-RET; finding F-H-3): a
+retirement is read from one authentic statement and refuses every recovery kind, the genesis is pinned, and what a crash
+interrupted is completed while today's evidence still allows it. Every claim is tested at the real owner, on fixture
+ledgers in each deployment class; expected values are the readings'."""
+
+from __future__ import annotations
+
+import contextlib
+import functools
+import json
+import shutil
+import unittest
+from dataclasses import replace
+from pathlib import Path
+from unittest import mock
+
+from ssds.admission import engine
+from ssds.admission.engine import RECOVERY_STATES, Admission, AdmissionHalted, EntryInvalid, RetirementRefused
+from ssds.admission.genesis import AdmissionHome, GenesisRefused, admit_genesis, host_key, prepare_genesis
+from ssds.admission.loss import NO_RETIREMENT_SHOWN, in_force
+from ssds.cli import HomeAccess
+from ssds.dispatcher.consult import OUTCOMES
+from ssds.dispatcher.schedule import observe
+from ssds.interface.operations import present, qualified
+from ssds.ledger import qualification
+from ssds.ledger.append import (AppendFailed, HostKey, append_entry, create_ledger_repository, import_commits,
+                                retirement_statement, write_checkpoint, write_retirement)
+from ssds.ledger.qualification import (FileWitness, HighWaterMark, RetirementStatement, StateRefused, WitnessSpec,
+                                       currentness, gate_qualification_receipt, lineage_witnesses, qualify_gate_receipt,
+                                       retirement_message, segment_witnesses)
+from ssds.ledger.read import ChainRejected, human_key_id, ledger_ref, read_chain, with_id
+
+from ._fixtures import approve, commit, entry, genesis_record, git, plant_mark, record, sshsig
+from . import test_gate_lift_l7c as l7c
+from .test_admission_genesis import GenesisFixture
+
+SHAPE = {"LOCAL_TRUST": (1, 1, 1, 0), "TEAM": (3, 2, 2, 0), "HARDENED": (4, 3, 3, 1)}
+QUORUMS = ("TEAM", "HARDENED")
+SUCCESSOR = {"ledger_id": "successor", "genesis_digest": "sha256:" + "2" * 64}
+NOWHERE = "sha256:" + "7" * 64
+
+
+class Killed(BaseException):
+    """The process ended here: nothing after this point ran."""
+
+
+class Ledger:
+    """A fixture ledger of one deployment class whose witnesses are folders: ``FILE`` ones for local trust, fixture
+    ``GIT`` ones otherwise (F53). Entries appended here carry no checkpoint until ``hold`` writes it."""
+
+    def __init__(self, case: Fixture, cls: str, name: str) -> None:
+        self.case, self.cls, self.name, self.home = case, cls, name, case.home
+        self.key, self.other = host_key(self.home, name), HostKey.generate()  # two Admission hosts, one trusted set
+        self.repository = self.home.ledger_repository(name)
+        self.folders: dict[WitnessSpec, Path] = {}
+        self.model = self.witnesses(cls, "a")
+        body = genesis_record(self.key, case.public, case.root, case.baseline, ledger_id=name)
+        body["fields"].update(witnesses=self.model, deployment_class=cls)
+        body["fields"]["trust_roots"]["admission_keys"].append({"id": self.other.key_id,
+                                                                "public_key": self.other.public_hex})
+        self.genesis = approve(with_id(body), case.private)
+        create_ledger_repository(self.repository)
+        import_commits(self.repository, case.product, [case.baseline])
+        self.hold(append_entry(self.repository, entry(name, 0, None, self.key, lifecycle=self.genesis), self.key, None,
+                               referenced=[case.baseline]))
+
+    # -- witnesses
+
+    def witnesses(self, cls: str, prefix: str) -> dict:
+        n, q_a, r, f = SHAPE[cls]
+        kind = "FILE" if cls == "LOCAL_TRUST" else "GIT"
+        specs = []
+        for i in range(n):
+            folder = self.case.root / f"{self.name}-{prefix}{i}"
+            folder.mkdir(exist_ok=True)
+            spec = WitnessSpec(f"{prefix}{i}", kind, str(folder) if kind == "FILE" else f"git:{folder.name}")
+            self.folders[spec] = folder
+            specs.append({"id": spec.id, "kind": spec.kind, "location": spec.location})
+        return {"class": cls, "N": n, "q_a": q_a, "r": r, "f": f, "witnesses": specs}
+
+    def at(self, w: str) -> FileWitness:
+        return FileWitness(next(folder for spec, folder in self.folders.items() if spec.id == w))
+
+    def silence(self, *ws: str) -> None:
+        for w in ws:
+            root = self.at(w).root  # a file in its place: neither read nor written
+            root.rename(root.with_name(root.name + "-silent"))
+            root.touch()
+
+    def answer(self, *ws: str) -> None:
+        for w in ws:
+            root = self.at(w).root
+            root.unlink()
+            root.with_name(root.name + "-silent").rename(root)
+
+    def empty(self, *ws: str) -> None:
+        for w in ws:
+            shutil.rmtree(self.at(w).directory(self.name), ignore_errors=True)
+
+    def holders(self, position: int) -> list[str]:
+        digest = self.chain().entries[position].digest
+        return sorted(spec.id for spec, folder in self.folders.items()
+                      if any(c.entry_digest == digest for c in FileWitness(folder).read(self.name) or []))
+
+    def statements(self) -> list[str]:
+        return sorted(spec.id for spec, folder in self.folders.items()
+                      if FileWitness(folder).statement(self.name) is not None)
+
+    # -- the ledger
+
+    def chain(self):
+        return read_chain(self.repository, self.name)
+
+    @property
+    def ref(self) -> str:
+        return git(self.repository, "rev-parse", ledger_ref(self.name))
+
+    def move(self, to: str) -> None:
+        git(self.repository, "update-ref", ledger_ref(self.name), to)
+
+    def rewind(self, steps: int = 1) -> str:
+        tip = self.ref
+        self.move(git(self.repository, "rev-parse", f"{tip}~{steps}"))
+        return tip
+
+    def append(self, lifecycle: dict | None = None, key: HostKey | None = None, *, obs=None, **body):
+        """One entry written straight to the ledger, as a crash before its first checkpoint leaves it."""
+
+        key, chain = key or self.key, self.chain()
+        last = chain.entries[-1]
+        if lifecycle is None and not body:
+            lifecycle, obs = self.register(), self.case.baseline
+        return append_entry(self.repository, entry(self.name, last.position + 1, last.digest, key, lifecycle=lifecycle,
+                                                   obs=obs, **body), key, last.commit)
+
+    def hold(self, appended, *ws: str) -> None:
+        for w in ws or [w["id"] for w in self.model["witnesses"]]:
+            write_checkpoint(self.at(w), appended.checkpoint)
+
+    def stray(self, *ws: str):
+        """An entry this ledger's chain lost: held by ``ws``, its commit still in the repository."""
+
+        appended = self.append()
+        self.hold(appended, *ws)
+        self.rewind()
+        return appended
+
+    def forget_mark(self) -> None:
+        self.home.high_water(self.name).path.unlink(missing_ok=True)
+
+    def register(self) -> dict:
+        """An ordinary entry's record: another Dispatcher issue key."""
+
+        key = HostKey.generate()
+        return record("KEY_LIFECYCLE", target=None, actor=self.case.human(), fields={
+            "action": "REGISTER", "key": {"role": "ISSUE", "id": key.key_id, "public_key": key.public_hex}})
+
+    # -- readers and Admission
+
+    def admission(self, **kw) -> Admission:
+        fixtures = {spec: folder for spec, folder in self.folders.items() if spec.kind != "FILE"}
+        return Admission(self.home, self.name, self.case.trees, fixture_witnesses=fixtures, **kw)
+
+    def read(self):
+        """The ordinary reader (the Interface's, and ``dispatcher serve``'s): it keeps the mark and the pin."""
+
+        return qualified(Access(self))[-1]
+
+    def state(self) -> str:
+        return self.read().state
+
+    def admit(self, rec: dict, admission: Admission | None = None, obs: str | None = None) -> int:
+        admission = admission or self.admission()
+        return admission.admit_lifecycle(rec, sshsig(self.case.private, admission.lifecycle_message(rec)), obs)
+
+    def ordinary(self, admission: Admission | None = None) -> int:
+        return self.admit(self.register(), admission, self.case.baseline)
+
+    def loss(self, admission: Admission | None = None, **controls) -> dict:
+        fields = (admission or self.admission()).prepare_loss()
+        fields["controls"].update(controls)
+        return record("LEDGER_LOSS", target=None, actor=self.case.human(), fields=fields)
+
+    def resolving(self, *heads) -> dict:
+        """A resolution as an older gate judged it: every one of ``heads`` proved never admitted, whatever is true."""
+
+        return record("FORK_RESOLUTION", target=None, actor=self.case.human(), fields={"abandoned": [
+            {"position": h.position, "digest": h.digest, "status": "PROVED_NEVER_ADMITTED"} for h in heads]})
+
+    def changing(self, model: dict) -> dict:
+        return record("WITNESS_SET_REDESIGNATION", target=None, actor=self.case.human(), fields={
+            "witnesses": model, "continues_from": self.chain().entries[-1].digest})
+
+    def notes(self) -> list[Path]:
+        return sorted((self.home.root / "state" / self.name / "judged").glob("*.json"))
+
+    def resolution(self, admission: Admission | None = None) -> dict:
+        return record("FORK_RESOLUTION", target=None, actor=self.case.human(),
+                      fields={"abandoned": (admission or self.admission()).prepare_loss()["abandoned"]})
+
+    def redesignation(self, model: dict, admission: Admission | None = None) -> dict:
+        fields, refs = (admission or self.admission()).prepare_redesignation(model)
+        return with_id({**record("WITNESS_SET_REDESIGNATION", target=None, actor=self.case.human(), fields=fields),
+                        "refs": refs})
+
+    def retirement(self) -> dict:
+        return record("LINEAGE_RETIREMENT", target=None, actor=self.case.human(), fields={"successor": SUCCESSOR})
+
+
+class Access(HomeAccess):
+    """The composition root's reader, reaching the fixture witnesses too."""
+
+    def __init__(self, ledger: Ledger) -> None:
+        super().__init__(ledger.home, ledger.name)
+        self.folders = ledger.folders
+
+    def witness_reports(self, witnesses):
+        witnesses = list(witnesses)
+        files = {w: FileWitness(self.folders[w]) for w in witnesses if w in self.folders}
+        return ({w: files[w].read(self.ledger_id) if w in files else None for w in witnesses},
+                {w: files[w].statement(self.ledger_id) if w in files else None for w in witnesses})
+
+
+@contextlib.contextmanager
+def killed_after(writes: int, name: str = "write_checkpoint"):
+    """Admission is killed at its next ``name`` once ``writes`` of them are done."""
+
+    real, done = getattr(engine, name), []
+
+    def write(*args):
+        if len(done) == writes:
+            raise Killed
+        done.append(1)
+        return real(*args)
+
+    with mock.patch.object(engine, name, write):
+        yield done
+
+
+def each(*classes: str):
+    """Run the test on a ledger of each deployment class."""
+
+    def wrap(test):
+        @functools.wraps(test)
+        def run(self):
+            for cls in classes or SHAPE:
+                with self.subTest(cls=cls):
+                    test(self, self.ledger(cls))
+        return run
+    return wrap
+
+
+class Fixture(GenesisFixture):
+    def human(self) -> str:
+        return human_key_id(self.public)
+
+    def ledger(self, cls: str = "LOCAL_TRUST", name: str | None = None) -> Ledger:
+        self._made = getattr(self, "_made", 0) + 1
+        return Ledger(self, cls, name or f"l{self._made}")
+
+    def kill(self, call, writes: int, name: str = "write_checkpoint") -> None:
+        with killed_after(writes, name), self.assertRaises(Killed):
+            call()
+
+    def requests(self, led: Ledger):
+        """A request of every recovery kind, well enough formed to reach the gate."""
+
+        head = {"position": 0, "digest": NOWHERE, "status": "PROVED_NEVER_ADMITTED"}
+        controls = {"witnesses": led.model, "trust_roots": {}, "ruleset": {}}
+        fields = {"LEDGER_LOSS": {"retained": {"position": 0, "digest": NOWHERE}, "abandoned": [head],
+                                  "report": NOWHERE, "controls": controls},
+                  "FORK_RESOLUTION": {"abandoned": [head]},
+                  "WITNESS_SET_REDESIGNATION": {"witnesses": led.model, "continues_from": NOWHERE},
+                  "REPLICA_REDESIGNATION": {"location": {}}, "LINEAGE_RETIREMENT": {"successor": SUCCESSOR}}
+        self.assertEqual(set(fields), set(RECOVERY_STATES))
+        for kind, f in fields.items():
+            yield kind, record(kind, target=None, actor=self.human(), fields=f)
+
+    def refused(self, led: Ledger, *, trial: bool = False) -> None:
+        """The recovery gate refuses every kind for the retirement it read, and nothing is appended or moved."""
+
+        before = led.ref
+        for kind, rec in self.requests(led):
+            with self.subTest(kind=kind):
+                with self.assertRaises(RetirementRefused) as why:
+                    led.admit(rec)
+                self.assertTrue(why.exception.evidence)
+                self.assertEqual(why.exception.trial is not None, trial)
+                self.assertEqual(led.ref, before)
+
+
+    def retired(self, led: Ledger) -> Ledger:
+        led.hold(led.append())
+        led.admit(led.retirement())
+        self.assertEqual(led.state(), "RETIRED")
+        return led
+
+    def signed(self, led: Ledger, position: int = 9, key: HostKey | None = None, **changes) -> RetirementStatement:
+        key = key or led.key
+        body = {"ledger_id": led.name, "kind": "RETIREMENT", "last_position": position, "last_entry_digest": NOWHERE,
+                "successor_ledger_id": "successor", "successor_genesis_digest": SUCCESSOR["genesis_digest"], **changes}
+        return RetirementStatement(body, ((key.key_id, key.sign(retirement_message(body)).hex()),))
+
+# -- C-RET: recognizing a retirement -----------------------------------------------------------------------------------
+
+
+class Retirement(Fixture):
+    """C-RET's cases, by number. The reader, the gate and, where a trial is made, the trial's verdict are separate."""
+
+    @each()
+    def test_01_interrupted_before_its_admission(self, led: Ledger) -> None:
+        """At no witness, then at fewer than ``q_a``: the restart, or any recovery request, completes the checkpoint and
+        then the statement; no entry is appended."""
+
+        q_a = led.model["q_a"]
+        for held in range(q_a):
+            for kind in (None, *RECOVERY_STATES):
+                with self.subTest(held=held, request=kind):
+                    led = self.ledger(led.cls)
+                    self.kill(lambda: led.admit(led.retirement()), held)
+                    entries = len(led.chain().entries)
+                    self.assertEqual((entries, len(led.holders(entries - 1)), led.statements()), (2, held, []))
+                    # held by none, the retirement is a provisional entry; by some, its head is not qualified
+                    self.assertEqual(led.state(), "UNQUALIFIED" if held else "QUALIFIED")
+                    if kind is None:
+                        with self.assertRaisesRegex(AdmissionHalted, "retired"):
+                            led.admission().held_head()
+                    else:
+                        with self.assertRaises(RetirementRefused):
+                            led.admit(dict(self.requests(led))[kind])
+                    self.assertEqual(len(led.chain().entries), entries)
+                    self.assertGreaterEqual(len(led.holders(entries - 1)), q_a)
+                    self.assertGreaterEqual(len(led.statements()), q_a)
+                    self.assertEqual(led.state(), "RETIRED")
+
+    @each()
+    def test_01_interrupted_between_its_statements(self, led: Ledger) -> None:
+        for written in range(led.model["q_a"]):
+            with self.subTest(written=written):
+                led = self.ledger(led.cls)
+                self.kill(lambda: led.admit(led.retirement()), written, "write_retirement")
+                self.assertEqual(len(led.statements()), written)
+                self.assertEqual(led.state(), "RETIRED" if written else "QUALIFIED", "one copy is enough (SD-373)")
+                with self.assertRaisesRegex(AdmissionHalted, "retired"):
+                    led.admission().held_head()
+                self.assertGreaterEqual(len(led.statements()), led.model["q_a"])
+                self.assertEqual(len(led.chain().entries), 2)
+
+    @each(*QUORUMS)
+    def test_01_a_statement_at_the_older_set_does_not_complete_the_publication(self, led: Ledger) -> None:
+        """After a redesignation to a disjoint set, one witness of each set holds the statement: readers read
+        ``RETIRED``, and the restart still completes it at ``q_a`` of the set in force."""
+
+        new = led.witnesses(led.cls, "b")
+        led.admit(led.redesignation(new))
+        self.kill(lambda: led.admit(led.retirement()), 0, "write_retirement")
+        statement = retirement_statement(led.key, led.name, led.chain().entries[-1])
+        for w in ("a0", "b0"):
+            write_retirement(led.at(w), statement)
+        self.assertEqual(led.state(), "RETIRED")
+        with self.assertRaisesRegex(AdmissionHalted, "retired"):
+            led.admission().held_head()
+        self.assertGreaterEqual(len([w for w in led.statements() if w.startswith("b")]), led.model["q_a"])
+
+    @each(*QUORUMS)
+    def test_01_a_read_quorum_can_miss_every_copy(self, led: Ledger) -> None:
+        self.kill(lambda: led.admit(led.retirement()), 1, "write_retirement")
+        (holder,) = led.statements()
+        led.silence(holder)
+        self.assertEqual(led.state(), "QUALIFIED", "correct: nothing that answers holds it")
+        with self.assertRaisesRegex(AdmissionHalted, "retired"):
+            led.admission().held_head()
+        self.assertEqual(led.state(), "RETIRED")
+
+    @each(*QUORUMS)
+    def test_01_a_publication_short_of_its_quorum_says_so_and_resumes(self, led: Ledger) -> None:
+        self.kill(lambda: led.admit(led.retirement()), 1, "write_retirement")
+        (holder,) = led.statements()
+        others = [w["id"] for w in led.model["witnesses"] if w["id"] != holder]
+        with mock.patch.object(engine, "write_retirement", side_effect=OSError("full")), \
+                self.assertRaisesRegex(AdmissionHalted, "not yet held by q_a"):
+            led.admission().held_head()
+        self.assertEqual((led.state(), led.statements()), ("RETIRED", [holder]))
+        with self.assertRaisesRegex(AdmissionHalted, "RETIRED .retired at"):
+            led.admission().held_head()
+        self.assertLessEqual(set(others[:led.model["q_a"] - 1]), set(led.statements()))
+
+    @each(*QUORUMS)
+    def test_02_a_holder_that_does_not_answer(self, led: Ledger) -> None:
+        self.retired(led).silence("a0")
+        self.assertEqual(led.state(), "RETIRED")
+        self.refused(led)
+        if led.cls == "HARDENED":
+            led.empty("a1")
+            self.assertEqual(led.state(), "RETIRED", "one responder rolled back, one silent")
+            self.refused(led)
+
+    @each()
+    def test_03_a_replica_rewound_behind_the_retirement(self, led: Ledger) -> None:
+        for steps in (1, 2):
+            with self.subTest(steps=steps):
+                led = self.retired(self.ledger(led.cls))
+                led.rewind(steps)
+                self.assertEqual(led.state(), "RETIRED")
+                with self.assertRaises(AdmissionHalted):
+                    led.admission().held_head()
+                self.refused(led)
+
+    def test_04_an_authenticated_halt_at_genesis(self) -> None:
+        """Case 4's reader half and case 12's last: ``INTEGRITY_HALT`` whatever the witnesses hold, pinned or not."""
+
+        led = self.ledger(name="halted")
+        led.read()  # the pin of the ledger as it was
+        chain = led.chain()
+        halted = replace(chain, halt=0, halt_reasons=("a rule this reader enforces",))
+        statement = self.signed(led, 3)
+        specs = lineage_witnesses(chain)
+        for pin in (None, led.home.pinned("halted"), replace(led.home.pinned("halted"), keys={}),
+                    replace(led.home.pinned("halted"), witnesses=()), replace(led.home.pinned("halted"), digest=None)):
+            for held in (None, statement):
+                with self.subTest(pin=pin, held=held is not None):
+                    reports, statements = {w: [] for w in specs}, {w: held for w in specs}
+                    self.assertEqual(currentness(halted, reports, statements, pin=pin).state, "INTEGRITY_HALT")
+        self.assertEqual(OUTCOMES["INTEGRITY_HALT"], "UNQUALIFIED", "the consultation's outcome is as before")
+        write_retirement(led.at("a0"), statement)
+        with mock.patch.object(Access, "chain", lambda access: halted):
+            shown = present(Access(led), self.trees)
+            self.assertEqual((shown.state, shown.workflow, shown.current), ("INTEGRITY_HALT", None, False))
+            report = observe(halted, self.trees, qualified(Access(led))[-1])
+            self.assertEqual((report["qualification"], report["would_issue"]), ("INTEGRITY_HALT", []))
+        with mock.patch.object(Admission, "chain", lambda admission: halted):
+            for kind, rec in self.requests(led):
+                with self.subTest(kind=kind), self.assertRaisesRegex(AdmissionHalted, "no readable genesis"):
+                    led.admission().admit_lifecycle(rec, "", None)
+
+    @each()
+    def test_05_a_replica_rewound_behind_a_redesignation(self, led: Ledger) -> None:
+        """Publication writes the older set too, so a replica that knows only that set reads ``RETIRED`` there; where
+        it holds no statement, the retirement is not seen (disclosed)."""
+
+        new = led.witnesses(led.cls, "b")
+        led.admit(led.redesignation(new))
+        led.admit(led.retirement())
+        led.rewind(2)
+        self.assertEqual(led.state(), "RETIRED")
+        self.refused(led)
+        for w in led.model["witnesses"]:
+            (led.at(w["id"]).directory(led.name) / qualification.RETIREMENT_FILE).unlink()
+        self.assertEqual(led.state(), "ROLLBACK", "the older set holds the change's checkpoint and no statement")
+
+class Recognized(Fixture):
+    """C-RET's cases 6 to 12."""
+
+    @each()
+    def test_06_an_entry_of_its_own_at_the_retirements_position(self, led: Ledger) -> None:
+        self.retired(led)
+        led.rewind()
+        led.append()
+        self.assertEqual(led.state(), "RETIRED", "the chain's own entry there makes the statement no less genuine")
+        self.refused(led)
+
+    def test_07_nothing_read_shows_one(self) -> None:
+        """The gate does not refuse, and the report says what was not seen: the witnesses that did not respond, and that
+        a retirement cannot be excluded."""
+
+        led = self.ledger("TEAM")
+        led.hold(led.append(), "a0", "a1")
+        led.rewind()
+        led.silence("a2")
+        admission = led.admission()
+        fields, report = admission.reading(led.chain()).fields(self.trees)
+        self.assertEqual(fields, admission.prepare_loss())
+        shown = json.loads(report)
+        self.assertEqual((shown["not_responding"], shown["retirement"]), (["a2"], NO_RETIREMENT_SHOWN))
+        self.assertIn("does not exclude", shown["retirement"])
+        self.assertEqual([(w["id"], w["kind"], w["location"], w["checkpoints"] and len(w["checkpoints"]))
+                          for w in shown["witnesses"]],
+                         [(w["id"], w["kind"], w["location"], n) for w, n in zip(led.model["witnesses"], (2, 2, None))])
+        position = led.admit(led.loss())
+        self.assertEqual((led.state(), led.read().head), ("QUALIFIED", position))
+        self.assertIn(fields["report"], led.chain().entries[position].objects, "stored with the loss (F55)")
+
+    @each()
+    def test_08_only_the_chain_shows_it(self, led: Ledger) -> None:
+        """An intact retired replica whose witnesses are empty or silent; another host's provisional retirement; and a
+        suffix whose retirement only a checkpoint's commit leads to."""
+
+        ids = [w["id"] for w in led.model["witnesses"]]
+        self.retired(led)
+        led.empty(*ids)
+        self.assertNotEqual(led.state(), "RETIRED")
+        self.refused_without_completion(led)
+        led.silence(*ids)
+        self.refused_without_completion(led)
+
+        led = self.ledger(led.cls)
+        led.append(led.retirement(), led.other)
+        self.assertEqual((led.state(), led.statements()), ("QUALIFIED", []), "provisional, and another host's")
+        self.refused(led)
+        self.assertEqual(led.statements(), [], "this host completes no other host's entry")
+
+        led = self.ledger(led.cls)
+        lost = led.append(led.retirement())
+        led.hold(lost, "a0")
+        led.rewind()
+        self.assertEqual(led.statements(), [])
+        self.refused(led)
+
+    def refused_without_completion(self, led: Ledger) -> None:
+        with mock.patch.object(engine, "write_checkpoint", side_effect=OSError("lost")), \
+                mock.patch.object(engine, "write_retirement", side_effect=OSError("lost")):
+            self.refused(led)
+
+    @each()
+    def test_09_an_old_witness_returns_with_the_statement(self, led: Ledger) -> None:
+        """After a case 7 recovery: every reader that reaches it reads ``RETIRED`` and ordinary Admission halts."""
+
+        new = led.witnesses(led.cls, "b")
+        ids = [w["id"] for w in led.model["witnesses"]]
+        led.silence(*ids)
+        position = led.admit(led.redesignation(new))
+        self.assertEqual((led.state(), led.read().head), ("QUALIFIED", position))
+        led.answer(*ids)
+        write_retirement(led.at("a0"), self.signed(led))
+        self.assertEqual(led.state(), "RETIRED")
+        with self.assertRaisesRegex(AdmissionHalted, "RETIRED"):
+            led.ordinary()
+        self.refused(led)
+
+    @each()
+    def test_10_a_proposed_witness_set_holds_the_statement(self, led: Ledger) -> None:
+        """The state check finds none; read at the trial, the proposed set does: refused before the append, the trial's
+        own verdict recorded apart from the refusal."""
+
+        new = led.witnesses(led.cls, "b")
+        rec = led.redesignation(new)
+        write_retirement(led.at("b0"), self.signed(led))
+        before = led.ref
+        self.assertEqual(led.state(), "QUALIFIED")
+        with self.assertRaises(RetirementRefused) as why:
+            led.admit(rec)
+        self.assertEqual([e["witness"]["id"] for e in why.exception.evidence], ["b0"])
+        self.assertEqual((why.exception.trial.state, why.exception.trial.head), ("QUALIFIED", 1))
+        self.assertEqual(led.ref, before)
+
+        # a loss that re-establishes the set reads the proposed set's witnesses too
+        led = self.ledger(led.cls)
+        new = led.witnesses(led.cls, "b")
+        led.hold(led.append())
+        led.rewind()
+        write_retirement(led.at("b0"), self.signed(led))
+        with self.assertRaises(RetirementRefused) as why:
+            led.admit(led.loss(witnesses=new))
+        self.assertIsNotNone(why.exception.trial)
+        self.assertEqual(len(led.chain().entries), 1)
+
+    def reused(self, cls: str) -> tuple[Ledger, WitnessSpec, WitnessSpec]:
+        """A ledger whose second set reuses the identifier ``a0`` at another location: H1b admits no such change, but a
+        chain that already carries one is still read."""
+
+        led = self.ledger(cls)
+        new = led.witnesses(cls, "b")
+        moved = led.folders.pop(WitnessSpec(**new["witnesses"][0]))
+        new["witnesses"][0] = {**new["witnesses"][0], "id": "a0"}
+        later = WitnessSpec(**new["witnesses"][0])
+        led.folders[later] = moved
+        appended = led.append(record("WITNESS_SET_REDESIGNATION", target=None, actor=self.human(), fields={
+            "witnesses": new, "continues_from": led.chain().entries[0].digest}))
+        for folder in led.folders.values():
+            write_checkpoint(FileWitness(folder), appended.checkpoint)
+        return led, WitnessSpec(**led.model["witnesses"][0]), later
+
+    def test_11_one_identifier_names_two_locations(self) -> None:
+        for cls in SHAPE:
+            with self.subTest(cls=cls):
+                led, earlier, later = self.reused(cls)
+                self.assertEqual({w for w in lineage_witnesses(led.chain()) if w.id == "a0"}, {earlier, later})
+                self.assertEqual((led.state(), led.read().head), ("QUALIFIED", 1))
+                write_retirement(FileWitness(led.folders[earlier]), self.signed(led))
+                self.assertEqual(led.state(), "RETIRED")
+                self.refused(led)
+
+    @each()
+    def test_12_no_chain_and_a_pinned_genesis(self, led: Ledger) -> None:
+        led.read()
+        pin = led.home.pinned(led.name)
+        git(led.repository, "update-ref", "-d", ledger_ref(led.name))
+        self.assertEqual(led.read().missing, ("no readable genesis",))
+        write_retirement(led.at("a0"), self.signed(led))
+        held = led.read()
+        self.assertEqual(held.state, "RETIRED")
+        shown = present(Access(led), self.trees)
+        self.assertEqual((shown.state, shown.current, shown.head["label"]), ("RETIRED", False, "UNQUALIFIED"))
+        chain, reports, statements, mark, _ = qualified(Access(led))
+        self.assertEqual(currentness(chain, reports, statements, mark).state, "UNQUALIFIED",
+                         "a consultation has the other ledger's digest only")
+        for without, name in ((None, "no genesis is pinned"),
+                              (replace(pin, keys={}, missing=("no key",)), "no key"),
+                              (replace(pin, witnesses=(), missing=("no set",)), "no set")):
+            with self.subTest(missing=name), mock.patch.object(Access, "pinned", lambda access: without):
+                held = led.read()
+                self.assertEqual((held.state, held.missing), ("UNQUALIFIED", ("no readable genesis", name)))
+
+    def test_a_statement_signed_by_anyone_else_is_none(self) -> None:
+        led = self.ledger()
+        for statement in (self.signed(led, key=HostKey.generate()), self.signed(led, ledger_id="other"),
+                          self.signed(led, kind="CHECKPOINT"), self.signed(led, position=0)):
+            path = led.at("a0").directory(led.name) / qualification.RETIREMENT_FILE
+            path.write_text(json.dumps(statement.to_json()))
+            self.assertEqual(led.state(), "QUALIFIED", statement.body)
+        self.assertEqual(led.ordinary(), 1)
+
+    def test_two_hosts_complete_one_publication(self) -> None:
+        """The same body under two genesis keys adds up; different bodies never do (review 749b37d N2)."""
+
+        led = self.ledger("TEAM")
+        self.kill(lambda: led.admit(led.retirement()), 0, "write_retirement")
+        last, admission = led.chain().entries[-1], led.admission()
+        ours, theirs, unknown = (retirement_statement(key, led.name, last)
+                                 for key in (led.key, led.other, HostKey.generate()))
+        self.assertEqual(ours.body, theirs.body)
+        write_retirement(led.at("a0"), ours), write_retirement(led.at("a1"), unknown)
+        self.assertFalse(admission._published_at_quorum(led.chain(), ours.body), "a stranger's signature is none")
+        (led.at("a1").directory(led.name) / qualification.RETIREMENT_FILE).unlink()
+        write_retirement(led.at("a1"), theirs)
+        self.assertTrue(admission._published_at_quorum(led.chain(), ours.body))
+        write_retirement(led.at("a2"), self.signed(led))
+        self.assertFalse(admission._published_at_quorum(led.chain(), self.signed(led).body))
+
+
+# -- HR11: what a crash interrupted ------------------------------------------------------------------------------------
+
+
+class Restart(Fixture):
+    def settled(self, led: Ledger, position: int) -> None:
+        """One start completes the entry at ``position`` and appends nothing."""
+
+        length = len(led.chain().entries)
+        led.admission().held_head()
+        held = led.read()
+        self.assertEqual((held.state, held.head, held.provisional), ("QUALIFIED", position, None))
+        self.assertEqual(len(led.chain().entries), length)
+
+    def held_back(self, led: Ledger, *, requests: bool = True) -> None:
+        """No start completes the last entry, nor does a request of any recovery kind; each request is refused."""
+
+        chain = led.chain()
+        last = len(chain.entries) - 1
+        holders, before = led.holders(last), led.ref
+        with contextlib.suppress(AdmissionHalted):
+            led.admission().held_head()
+        self.assertEqual(led.holders(last), holders)
+        for kind, rec in self.requests(led) if requests else ():
+            with self.subTest(request=kind), self.assertRaises((AdmissionHalted, EntryInvalid)):
+                led.admit(rec)
+        self.assertEqual((led.holders(last), led.ref), (holders, before))
+
+    def interrupt(self, led: Ledger, kind: str, writes: int) -> int:
+        """A record of ``kind`` admitted by the real gate and killed after ``writes`` checkpoints; its position."""
+
+        if kind == "ordinary":
+            rec, obs = led.register(), self.baseline
+        elif kind == "redesignation":
+            rec, obs = led.redesignation(led.witnesses(led.cls, "b")), None
+        else:
+            led.stray(*(["a0"] if kind == "resolution" else []))
+            rec, obs = getattr(led, kind)(), None
+        self.kill(lambda: led.admit(rec, obs=obs), writes)
+        position = len(led.chain().entries) - 1
+        self.assertEqual((position, len(led.holders(position))), (1, writes))
+        return position
+
+
+class Interrupted(Restart):
+    @each()
+    def test_every_kind_completes_after_none_or_one_of_its_checkpoints(self, led: Ledger) -> None:
+        for kind in ("ordinary", "loss", "resolution", "redesignation"):
+            for writes in (0, 1):
+                if led.cls == "LOCAL_TRUST" and (kind == "resolution" or writes and kind != "redesignation"):
+                    continue  # one witness: its only copy admits, so nothing held there was never admitted
+                with self.subTest(kind=kind, writes=writes):
+                    led = self.ledger(led.cls)
+                    position = self.interrupt(led, kind, writes)
+                    if led.cls != "LOCAL_TRUST" and writes and kind in ("ordinary", "redesignation"):
+                        self.assertEqual(led.state(), "UNQUALIFIED")  # F61's route and a change's own, unchanged
+                        self.held_back(led, requests=False)
+                        continue
+                    self.settled(led, position)
+                    self.assertEqual(led.ordinary(), 2, "ordinary work goes on")
+
+    @each()
+    def test_an_admitted_loss_whose_witnesses_are_emptied_stays_unheld(self, led: Ledger) -> None:
+        """The mark is at it: a lost witness, which the human gate decides. Writing to a lost ``FILE`` witness would
+        recreate its folder; the entry never reads as held again that way."""
+
+        led.stray()
+        position = led.admit(led.loss())
+        for w in led.model["witnesses"]:
+            shutil.rmtree(led.at(w["id"]).root)
+            if led.cls != "LOCAL_TRUST":
+                led.at(w["id"]).root.mkdir()
+        self.assertEqual(led.state(), "UNQUALIFIED")
+        with self.assertRaises(AdmissionHalted):
+            led.admission().held_head()
+        self.assertEqual((led.holders(position), led.state()), ([], "UNQUALIFIED"))
+        # without the mark nothing shows it was ever admitted, and what is read still allows it
+        led.forget_mark()
+        if led.cls != "LOCAL_TRUST":
+            self.settled(led, position)
+
+    @each(*QUORUMS)
+    def test_a_resolution_whose_head_proves_admitted_later_takes_a_loss(self, led: Ledger) -> None:
+        x = led.stray("a0")
+        self.kill(lambda: led.admit(led.resolution()), 0)
+        led.hold(x)
+        self.held_back(led, requests=False)
+        again = led.resolution()
+        self.assertEqual([(a["digest"], a["status"]) for a in again["fields"]["abandoned"]],
+                         [(x.digest, "KNOWN_ADMITTED")], "a record nobody admitted hides nothing (F-H-3)")
+        with self.assertRaises(EntryInvalid):
+            led.admit(again)
+        self.assertEqual(led.admit(led.loss()), 2)
+        self.settled(led, 2)
+
+    @each(*QUORUMS)
+    def test_no_single_write_leaves_both_sides_current(self, led: Ledger) -> None:
+        for kind in ("loss", "resolution"):
+            for writes in range(SHAPE[led.cls][0]):
+                with self.subTest(kind=kind, writes=writes):
+                    led = self.ledger(led.cls)
+                    x = led.stray(*(["a0"] if kind == "resolution" else []))
+                    rec = getattr(led, kind)()
+                    self.kill(lambda: led.admit(rec), writes)
+                    side = read_chain(led.repository, led.name, x.commit)
+
+                    def current(chain) -> bool:
+                        reports, statements = Access(led).witness_reports(lineage_witnesses(chain))
+                        return currentness(chain, reports, statements).current
+
+                    self.assertFalse(current(side) and current(led.chain()))
+                    self.settled(led, 1)
+                    self.assertEqual((current(side), current(led.chain())), (False, True))
+
+    @each(*QUORUMS)
+    def test_which_abandonments_count(self, led: Ledger) -> None:
+        """An admitted resolution whose witnesses are later lost still counts by the mark; without it, its heads come
+        back into evidence and a loss is needed."""
+
+        led.stray("a0")
+        led.admit(led.resolution())
+        led.silence(*(w["id"] for w in led.model["witnesses"][1:]))
+        self.assertEqual(led.state(), "UNQUALIFIED")
+        mark = led.home.high_water(led.name).path.read_bytes()
+        led.forget_mark()
+        new = led.witnesses(led.cls, "b")
+        with self.assertRaises(EntryInvalid):
+            led.admit(led.redesignation(new))
+        self.assertEqual(len(led.admission().prepare_loss()["abandoned"]), 1)
+        led.home.high_water(led.name).path.write_bytes(mark)
+        self.assertEqual(led.admission().prepare_loss()["abandoned"], [])
+        self.settled(led, led.admit(led.redesignation(new)))
+
+    @each(*QUORUMS)
+    def test_a_named_head_whose_only_witness_is_lost(self, led: Ledger) -> None:
+        """This gate judged it, and nothing speaks against that now (``k6``): its note completes it, nothing else."""
+
+        for first in ("QUALIFIED", "ROLLBACK"):  # the state of this home's first start
+            for noted in (True, False):
+                with self.subTest(first=first, noted=noted):
+                    led = self.ledger(led.cls)
+                    if first == "QUALIFIED":
+                        led.read()
+                    led.stray("a0")
+                    if first == "ROLLBACK":
+                        self.assertNotEqual(led.state(), "QUALIFIED")
+                    self.kill(lambda: led.admit(led.resolution()), 0)
+                    led.silence("a0")
+                    self.assertEqual((led.read().state, led.read().provisional), ("QUALIFIED", 1))
+                    (note,) = led.notes()
+                    if noted:
+                        self.settled(led, 1)
+                    else:
+                        for data in (None, b"{}", note.read_bytes().replace(b"NEVER", b"never")):
+                            note.unlink() if data is None else note.write_bytes(data)
+                            self.held_back(led)
+
+    def test_a_note_belongs_to_one_place_in_the_chain(self) -> None:
+        """The same record after another entry is not the one this gate judged."""
+
+        led = self.ledger("TEAM")
+        x = led.stray("a0")
+        rec = led.resolution()
+        self.kill(lambda: led.admit(rec), 0)
+        led.rewind()
+        led.append()
+        led.append(rec)
+        self.assertEqual(x.position, 1)
+        self.assertFalse(led.admission()._was_judged(led.chain().entries[-1]))
+
+    def test_a_resolution_that_cannot_be_noted_is_not_appended(self) -> None:
+        led = self.ledger("TEAM")
+        led.stray("a0")
+        rec, before = led.resolution(), led.ref
+        with mock.patch.object(engine, "publish_private", side_effect=OSError(28, "No space left")), \
+                self.assertRaisesRegex(AdmissionHalted, "cannot be noted"):
+            led.admit(rec)
+        self.assertEqual(led.ref, before)
+        led.admit(rec)
+        self.settled(led, 1)
+
+
+class Judged(Restart):
+    """Which resolutions may be completed, and the counts behind that."""
+
+    # -- one an older gate judged, by position alone (F-H-6; R26-2, R27-B1)
+
+    def replaced(self, led: Ledger, x_held: bool = True):
+        """The old set admitted ``x``; it was silent when a change to a new set was admitted, on a replica that had
+        lost ``x`` and its mark."""
+
+        x = led.stray(*([] if x_held else ["a0"]))
+        led.forget_mark()
+        ids = [w["id"] for w in led.model["witnesses"]]
+        led.silence(*ids)
+        self.assertEqual(led.admit(led.redesignation(led.witnesses(led.cls, "b"))), 1)
+        return x, ids
+
+    @each(*QUORUMS)
+    def test_silence_never_completes_an_older_resolution(self, led: Ledger) -> None:
+        x, ids = self.replaced(led)
+        led.append(led.resolving(x))
+        self.held_back(led)  # the old set is silent
+        led.answer(*ids)
+        self.held_back(led, requests=False)
+        led.silence(*ids)
+        self.held_back(led)
+
+    @each(*QUORUMS)
+    def test_nor_beside_another_head_that_still_shows(self, led: Ledger) -> None:
+        """``k4``: through HR11's case 3."""
+
+        x, _ = self.replaced(led)
+        z = led.append()
+        led.hold(z, "b0")
+        led.rewind()
+        led.append(led.resolving(x, z))
+        self.assertNotEqual(led.state(), "QUALIFIED")
+        self.held_back(led, requests=False)
+
+    @each(*QUORUMS)
+    def test_nor_in_a_home_older_than_the_change(self, led: Ledger) -> None:
+        """``k5``: the chain cannot show the change, so its heads are proved by nothing here."""
+
+        led.read()
+        saved = led.home.root.with_name(f"older-home-{led.name}")
+        shutil.copytree(led.home.root, saved, dirs_exist_ok=True)
+        change = led.admit(led.redesignation(led.witnesses(led.cls, "b")))
+        r, y = led.chain().entries[change], led.append()
+        led.hold(y, *(w["id"] for w in in_force(led.chain()).to_json()["witnesses"]))
+        shutil.rmtree(led.home.root)
+        shutil.copytree(saved, led.home.root)
+        self.assertEqual(len(led.chain().entries), 1)
+        led.append(led.resolving(r, y))
+        led.silence("a0")
+        self.held_back(led, requests=False)
+
+    @each(*QUORUMS)
+    def test_a_resolution_under_an_admitted_change(self, led: Ledger) -> None:
+        """An old witness returning with a stray head does not stop the resolution of another one."""
+
+        led.stray("a0")
+        led.silence("a0")
+        led.forget_mark()
+        self.assertEqual(led.admit(led.redesignation(led.witnesses(led.cls, "b"))), 1)
+        led.stray("b0")
+        self.kill(lambda: led.admit(led.resolution()), 0)
+        led.answer("a0"), led.silence("b0")
+        self.assertEqual((led.read().state, led.read().provisional), ("QUALIFIED", 2))
+        self.settled(led, 2)
+
+    @each(*QUORUMS)
+    def test_a_head_first_seen_after_the_crash_needs_a_new_record(self, led: Ledger) -> None:
+        """While a named head still shows, the interrupted record must name every head in evidence (case 3)."""
+
+        x = led.stray("a0")
+        self.kill(lambda: led.admit(led.resolution()), 0)
+        tip = led.rewind()
+        z = led.append()
+        led.hold(z, "a0")
+        led.move(tip)
+        self.held_back(led, requests=False)
+        again = led.resolution()
+        self.assertEqual({a["digest"] for a in again["fields"]["abandoned"]}, {x.digest, z.digest})
+        self.settled(led, led.admit(again))
+
+    # -- entries nobody holds
+
+    @each(*QUORUMS)
+    def test_a_record_over_an_unheld_entry_completes_at_one_start(self, led: Ledger) -> None:
+        for kind in ("loss", "resolution"):
+            with self.subTest(kind=kind):
+                led = self.ledger(led.cls)
+                led.stray(*(["a0"] if kind == "resolution" else []))
+                led.append(None, led.other)  # another host's, which this one does not complete
+                self.kill(lambda: led.admit(getattr(led, kind)()), 0)
+                self.assertEqual(led.holders(2), [])
+                self.settled(led, 2)
+
+    @each()
+    def test_a_change_over_an_unheld_entry_completes_as_before(self, led: Ledger) -> None:
+        for writes in (0, 1):
+            with self.subTest(writes=writes):
+                led = self.ledger(led.cls)
+                led.append()
+                change = led.append(led.changing(led.witnesses(led.cls, "b")))
+                if writes:
+                    led.hold(change, "b0")
+                if led.read().provisional is None:
+                    continue  # already settled by that one copy
+                self.settled(led, 2)
+                self.assertTrue(led.holders(1))
+
+    def test_another_hosts_entry_is_not_completed(self) -> None:
+        led = self.ledger("TEAM")
+        led.append(None, led.other)
+        self.held_back(led, requests=False)
+
+    # -- the counts behind these (HR13 *Statuses*)
+
+    @each(*QUORUMS)
+    def test_a_head_of_a_silent_older_set_is_possibly_admitted(self, led: Ledger) -> None:
+        """One relayed copy at the new set proves nothing, with the head's bytes here and without them."""
+
+        x, ids = self.replaced(led)
+        write_checkpoint(led.at("b0"), x.checkpoint)
+        for bytes_here in (True, False):
+            with self.subTest(bytes_here=bytes_here):
+                if not bytes_here:
+                    git(led.repository, "reflog", "expire", "--expire=now", "--all")
+                    git(led.repository, "prune", "--expire=now")
+                reading = led.admission().reading(led.chain())
+                self.assertEqual(len(reading.sides), bytes_here)
+                self.assertEqual(reading.status(x.position, x.digest), "POSSIBLY_ADMITTED")
+                with self.assertRaises((AdmissionHalted, EntryInvalid)):
+                    led.admit(led.resolution())
+        led.append(led.resolving(x))
+        self.held_back(led, requests=False)
+
+    @each(*QUORUMS)
+    def test_a_head_of_a_set_no_chain_at_hand_declares(self, led: Ledger) -> None:
+        """An older copy of the home restored, mark included; one copy of a later head, relayed to the first set."""
+
+        led.read()
+        saved = led.home.root.with_name(f"older-home-{led.name}")
+        shutil.copytree(led.home.root, saved, dirs_exist_ok=True)
+        led.admit(led.redesignation(led.witnesses(led.cls, "b")))
+        y = led.append()
+        led.hold(y, "a0", *(w["id"] for w in in_force(led.chain()).to_json()["witnesses"]))
+        shutil.rmtree(led.home.root)
+        shutil.copytree(saved, led.home.root)
+        self.assertEqual(led.admission().reading(led.chain()).status(y.position, y.digest), "POSSIBLY_ADMITTED")
+        with self.assertRaises(EntryInvalid):
+            led.admit(led.resolution())
+
+    @each(*QUORUMS)
+    def test_a_head_the_older_set_admitted_takes_a_loss(self, led: Ledger) -> None:
+        """It returns after an admitted change, and reaches past the chain: never a resolution."""
+
+        first = led.append()
+        led.hold(first)
+        x = led.append()
+        led.hold(x)
+        led.rewind(2)
+        led.forget_mark()
+        ids = [w["id"] for w in led.model["witnesses"]]
+        led.silence(*ids)
+        led.admit(led.redesignation(led.witnesses(led.cls, "b")))
+        write_checkpoint(led.at("b0"), x.checkpoint)
+        led.answer(*ids)
+        reading = led.admission().reading(led.chain())
+        self.assertEqual({(n["digest"], n["status"]) for n in reading.named},
+                         {(h.digest, "KNOWN_ADMITTED") for h in (first, x)})
+        with self.assertRaises(EntryInvalid):
+            led.admit(led.resolution())
+        self.settled(led, led.admit(led.loss()))
+
+
+class CorruptEntry(l7c.Corrupt):
+    """R116's fixture: a verified, witnessed entry that is corrupt. Nothing after it is completed (HR11)."""
+
+    def test_no_kind_is_completed(self) -> None:
+        (self.root / "w2").mkdir()
+        for kind in ("KEY_LIFECYCLE", "WITNESS_SET_REDESIGNATION", "LINEAGE_RETIREMENT", "LEDGER_LOSS",
+                     "FORK_RESOLUTION"):
+            with self.subTest(kind=kind):
+                before = self.ref_of()
+                fields = {"KEY_LIFECYCLE": {"action": "REGISTER", "key": self.issuer_at(kind).trust_root()},
+                          "WITNESS_SET_REDESIGNATION": {"witnesses": {**self.model(), "witnesses": [
+                              {"id": "w2", "kind": "FILE", "location": str(self.root / "w2")}]},
+                              "continues_from": self.entries()[-1].digest},
+                          "LINEAGE_RETIREMENT": {"successor": SUCCESSOR}}.get(kind) or {
+                              "abandoned": [{"position": 99, "digest": NOWHERE, "status": "PROVED_NEVER_ADMITTED"}],
+                              **({} if kind == "FORK_RESOLUTION" else {
+                                  "retained": {"position": 0, "digest": NOWHERE}, "report": NOWHERE,
+                                  "controls": {"witnesses": self.model(), "trust_roots": {}, "ruleset": {}}})}
+                body = entry("demo", 0, None, host_key(self.home, "demo"), obs=self.stray
+                             if kind == "KEY_LIFECYCLE" else None,
+                             lifecycle=record(kind, target=None, actor=self.human(), fields=fields))
+                last = self.entries()[-1]
+                body.update(position=last.position + 1, prev=last.digest)
+                appended = append_entry(self.ledger, body, host_key(self.home, "demo"), last.commit)
+                try:
+                    held = len(FileWitness(self.home.witness_root).read("demo"))
+                    plain = Admission(self.home, "demo", self.trees, ancestry=self.ancestry, product=self.product)
+                    if kind == "FORK_RESOLUTION":
+                        plain._note(body["lifecycle"], last.digest)  # judged by this gate
+                    chain, state, _ = plain._settled()
+                    self.assertIsNone(plain._completable(chain, state))
+                    with mock.patch.object(Admission, "_corrupt", return_value=False):
+                        self.assertEqual(plain._completable(chain, state).digest, appended.digest, "the only reason")
+                    with contextlib.suppress(AdmissionHalted):
+                        plain.held_head()
+                    self.assertEqual(len(FileWitness(self.home.witness_root).read("demo")), held)
+                finally:
+                    git(self.ledger, "update-ref", ledger_ref("demo"), before)
+
+    def ref_of(self) -> str:
+        return git(self.ledger, "rev-parse", ledger_ref("demo"))
+
+    def model(self) -> dict:
+        return self.entries()[0].lifecycle["fields"]["witnesses"]
+
+
+for _name in [n for n in dir(l7c.Corrupt) if n.startswith("test_")]:
+    setattr(CorruptEntry, _name, None)  # step L7c's own tests run in their module
+
+
+# -- HR16: an open witness-set change ----------------------------------------------------------------------------------
+
+
+class OpenChange(Fixture):
+    @each()
+    def test_no_loss_and_no_resolution_is_judged_on_one(self, led: Ledger) -> None:
+        """The old set is back and holds a later head."""
+
+        y = led.stray()
+        ids = [w["id"] for w in led.model["witnesses"]]
+        led.forget_mark(), led.silence(*ids)
+        self.kill(lambda: led.admit(led.redesignation(led.witnesses(led.cls, "b"))), 0)
+        led.answer(*ids)
+        self.assertEqual(led.admission().reading(led.chain()).open_change, 1)
+        before = led.ref
+        with self.assertRaisesRegex(AdmissionHalted, "H1d"):
+            led.admission().prepare_loss()
+        for kind, rec in self.requests(led):
+            if kind in ("LEDGER_LOSS", "FORK_RESOLUTION"):
+                with self.subTest(kind=kind), self.assertRaisesRegex(AdmissionHalted, "H1d|reading F50"):
+                    led.admit(rec)
+        self.assertEqual((led.ref, y.position), (before, 1))
+
+    @each(*QUORUMS)
+    def test_a_resolution_nobody_admitted_hides_no_head_there(self, led: Ledger) -> None:
+        """Nor from a further redesignation: one over an open change is refused while a head the resolution names is in
+        evidence, with this host's mark and without it."""
+
+        for marked in (True, False):
+            with self.subTest(marked=marked):
+                led = self.ledger(led.cls)
+                led.read()
+                x = led.stray("a0")
+                self.kill(lambda: led.admit(led.resolution()), 0)
+                led.append(led.changing(led.witnesses(led.cls, "b")))
+                led.hold(x)
+                if not marked:
+                    led.forget_mark()
+                before = led.ref
+                reading = led.admission().reading(led.chain())
+                self.assertEqual((reading.open_change, [n["digest"] for n in reading.named]), (2, [x.digest]))
+                with self.assertRaises((AdmissionHalted, EntryInvalid)):
+                    led.admit(led.redesignation(led.witnesses(led.cls, "c")))
+                self.assertEqual((led.ref, led.holders(1), led.holders(2)), (before, [], []))
+
+
+# -- HR10: the pinned genesis -----------------------------------------------------------------------------------------
+
+
+class Pinned(Fixture):
+    def pin(self, led: Ledger) -> Path:
+        return led.home.root / "state" / led.name / "genesis.json"
+
+    def test_a_genesis_pins_its_entry_before_its_first_mark(self) -> None:
+        prepared = prepare_genesis(self.spec(), self.home, self.trees)
+        real, order = qualification.publish_private, []
+
+        def publish(path, data):
+            order.append(path.name)
+            return real(path, data)
+
+        with mock.patch.object(qualification, "publish_private", publish):
+            admitted = admit_genesis(self.home, "demo", sshsig(self.private, prepared.message))
+        self.assertEqual(order, ["genesis.json", "high-water.json"])
+        pin = self.home.pinned("demo")
+        first = read_chain(admitted.repository, "demo").entries[0]
+        self.assertEqual((pin.digest, pin.missing), (first.digest, ()))
+        self.assertEqual([w.location for w in pin.witnesses], [str(self.home.witness_root)])
+        self.assertEqual(set(pin.keys), {host_key(self.home, "demo").key_id})
+
+    def test_a_pin_without_its_ledger_refuses_a_second_genesis(self) -> None:
+        led = self.ledger(name="demo")
+        led.read()
+        shutil.rmtree(led.repository), led.home.high_water("demo").path.unlink()
+        prepared = prepare_genesis(self.spec(), self.home, self.trees)
+        with self.assertRaisesRegex(GenesisRefused, "already pins a genesis"):
+            admit_genesis(self.home, "demo", sshsig(self.private, prepared.message))
+        self.assertFalse(led.repository.exists())
+
+    def test_any_qualified_reader_repairs_a_missing_pin_and_none_replaces_one(self) -> None:
+        for reader in ("interface", "admission"):
+            with self.subTest(reader=reader):
+                led = self.ledger()
+                read = led.read if reader == "interface" else lambda: led.admission().held_head()
+                read()
+                written, mark = self.pin(led).read_bytes(), led.home.high_water(led.name).get()
+                self.pin(led).unlink()
+                read()  # the mark does not move
+                self.assertEqual((self.pin(led).read_bytes(), led.home.high_water(led.name).get()), (written, mark))
+                node = self.pin(led).stat().st_ino
+                led.ordinary(), read()
+                self.assertEqual(self.pin(led).stat().st_ino, node, "written once")
+
+    def test_only_a_qualified_reading_pins(self) -> None:
+        led = self.ledger("TEAM")
+        led.silence("a0", "a1")
+        self.assertEqual(led.state(), "UNQUALIFIED")
+        self.assertFalse(self.pin(led).exists())
+
+    def test_a_pin_that_cannot_be_written_presents_nothing(self) -> None:
+        led = self.ledger()
+        with mock.patch.object(qualification, "publish_private", side_effect=OSError(28, "No space left")), \
+                self.assertRaisesRegex(StateRefused, "cannot be pinned"):
+            led.read()
+        self.assertIsNone(led.home.high_water(led.name).get(), "the mark is not written before the pin")
+
+    def swapped(self, led: Ledger) -> str:
+        """The same ledger id with another genesis, held by the same witness."""
+
+        body = {**self.led_genesis(led)}
+        appended = append_entry(led.repository, entry(led.name, 0, None, led.key, lifecycle=body), led.key, led.ref)
+        led.move(appended.commit)
+        shutil.rmtree(led.at("a0").directory(led.name))
+        led.hold(appended)
+        return appended.digest
+
+    def led_genesis(self, led: Ledger) -> dict:
+        other = {k: v for k, v in led.genesis.items() if k != "id"}
+        return approve(with_id({**other, "fields": {**other["fields"], "project": "another"}}), self.private)
+
+    def test_a_ledger_with_another_genesis_is_no_chain_of_this_one(self) -> None:
+        led = self.ledger()
+        led.read()
+        pin = led.home.pinned(led.name).digest
+        other = self.swapped(led)
+        led.home.high_water(led.name).path.unlink()  # the mark is gone too: the pin alone shows it
+        chain, *_, held = qualified(Access(led))
+        self.assertEqual((held.state, chain.entries), ("UNQUALIFIED", ()))
+        self.assertEqual(held.missing, (f"the chain read begins with {other}, not with the pinned genesis {pin}",))
+        shown = present(Access(led), self.trees)
+        self.assertEqual((shown.workflow, shown.withheld), (None, held.missing))
+        self.assertEqual(led.home.pinned(led.name).digest, pin, "never replaced")
+        report = observe(chain, self.trees, held)
+        self.assertEqual((report["would_issue"], report["missing"]), ([], list(held.missing)))
+        with self.assertRaises(AdmissionHalted):
+            led.admission().held_head()
+        for kind, rec in self.requests(led):
+            with self.subTest(kind=kind), self.assertRaisesRegex(AdmissionHalted, "no readable genesis"):
+                led.admit(rec)
+        self.assertEqual(len(led.chain().entries), 1)
+        # halted, it is still another ledger's chain; without the pin it is only a halted one
+        halted = replace(led.chain(), halt=0)
+        self.assertEqual(currentness(halted, {}, {}, pin=led.home.pinned(led.name)).state, "UNQUALIFIED")
+        self.assertEqual(currentness(halted, {}, {}).state, "INTEGRITY_HALT")
+
+    def test_a_rejected_chain_is_raised_unless_the_pin_shows_a_retirement(self) -> None:
+        led = self.ledger()
+        led.read()
+        last = led.chain().entries[-1]
+        forged = append_entry(led.repository, entry(led.name, 1, last.digest, HostKey.generate(), kind="ABSORPTION",
+                                                    obs=self.baseline, absorption={"fence": None}),
+                              HostKey.generate(), last.commit)
+        self.assertEqual(led.ref, forged.commit)
+        with self.assertRaises(ChainRejected):
+            led.read()
+        write_retirement(led.at("a0"), self.signed(led))
+        self.assertEqual(led.state(), "RETIRED")
+
+    def test_a_damaged_pin_is_named_and_never_taken_as_none(self) -> None:
+        led = self.ledger()
+        led.read()
+        good = json.loads(self.pin(led).read_bytes())
+        for data in (b"", b"[]", json.dumps({**good, "digest": NOWHERE}).encode(),
+                     json.dumps({**good, "entry": good["entry"].replace("demo-project", "demo-projecu")}).encode(),
+                     json.dumps({k: v for k, v in good.items() if k != "signature"}).encode()):
+            with self.subTest(data=data[:40]):
+                self.pin(led).write_bytes(data)
+                held = led.read()
+                self.assertEqual(held.state, "UNQUALIFIED")
+                self.assertRegex(held.missing[0], "does not match its own digest")
+                self.assertEqual(self.pin(led).read_bytes(), data)
+                with self.assertRaises(AdmissionHalted):
+                    led.ordinary()
+
+
+# -- HR8: responses by witness ----------------------------------------------------------------------------------------
+
+
+class ByWitness(Fixture):
+    reused = Recognized.reused
+
+    def test_each_location_of_one_identifier_is_a_witness_of_its_own(self) -> None:
+        led, earlier, later = self.reused("TEAM")
+        chain = led.chain()
+        self.assertEqual(sorted(w.location for w in segment_witnesses(chain, 1) if w.id == "a0"),
+                         sorted((earlier.location, later.location)), "the change is written to both")
+        reports, _ = Access(led).witness_reports(lineage_witnesses(chain))
+        self.assertEqual(len(reports), 6)
+        # only the later one of the two answers for the set in force
+        shutil.rmtree(led.folders[later]), led.silence("b1")
+        self.assertEqual(led.state(), "UNQUALIFIED")
+
+    @each()
+    def test_a_change_may_not_reuse_an_identifier_for_another_witness(self, led: Ledger) -> None:
+        new = led.witnesses(led.cls, "b")
+        clash = {**new, "witnesses": [{**new["witnesses"][0], "id": "a0"}, *new["witnesses"][1:]]}
+        with self.assertRaisesRegex(EntryInvalid, "another witness of this ledger"):
+            led.admission().prepare_redesignation(clash)
+        rec = led.redesignation(new)
+        rec = with_id({**rec, "fields": {**rec["fields"], "witnesses": clash}})
+        with self.assertRaisesRegex(EntryInvalid, "another witness of this ledger"):
+            led.admit(rec)
+        led.hold(led.append())
+        led.rewind()
+        with self.assertRaisesRegex(EntryInvalid, "another witness of this ledger"):
+            led.admit(led.loss(witnesses=clash))
+        self.assertEqual(len(led.chain().entries), 1)
+        # the same witness kept under its own identifier is no clash
+        if led.cls == "TEAM":
+            kept = {**new, "witnesses": [led.model["witnesses"][0], *new["witnesses"][1:]]}
+            led.admit(led.loss(witnesses=kept))
+            self.assertEqual(led.state(), "QUALIFIED")
+
+    def receipt(self, led: Ledger):
+        chain, reports, statements, mark, held = qualified(Access(led))
+        return chain, gate_qualification_receipt(reports, statements, mark), held
+
+    def test_a_gate_receipt_replays_the_rule_it_was_made_under(self) -> None:
+        led = self.ledger("TEAM")
+        led.admit(led.redesignation(led.witnesses("TEAM", "b")))
+        chain, receipt, held = self.receipt(led)
+        last = chain.entries[-1]
+        self.assertTrue(qualify_gate_receipt(chain, receipt, last.position, last.digest).current)
+        # one kept with a statement at a witness of the older set qualified when it was made, and still does; a new one
+        # on the same evidence is not made
+        write_retirement(led.at("a0"), self.signed(led))
+        reports, statements = Access(led).witness_reports(lineage_witnesses(chain))
+        kept = gate_qualification_receipt(reports, statements, HighWaterMark(last.position, last.digest))
+        self.assertIsNotNone(kept["statements"]["a0"])
+        self.assertTrue(qualify_gate_receipt(chain, kept, last.position, last.digest).current)
+        shown = present(Access(led), self.trees)
+        self.assertEqual((shown.state, shown.gate_receipt), ("RETIRED", None))
+
+    def test_the_v1_rule_still_counts_at_the_set_in_force(self) -> None:
+        led = self.ledger("TEAM")
+        chain, receipt, _ = self.receipt(led)
+        statement = self.signed(led).to_json()
+        for holders, current in ((1, True), (2, False)):
+            kept = {**receipt, "statements": {w: statement if i < holders else None
+                                              for i, w in enumerate(sorted(receipt["statements"]))}}
+            with self.subTest(holders=holders):
+                if current:
+                    self.assertTrue(qualify_gate_receipt(chain, kept, 0, chain.entries[0].digest).current)
+                else:
+                    with self.assertRaisesRegex(ValueError, "does not qualify"):
+                        qualify_gate_receipt(chain, kept, 0, chain.entries[0].digest)
+
+    def test_a_receipt_cannot_name_two_witnesses_of_one_identifier(self) -> None:
+        led, *_ = self.reused("TEAM")
+        _, receipt, held = self.receipt(led)
+        self.assertEqual((receipt, held.state), (None, "QUALIFIED"))
+        self.assertIsNone(present(Access(led), self.trees).gate_receipt)
+
+
+if __name__ == "__main__":
+    unittest.main()

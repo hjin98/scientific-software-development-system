@@ -598,8 +598,8 @@ def qualify_segments(
     high_water: HighWaterMark | None = None,
     authoritative: bool = True,
 ) -> Qualification:
-    """The checkpoint rules alone, the verdict beneath a retirement (Phase H HR9). Qualify ``chain`` across its witness segments (reading F59), newest first, each under its own model and its own
-    declared witnesses' reports. A later segment starting at ``p`` passes to the older one only when its holding from
+    """The checkpoint rules alone, the verdict beneath a retirement (Phase H HR9). Qualify ``chain`` across its witness
+    segments (reading F59), newest first, each under its own model and its own declared witnesses' reports. A later segment starting at ``p`` passes to the older one only when its holding from
     ``p`` is proved never admitted (§23.6's bound, ``h + m + f < q_a``, ``h`` counting its witnesses reporting an
     authentic checkpoint at ``p`` or later and ``m`` those not responding); the older segment then reads the
     redesignation as provisional, its result counting inside its range, up to but excluding ``p``. Otherwise the

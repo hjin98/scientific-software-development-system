@@ -1,11 +1,13 @@
-"""A ``LEDGER_LOSS``'s fields, recomputed from what this host reads (catalogue §23.6; Phase F step 7c, readings F54-F56).
+"""A ``LEDGER_LOSS``'s fields, recomputed from what this host reads (catalogue §23.6; Phase F step 7c, readings F54 to
+F56).
 
 The human gate signs a loss whose fields Admission can recompute exactly: the retained head, the replica's last
 readable entry ``A``; every abandoned head the witnesses and the high-water mark show beyond ``A`` or off its chain,
 each with its admission status, counted since Phase H H1b on the chain it lies on (:class:`Reading`); the content
 reference of the qualification report gathering those reports, stored with the entry; and the controls in force at
-``A``, which a loss re-establishes unchanged until a control fold exists (F46). A loss abandoning only proved-never-admitted heads is a ``FORK_RESOLUTION`` with no boundary, and one
-abandoning nothing is a redesignation (§23.6, §23.8): both are refused here.
+``A``, which a loss re-establishes unchanged until a control fold exists (F46). A loss abandoning only
+proved-never-admitted heads is a ``FORK_RESOLUTION`` with no boundary, and one abandoning nothing is a redesignation
+(§23.6, §23.8): both are refused here.
 """
 
 from __future__ import annotations
@@ -129,7 +131,8 @@ class Reading:
         if self.mark is not None and self.mark.position >= position \
                 and self.replica.holds(self.mark.position, self.mark.entry_digest):
             return True
-        return any(self._count(self.replica, p) == "KNOWN_ADMITTED" for p in range(self.replica.through, position - 1, -1))
+        return any(self._count(self.replica, p) == "KNOWN_ADMITTED"
+                   for p in range(self.replica.through, position - 1, -1))
 
     @cached_property
     def open_change(self) -> int | None:
@@ -193,8 +196,8 @@ class Reading:
 
     @cached_property
     def _gone(self) -> set[Any]:
-        """The heads a recovery record of the chain already abandons: qualification no longer reads them. A record counts
-        only once shown admitted (HR11). On a chain with an open change a loss counts as before H1b, until H1d
+        """The heads a recovery record of the chain already abandons: qualification no longer reads them. A record
+        counts only once shown admitted (HR11). On a chain with an open change a loss counts as before H1b, until H1d
         (HR16)."""
 
         return {a.get("digest") for e in self.entries
