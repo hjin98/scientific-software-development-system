@@ -3233,6 +3233,19 @@ recovery from another copy. The stakeholder answered "Build H1a".
 - **SD-384:** H1a (Phase H plan §3.2, HR6 and HR7) is built on its own branch and on fixture ledgers. No real ledger is
   touched. H1b, H1c and H1d are not authorized, and merging or pushing H1a is asked separately.
 
+**197. H1a is integrated, and H1b may be built (2026-12-22).** Claude Opus 5.6 reported H1a's full suite and Codex's
+confirmation, and asked whether to merge H1a into the working branch and push it. The stakeholder answered "Merge and
+push". It then asked whether to build H1b "on a separate branch, using test ledgers only", and said what it covers: a
+retired ledger is recognised from any one valid signed statement and takes no recovery; the steps a crash cut off are
+finished where the plan allows it; and a fixed copy of the first ledger entry is saved, so that a swapped ledger is
+noticed. It named the same checks as for H1a. The stakeholder answered "Yes, build H1b".
+
+- **SD-385:** H1a is integrated into the working branch and `codex/l8-next` as `d926ac9e8`, and the working branch is
+  pushed.
+- **SD-386:** H1b (Phase H plan §3.2, HR8 to HR12, HR16 and the parts of HR13 it names) is built on its own branch and on
+  fixture ledgers. No real ledger is touched. H1c and H1d are not authorized, and merging or pushing H1b is asked
+  separately.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
