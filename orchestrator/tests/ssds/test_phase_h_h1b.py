@@ -362,6 +362,15 @@ class Retirement(Fixture):
             led.admission().held_head()
         self.assertGreaterEqual(len([w for w in led.statements() if w.startswith("b")]), led.model["q_a"])
 
+    @each()
+    def test_01_a_statement_naming_another_retirement_stops_the_completion(self, led: Ledger) -> None:
+        self.kill(lambda: led.admit(led.retirement()), 0)
+        write_retirement(led.at("a0"), self.signed(led))
+        with self.assertRaises(AdmissionHalted):
+            led.admission().held_head()
+        self.refused(led)
+        self.assertEqual((led.holders(1), led.statements()), ([], ["a0"]))
+
     @each(*QUORUMS)
     def test_01_a_read_quorum_can_miss_every_copy(self, led: Ledger) -> None:
         self.kill(lambda: led.admit(led.retirement()), 1, "write_retirement")
@@ -931,9 +940,13 @@ class Judged(Restart):
                 self.assertTrue(led.holders(1))
 
     def test_another_hosts_entry_is_not_completed(self) -> None:
+        """It stands in no one's way: a witness-set change is admitted over it and settles both (§22.4)."""
+
         led = self.ledger("TEAM")
         led.append(None, led.other)
         self.held_back(led, requests=False)
+        self.assertEqual(led.admit(led.redesignation(led.witnesses("TEAM", "b"))), 2)
+        self.settled(led, 2)
 
     # -- the counts behind these (HR13 *Statuses*)
 
@@ -1134,9 +1147,24 @@ class Pinned(Fixture):
                 self.pin(led).unlink()
                 read()  # the mark does not move
                 self.assertEqual((self.pin(led).read_bytes(), led.home.high_water(led.name).get()), (written, mark))
-                node = self.pin(led).stat().st_ino
+                written = self.pin(led).stat()
                 led.ordinary(), read()
-                self.assertEqual(self.pin(led).stat().st_ino, node, "written once")
+                again = self.pin(led).stat()
+                self.assertEqual((again.st_ino, again.st_mtime_ns), (written.st_ino, written.st_mtime_ns), "once")
+
+    def test_a_pin_written_meanwhile_is_kept(self) -> None:
+        """Another reader pins between this one's look and the lock: asked again under it, nothing is replaced."""
+
+        led, real = self.ledger(), qualification.HighWaterStore.advance
+
+        def beaten(store, *args, **kw):
+            self.pin(led).parent.mkdir(parents=True, exist_ok=True)
+            self.pin(led).write_bytes(b"another reader's")
+            return real(store, *args, **kw)
+
+        with mock.patch.object(qualification.HighWaterStore, "advance", beaten):
+            led.read()
+        self.assertEqual(self.pin(led).read_bytes(), b"another reader's")
 
     def test_only_a_qualified_reading_pins(self) -> None:
         led = self.ledger("TEAM")
