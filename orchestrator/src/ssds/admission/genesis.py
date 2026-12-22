@@ -585,6 +585,13 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str, *,
 
     try:
         home.check(ledger_id)  # again before the first write of all, the lock's own file
+        # One gate for the whole genesis, before that write, so a refusal leaves the home as it was and a retry is not
+        # refused as "already exists" (Phase G GR58, RB3). The import inside takes no gate of its own and has no
+        # post-import stop (SN1).
+        resources.check_disk(home.root, len(canonical_json(entry)) + len(policy) + len(analyzers)
+                             + resources.APPEND_MARGIN + import_estimate(None, Path(source["product_repository"]),
+                                                                         [record["fields"]["baseline_commit"]]),
+                             "the genesis")
         with home.writer(ledger_id) as writer:  # the first writer of this ledger (Phase H HR6)
             return _append_genesis(home, ledger_id, record, entry, key, source, policy, analyzers, writer)
     except HomeRefused as refused:
@@ -603,13 +610,7 @@ def _append_genesis(home: "AdmissionHome", ledger_id: str, record: dict[str, Any
     store = home.high_water(ledger_id)
     if store.get() is not None:
         raise GenesisRefused([f"this host already keeps a high-water mark for {ledger_id}: that ledger existed here"])
-    # One gate for the whole genesis, before the ledger repository exists, so a refusal leaves no
-    # ledgers/<id>.git and a retry is not refused as "already exists" (Phase G GR58, RB3). The import inside
-    # takes no gate of its own and has no post-import stop (SN1).
     baseline = fields["baseline_commit"]
-    estimate = (len(canonical_json(entry)) + len(policy) + len(analyzers) + resources.APPEND_MARGIN
-                + import_estimate(None, Path(source["product_repository"]), [baseline]))
-    resources.check_disk(home.root, estimate, "the genesis")
     with store.moving(writer) as locks:  # taken first: a wait that ends refuses with no repository left behind
         create_ledger_repository(repository)
         import_commits(repository, Path(source["product_repository"]), [baseline])
