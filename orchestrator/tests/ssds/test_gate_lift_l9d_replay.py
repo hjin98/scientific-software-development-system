@@ -441,6 +441,8 @@ class Replaying(Admission):
         return []  # C_n's materializing is the publication step's (L9d-R17 (a)); its identity is the frame's
 
     def commit(self, entry, head, objects=None, referenced=(), *, observed=None, evidence=None):
+        if observed is not None and observed != entry["obs"]:  # what R93's second read is compared with (Phase H HR6)
+            raise ReplayDiverged(f"the entry records {entry['obs']}, and its commit was given {observed}")
         raise Captured(json.loads(json.dumps(entry)), dict(objects or {}), list(referenced))
 
     def validate(self, *args, **kwargs):

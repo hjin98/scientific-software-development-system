@@ -1334,8 +1334,8 @@ class DerivationReader(Admitted):
 
             def count(process, args, *rest, **kwargs):
                 if isinstance(args, (list, tuple)) and "cat-file" in args \
-                        and "core.deltaBaseCacheLimit=96m" in args:  # a TreeReader's own option (``content.git``)
-                    repository = args[args.index("-C") + 1]
+                        and args[1] == "-C" and "protocol.allow=never" in args:
+                    repository = args[2]  # any reader of ``content.git``; the ledger's reader puts its options first
                     if "--batch" in args:
                         batches[repository] += 1
                     elif "--batch-check" in args:

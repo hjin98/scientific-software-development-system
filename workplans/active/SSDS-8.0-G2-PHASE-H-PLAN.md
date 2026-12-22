@@ -657,12 +657,12 @@ B1 to B4 have tests that fail without the repair. A genesis that dies or fails b
 
 | Test | What it leaned on | Repair |
 |---|---|---|
-| L9d's 82 whole-ledger replays, and L9g's replay receipts through the same class | an override of `Admission.commit` without the new keywords, so nothing was replayed | the override takes them |
-| L7e, `test_two_hosts_racing_to_reconcile` | a racer that appended inside R93's second read, which is now under both locks | the racer appends after the loser decided and before its `commit`; the loser derives again from the winner's `obs`, as before. Between the second read and the move no other writer can append any more |
-| step 11a, GR41's two positive controls | the ledger's own runner standing for the fetch before GR41; HR7 hardened that runner | the control starts Git with the former environment and options itself |
-| step 11e, one reader per repository | `protocol.allow=never` as the mark of a product tree reader; the ledger's reader has it too since HR7 | the tree reader's own pinned option |
+| L9d's 82 whole-ledger replays, and L9g's replay receipts through the same class | an override of `Admission.commit` without the new keywords, so nothing was replayed | the override takes them, and requires the observation it is given to be the entry's |
+| L7e, `test_two_hosts_racing_to_reconcile` | a racer that appended inside R93's second read, which is now under both locks | the racer appends after the loser decided and before its `commit`; the loser derives again from the winner's `obs`, as before. Between the second read and the move no other writer of the same home can append any more |
+| step 11a, GR41's two positive controls | the ledger's own runner standing for the fetch before GR41; HR7 hardened that runner | the control runs the former command itself |
+| step 11e, one reader per repository | `protocol.allow=never` as the mark of a product tree reader; the ledger's reader has it too since HR7 | `content.git`'s own order of arguments, so every reader it starts is counted, as before |
 
-Statements in earlier records that HR6 and HR7 supersede: GR41's bullet that the ledger's own commands are outside it, and GR48's last item (HR7); and the deferred 13c design's premise that an append takes no lock, which 13c's own detailing must take up. A first mark written by `dispatcher serve` has no disk gate, as the Interface's never had. The full suite's result, the check of these repairs and Codex's confirmation of R2-B1's repair, if the stakeholder wants it, are recorded in the next revision.
+Statements in earlier records that HR6 and HR7 supersede: GR41's bullet that the ledger's own commands are outside it, and GR48's last item (HR7); and the deferred 13c design's premise that an append takes no lock, which 13c's own detailing must take up. A first mark written by `dispatcher serve` has no disk gate, as the Interface's never had. *Same-family check of these repairs (`20e2c160f`, the same reviewer): PASS, no blocker.* Report `SAME-FAMILY-CHECK-H1A-5.md`, beside the others. Its notes are taken up in the table above: step 11e's first repair had stopped counting the readers that start a process for each call, and the replays now compare the observation. The full suite's result and Codex's confirmation of R2-B1's repair, if the stakeholder wants it, are recorded in the next revision.
 
 ## 10. Survey record (revisions 1-32, read-only; code at `dabe4a6b2`; S-6 rewritten and S-7 added at revision 2, S-7 revised at revisions 4 and 5)
 

@@ -423,12 +423,13 @@ class FsmonitorFalse(unittest.TestCase):
 
 
 def old_fetch(ledger_repo, source_repo, commits) -> None:
-    """The fetch as it was before GR41, with the environment and options the ledger's runner had before Phase H HR7:
-    the user's ``HOME`` and configuration, hooks and every transport."""
+    """The fetch as it was before GR41, by the command and environment the ledger's runner had before Phase H HR7: the
+    user's ``HOME`` and configuration, hooks and every transport."""
 
-    env = {**{k: os.environ[k] for k in ("PATH", "HOME") if k in os.environ}, "GIT_CONFIG_NOSYSTEM": "1", "LC_ALL": "C"}
-    result = subprocess.run(["git", "-C", str(ledger_repo), "fetch", "--quiet", "--no-tags", str(source_repo), *commits],
-                            capture_output=True, check=False, env=env)
+    env = {**{k: os.environ[k] for k in ("PATH", "HOME", "SYSTEMROOT") if k in os.environ},
+           "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1"}
+    result = subprocess.run(["git", *append._DURABLE, "-C", str(ledger_repo), "fetch", "--quiet", "--no-tags",
+                             str(source_repo), *commits], capture_output=True, check=False, env=env)
     if result.returncode != 0:
         raise AppendFailed(result.stderr.decode("utf-8", "replace").strip())
 
