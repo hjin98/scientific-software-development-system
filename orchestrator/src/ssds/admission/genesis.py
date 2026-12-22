@@ -19,6 +19,7 @@ product repository, whose baseline commit is only read.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -38,7 +39,6 @@ from ssds.ledger.append import (HostKey, append_entry, create_ledger_repository,
                                write_checkpoint)
 from ssds.ledger.qualification import (
     FileWitness,
-    HighWaterMark,
     HighWaterStore,
     Home,
     HomeRefused,
@@ -584,29 +584,55 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str, *,
         raise GenesisRefused(problems)
 
     try:
-        home.check(ledger_id)  # once more, immediately before the first Git write
+        home.check(ledger_id)  # again before the first write of all, the lock's own file
+        # One gate for the whole genesis, before that write, so a refusal leaves the home as it was and a retry is not
+        # refused as "already exists" (Phase G GR58, RB3). The import inside takes no gate of its own and has no
+        # post-import stop (SN1).
+        resources.check_disk(home.root, len(canonical_json(entry)) + len(policy) + len(analyzers)
+                             + resources.APPEND_MARGIN + import_estimate(None, Path(source["product_repository"]),
+                                                                         [record["fields"]["baseline_commit"]]),
+                             "the genesis")
+        with home.writer(ledger_id) as writer:  # the first writer of this ledger (Phase H HR6)
+            return _append_genesis(home, ledger_id, record, entry, key, source, policy, analyzers, writer)
     except HomeRefused as refused:
         raise GenesisRefused([str(refused)]) from None
-    # One gate for the whole genesis, before the ledger repository exists, so a refusal leaves no
-    # ledgers/<id>.git and a retry is not refused as "already exists" (Phase G GR58, RB3). The import inside
-    # takes no gate of its own and has no post-import stop (SN1).
-    baseline = genesis["fields"]["baseline_commit"]
-    estimate = (len(canonical_json(entry)) + len(policy) + len(analyzers) + resources.APPEND_MARGIN
-                + import_estimate(None, Path(source["product_repository"]), [baseline]))
-    resources.check_disk(home.root, estimate, "the genesis")
-    create_ledger_repository(repository)
-    import_commits(repository, Path(source["product_repository"]), [baseline])
-    appended = append_entry(repository, entry, key, None, objects={_digest(policy): policy, _digest(analyzers): analyzers},
-                            referenced=[genesis["fields"]["baseline_commit"]])
+
+
+def _append_genesis(home: "AdmissionHome", ledger_id: str, record: dict[str, Any], entry: dict[str, Any], key: HostKey,
+                    source: Mapping[str, Any], policy: bytes, analyzers: bytes, writer: int) -> Admitted:
+    """Append, witness and qualify the verified genesis ``entry``, under the writer's lock."""
+
+    home.check(ledger_id)  # once more, immediately before the first Git write
+    repository, fields = home.ledger_repository(ledger_id), record["fields"]
+    if repository.exists() or repository.is_symlink():  # another genesis was first while this one waited
+        raise GenesisRefused([f"ledger {ledger_id} already exists at {repository}: a genesis creates its own "
+                              "ledger repository"])
+    store = home.high_water(ledger_id)
+    if store.get() is not None:
+        raise GenesisRefused([f"this host already keeps a high-water mark for {ledger_id}: that ledger existed here"])
+    baseline = fields["baseline_commit"]
+    with store.moving(writer) as locks:  # taken first: a wait that ends refuses with no repository left behind
+        create_ledger_repository(repository)
+        import_commits(repository, Path(source["product_repository"]), [baseline])
+        appended = append_entry(repository, entry, key, None,
+                                objects={_digest(policy): policy, _digest(analyzers): analyzers},
+                                referenced=[baseline], moving=lambda: contextlib.nullcontext(locks))
     witness = FileWitness(home.witness_root)
     write_checkpoint(witness, appended.checkpoint)
     chain = read_chain(repository, ledger_id)
-    model = WitnessModel.from_json(genesis["fields"]["witnesses"])
-    host_keys = {k["id"]: k["public_key"] for k in genesis["fields"]["trust_roots"]["admission_keys"]}
+    model = WitnessModel.from_json(fields["witnesses"])
+    host_keys = {k["id"]: k["public_key"] for k in fields["trust_roots"]["admission_keys"]}
     qualification = qualify(chain, {"local-file": witness.read(ledger_id)}, model, host_keys)
     if not qualification.current or qualification.head != 0:
         raise GenesisRefused([f"the appended genesis did not qualify: {qualification.state}"])
-    home.high_water(ledger_id).set(HighWaterMark(0, appended.digest))
+    try:
+        settled = home.settle(ledger_id, chain, None, qualification)
+    except HomeRefused as why:
+        raise GenesisRefused([f"the genesis of {ledger_id} is admitted, but its high-water mark is not kept yet: {why}; "
+                              "once that is resolved, the next command that reads the ledger keeps it"]) from None
+    if not settled:  # nothing else can have moved this ledger or its mark
+        raise GenesisRefused([f"the genesis of {ledger_id} is appended, but the ledger or its high-water mark moved "
+                              "meanwhile"])
     return Admitted(ledger_id, repository, appended.commit, appended.digest, genesis_digest(record), qualification.state)
 
 

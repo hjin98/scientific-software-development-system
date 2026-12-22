@@ -3193,6 +3193,46 @@ answered "Merge and push (Recommended)".
 - **SD-380:** `claude/phase-h` is merged into `ssds-8.0-graph-native-architecture`, the local `codex/l8-next` moves with
   it, and the working branch and `claude/phase-h` are pushed without force after a scan.
 
+**193. Phase H step H1's detailing authorized (2026-12-21).** After item 192's integration and push, Claude reported them
+and asked whether to detail step H1. The stakeholder answered "Yes, detail H1". Claude Opus 5.6 answered that it would
+write and check the design only, with no code.
+
+- **SD-381:** step H1 of the Phase H plan is detailed and checked. No build is authorized; that needs its own decision
+  (SD-372).
+
+**194. Witness-set changes moved out of step H1's first parts (2026-12-21).** Three same-family checks of step H1's design
+had each found new problems, the last two in one paragraph, on changing a ledger's witness set. Claude Opus 5.6 stopped
+and offered two options: repair that paragraph once more, and, if the repair failed, switch to the second; or move
+witness-set changes out of H1 to a step of their own, with the two known gaps in today's code staying until then. The
+stakeholder answered "Repair once more". The repair (revision 19) failed its check, so the second option applies.
+
+- **SD-382:** witness-set changes leave H1a to H1c and become H1d, detailed, authorized and built on its own (Phase H plan
+  §3.2 HR16, §3.3). Until H1d is built, findings F-H-4 and F-H-5 stay open and no change of witnesses is approved on a
+  real ledger. No build is authorized.
+
+After the decision, the check of revision 20 found a third gap in today's code, F-H-6 (Phase H plan §10 S-13). It is not
+part of what the stakeholder was told when choosing.
+
+**195. How step H1's checking goes on (2026-12-21).** The GPT-family review of H1's design (revision 23) found seven
+blockers and its recheck (revision 26) five more, with no new SERIOUS CHALLENGE. Claude Opus 5.6 stopped, as it had said
+it would, and explained that each round closed its gaps and then found rarer ones beside them. It recommended repairing
+the five, having the first reviewer confirm them and ending the reviews on paper there; H1 would then be built in its three
+planned parts, with crash tests for each and a Codex review of the real code before the next part starts. It named the
+risk (a design mistake could surface during the build and cost rework), offered another Codex round on paper instead, and
+said it would still ask before building anything. The stakeholder answered "Fix, then test in code".
+
+- **SD-383:** the five blockers are repaired and confirmed by the same-family reviewer, and the design of H1a to H1c gets no
+  further review on paper (H1d keeps its own detailing and check, SD-382). Each of H1a, H1b and H1c, once its build is authorized, is tested with crash cases and reviewed by
+  Codex on the built code before the next part starts. No build is authorized (SD-372).
+
+**196. Step H1a may be built (2026-12-21).** Claude Opus 5.6 asked whether to build H1a, "the locks, saved position and
+safer Git calls, on a separate branch using test ledgers only". It said that crash tests and a Codex review of the code
+would follow, and that it would ask again before H1b and before H1c, which also needs a decision on who must approve a
+recovery from another copy. The stakeholder answered "Build H1a".
+
+- **SD-384:** H1a (Phase H plan §3.2, HR6 and HR7) is built on its own branch and on fixture ledgers. No real ledger is
+  touched. H1b, H1c and H1d are not authorized, and merging or pushing H1a is asked separately.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

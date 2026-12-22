@@ -25,7 +25,7 @@ from ssds.derivation import consequences
 from ssds.ledger.qualification import FileWitness, HomeRefused
 from ssds.ledger.read import L8I_RULESET, SYSTEM_RULESET, read_chain
 
-from ._fixtures import commit, git, human_key, init_repo, sshsig
+from ._fixtures import commit, git, human_key, init_repo, plant_mark, sshsig
 
 MANIFEST = '''schema = 1
 
@@ -387,7 +387,7 @@ class Refusals(GenesisFixture):
         os.link(self.product / "guide.md", workspace / "report.json")
         state = self.home.root / "state" / "demo"
         state.mkdir(parents=True)
-        os.link(self.product / "guide.md", state / "high-water.json")
+        os.link(self.product / "guide.md", state / "writer.lock")  # Phase H HR6: locked, never written
         prepared = prepare_genesis(self.spec(), self.home, self.trees)
         self.assertTrue(prepared.valid, prepared.problems)
         admitted = admit_genesis(self.home, "demo", sshsig(self.private, prepared.message))
@@ -397,6 +397,23 @@ class Refusals(GenesisFixture):
         self.assertEqual(json.loads((workspace / "report.json").read_bytes())["valid"], True, "the name was replaced")
         self.assertEqual(os.stat(workspace / "report.json").st_nlink, 1)
         self.assertEqual(json.loads((state / "high-water.json").read_bytes())["position"], 0)
+
+    def test_a_stored_mark_refuses_the_genesis_before_any_git_write(self) -> None:
+        """Phase H HR6: a mark for this ledger id says the ledger existed here; one that does not parse is no "no mark"."""
+
+        prepared = prepare_genesis(self.spec(), self.home, self.trees)
+        signature = sshsig(self.private, prepared.message)
+        store = self.home.high_water("demo")
+        for plant in (lambda: plant_mark(store, 4, "sha256:" + "4" * 64), lambda: store.path.write_bytes(b"{}"),
+                      lambda: (store.path.unlink(), os.link(self.product / "guide.md", store.path))):
+            plant()
+            held = store.path.read_bytes()
+            with self.assertRaisesRegex(GenesisRefused, "high-water mark"):
+                admit_genesis(self.home, "demo", signature)
+            self.assertFalse(self.home.ledger_repository("demo").exists())
+            self.assertEqual(store.path.read_bytes(), held)
+        store.path.unlink()
+        self.assertEqual(admit_genesis(self.home, "demo", signature).qualification, "QUALIFIED")
 
     def test_the_home_lies_outside_every_repository(self) -> None:
         """Review d8bdfd3 A-B10: a home inside the product worktree is refused before anything is created."""

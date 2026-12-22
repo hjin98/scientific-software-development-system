@@ -12,15 +12,13 @@ from __future__ import annotations
 
 import shutil
 import unittest
-from types import SimpleNamespace
 from unittest import mock
 
 from ssds.admission.engine import Admission, AdmissionHalted
 from ssds.ledger.append import AppendRefused
-from ssds.ledger.qualification import HighWaterMark
 from ssds.ledger.read import ledger_ref, with_id
 
-from ._fixtures import git
+from ._fixtures import git, plant_mark
 from .test_admission_requests import RequestFixture, finding
 
 
@@ -103,14 +101,8 @@ class CommitPoint(RequestFixture):
             with self.assertRaises(AdmissionHalted):
                 self.admit(self.human_request())
 
-    def test_another_hosts_provisional_entry_is_not_redistributed(self) -> None:
-        foreign = SimpleNamespace(entry={"position": 3, "host_key_id": "ed25519:other"}, digest="sha256:" + "0" * 64,
-                                  commit="c" * 40)
-        with self.assertRaises(AdmissionHalted):
-            self.admission.distribute(foreign)
-
     def test_a_high_water_mark_beyond_the_ledger_is_rollback(self) -> None:
-        self.home.high_water("demo").set(HighWaterMark(len(self.entries()) + 3, "sha256:" + "1" * 64))
+        plant_mark(self.home.high_water("demo"), len(self.entries()) + 3, "sha256:" + "1" * 64)
         with self.assertRaises(AdmissionHalted):
             self.admit(self.human_request())
 

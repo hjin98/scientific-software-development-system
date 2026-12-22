@@ -651,12 +651,16 @@ class FailurePoints(Lifted):
 
         admission, n, b, c = self.integrated()
         racer = self.incarnation()
-        won = []
-        # R93's second read, just before the loser's ledger compare-and-swap: the racer appends first
-        pub = admission.publisher
-        pub.on_read[pub.reads + 2] = lambda: won.append(racer.admit(self.human_request()))
+        won, real = [], admission.commit
+
+        def commit_second(*args, **kwargs):  # decided, but not yet holding the writer's lock (Phase H HR6)
+            if not won:
+                won.append(racer.admit(self.human_request()))
+            return real(*args, **kwargs)
+
         mine = self.human_request()
-        decision = admission.admit(mine)
+        with mock.patch.object(admission, "commit", commit_second):
+            decision = admission.admit(mine)
         (winner,) = won
         self.assertEqual((winner.decision, winner.position), ("ACCEPT", n + 1))
         self.assertEqual((decision.decision, decision.position), ("ACCEPT", n + 2), "the loser re-derived")

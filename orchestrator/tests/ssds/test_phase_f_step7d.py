@@ -13,10 +13,9 @@ import unittest
 
 from ssds.admission.engine import AdmissionHalted, EntryInvalid
 from ssds.derivation import History
-from ssds.ledger.qualification import HighWaterMark
 from ssds.ledger.read import ledger_ref, read_chain
 
-from ._fixtures import git, record, sshsig
+from ._fixtures import git, plant_mark, record, sshsig
 from .test_phase_f_step7c import LossFixture, TeamLedger
 
 
@@ -107,7 +106,7 @@ class Resolution(TeamLedger):
     def test_a_marks_head_is_never_resolved_away(self) -> None:
         """Review 8bfaaf0 N2: a qualified mark's head is floored at possibly admitted, so only a loss abandons it."""
 
-        self.home.high_water("team").set(HighWaterMark(1, "sha256:" + "7" * 64))
+        plant_mark(self.home.high_water("team"), 1, "sha256:" + "7" * 64)
         admission = self.team({"w0": self.roots["w0"], "w1": self.roots["w1"]})
         self.assertEqual(admission.qualification(admission.chain()).state, "ROLLBACK")
         with self.assertRaisesRegex(EntryInvalid, "LEDGER_LOSS"):

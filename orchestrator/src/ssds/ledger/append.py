@@ -13,10 +13,11 @@ durability rests on the operating system, a limit of the host, not of the rule.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import secrets
 import subprocess
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -25,7 +26,7 @@ from ssds.core.api.v1 import canonical_json
 
 from .qualification import (RETIREMENT_FILE, Checkpoint, FileWitness, RetirementStatement, checkpoint_body,
                             checkpoint_message, retirement_message, write_all)
-from .read import entry_digest, ledger_head, ledger_ref
+from .read import _HARDENED, _environment, entry_digest, ledger_head, ledger_ref
 from .signatures import HostKey, entry_message
 
 _ZERO = "0" * 40
@@ -53,17 +54,14 @@ class AppendUnavailable(AppendFailed):
     which a caller may tell apart as retryable rather than as an answer about the repository's content."""
 
 
-def _environment(extra: Mapping[str, str] | None = None) -> dict[str, str]:
-    keep = {name: value for name, value in os.environ.items() if name in ("PATH", "HOME", "SYSTEMROOT")}
-    return {**keep, "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1", **(extra or {})}
-
-
 def _git(repo: Path, args: list[str], data: bytes | None = None, extra: Mapping[str, str] | None = None,
-         check: bool = True) -> subprocess.CompletedProcess[bytes]:
+         check: bool = True, locks: Sequence[int] = ()) -> subprocess.CompletedProcess[bytes]:
+    """Run Git in the ledger repository. It holds ``locks`` until it ends, whatever becomes of this process."""
+
     try:
         result = subprocess.run(  # noqa: S603 - fixed argv
-            ["git", *_DURABLE, "-C", str(repo), *args], input=data, capture_output=True, check=False,
-            env=_environment(extra),
+            ["git", *_DURABLE, *_HARDENED, "-C", str(repo), *args], input=data, capture_output=True, check=False,
+            env=_environment(extra), pass_fds=tuple(locks),
         )
     except OSError as exc:  # Git could not be started: operational, never an answer (L7c's re-check, Codex M1)
         raise AppendUnavailable(f"git could not run: {exc}") from None
@@ -77,7 +75,7 @@ def create_ledger_repository(path: Path) -> Path:
 
     path.mkdir(parents=True, exist_ok=True)
     if not (path / "HEAD").exists():
-        _git(path, ["init", "--quiet", "--bare"])
+        _git(path, ["init", "--quiet", "--bare", "--template="])
     return path
 
 
@@ -141,30 +139,13 @@ def import_estimate(ledger_repo: Path | None, source_repo: Path, commits: Sequen
     return total
 
 
-#: GR41's options for a Git process on the product side; a read with no transport adds ``protocol.allow=never``.
-_PRODUCT_HARDENED = ["-c", "core.hooksPath=" + os.devnull, "-c", "core.fsmonitor=", "-c", "core.useReplaceRefs=false",
-                     "-c", "core.commitGraph=false"]
-
-
-def _product_environment() -> dict[str, str]:
-    """GR41's environment: no user or system configuration, no terminal prompt, no replace objects, graft or shallow
-    file."""
-
-    keep = {name: value for name, value in os.environ.items() if name in ("PATH", "SYSTEMROOT")}
-    absent = os.path.join(os.devnull, "absent")
-    return {**keep, "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1",
-            "GIT_CONFIG_GLOBAL": os.devnull, "GIT_NO_REPLACE_OBJECTS": "1", "GIT_GRAFT_FILE": absent,
-            "GIT_SHALLOW_FILE": absent}
-
-
 def _product_git(repo: Path, args: list[str], data: bytes | None = None) -> subprocess.CompletedProcess[bytes]:
     """A read of the product repository under GR41's hardening: no user or system configuration, no hooks,
     fsmonitor's empty value, no replace objects, grafts, shallow file or commit-graph, and no transport."""
 
     try:
-        return subprocess.run(["git", *_PRODUCT_HARDENED, "-c", "protocol.allow=never",  # noqa: S603
-                               "-C", str(Path(repo).absolute()), *args],
-                              input=data, capture_output=True, check=False, env=_product_environment())
+        return subprocess.run(["git", *_HARDENED, "-C", str(Path(repo).absolute()), *args],  # noqa: S603
+                              input=data, capture_output=True, check=False, env=_environment())
     except OSError as exc:  # Git could not be started: operational, never an answer
         raise AppendUnavailable(f"git could not run: {exc}") from None
 
@@ -180,17 +161,8 @@ def _fetch_product(ledger_repo: Path, source_repo: Path, commits: Sequence[str])
     path is absolute and follows ``--``, so it is never read as an option or a ``host:path`` transport. The ledger
     side keeps the durable object writes."""
 
-    env, hardened = _product_environment(), _PRODUCT_HARDENED
     source = Path(source_repo).absolute()
-
-    def git(repo: Path, args: list[str], durable: bool = False) -> subprocess.CompletedProcess[bytes]:
-        try:
-            return subprocess.run(["git", *(_DURABLE if durable else []), *hardened, "-C", str(repo), *args],  # noqa: S603
-                                  capture_output=True, check=False, env=env)
-        except OSError as exc:  # Git could not be started: operational, never an answer
-            raise AppendUnavailable(f"git could not run: {exc}") from None
-
-    found = git(source, ["rev-parse", "--path-format=absolute", "--git-common-dir"])
+    found = _product_git(source, ["rev-parse", "--path-format=absolute", "--git-common-dir"])
     if found.returncode != 0:
         raise AppendFailed(found.stderr.decode("utf-8", "replace").strip())
     common = Path(found.stdout.decode("utf-8", "replace").strip())
@@ -199,11 +171,11 @@ def _fetch_product(ledger_repo: Path, source_repo: Path, commits: Sequence[str])
             raise AppendFailed(f"the product repository carries {name}, which rewrites its history")
     # No auto-gc in the ledger: Git's ``gc --auto`` after a fetch could briefly double pack space with no gate; 13c
     # owns the controlled repack (Phase G GR58, RN5).
-    result = git(ledger_repo, ["-c", "gc.auto=0", "-c", "maintenance.auto=false", "fetch", "--quiet", "--no-tags",
-                               "--", str(source), *commits], durable=True)
+    result = _git(ledger_repo, ["-c", "protocol.file.allow=always", "-c", "gc.auto=0", "-c", "maintenance.auto=false",
+                                "fetch", "--quiet", "--no-tags", "--", str(source), *commits], check=False)
     if result.returncode != 0:
         raise AppendFailed(result.stderr.decode("utf-8", "replace").strip())
-    complete = git(ledger_repo, ["rev-list", "--quiet", "--objects", *commits, "--not", "--all"])
+    complete = _git(ledger_repo, ["rev-list", "--quiet", "--objects", *commits, "--not", "--all"], check=False)
     if complete.returncode != 0:
         raise AppendFailed("a fetched commit's history is incomplete in the ledger: "
                            + complete.stderr.decode("utf-8", "replace").strip())
@@ -243,8 +215,12 @@ def append_entry(
     expected_head: str | None,
     objects: Mapping[str, bytes] | None = None,
     referenced: Sequence[str] = (),
+    *,
+    moving: Callable[[], contextlib.AbstractContextManager[Any]] = contextlib.nullcontext,
 ) -> Appended:
-    """Sign and append ``entry`` if the ledger ref is still at ``expected_head``."""
+    """Sign and append ``entry`` if the ledger ref is still at ``expected_head``. ``moving()`` is held while the ref
+    moves, and only then: Admission passes the mark's lock (Phase H HR6); a repository outside an SSDS home has none.
+    Its value, the descriptors of the locks held, goes to the Git process that moves the ref."""
 
     ledger_id = entry["ledger_id"]
     entry_json, signature, digest = seal(entry, key)
@@ -262,7 +238,9 @@ def append_entry(
     message = f"ssds ledger {ledger_id} #{entry['position']}\n".encode("utf-8")
     args = ["commit-tree", tree] + [x for p in parents for x in ("-p", p)]
     commit = _git(repo, args, message, _FIXED_IDENTITY).stdout.decode("ascii").strip()
-    result = _git(repo, ["update-ref", ledger_ref(ledger_id), commit, expected_head or _ZERO], check=False)
+    with moving() as locks:
+        result = _git(repo, ["update-ref", ledger_ref(ledger_id), commit, expected_head or _ZERO], check=False,
+                      locks=locks or ())
     if result.returncode != 0:
         if ledger_head(repo, ledger_id) != expected_head:
             raise AppendRefused(f"ledger {ledger_id} moved from {expected_head}")

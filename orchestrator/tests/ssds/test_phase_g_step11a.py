@@ -422,13 +422,22 @@ class FsmonitorFalse(unittest.TestCase):
             self.assertTrue(mark.exists(), "the mutant runs a program named false")
 
 
+def old_fetch(ledger_repo, source_repo, commits) -> None:
+    """The fetch as it was before GR41, by the command and environment the ledger's runner had before Phase H HR7: the
+    user's ``HOME`` and configuration, hooks and every transport."""
+
+    env = {**{k: os.environ[k] for k in ("PATH", "HOME", "SYSTEMROOT") if k in os.environ},
+           "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1"}
+    result = subprocess.run(["git", *append._DURABLE, "-C", str(ledger_repo), "fetch", "--quiet", "--no-tags",
+                             str(source_repo), *commits], capture_output=True, check=False, env=env)
+    if result.returncode != 0:
+        raise AppendFailed(result.stderr.decode("utf-8", "replace").strip())
+
+
 class FetchMutants(Hostile):
     def test_the_old_fetch_runs_the_user_level_hook(self) -> None:
         ledger = self.root / "mutant-ledger.git"
         git(self.root, "init", "--quiet", "--bare", str(ledger))
-
-        def old_fetch(ledger_repo, source_repo, commits):
-            append._git(ledger_repo, ["fetch", "--quiet", "--no-tags", str(source_repo), *commits])
 
         with self.hostile_home(), mock.patch.object(append, "_fetch_product", old_fetch):
             import_commits(ledger, self.clone, [self.later])
@@ -444,9 +453,6 @@ class FetchMutants(Hostile):
         with self.assertRaises(AppendFailed):
             import_commits(ledger, Path(hostile), [self.later])
         self.assertNotIn("upload-pack-option", self.fired())
-
-        def old_fetch(ledger_repo, source_repo, commits):
-            append._git(ledger_repo, ["fetch", "--quiet", "--no-tags", str(source_repo), *commits])
 
         with mock.patch.object(append, "_fetch_product", old_fetch), self.assertRaises(AppendFailed):
             import_commits(ledger, Path(hostile), [self.later])

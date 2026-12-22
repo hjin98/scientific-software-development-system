@@ -28,8 +28,8 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from ssds import derivation
-from ssds.ledger.qualification import (HighWaterMark, Qualification, WitnessSpec, currentness, lineage_witnesses,
-                                       gate_qualification_receipt, qualify_gate_receipt)
+from ssds.ledger.qualification import (SETTLE_ATTEMPTS, HighWaterMark, Qualification, StateRefused, WitnessSpec,
+                                       currentness, lineage_witnesses, gate_qualification_receipt, qualify_gate_receipt)
 from ssds.core.api.v1 import canonical_json
 
 from .render import Doctrine, Renderer, gate_core_display
@@ -109,7 +109,9 @@ class LedgerAccess(Protocol):
         """The commit-graph reader over the ledger repository that publication classification reads (§22.2;
         reading F119)."""
 
-    def raise_high_water(self, mark: HighWaterMark) -> None: ...
+    def settle(self, chain: Any, seen: HighWaterMark | None, held: Qualification) -> bool:
+        """Whether ``held``, read from ``chain`` with the mark ``seen``, still stands, a current head being kept as the
+        mark (``Home.settle``, the Ledger Store's owner of it)."""
 
 
 class TaskAccess(Protocol):
@@ -152,21 +154,31 @@ class Presented:
         return {"label": label, "position": s.n, "digest": s.h.chain.entries[s.n].digest, "qualification": self.state}
 
 
+def qualified(access: LedgerAccess) -> tuple[Any, dict[str, Any], dict[str, Any], HighWaterMark | None, Qualification]:
+    """The chain, the witness reports and statements, the mark read with them, and the qualification they give (the
+    Ledger Store's one composition, F65), read again while the ledger or the mark moves. §23.4: whoever presents
+    current state keeps the last head it qualified; one that cannot refuses (Phase H HR6)."""
+
+    for _ in range(SETTLE_ATTEMPTS):
+        mark = access.high_water()
+        chain = access.chain()
+        witnesses = lineage_witnesses(chain) if chain.entries and chain.genesis is not None else []
+        reports, statements = access.witness_reports(witnesses) if witnesses else ({}, {})
+        held = currentness(chain, reports, statements, mark)
+        if access.settle(chain, mark, held):
+            return chain, reports, statements, mark, held
+    raise StateRefused(f"ledger {access.ledger_id} kept moving while it was read; ask again")
+
+
 def present(access: LedgerAccess, trees: Callable[[str], Any],
             parents: Callable[[str], tuple[str, ...] | None] | None = None) -> Presented:
     """The ledger at its qualified head; ``parents`` is the composition's product-repository parent reader (gate-lift
     plan §4.9, R113: R97's readback filter; absent, the full fallback)."""
 
-    chain = access.chain()
+    chain, reports, statements, mark, qualification = qualified(access)
     if not chain.entries or chain.genesis is None:
         return Presented(access.ledger_id, len(chain.entries), None, None, ("no readable genesis",))
-    reports, statements = access.witness_reports(lineage_witnesses(chain))
-    mark = access.high_water()
-    qualification = currentness(chain, reports, statements, mark)  # the Ledger Store's one composition (F65)
     if qualification.current and qualification.head is not None:
-        # §23.4: whoever presents current state keeps the last head it qualified; the mark only rises.
-        if mark is None or qualification.head > mark.position:
-            access.raise_high_water(HighWaterMark(qualification.head, qualification.head_digest))
         prefix = dataclasses.replace(chain, entries=chain.entries[: qualification.head + 1])
         view = derivation.consequences(prefix, trees, ancestry=access.ancestry(), parents=parents)
         withheld = tuple(view.assertion_withheld)

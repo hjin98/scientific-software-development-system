@@ -28,10 +28,9 @@ from ssds.core import cli as core_cli
 from ssds.core.api.v1 import ssds_home
 from ssds.derivation import trust_roots
 from ssds.interface.commands import make_commands
-from ssds.interface.operations import Refused, Session
+from ssds.interface.operations import Refused, Session, qualified
 from ssds.dispatcher import CollectionRefused, Collector, DispatcherHome, Issuer, Journal, JournalCorrupt, Workspaces, observe
-from ssds.ledger.qualification import FileWitness, HighWaterMark, Home, HomeRefused, WitnessSpec, currentness, \
-    lineage_witnesses
+from ssds.ledger.qualification import FileWitness, HighWaterMark, Home, HomeRefused, Qualification, WitnessSpec
 from ssds.ledger.read import read_chain, with_id
 
 #: What a pass, or a request admitted through one, refuses with: reported as JSON and exit 1, never a traceback
@@ -137,9 +136,10 @@ class HomeAccess:
     def high_water(self) -> HighWaterMark | None:
         return self.home.high_water(self.ledger_id).get()
 
-    def raise_high_water(self, mark: HighWaterMark) -> None:
-        self.home.check(self.ledger_id)
-        self.home.high_water(self.ledger_id).set(mark)
+    def settle(self, chain, seen: HighWaterMark | None, held: Qualification) -> bool:
+        if held.current and seen != HighWaterMark(held.head, held.head_digest):
+            self.home.check(self.ledger_id)  # the whole home again, before the mark is written (SD-59)
+        return self.home.settle(self.ledger_id, chain, seen, held)
 
     def ancestry(self):
         """The ledger repository's commit graph: genesis imports its baseline and every absorption its observed
@@ -460,12 +460,10 @@ class Composition:
                 **dataclasses.asdict(decision)}
 
     def observe(self) -> dict:
-        """``dispatcher serve``'s report at the qualified head (F8, F65)."""
+        """``dispatcher serve``'s report at the qualified head (F8, F65), which it keeps as every reader does (§23.4;
+        Phase H HR6)."""
 
-        chain = self.access.chain()
-        witnesses = lineage_witnesses(chain) if chain.genesis is not None else []
-        reports, statements = self.access.witness_reports(witnesses) if witnesses else ({}, {})
-        held = currentness(chain, reports, statements, self.access.high_water())
+        chain, _, _, _, held = qualified(self.access)
         return observe(chain, self.trees, held, self.access.ancestry(), self.parents())
 
     def dispatcher_collection(self, name: str, governed: Path, task: str | None, result: str | None) -> dict:

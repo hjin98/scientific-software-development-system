@@ -1333,8 +1333,9 @@ class DerivationReader(Admitted):
             real = None  # the counters' own ``__init__``, so their count sees every launch (revision 120's check)
 
             def count(process, args, *rest, **kwargs):
-                if isinstance(args, (list, tuple)) and "cat-file" in args and "protocol.allow=never" in args:
-                    repository = args[args.index("-C") + 1]  # a TreeReader's (``content.git``'s pinned readers)
+                if isinstance(args, (list, tuple)) and "cat-file" in args \
+                        and args[1] == "-C" and "protocol.allow=never" in args:
+                    repository = args[2]  # any reader of ``content.git``; the ledger's reader puts its options first
                     if "--batch" in args:
                         batches[repository] += 1
                     elif "--batch-check" in args:
