@@ -968,6 +968,8 @@ class HostileHome(GenesisFixture):
             self.assertIn("core.hooksPath=" + os.devnull, argv)
             self.assertIn("protocol.allow=never", argv)
             self.assertEqual("protocol.file.allow=always" in argv, "fetch" in argv, "only the import has a transport")
+            if "fetch" in argv:
+                self.assertEqual([o for o in append._DURABLE if o not in argv], [], "the import's writes are durable")
 
     def test_no_ledger_command_but_the_import_can_use_a_transport(self) -> None:
         repository = append.create_ledger_repository(self.root / "closed.git")
