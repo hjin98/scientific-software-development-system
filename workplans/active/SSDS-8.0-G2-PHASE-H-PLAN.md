@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-PHASE-H-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: accepted (revision 28; the plan accepted at revision 14 by SD-379, record item 192, with C-RET's costs (SD-378); step H1 detailed at §3.2 under SD-381, record item 193, its build not authorized; revision 14, drafted under SD-366, SD-367 and SD-377; questions answered by SD-368 to SD-376, record items 189 to 191; GPT-family checks of revisions 3, 11 and 13 all NO-PASS, the last one's R3-B1 and R3-B2 repaired at revision 14; same-family checks passed at revisions 3, 6, 11, 13 and 14, §9; SERIOUS CHALLENGE SC-H-RETIRE-1, decided, open until built and qualified; nothing built)
+status: accepted (revision 29; the plan accepted at revision 14 by SD-379, record item 192, with C-RET's costs (SD-378); step H1 detailed at §3.2 under SD-381, record item 193; part H1a authorized (SD-384, record item 196) and built, its code review open; H1b to H1d not authorized; revision 14, drafted under SD-366, SD-367 and SD-377; questions answered by SD-368 to SD-376, record items 189 to 191; GPT-family checks of revisions 3, 11 and 13 all NO-PASS, the last one's R3-B1 and R3-B2 repaired at revision 14; same-family checks passed at revisions 3, 6, 11, 13 and 14, §9; SERIOUS CHALLENGE SC-H-RETIRE-1, decided, open until built and qualified; nothing built but H1a)
 created_date: 2026-12-21
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 21; Stage D, §5.1 rules, §5.2 Phase H row, §5.3 group 8, §5.5 exit to G3)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50, with its accepted amendments)
@@ -19,7 +19,7 @@ Governing SSDP version: 7.2.1.
 
 ```text
 STATUS: ACCEPTED at revision 14 (SD-379, record item 192, 2026-12-21); revision 15 records it, and
-        revisions 16 to 28 add step H1's detailed design (§3.2, SD-381); witness-set changes are moved to their own part, H1d (§3.3, SD-382); further checks of H1 are made on built code, part by part (SD-383). Nothing is built.
+        revisions 16 to 29 add step H1's detailed design (§3.2, SD-381); witness-set changes are moved to their own part, H1d (§3.3, SD-382); further checks of H1 are made on built code, part by part (SD-383). H1a is built (SD-384), its Codex review open; nothing else is built.
         SERIOUS CHALLENGE SC-H-RETIRE-1 (decided by SD-373 to SD-376 and SD-378, open until H1, and H2 for the
         halt case, build and qualify it). Manual §24.2 promises that every read quorum reads a retired lineage as RETIRED.
         Today's code breaks that in three ways: a read quorum can see fewer than the q_a copies the code asks
@@ -165,9 +165,9 @@ These are mandatory closure conditions. A step's detailing that does not meet on
 - **C-H8 (Core; blocker 6).** H8 runs Core's actual suite and the frozen-profile tests with no SSDS component participating, plus a comparison of Core prompts with SSDS installed and composed. One traced import is not enough. Until H8's separately authorized fresh-environment run, each step's "Core's suite" (§3) is the in-repository run, and the installed-product check is reported unexecuted at that step. The existing `test_installed_product` builds and installs a wheel and sdist and names older module prefixes in its import check; H8's detailing says what it reuses and what it adds.
 - **C-H10 (exit; blocker 6).** H10's closure list includes: the executed shadow-boundary check (G2 workplan §5.1 item 2); the independent implementation Review recorded in `qualification/ssds80/`; the coverage and disclosure ledger, carrying SD-376's unsupported recovery, C-RET's disclosed limits, SD-365's open items and S-24's first-authorized-publisher pin; and the statement that G3 criteria 9 and 10 stay unmet until the live reports exist, with U2, U4 and SC-U4's stop on criterion 10 visible.
 
-### 3.2 Step H1, detailed (revision 28; design only, SD-381)
+### 3.2 Step H1, detailed (revision 29; SD-381; H1a built under SD-384)
 
-H1 is built in parts, in this order, each with its own tests and same-family check. This section details the first three. The fourth, H1d, is not detailed yet (§3.3). A later part uses the earlier one. Nothing here is built until the stakeholder authorizes it (SD-372).
+H1 is built in parts, in this order, each with its own tests and same-family check. This section details the first three. The fourth, H1d, is not detailed yet (§3.3). A later part uses the earlier one. No part is built until the stakeholder authorizes it (SD-372); H1a is (SD-384).
 
 | Part | Builds | Owner |
 |---|---|---|
@@ -363,7 +363,7 @@ Until SD-373's change is built and qualified, H5's stale-mirror claim, H1-H2's l
 
 ## 8. Authorization, reopen and stop
 
-- SD-366, SD-367 and SD-377 authorized the draft and its checks only. SD-368 to SD-376 and SD-378 answer §7's questions and the later ones. SD-379 accepts this plan at revision 14. SD-381 authorizes step H1's detailing (§3.2) and its checks, no code. SD-382 moves witness-set changes out of H1a to H1c into H1d (§3.3). SD-383 ends the reviews on paper of H1a to H1c with revision 27's confirmation (H1d keeps its own, SD-382) and moves the checking to each built part. Building each step is the stakeholder's decision (SD-372).
+- SD-366, SD-367 and SD-377 authorized the draft and its checks only. SD-368 to SD-376 and SD-378 answer §7's questions and the later ones. SD-379 accepts this plan at revision 14. SD-381 authorizes step H1's detailing (§3.2) and its checks, no code. SD-382 moves witness-set changes out of H1a to H1c into H1d (§3.3). SD-383 ends the reviews on paper of H1a to H1c with revision 27's confirmation (H1d keeps its own, SD-382) and moves the checking to each built part. SD-384 authorizes building H1a, on its own branch and on fixture ledgers; H1b, H1c and H1d each need their own. Building each step is the stakeholder's decision (SD-372).
 - No real-ledger access, external repository access, live model call, campaign or push happens under this plan. Each would come to the stakeholder first. H8's fresh-environment Core run needs network access to the Python package index only, as the installed-product run at the joint exit did (SD-354); it is asked when H8 starts.
 - A register row that fails at its real owner, or a needed behaviour with no row, returns to Stage S. A Manual decision that fails in practice reopens G1 (G2 workplan §5.6).
 - A failure family that recurs after a repair triggers simplification before another additive repair. For H6 this is named in advance: SD-59 came from four Phase D Reviews whose containment findings each moved to a new filesystem edge. If H6's findings start moving edge to edge, the step stops and the class's claim returns to the stakeholder under Q-H1.
@@ -610,7 +610,27 @@ After this third NO-PASS the author stopped and asked. The stakeholder chose one
 
 **Revision 28 (2026-12-21).** H1's gate leaves a note for each resolution it judged, and one without a note needs proof (HR11); the six notes are taken up. Under SD-383 this revision gets no further check on paper: **R27-B1's repair is confirmed by the author's model only**, and the review of H1b's built code confirms it, with the reviewer's cases `k4`, `k5` and `k6` as tests. The model (`r28.py`): in `k2`, `k4` and `k5` silence completes nothing; in `k6` the resolution completes with its note and not without it. The other cases, routes and the 183 module tests are as under revision 27.
 
-## 10. Survey record (revisions 1-28, read-only; code at `dabe4a6b2`; S-6 rewritten and S-7 added at revision 2, S-7 revised at revisions 4 and 5)
+**Revision 29 (2026-12-21): H1a built.** The stakeholder authorized H1a alone (SD-384, record item 196). It is built on `claude/h1a-build` from `045d7a2f4`, first committed as `7b2fe6d08`. It follows HR6 and HR7; the points a reader of the design would not guess:
+- `Home.settle` is the one place that joins the mark, the ref and a qualification; the four callers use it. A reading that is not current writes nothing, and stands only while the ref and the mark are the ones it was read from.
+- The waits are 30 seconds, and a reading is repeated at most 5 times. `ledger/restore.py`, which HR7 names, is H1c's.
+- A halt after the append says that the entry is in the ledger, and a genesis whose mark could not be kept says that it is admitted.
+- Two older tests changed what they check. `test_the_compare_and_swap_refuses_a_ref_past_the_readable_prefix` (step 7c) expects the recovery to halt before its append. The rule that a host never redistributes another host's entry is tested on a real entry, in step 7e; the invented one in step 6b was refused earlier, for another reason.
+
+*Same-family check of the code (`7b2fe6d08`, the same reviewer): PASS, no blocker.* Report `/tmp/claude-1000/phaseh-review/h1a-check/SAME-FAMILY-CHECK-H1A-1.md`. It killed an admission at each of 22 calls and a loss at calls 2 to 10 of 14, let orphaned Git processes finish, ran up to eight writers, and logged every ledger Git process under another `HOME`. Its notes:
+
+| Note | Taken up |
+|---|---|
+| N1, N2: one older test lost its rule, and six wrong versions of the code passed the new tests | tests added for each; every one of them is now caught |
+| N4: a wait that ends after the append read as if nothing had been appended | the two messages above |
+| N5: an append read the chain four times | three times; the chain read after the append is qualified as it is |
+| N3: `publish_retirement` takes `RETIRED` to mean published | right under today's count; **H1b must count `q_a` equal statements there**, once HR9 lets one statement read `RETIRED` |
+| N6: `Home.check` refused 3 of 699 readings beside a writer that never pauses, because a temporary file had vanished | older than H1a and a safe refusal; H1b decides whether a vanished name is skipped |
+| N7: ordinary admissions could hold the lock from decision to append; one of eight writers at once halted after three lost attempts | HR6's form is kept; recorded only |
+| N8: `safe.directory` in a user's configuration no longer reaches the ledger's Git; H1c must not replace a lock file that a process holds | for the operator notes and for HR13 and HR14 |
+
+*Not examined by it:* the full suite, a kill inside a retirement's publication or a witness-set change, network file systems, power loss, other Git versions, and the command line and MCP server end to end. The suite's result on the frozen commit and the Codex review of the code (SD-383) are recorded in the next revision.
+
+## 10. Survey record (revisions 1-29, read-only; code at `dabe4a6b2`; S-6 rewritten and S-7 added at revision 2, S-7 revised at revisions 4 and 5)
 
 Sources read: G2 workplan §5.1-§5.6 and the `phase_h_handoff` front matter; SD-59, SD-75, SD-76; Phase D plan §9's Phase H items; Phase F plan F47, F49-F53, F64, §6; Phase F exit evidence group 4 and §5; Manual §5.7, §23, §24, §25, §26.2, §26.3, §31.1, §31.2; catalogue §31.4 and §31.8; the L10/Phase G readiness report's disclosure rows; the code owners listed below.
 

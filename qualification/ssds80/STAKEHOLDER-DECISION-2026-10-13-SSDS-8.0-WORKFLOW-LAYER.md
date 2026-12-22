@@ -3225,6 +3225,14 @@ said it would still ask before building anything. The stakeholder answered "Fix,
   further review on paper (H1d keeps its own detailing and check, SD-382). Each of H1a, H1b and H1c, once its build is authorized, is tested with crash cases and reviewed by
   Codex on the built code before the next part starts. No build is authorized (SD-372).
 
+**196. Step H1a may be built (2026-12-21).** Claude Opus 5.6 asked whether to build H1a, "the locks, saved position and
+safer Git calls, on a separate branch using test ledgers only". It said that crash tests and a Codex review of the code
+would follow, and that it would ask again before H1b and before H1c, which also needs a decision on who must approve a
+recovery from another copy. The stakeholder answered "Build H1a".
+
+- **SD-384:** H1a (Phase H plan §3.2, HR6 and HR7) is built on its own branch and on fixture ledgers. No real ledger is
+  touched. H1b, H1c and H1d are not authorized, and merging or pushing H1a is asked separately.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
