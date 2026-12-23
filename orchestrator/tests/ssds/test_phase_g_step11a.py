@@ -364,7 +364,8 @@ class HistoryRewriting(GenesisFixture):
 
 class LazyFetch(Hostile):
     """The 11b check's SERIOUS CHALLENGE (GR41, GR43): a clone configured as a partial clone starts a lazy fetch on
-    a missing object, running its promisor remote's ``uploadpack`` command. ``protocol.allow=never`` stops it."""
+    a missing object, running its promisor remote's ``uploadpack`` command. ``protocol.allow=never`` stops it, and the
+    empty ``GIT_ALLOW_PROTOCOL`` stops it also where the repository allows the transport by name (Phase H HR7)."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -392,9 +393,21 @@ class LazyFetch(Hostile):
         options = list(content_git._NO_REPLACE)
         at = options.index("protocol.allow=never")
         del options[at - 1: at + 1]
-        with mock.patch.object(content_git, "_NO_REPLACE", options), self.assertRaises(content_git.GitReadError):
+        original = content_git._environment
+        without = mock.patch.object(content_git, "_environment", lambda: {
+            k: v for k, v in original().items() if k != "GIT_ALLOW_PROTOCOL"})
+        with mock.patch.object(content_git, "_NO_REPLACE", options), without, \
+                self.assertRaises(content_git.GitReadError):
             read_tree(self.clone, self.missing)
-        self.assertIn("lazy-fetch", self.fired(), "the mutant without the value runs it")
+        self.assertIn("lazy-fetch", self.fired(), "the mutant without either value runs it")
+        self.clear()
+        git(self.root, "config", "--file", str(self.clone / "config"), "protocol.file.allow", "always")
+        with self.assertRaises(content_git.GitReadError):
+            read_tree(self.clone, self.missing)
+        self.assertEqual(self.fired(), [], "a transport allowed by name stays closed")
+        with without, self.assertRaises(content_git.GitReadError):
+            read_tree(self.clone, self.missing)
+        self.assertIn("lazy-fetch", self.fired(), "the mutant with the option alone runs it")
 
 
 class FsmonitorFalse(unittest.TestCase):

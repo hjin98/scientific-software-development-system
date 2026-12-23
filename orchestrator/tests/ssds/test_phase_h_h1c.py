@@ -19,6 +19,7 @@ from ssds.admission import engine
 from ssds.admission.engine import Admission, AdmissionHalted, EntryInvalid, RetirementRefused, Source
 from ssds.admission.genesis import host_key
 from ssds.admission.loss import NO_RETIREMENT_SHOWN
+from ssds.content.git import GitReadError, commit_parents, read_tree
 from ssds.ledger import append
 from ssds.ledger.append import append_entry, create_ledger_repository, import_commits, write_checkpoint
 from ssds.ledger.qualification import FileWitness, HighWaterMark
@@ -679,6 +680,103 @@ class Abandoned(Fixture):
         led.stray("a0")
         self.assertEqual([a["status"] for a in led.resolution()["fields"]["abandoned"]], ["PROVED_NEVER_ADMITTED"])
 
+    @each(*QUORUMS)
+    def test_a_head_the_loss_called_possibly_admitted_still_covers_what_lies_under_it(self, led: Ledger) -> None:
+        """One witness returns with both entries: more evidence does not make the earlier one proved never admitted."""
+
+        led.read()
+        e1 = self.grow(led)
+        self.grow(led)
+        led.read()
+        snapshot = led.rewind(2)
+        led.silence("a0")
+        led.empty(*self.all(led)[1:])
+        led.admit(led.loss())
+        led.answer("a0")
+        expected = [{"position": 1, "digest": e1.digest, "status": "POSSIBLY_ADMITTED"}]
+        with self.unmoved(led, "", EntryInvalid):
+            self.prepared(led, RESOLUTION)
+        self.assertEqual(self.prepared(led, LOSS).record["fields"]["abandoned"], expected)
+        source = self.clone(led)
+        led.move(snapshot)
+        with self.unmoved(led, "takes a LEDGER_LOSS, not a FORK_RESOLUTION"):
+            self.prepared(led, RESOLUTION, source)
+        self.assertEqual(self.recover(led, LOSS, source), 2)
+        self.works(led)
+
+    @each()
+    def test_an_entry_an_unjudged_resolution_names_stays_in_evidence(self, led: Ledger) -> None:
+        """A redesignation after that resolution would settle it (HR11, revision 34)."""
+
+        e1, _, _ = self.over(led)
+        led.read()
+        led.append(led.resolving(e1))
+        self.assertEqual([n["digest"] for n in led.admission().reading(led.chain()).named], [e1.digest])
+        with self.unmoved(led, "a later head is in evidence", EntryInvalid):
+            led.admit(led.redesignation(led.witnesses(led.cls, "c")))
+
+    def test_a_loss_not_shown_admitted_hides_only_what_it_names(self) -> None:
+        """On a chain with an open change a loss counts for its heads as before (HR16), and for nothing under them."""
+
+        led = self.ledger("TEAM")
+        led.read()
+        e1 = led.append()
+        e2 = led.append()
+        led.hold(e2, "a0")
+        snapshot = led.rewind(2)
+        led.append(led.changing(led.witnesses("TEAM", "b")))
+        loss = record(LOSS, target=None, actor=self.human(), fields={
+            "abandoned": [{"position": 2, "digest": e2.digest, "status": "POSSIBLY_ADMITTED"}],
+            "retained": {"position": 1, "digest": led.chain().entries[1].digest}, "report": e2.digest,
+            "controls": {"witnesses": led.witnesses("TEAM", "b"), "trust_roots": {}, "ruleset": {}}})
+        led.append(loss)
+        side = read_chain(led.repository, led.name, snapshot)
+        named = led.admission().reading(led.chain(), beside=(side,)).named
+        self.assertEqual([n["digest"] for n in named], [e1.digest])
+
+    @each(*QUORUMS)
+    def test_a_stray_under_a_head_nothing_at_hand_holds(self, led: Ledger) -> None:
+        """A witness shows a later head whose bytes are gone: it may lie over the stray."""
+
+        led.read()
+        led.append()
+        led.hold(w := led.append(), "a0")
+        led.rewind(2)
+        git(led.repository, "prune", "--expire=now")
+        x = led.stray("a1")
+        self.assertEqual(led.loss()["fields"]["abandoned"], [
+            {"position": 1, "digest": x.digest, "status": "POSSIBLY_ADMITTED"},
+            {"position": 2, "digest": w.digest, "status": "POSSIBLY_ADMITTED"}])
+
+    @each()
+    def test_an_earlier_entry_the_mark_is_at(self, led: Ledger) -> None:
+        """Qualification still reads the mark, so a restore must not call it abandoned."""
+
+        e1, _, snapshot = self.over(led)
+        source = self.clone(led)
+        led.move(snapshot)
+        plant_mark(self.home.high_water(led.name), 1, e1.digest)
+        with self.unmoved(led, "takes a LEDGER_LOSS"):
+            led.admission().restore(Source(source))
+
+    @each()
+    def test_a_named_head_no_later_than_the_first_gained_entry(self, led: Ledger) -> None:
+        """Its bytes are gone, but it cannot lie over anything the source adds: the other side stays open."""
+
+        led.read()
+        lost = self.grow(led)
+        led.read()
+        led.rewind()
+        led.admit(led.loss())
+        git(led.repository, "prune", "--expire=now")
+        loss = led.chain().entries[-1]
+        led.rewind()
+        self.grow(led, *self.all(led)[: led.model["q_a"]])
+        source = self.clone(led)
+        led.move(loss.commit)
+        self.assertEqual({a["digest"] for a in self.prepared(led, LOSS, source).record["fields"]["abandoned"]},
+                         {lost.digest, loss.digest})
+
     @each()
     def test_the_abandoned_side_is_not_merged_one_entry_earlier(self, led: Ledger) -> None:
         e1, _, snapshot = self.over(led)
@@ -690,6 +788,9 @@ class Abandoned(Fixture):
         for head in (None, e1.commit):
             with self.unmoved(led, "never merged"):
                 self.prepared(led, LOSS, source, head)
+        git(source, "update-ref", ledger_ref(led.name), e1.commit)  # only a checkpoint's commit leads to the head now
+        with self.unmoved(led, "never merged"):
+            self.prepared(led, LOSS, source)
 
     @each()
     def test_nor_where_the_abandoned_head_cannot_be_read(self, led: Ledger) -> None:
@@ -771,6 +872,9 @@ class Foreign(Fixture):
                                       self.command(led, *command))
                     with contextlib.suppress(ValueError):
                         read_chain(source, led.name, "1" * 40)  # the Ledger Store's own runner, on the source itself
+                    with contextlib.suppress(GitReadError):
+                        read_tree(source, "1" * 40)  # and the content readers'
+                    commit_parents(source)("1" * 40)
                     self.assertFalse(ran.exists())
                     with contextlib.suppress(Exception):
                         git(source, "cat-file", "-e", "1" * 40)

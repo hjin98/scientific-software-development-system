@@ -32,12 +32,14 @@ def _environment() -> dict[str, str]:
     parents or the graph (gate-lift plan §4.6, R43; the integration design's D8). ``GIT_GRAFT_FILE`` and
     ``GIT_SHALLOW_FILE`` name a path that cannot exist, so a repository's ``info/grafts`` or ``shallow`` file
     cannot rewrite the graph either (F-G11-2). A genuinely shallow repository then lacks parents its commits name:
-    Git reports the unreadable parent, and ``ancestry`` answers unknown (revision 61's re-check, R-B2)."""
+    Git reports the unreadable parent, and ``ancestry`` answers unknown (revision 61's re-check, R-B2).
+    ``GIT_ALLOW_PROTOCOL`` is empty: a repository's own ``protocol.<name>.allow`` would win over ``protocol.allow``
+    below, and nothing it sets wins over this (Phase H HR7)."""
 
     keep = {name: value for name, value in os.environ.items() if name in ("PATH", "SYSTEMROOT")}
     return {**keep, "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1",
             "GIT_CONFIG_GLOBAL": os.devnull, "GIT_NO_REPLACE_OBJECTS": "1", "GIT_GRAFT_FILE": _ABSENT,
-            "GIT_SHALLOW_FILE": _ABSENT}
+            "GIT_SHALLOW_FILE": _ABSENT, "GIT_ALLOW_PROTOCOL": ""}
 
 
 #: A path that cannot exist: the null device is not a directory, so nothing lies below it.

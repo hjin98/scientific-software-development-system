@@ -214,7 +214,7 @@ class Reading:
         after it leaves it at least *possibly* admitted. With no such chain at hand, its own may have declared the very
         set that admitted it, so no count proves that it never was."""
 
-        ranks = [1 if self._maybe_beneath(position, digest) else 0]
+        ranks = [1 if self._under_a_possible_head(position, digest) else 0]
         chains = [side for side in self.sides if side.holds(position, digest) and position <= side.through]
         for side in chains:
             ranks += [_STATUSES.index(self._count(side, p)) for p in range(position, side.through + 1)]
@@ -243,32 +243,39 @@ class Reading:
 
     @cached_property
     def _gone(self) -> set[Any]:
-        """What those records abandon: the heads they name, which qualification no longer reads, and with each the
-        entries before it on its side (HR13). One of these stays in evidence while a response or the mark shows it, for
-        qualification still reads it, and before a head proved never admitted unless that is proved of it too."""
+        """What those records abandon: the heads they name, which qualification no longer reads, and with each head of a
+        record shown admitted the entries before it on its side (HR13). Such an entry stays in evidence while a response
+        or the mark shows it, for qualification still reads it; while a resolution nobody judged names it (HR11); and
+        before a head proved never admitted unless that is proved of it too."""
 
         gone = {a.get("digest") for _, a in self._records}
-        observed = {(c.position, c.entry_digest) for cps in self.held.values() for c in cps}
+        kept = {(c.position, c.entry_digest) for cps in self.held.values() for c in cps} | self._claimed
         if self.mark is not None:
-            observed.add((self.mark.position, self.mark.entry_digest))
-        for _, a in self._records:
-            gone |= {e.digest for e in self.beneath(a["position"], a["digest"]) or ()
-                     if (e.position, e.digest) not in observed and self._off_chain(e.position, e.digest)
-                     and (a["status"] != "PROVED_NEVER_ADMITTED"
-                          or self.status(e.position, e.digest) == "PROVED_NEVER_ADMITTED")}
+            kept.add((self.mark.position, self.mark.entry_digest))
+        for record, a in self._records:
+            if self.shown(record.position):
+                gone |= {e.digest for e in self.beneath(a["position"], a["digest"]) or ()
+                         if (e.position, e.digest) not in kept and self._off_chain(e.position, e.digest)
+                         and (a["status"] != "PROVED_NEVER_ADMITTED"
+                              or self.status(e.position, e.digest) == "PROVED_NEVER_ADMITTED")}
         return gone
 
-    def _maybe_beneath(self, position: int, digest: str) -> bool:
-        """A later head that may have been admitted, whose own chain is not at hand, may lie over the entry at
-        ``position``: then nothing proves that this entry never was (HR13 *Statuses*). A head a record abandons does not
-        lie over what follows that record."""
+    def _under_a_possible_head(self, position: int, digest: str) -> bool:
+        """A head that may have been admitted lies over the entry, or may, so that nothing proves the entry never was
+        (HR13 *Statuses*): one a record names with that status, on the chain at hand that holds both, or a later one
+        whose own chain is not at hand. A head a record abandons does not lie over what follows that record. What a
+        chain at hand shows over the entry is counted there."""
 
         named = {a["digest"] for _, a in self._records}
-        over = [(p, None) for p, d in self.heads if p > position and d not in named and self.beneath(p, d) is None]
-        over += [(a["position"], e) for e, a in self._records if a["position"] > position
-                 and a["status"] != "PROVED_NEVER_ADMITTED" and self.beneath(a["position"], a["digest"]) is None]
-        return any(e is None or not any(side.holds(position, digest) and side.holds(e.position, e.digest)
-                                        for side in self.sides) for _, e in over)
+        if any(p > position and d not in named and self.beneath(p, d) is None for p, d in self.heads):
+            return True
+        for record, a in self._records:
+            if a["status"] != "PROVED_NEVER_ADMITTED" and a["position"] >= position:
+                under = self.beneath(a["position"], a["digest"])
+                if digest in {e.digest for e in under} if under is not None else a["position"] > position and not any(
+                        s.holds(position, digest) and s.holds(record.position, record.digest) for s in self.sides):
+                    return True
+        return False
 
     @cached_property
     def _claimed(self) -> set[tuple[int, str]]:
