@@ -12,6 +12,7 @@
 - **Revision 4**: the different-family check (Codex) of revision 3 (`9bfb45d51`) passed Part B and was NO-PASS on the rest. E5 and E8 gave two orders of writing for a loss that changes the set; E8 now
   gives the one order. E12 took an unfinished record of the copy's own chain for settled. E3 and the new E17 answer an older conflict that the check found: §22.4 let only
   a redesignation follow a provisional entry, and the accepted recovery gate also lets a loss or a resolution do so.
+- **Revision 5**: the same-family check of revision 4 (`f917aa724`) passed. Only the reasons for E3 and three sentences of §4 changed, not an edit of §2.
 
 It answers finding F-H-10, a SERIOUS CHALLENGE to Manual §22.4, §23.3 and §23.8 as amended by A23 (Phase H plan §10 S-19 and S-20).
 The stakeholder asked for the draft (SD-399, record item 207).
@@ -36,7 +37,7 @@ Two more sentences of A23 fail in the same way:
   redesignation settles the loss without the sets that the loss had to reach, and they are never told.
 
 One older sentence disagrees with what is accepted and built. §22.4 names a redesignation as the only record that may follow a provisional entry. The recovery gate also
-lets a `LEDGER_LOSS` or a `FORK_RESOLUTION` follow the replica's own provisional entry (Phase F reading F50, Phase H readings HR11 and HR13).
+lets a `LEDGER_LOSS` or a `FORK_RESOLUTION` follow the replica's provisional entry, this host's or another's (Phase F reading F50, Phase H readings HR11 and HR13).
 
 **The proposal.**
 1. A record that several sets must hold names them all, and leaves its signed entry at each, as a change does.
@@ -67,7 +68,8 @@ must come before the set in force, because the record can become current there. 
 
 **Why a loss or a resolution may follow a provisional entry (E3, E17).** The entry was decided by Admission against an admitted head, like the one under a redesignation, and the record's own quorum
 settles both. A human chooses the chain that is kept, and the record names what is given up. The other way, which needs no edit here, is to step back to the last admitted entry and
-name the provisional one as abandoned too. It would change accepted and merged behaviour, and give up an entry that nothing speaks against.
+name the provisional one as abandoned too. It would change accepted and merged behaviour. In the usual case another head speaks against the provisional entry, so either side can be the right one to keep; E3 leaves
+that choice to the human, and the other way takes it away. This rule is older than F-H-10 and does not follow from it: accepting A24 decides it too.
 
 **Why each clause.** What removing it leads to, and what shows it:
 
@@ -266,16 +268,19 @@ abandons an entry that once read as current and no loss of its chain names it. F
 | `TEAM` | 0 of 33,238 | 8 of 2,184 | 1,541 of 7,625 | 286 of 1,974 |
 | `HARDENED` | 0 of 4,017 | 1 of 217 | 399 of 2,101 | 12 of 129 |
 
-The first and fourth columns are from revision 2's program (the fourth with revision 1's rule put back), the third from revision 1's and the last from revision 0's. Those two had shown no two current versions in 235,132 and
+The columns *The rule* and *A copy without its own set* are from revision 2's program, the second of them with revision 1's rule put back; *Heads not judged again* is from revision 1's and *No second reading* from revision 0's. Those two had shown no two current versions in 235,132 and
 246,851 runs of their rules, and did not contain the scene of E12. In one of the 235,132 a current entry was abandoned without a loss, at the last of two sets: Part B's limit. Later runs met it
 in `LOCAL_TRUST` too. Three runs of revision 2's program first showed two current versions after a human's statement that a set is lost had become false, which §32.2 discloses;
-the program now leaves such steps out, and the runs in the table were made after that (the outputs of those three were not kept). A redesignation that leaves heads behind (E6) is reached there only in the scene with the destroyed old set (7,935 `LOCAL_TRUST`, 1,752 `TEAM` and 130 `HARDENED` runs); in E12's scene an unsettled head always led to a loss or a refusal. *With the redesignation of E12's case not held by the sets reached:* 85 of 20,178 `LOCAL_TRUST`, 33 of 11,097 `TEAM` and 6 of 2,831 `HARDENED`.
+the program now leaves such steps out, and the runs in the table were made after that (the outputs of those three were not kept). A redesignation that leaves heads behind (E6) is reached there mostly in the scene with the destroyed old set (7,935 `LOCAL_TRUST`, 1,752 `TEAM` and 130 `HARDENED` runs), and in some runs from random states; in E12's scene an unsettled head always led to a loss or a refusal. *With the redesignation of E12's case not held by the sets reached:* 85 of 20,178 `LOCAL_TRUST`, 33 of 11,097 `TEAM` and 6 of 2,831 `HARDENED`.
 
 *Without the notice of a loss (A23 as it stands):* with a late writer, 112 of 6,671 `LOCAL_TRUST` runs of revision 1's program; in earlier ones, 1,565 of 8,099 `TEAM` and 7,290 of 28,898 `LOCAL_TRUST` runs by the checker, and 11 of 338
 `HARDENED` runs by the author. With relays only, 135 of 3,908 `TEAM` runs. *With a record over an unfinished loss:* 21 of 9,455 `TEAM` and 62 of 11,955 `LOCAL_TRUST`.
 *With the redesignation not held by the sets reached:* 1,931 of 4,407 `TEAM`.
 
 A23's own model had relays and did not find the defect. It drew operations at random, and the sequence is rare unless a run starts close to it.
+
+The scene with the destroyed old set was not combined with later losses of sets. The checker ran that: where the old set was gone for good, 0 of 28,249 runs failed. Where it had only been silent and came
+back without the redesignation, and the other set that held it was then destroyed, two versions read as current (300 of 94,161 runs in all): §32.2's first limit.
 
 **Not covered:** the host's mark, statuses other than *proved never admitted*, retirements, entries
 whose bytes are lost, a human's false statement, a change made while the old set only seems lost, and
