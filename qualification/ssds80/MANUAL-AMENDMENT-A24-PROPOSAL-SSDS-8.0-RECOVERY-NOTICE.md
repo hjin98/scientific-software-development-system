@@ -164,7 +164,7 @@ with
 
 with
 
-> - Only a human may state that a set is lost and that no copy continues the ledger after it, other than the chain that the record itself goes on from, and by the changes that the gate found and followed, which the record names. *[Amendment A24, <SD>.]*
+> - Only a human may state that a set is lost and that no copy continues the ledger after it, except the chain that the record itself goes on from and the changes that the gate found and followed, which the record names. *[Amendment A24, <SD>.]*
 
 **E8. M §23.8 and C §23.8, the same text in both** (which sets hold a record, in which order, and how a gate learns of them). Replace
 
