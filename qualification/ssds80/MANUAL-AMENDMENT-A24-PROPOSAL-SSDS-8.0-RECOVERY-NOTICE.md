@@ -13,6 +13,7 @@
   gives the one order. E12 took an unfinished record of the copy's own chain for settled. E3 and the new E17 answer an older conflict that the check found: §22.4 let only
   a redesignation follow a provisional entry, and the accepted recovery gate also lets a loss or a resolution do so.
 - **Revision 5**: the same-family check of revision 4 (`f917aa724`) passed. Only the reasons for E3 and three sentences of §4 changed, not an edit of §2.
+- **Revision 6**: the recheck of revision 5 (`7805792a2`) passed. E7's exception now also covers the record's own chain, without which the sentence is false where that chain had left the lost set.
 
 It answers finding F-H-10, a SERIOUS CHALLENGE to Manual §22.4, §23.3 and §23.8 as amended by A23 (Phase H plan §10 S-19 and S-20).
 The stakeholder asked for the draft (SD-399, record item 207).
@@ -100,7 +101,7 @@ cannot name another set. §23.8's row on lost witnesses already asks for a loss 
 the record there. A redesignation has no list of abandoned heads. E6 says that it names them in the report it references.
 
 **What E7 changes.** When a human states a set lost after a change that left it, the home at hand itself holds that change. "No copy continues the
-ledger after it" would then be false, and nobody could sign it. The exception covers only changes that the gate found and followed, whose sets must
+ledger after it" would then be false, and nobody could sign it. The same holds where the chain that the record goes on from had itself left the set. The exception covers only that chain, and changes that the gate found and followed, whose sets must
 answer or be stated lost too. It is a narrower promise by the human and no looser a rule for the gate.
 
 ## 2. Owner edits (exact)
@@ -163,7 +164,7 @@ with
 
 with
 
-> - Only a human may state that a set is lost and that no copy continues the ledger after it, other than by the changes that the gate found and followed, which the record names. *[Amendment A24, <SD>.]*
+> - Only a human may state that a set is lost and that no copy continues the ledger after it, other than the chain that the record itself goes on from, and by the changes that the gate found and followed, which the record names. *[Amendment A24, <SD>.]*
 
 **E8. M §23.8 and C §23.8, the same text in both** (which sets hold a record, in which order, and how a gate learns of them). Replace
 
