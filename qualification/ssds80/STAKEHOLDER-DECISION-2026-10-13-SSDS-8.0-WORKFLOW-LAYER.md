@@ -3256,6 +3256,25 @@ found a real input that causes the second. The stakeholder answered "Accept both
 - **SD-387:** both limits of H1b (Phase H plan §9, revision 39) are accepted as they stand. Merging and pushing H1b are
   asked separately, and H1c and H1d are not authorized.
 
+**199. H1b is integrated, and H1c may be built (2026-12-22).** Claude Opus 5.6 reported H1b's full suite and both reviews,
+and asked whether to merge H1b into the working branch, move `codex/l8-next` to the same commit and push the working
+branch. The stakeholder answered "Merge and push". Claude Opus 5.6 then named two things in H1c that need the stakeholder's
+decision and recommended both as the plan has them. First, who can approve a recovery that continues from another copy: the
+approving person's key must be valid on both copies, because otherwise a key revoked on one copy could approve switching to
+a copy that never recorded the revocation; the cost is that after a key change only one copy knows about, the other can be
+chosen only if some person's key is still valid on both. Second, the commands: `ssds admission restore`, which refuses
+where a signed record is needed; `ssds admission recover KIND`, which prepares the record, the report and the message to
+sign and changes nothing in the ledger; and `ssds admission recover --admit`, which takes the signature, checks everything
+again and only then changes the ledger. It asked whether to build H1c "on its own branch, with the both-copies approval rule
+and these three commands", using test ledgers only and with the same two reviews as H1b. The stakeholder answered "Yes,
+build H1c".
+
+- **SD-388:** H1b is integrated into the working branch and `codex/l8-next` as `920dc9ebd`, and the working branch is
+  pushed.
+- **SD-389:** H1c (Phase H plan §3.2, HR13 to HR15) is built on its own branch and on fixture ledgers, with HR14's approver
+  rule and HR15's three commands as written. No real ledger is touched, and every use of these commands on one needs its
+  own authorization. H1d is not authorized, and merging or pushing H1c is asked separately.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
