@@ -284,14 +284,6 @@ class Reading:
                     return True
         return False
 
-    def signed_away(self, position: int, digest: str) -> bool:
-        """An admitted loss of the chain abandons the entry as one that may have been admitted, itself or under a head
-        the loss names."""
-
-        return any(self.shown(record.position) and a["status"] != "PROVED_NEVER_ADMITTED"
-                   and digest in {a["digest"], *(e.digest for e in self.beneath(a["position"], a["digest"]) or ())}
-                   for record, a in self._records)
-
     @cached_property
     def _claimed(self) -> set[tuple[int, str]]:
         """The heads a ``FORK_RESOLUTION`` of the chain names that is neither shown admitted nor noted as judged here.
@@ -423,11 +415,8 @@ class Choice:
                      "step H1d (HR16)" for start in _changes(self.replica) if start > self.shared]
         gained = {e.digest for e in self.gained}
         for e in self.dropped:
-            if (e.lifecycle or {}).get("kind") not in ("FORK_RESOLUTION", "LEDGER_LOSS"):
-                continue
-            status = self.reading.status(e.position, e.digest)
-            if status == "PROVED_NEVER_ADMITTED" or status == "POSSIBLY_ADMITTED" \
-                    and self.reading.signed_away(e.position, e.digest):
+            if (e.lifecycle or {}).get("kind") not in ("FORK_RESOLUTION", "LEDGER_LOSS") \
+                    or self.reading.status(e.position, e.digest) == "PROVED_NEVER_ADMITTED":
                 continue
             abandoned = [a for a in e.lifecycle["fields"]["abandoned"] if isinstance(a, Mapping)]
             sides = [self.reading.beneath(a["position"], a["digest"]) for a in abandoned]

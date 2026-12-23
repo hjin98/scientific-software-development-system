@@ -768,9 +768,10 @@ class Abandoned(Fixture):
         self.assertEqual(led.admission().reading(led.chain(), beside=beside).status(1, e.digest), "PROVED_NEVER_ADMITTED")
 
     @each(*QUORUMS)
-    def test_a_snapshot_ending_in_a_record_the_sources_loss_abandoned(self, led: Ledger) -> None:
-        """That record abandons an entry of the source, but the source's own admitted loss abandoned the record. It is
-        refused still where the record is known admitted (§23.8)."""
+    def test_a_snapshot_with_a_record_the_sources_loss_abandoned(self, led: Ledger) -> None:
+        """That record abandons an entry of the source. The source's own admitted loss abandons the record, which makes no
+        difference, whoever answers (§23.8, *Limits*): a record known admitted counts as possibly admitted while one of
+        its holders is silent, and one the loss called possibly admitted stays so. Either way out works."""
 
         for known in (False, True):
             with self.subTest(known=known):
@@ -781,54 +782,31 @@ class Abandoned(Fixture):
                 led.hold(x, "a0")
                 led.move(start)
                 resolution = led.append(led.resolving(x))
-                led.hold(resolution, *(self.all(led) if known else ["a1"]))
+                led.hold(resolution, *(self.all(led)[: led.model["q_a"]] if known else ["a1"]))
                 snapshot = led.ref
                 led.move(x.commit)
-                led.silence("a2")
-                self.recover(led, LOSS)
-                led.answer("a2")
-                led.read()
-                source = self.clone(led)
-                led.move(snapshot)
-                if known:
-                    with self.unmoved(led, "never merged"):
-                        led.admission().restore(Source(source))
-                else:
-                    self.assertEqual(led.admission().restore(Source(source))["state"], "QUALIFIED")
-                    self.works(led)
-
-    def test_what_the_sources_own_record_must_say_of_it(self) -> None:
-        """The same snapshot. A loss that names a head over the record covers it. No record at all does not, nor does a
-        resolution that called it proved never admitted once a silent witness leaves that open again."""
-
-        for case in ("a head over it", "no record", "a resolution"):
-            with self.subTest(case):
-                led = self.ledger("TEAM")
-                led.read()
-                start = led.ref
-                x = led.append()
-                led.hold(x, "a0")
-                led.move(start)
-                last = led.append(led.resolving(x))
-                if case == "a head over it":
-                    last = led.append()
-                led.hold(last, "a1")
-                snapshot = led.ref
-                led.move(x.commit)
-                if case == "a head over it":
+                if not known:
                     led.silence("a2")
-                    self.recover(led, LOSS)
+                self.recover(led, LOSS)
+                if not known:
                     led.answer("a2")
-                elif case == "a resolution":
-                    self.recover(led, RESOLUTION)
-                source = self.clone(led)
+                led.read()
+                newer, source = led.ref, self.clone(led)
                 led.move(snapshot)
-                if case == "a head over it":
-                    self.assertEqual(led.admission().restore(Source(source))["state"], "QUALIFIED")
-                    continue
-                led.silence("a2")
-                with self.unmoved(led, "never merged"):
-                    led.admission().restore(Source(source))
+                for silent in (None, "a1"):
+                    with self.subTest(silent=silent):
+                        if silent:
+                            led.silence(silent)
+                        with self.unmoved(led, "never merged"):
+                            led.admission().restore(Source(source))
+                        with self.unmoved(led, "never merged"):
+                            self.prepared(led, LOSS, source)
+                led.answer("a1")
+                led.move(newer)  # the newer copy put back by hand
+                self.assertEqual(led.read().state, "QUALIFIED")
+                led.move(snapshot)
+                self.recover(led, LOSS)  # or a loss that abandons it
+                self.works(led)
 
     @each()
     def test_an_entry_an_unjudged_resolution_names_stays_in_evidence(self, led: Ledger) -> None:

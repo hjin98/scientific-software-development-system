@@ -3289,6 +3289,18 @@ known limits. It recommended the first. The stakeholder answered "Repair once mo
   declared faults still blocks. The stricter labelling itself changes HR13 as it was accepted, and its acceptance is asked
   with H1c's integration.
 
+**201. The restore exception is taken out of H1c (2026-12-22).** Claude Opus 5.6 reported that the label repair of item 200
+held and that the restore repair did not: with one witness silent, the exception it had added let a restore bring back an
+entry that an admitted record abandons. It offered to remove the exception, so that the rare restore stays refused and the
+plan states it as a known limit, or to narrow it to records that the witnesses' own answers prove were never admitted. It
+recommended removing it, and named the cost: after a return to an old backup in this rare sequence, `ssds admission restore`
+does not bring the copy forward, and the newer copy is put back by hand or a loss is signed that gives up its entries. The
+stakeholder answered "Remove it".
+
+- **SD-391:** the exception is removed from H1c's branch, and the refused restore, with its two ways out, is a stated limit
+  (Phase H plan §3.2, *Limits*, revision 44). This replaces SD-390 for the restore; SD-390 stands for the labels and for the
+  stopping rule.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
