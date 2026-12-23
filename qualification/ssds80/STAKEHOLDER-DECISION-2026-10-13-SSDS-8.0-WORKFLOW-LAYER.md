@@ -3311,6 +3311,20 @@ is on a $20 monthly subscription so use it only if codex refuses."
 - **SD-392:** where Codex refuses or its provider blocks a request, the different-family review SD-383 asks for is made by
   Gemini Helium at high effort, through the stakeholder's Antigravity account. Codex is asked first each time.
 
+**203. H1c's stricter labelling is accepted, and H1c is integrated (2026-12-23).** Claude Opus 5.6 reported that H1c is
+finished, its full suite passing (309 of 309 modules) and both reviews closed, and asked three questions in one form.
+First, whether the stakeholder accepts a change to HR13: "When later evidence is missing, or another record contradicts it,
+it treats an entry as "possibly admitted" instead of "proved never admitted"." Its stated cost was that some recoveries
+then need a signed loss instead of the simpler fork resolution, and that a restore from a copy is refused where a recovery
+record abandoned an entry in it. The stakeholder answered "Accept it". Second, whether to merge `claude/h1c-build` into the
+working branch and move the local `codex/l8-next` to the same commit: "Merge it". Third, whether to push the working branch
+to the public repository afterwards: "Push it".
+
+- **SD-393:** the labelling of Phase H plan revisions 41 to 45 stands as a change to HR13 as it was accepted, with its costs
+  and the refused restore of SD-391 as *Limits* states them.
+- **SD-394:** H1c is integrated into the working branch and `codex/l8-next`, and the working branch is pushed. Every use of
+  H1c's commands on a real ledger still needs its own authorization (SD-389), and H1d is not authorized.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
