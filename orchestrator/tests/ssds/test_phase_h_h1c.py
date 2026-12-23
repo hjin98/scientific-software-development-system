@@ -1257,6 +1257,35 @@ class Commands(Fixture):
                                      (["a0"], []))
                 self.works(led)
 
+    def test_a_loss_says_what_the_replica_cannot_show(self) -> None:
+        """Finding F-H-8: a change of witnesses that the kept chain lacks cannot be ruled out, and one that a lost head's
+        own chain shows is named, with the way back: a copy that holds it."""
+
+        for change in (False, True):
+            with self.subTest(change=change):
+                led = self.ledger("TEAM")
+                led.read()
+                if change:
+                    led.admit(led.redesignation(led.witnesses("TEAM", "b")))
+                    led.read()
+                    lost = led.chain().entries[1]
+                else:
+                    lost = self.grow(led)
+                source = self.clone(led)
+                led.rewind()
+                with self.team(led):
+                    out = self.run_command(led, "recover", LOSS, "--actor", self.human())
+                    self.assertIn(cli.CHANGE_NOT_RULED_OUT, out)
+                    self.assertEqual("name it with --from" in out, change)
+                    self.assertEqual(out.count(f"  1 {lost.digest} (commit {lost.commit})"), int(change))
+                    if change:
+                        report = json.loads(self.run_command(led, "restore", "--from", source))
+                        self.assertEqual((report["restored"]["digest"], report["state"]), (lost.digest, "QUALIFIED"))
+        led = self.ledger()
+        x, y, source = self.forked(led, [])
+        self.assertNotIn(cli.CHANGE_NOT_RULED_OUT, self.run_command(
+            led, "recover", RESOLUTION, "--actor", self.human(), "--from", source), "a resolution rests on a proof")
+
     def test_a_prepared_record_that_was_edited(self) -> None:
         led = self.ledger()
         x, y, source = self.forked(led, [])

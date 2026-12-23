@@ -120,6 +120,11 @@ def _summary(ledger_id: str, rid: str, request: dict, actor: str) -> str:
     return "\n".join(lines) + "\n"
 
 
+#: What the human who signs a ``LEDGER_LOSS`` is told (finding F-H-8; the replica alone cannot show it).
+CHANGE_NOT_RULED_OUT = ("A change of the witnesses after the entry this record follows cannot be ruled out. If one was "
+                        "admitted, another copy of the ledger that holds it can read as current beside this one.")
+
+
 def _recovery_summary(ledger_id: str, record: dict, message: bytes, report: bytes, showing: dict) -> str:
     """A readable account of a prepared recovery record: what it follows, every head it abandons with its admission
     status, every witness that did not answer, and what the report says of a retirement (C-RET, case (7))."""
@@ -141,7 +146,14 @@ def _recovery_summary(ledger_id: str, record: dict, message: bytes, report: byte
         lines.append("Nothing of the source is imported yet: its retained content is checked at the admission.")
     lines.append("witnesses that did not answer:" if showing["silent"] else "witnesses that did not answer: none")
     lines += [f"  {w['id']} {w['kind']} {w['location']}" for w in showing["silent"]]
-    lines += [json.loads(report)["retirement"], "",
+    lines.append(json.loads(report)["retirement"])
+    if record["kind"] == "LEDGER_LOSS":
+        lines.append(CHANGE_NOT_RULED_OUT)
+    if showing["lost_changes"]:
+        lines.append("A chain that is abandoned here changed the witnesses. Look for a copy of the ledger that holds the "
+                     "change, and name it with --from, before you sign:")
+        lines += [f"  {named(e)}" for e in showing["lost_changes"]]
+    lines += ["",
               "qualification report:", json.dumps(json.loads(report), indent=2, sort_keys=True), "",
               "message to sign: " + message.decode("ascii").rstrip("\n")]
     return "\n".join(lines) + "\n"

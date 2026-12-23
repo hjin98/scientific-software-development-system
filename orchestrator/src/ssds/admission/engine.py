@@ -1930,6 +1930,7 @@ class Admission:
         head, own = entries[-1], sides[-1].entries[sides[-1].readable_through]
         return PreparedRecovery(record, lifecycle_message(self.ledger_id, head.position + 1, head.digest, record), report, {
             "follows": _names(head), "replica": {**_names(own), "state": state}, "abandoned": expected["abandoned"],
+            "lost_changes": [_names(e) for e in reading.lost_changes],
             "silent": [{"id": w.id, "kind": w.kind, "location": w.location} for w in reading.silent], **showing}, source)
 
     def _admit_on_side(self, record: Mapping[str, Any], signature: str, obs: str | None, source: Source) -> int:

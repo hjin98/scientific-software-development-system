@@ -279,6 +279,15 @@ class Reading:
 
     # -- a loss's fields (F54 to F56) ------------------------------------------------------------------------------
 
+    @cached_property
+    def lost_changes(self) -> list[Any]:
+        """The witness-set changes on the chains at hand that continuing from this one leaves behind (finding F-H-8):
+        such a change may have been admitted, and a copy that holds it can then read as current too."""
+
+        found = {(start, side.chain.entries[start].digest): side.chain.entries[start]
+                 for side in self.sides for start in _changes(side.chain)}
+        return [found[at] for at in sorted(found) if self._off_chain(*at)]
+
     @property
     def silent(self) -> list[WitnessSpec]:
         return [w for w in sorted(self.reports, key=_order) if w not in self.held]
