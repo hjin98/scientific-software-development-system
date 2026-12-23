@@ -308,6 +308,25 @@ class RestoreCrashes(Fixture):
             self.restore()
         self.assertEqual(self.led.ref, other.commit)
 
+    def test_a_ledger_that_moved_along_the_source_during_the_import(self) -> None:
+        """The swap is from the head first read, also where the new one would still abandon nothing."""
+
+        genesis = self.led.ref
+        self.led.move(self.tip)
+        tip = self.grow(self.led)
+        source = self.clone(self.led, "longer")
+        self.led.move(genesis)
+        real = engine.import_commits
+
+        def moved(*args, **kw):
+            real(*args, **kw)
+            self.led.move(self.tip)
+
+        with mock.patch.object(engine, "import_commits", moved), self.assertRaisesRegex(AdmissionHalted, "moved from"):
+            self.led.admission().restore(Source(source))
+        self.assertEqual(self.led.ref, self.tip)
+        self.assertEqual(self.led.admission().restore(Source(source))["restored"]["commit"], tip.commit)
+
     def test_a_mark_that_moves_before_the_swap_is_judged_again(self) -> None:
         genesis, tip = self.led.chain().entries[0], read_chain(self.source, self.led.name).entries[-1]
         store = self.home.high_water(self.led.name)
@@ -639,6 +658,21 @@ class Recorded(Fixture):
         self.works(led)
 
     @each(*QUORUMS)
+    def test_a_change_the_source_holds_beyond_the_chosen_entry(self, led: Ledger) -> None:
+        """Its new witnesses are asked too: they answer that they hold nothing, which proves it was never admitted."""
+
+        x, y, source = self.forked(led, [])
+        led.move(y.commit)
+        z = led.append(led.changing(led.witnesses(led.cls, "b")))
+        git(source, "fetch", "--quiet", str(led.repository), ledger_ref(led.name))
+        git(source, "update-ref", ledger_ref(led.name), z.commit)
+        led.move(x.commit)
+        prepared = self.prepared(led, RESOLUTION, source, y.commit)
+        self.assertEqual({(a["digest"], a["status"]) for a in prepared.record["fields"]["abandoned"]},
+                         {(x.digest, "PROVED_NEVER_ADMITTED"), (z.digest, "PROVED_NEVER_ADMITTED")})
+        self.continued(led, self.admitted(led, prepared), y, x)
+
+    @each(*QUORUMS)
     def test_a_source_whose_last_entry_is_not_shown_admitted(self, led: Ledger) -> None:
         """Held by no witness, or by one: no record follows it, and with nothing abandoned it is restored."""
 
@@ -658,6 +692,9 @@ class Recorded(Fixture):
                     self.prepared(led, RESOLUTION, source)
                 led.move(led.chain().entries[0].commit)
                 led.empty("a1")
+                with self.unmoved(led, "abandons nothing: that is a restore"
+                                  if holders else "QUALIFIED"):
+                    self.prepared(led, LOSS, source)
                 if holders:  # observed beyond the replica's end, and nothing is abandoned
                     led.admission().restore(Source(source))
                     self.assertEqual(led.ref, y.commit)
@@ -859,7 +896,7 @@ class Retired(Fixture):
 # -- crashes (HR11, HR14) ------------------------------------------------------------------------------------------------
 
 
-class Interrupted(Fixture):
+class Restart(Fixture):
     def start(self, led: Ledger, position: int) -> None:
         """The next ordinary start completes the record; nothing is appended."""
 
@@ -883,6 +920,8 @@ class Interrupted(Fixture):
             led.silence(self.all(led)[-1])
         return x, y, source
 
+
+class Interrupted(Restart):
     @each()
     def test_killed_before_the_swap(self, led: Ledger) -> None:
         """At each write before it, the import included."""
@@ -954,6 +993,10 @@ class Interrupted(Fixture):
                         tree, message = led.ref + "^{tree}", "ssds ledger"
                         led.move(git(led.repository, "commit-tree", tree, "-p", y.commit, "-p", other, "-m", message))
                     self.held_back(led, 2)
+
+
+class InterruptedSides(Restart):
+    """What the abandoned side shows is judged again, and what moves before the append."""
 
     @each()
     def test_a_replica_entry_the_record_does_not_name(self, led: Ledger) -> None:
@@ -1028,6 +1071,22 @@ class Interrupted(Fixture):
         self.assertEqual(store.get().position, 2)
 
     @each()
+    def test_a_mark_that_proves_the_abandoned_entry_admitted_before_the_append(self, led: Ledger) -> None:
+        """Another process qualified it between the judgement and the append: the resolution is false, and refused."""
+
+        x, y, source = self.forked(led, [])
+        prepared, real = self.prepared(led, RESOLUTION, source), engine.append_on_side
+        store = self.home.high_water(led.name)
+
+        def call(*args, **kw):
+            plant_mark(store, 1, x.digest)
+            return real(*args, **kw)
+
+        with mock.patch.object(engine, "append_on_side", call), self.assertRaisesRegex(AdmissionHalted, "."):
+            self.admitted(led, prepared)
+        self.assertEqual((led.ref, store.get().entry_digest), (x.commit, x.digest))
+
+    @each()
     def test_a_lost_swap(self, led: Ledger) -> None:
         x, y, source = self.forked(led, [])
         prepared, real = self.prepared(led, RESOLUTION, source), engine.append_on_side
@@ -1076,6 +1135,27 @@ class CorruptSource(l7c.Corrupt):
 
 for _name in [n for n in dir(l7c.Corrupt) if n.startswith("test_")]:
     setattr(CorruptSource, _name, None)  # step L7c's own tests run in their module
+
+
+class Published(l7c.Publishing):
+    """A ledger whose entries name product commits, continued with the product host gone (§22.1, §22.4)."""
+
+    def test_the_command_reads_only_the_ledgers_repository(self) -> None:
+        self.effect()
+        self.effect()
+        ref = ledger_ref("demo")
+        tip, source = git(self.ledger, "rev-parse", ref), self.root / "published.git"
+        git(self.root, "clone", "--quiet", "--mirror", str(self.ledger), str(source))
+        git(self.ledger, "update-ref", ref, f"{tip}~2")
+        shutil.move(self.product, self.root / "offline")
+        with mock.patch.object(cli, "ssds_home", lambda: self.home.root):
+            result = CliRunner().invoke(cli.app, ["admission", "restore", "--ledger", "demo", "--from", str(source)])
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertEqual((json.loads(result.output)["state"], git(self.ledger, "rev-parse", ref)), ("QUALIFIED", tip))
+
+
+for _name in [n for n in dir(l7c.Publishing) if n.startswith("test_")]:
+    setattr(Published, _name, None)
 
 
 # -- HR15: the commands --------------------------------------------------------------------------------------------------
