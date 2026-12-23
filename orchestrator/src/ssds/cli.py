@@ -22,7 +22,7 @@ import typer
 from typer.models import CommandInfo
 
 from ssds.admission.request import REPORT_KINDS, AdmissionHalted, AppendRefused, BoundaryRefused, EntryInvalid, \
-    PublicationWaiting, fixture_collection_admission, request_id
+    PublicationWaiting, fixture_collection_admission, recovery_source, request_id
 from ssds.content import STORE, GitReadError, TreeReader, ancestry, branch_head, commit_parents, empty_store, read_tree
 from ssds.ledger import qualification as resources  # the home's resource limits (GR57, GR58)
 from ssds.core import cli as core_cli
@@ -33,11 +33,12 @@ from ssds.interface.operations import Refused, Session, qualified
 from ssds.dispatcher import CollectionRefused, Collector, DispatcherHome, Issuer, Journal, JournalCorrupt, Workspaces, observe
 from ssds.ledger.qualification import (FileWitness, HighWaterMark, Home, HomeRefused, PinnedGenesis, Qualification,
                                        WitnessSpec)
-from ssds.ledger.read import read_chain, with_id
+from ssds.ledger.read import ChainRejected, read_chain, with_id
 
 #: What a pass, or a request admitted through one, refuses with: reported as JSON and exit 1, never a traceback
 #: (review of 6de6cf0d, N3).
 PASS_REFUSALS = (Refused, HomeRefused, AdmissionHalted, BoundaryRefused, EntryInvalid, AppendRefused)
+RECOVERY_REFUSALS = PASS_REFUSALS + (ChainRejected,)
 COLLECTION_REFUSALS = PASS_REFUSALS + (CollectionRefused, JournalCorrupt, PublicationWaiting)
 
 #: §16.1's human request forms (reading F121): ``report`` submits §15.1's report kinds, ``decide`` a gate or human
@@ -93,12 +94,16 @@ def read_prepared(directory: Path) -> tuple[Any, str]:
     This loads data only; it neither authenticates nor submits the request.
     """
 
+    return _read_signed(directory, "request.json")
+
+
+def _read_signed(directory: Path, name: str) -> tuple[Any, str]:
     try:
-        request = json.loads((directory / "request.json").read_bytes())
+        prepared = json.loads((directory / name).read_bytes())
         signature = canonical_signature((directory / "request-message.txt.sig").read_text(encoding="ascii"))
     except (OSError, ValueError, RecursionError) as exc:
         raise Refused(f"cannot read the prepared request in {directory}: {exc}") from None
-    return request, signature
+    return prepared, signature
 
 
 def _summary(ledger_id: str, rid: str, request: dict, actor: str) -> str:
@@ -112,6 +117,33 @@ def _summary(ledger_id: str, rid: str, request: dict, actor: str) -> str:
         lines.append(f"    outcome {json.dumps(record.get('outcome'))}")
     lines.append("adopted deltas:" if request["adopted_deltas"] else "adopted deltas: none")
     lines.extend(f"  {json.dumps(delta, sort_keys=True)}" for delta in request["adopted_deltas"])
+    return "\n".join(lines) + "\n"
+
+
+def _recovery_summary(ledger_id: str, record: dict, message: bytes, report: bytes, showing: dict) -> str:
+    """A readable account of a prepared recovery record: what it follows, every head it abandons with its admission
+    status, every witness that did not answer, and what the report says of a retirement (C-RET, case (7))."""
+
+    def named(entry: dict) -> str:
+        return f"{entry['position']} {entry['digest']} (commit {entry['commit']})"
+
+    source, replica = showing.get("source"), showing["replica"]
+    lines = [f"{record['kind']} {record['id']}", f"ledger {ledger_id}", f"signed by {record['actor']}",
+             f"follows entry {named(showing['follows'])}",
+             f"  of {source['path']}" if source else "  the replica's own last entry",
+             f"the replica reads {replica['state']}; its last entry is {named(replica)}",
+             "abandons for good:"]
+    lines += [f"  {a['position']} {a['digest']} {a['status']}" for a in showing["abandoned"]]
+    if source:
+        lines.append("entries of the source this record leaves there (they stay only in the source):"
+                     if showing["left_out"] else "entries of the source this record leaves there: none")
+        lines += [f"  {named(e)}" for e in showing["left_out"]]
+        lines.append("Nothing of the source is imported yet: its retained content is checked at the admission.")
+    lines.append("witnesses that did not answer:" if showing["silent"] else "witnesses that did not answer: none")
+    lines += [f"  {w['id']} {w['kind']} {w['location']}" for w in showing["silent"]]
+    lines += [json.loads(report)["retirement"], "",
+              "qualification report:", json.dumps(json.loads(report), indent=2, sort_keys=True), "",
+              "message to sign: " + message.decode("ascii").rstrip("\n")]
     return "\n".join(lines) + "\n"
 
 
@@ -470,6 +502,66 @@ class Composition:
         return {"ledger_id": self.access.ledger_id, "observed_ref": name, "submitted": summary,
                 **dataclasses.asdict(decision)}
 
+    # -- recovery (Phase H HR15) --------------------------------------------------------------------------------
+
+    @classmethod
+    def recovering(cls, ledger_id: str) -> Composition:
+        """The composition the recovery commands use: every tree, commit graph and parent is the ledger repository's
+        own, for recovery needs only the replica and the witnesses, never the product host (§22.1, §22.4)."""
+
+        return cls(ledger_id, Home(ssds_home()).ledger_repository(ledger_id))
+
+    def restore(self, source: Path, head: str | None) -> dict:
+        return self.admission().restore(recovery_source(source, head))
+
+    def _recovery_parts(self, record_id: str, name: str) -> tuple[str, ...]:
+        """A file of the private workspace ``state/<ledger>/recovery/<record digest>/``."""
+
+        return ("state", self.access.ledger_id, "recovery", record_id.removeprefix("sha256:"), name)
+
+    def prepare_recovery(self, kind: str, actor: str, source: Path | None, head: str | None) -> tuple[Path, str]:
+        """The recovery record ``actor`` would sign now, unsigned in its workspace with the message, the qualification
+        report itself and the summary, which this returns with the workspace. Nothing is imported or moved."""
+
+        prepared = self.admission().prepare_recovery(kind, actor, None if source is None
+                                                     else recovery_source(source, head))
+        summary = _recovery_summary(self.access.ledger_id, prepared.record, prepared.message, prepared.report,
+                                    prepared.showing)
+        files = {"record.json": json.dumps(prepared.record, indent=2, sort_keys=True).encode() + b"\n",
+                 "report.json": prepared.report, "summary.txt": summary.encode(),
+                 "request-message.txt": prepared.message}
+        if prepared.source is not None:
+            files["source.json"] = json.dumps(prepared.showing["source"], indent=2, sort_keys=True).encode() + b"\n"
+        state, identity = self.state(), prepared.record["id"]
+        for name, data in files.items():
+            state.create_private(self._recovery_parts(identity, name), data)
+        return state.path(self._recovery_parts(identity, "record.json")).parent, summary
+
+    def admit_recovery(self, directory: Path) -> dict:
+        """The prepared record in ``directory``, its message rebuilt from ``record.json`` and the human's signature
+        attached, admitted only if everything computed again under the writer's lock still equals it. Where the
+        witnesses answered otherwise than at the preparation, without changing the record, both reports are shown."""
+
+        record, signature = _read_signed(directory, "record.json")
+        source = None
+        try:
+            report = json.loads((directory / "report.json").read_bytes())
+            if (directory / "source.json").exists():
+                named = json.loads((directory / "source.json").read_bytes())
+                source = recovery_source(Path(named["path"]), named["commit"])
+        except (OSError, ValueError, KeyError, TypeError, RecursionError) as exc:
+            raise Refused(f"cannot read the prepared recovery in {directory}: {exc}") from None
+        if not isinstance(record, dict) or record.get("kind") not in RECOVERY_KINDS:
+            raise Refused(f"{directory}/record.json is no prepared {' or '.join(RECOVERY_KINDS)}")
+        admission = self.admission()
+        position = admission.admit_lifecycle(record, signature, None, source=source)
+        judged = json.loads(admission.judged_report)
+        return {"ledger_id": self.access.ledger_id, "admitted": record["kind"], "record": record["id"],
+                "position": position, "abandoned": record["fields"]["abandoned"],
+                **({} if judged == report else {
+                    "showing_changed": "the witnesses, or the mark, answered otherwise than when this was prepared; what "
+                                       "it abandons did not change", "prepared_on": report, "judged_on": judged})}
+
     def observe(self) -> dict:
         """``dispatcher serve``'s report at the qualified head (F8, F65), which it keeps as every reader does (§23.4;
         Phase H HR6)."""
@@ -656,6 +748,65 @@ def admission_serve(ledger: str = typer.Option(..., "--ledger", help="the ledger
         typer.echo(json.dumps({"refused": str(exc)}, indent=2, sort_keys=True))
         raise typer.Exit(1) from None
     typer.echo(json.dumps(report, indent=2, sort_keys=True))
+
+
+#: The records ``admission recover`` prepares and admits (Phase H HR15): no other kind chooses between sides.
+RECOVERY_KINDS = ("LEDGER_LOSS", "FORK_RESOLUTION")
+
+
+@admission_app.command("restore")
+def admission_restore(ledger: str = typer.Option(..., "--ledger", help="the ledger id in the SSDS home"),
+                      source: Path = typer.Option(..., "--from", help="the absolute path of a replica or clone"),
+                      head: str | None = typer.Option(None, "--head", help="the entry commit to continue from; by "
+                                                                          "default the source's own ledger head")) -> None:
+    """Continue the ledger from another copy of it, where that abandons nothing: no record, no signature.
+
+    Where it would abandon anything, this refuses and names the record that takes (ssds admission recover)."""
+
+    try:
+        report = Composition.recovering(ledger).restore(source, head)
+    except RECOVERY_REFUSALS as exc:
+        typer.echo(json.dumps({"refused": str(exc)}, indent=2, sort_keys=True))
+        raise typer.Exit(1) from None
+    typer.echo(json.dumps(report, indent=2, sort_keys=True))
+
+
+@admission_app.command("recover")
+def admission_recover(kind: str | None = typer.Argument(None, help=" or ".join(RECOVERY_KINDS)),
+                      ledger: str = typer.Option(..., "--ledger", help="the ledger id in the SSDS home"),
+                      source: Path | None = typer.Option(None, "--from", help="continue from this replica or clone (an "
+                                                                              "absolute path), not from the replica"),
+                      head: str | None = typer.Option(None, "--head", help="the entry commit of --from to continue from"),
+                      actor: str | None = typer.Option(None, "--actor", help="the human (human:SHA256:...) who signs"),
+                      admit: Path | None = typer.Option(None, "--admit", help="a prepared recovery's directory, signed")
+                      ) -> None:
+    """Prepare a LEDGER_LOSS or FORK_RESOLUTION for a human to sign, or --admit the signed one.
+
+    Preparing moves and imports nothing. What the record abandons is abandoned for good: read the summary and the
+    qualification report before you sign. Nothing here signs: the key stays yours. With --from, admit it before any
+    other command starts on this ledger: an ordinary start may complete what a crash interrupted, on the replica's side."""
+
+    try:
+        if (kind is None) == (admit is None):
+            raise Refused("give exactly one of KIND, to prepare a record, and --admit DIR")
+        if admit is not None:
+            if source is not None or head is not None or actor is not None:
+                raise Refused("--admit takes the source and the signer from the prepared record")
+            typer.echo(json.dumps(Composition.recovering(ledger).admit_recovery(admit), indent=2, sort_keys=True))
+            return
+        if kind not in RECOVERY_KINDS:
+            raise Refused(f"{kind!r} is not prepared here: only {' or '.join(RECOVERY_KINDS)}")
+        if actor is None:
+            raise Refused("preparing a record needs --actor, the human who will sign")
+        if head is not None and source is None:
+            raise Refused("--head names an entry of --from")
+        directory, summary = Composition.recovering(ledger).prepare_recovery(kind, actor, source, head)
+    except RECOVERY_REFUSALS as exc:
+        typer.echo(json.dumps({"refused": str(exc)}, indent=2, sort_keys=True))
+        raise typer.Exit(1) from None
+    typer.echo(summary + f"\nprepared in {directory}\nsign it with your own key:\n"
+               f"  ssh-keygen -Y sign -f <your key> -n ssds {directory / 'request-message.txt'}\n"
+               f"then admit it:\n  ssds admission recover --ledger {ledger} --admit {directory}")
 
 
 #: The MCP transport (Phase F step 8f, reading F70): JSON-RPC 2.0 over stdio, the CLI's operations through ``connect``.

@@ -8,6 +8,9 @@ reference of the qualification report gathering those reports, stored with the e
 ``A``, which a loss re-establishes unchanged until a control fold exists (F46). A loss abandoning only
 proved-never-admitted heads is a ``FORK_RESOLUTION`` with no boundary, and one abandoning nothing is a redesignation
 (§23.6, §23.8): both are refused here.
+
+:class:`Choice` is the rule that decides between a restore and a record when another chain of the ledger is named
+(Phase H HR13): it reads one look and does no I/O.
 """
 
 from __future__ import annotations
@@ -21,7 +24,7 @@ from typing import Any
 from ssds.core.api.v1 import canonical_json
 from ssds.derivation import History, TreeSource, trust_roots
 from ssds.ledger.qualification import (HighWaterMark, WitnessModel, WitnessSpec, host_keys, loss_status,
-                                       retires, segments)
+                                       qualify_segments, retires, segments)
 
 
 def _sorted_keys(keys: Mapping[str, str]) -> list[dict[str, str]]:
@@ -96,14 +99,16 @@ class Reading:
     each entry's admission status, the heads that continuing from ``chain`` would abandon, the chains they lie on, and
     an open witness-set change. ``reports`` and ``statements`` are keyed by ``WitnessSpec``, a report
     None where the witness does not respond; ``side`` reads the chain of this ledger that ends at a commit, or None;
-    ``judged`` says whether this host's gate noted that it judged a ``FORK_RESOLUTION`` entry (HR11).
+    ``judged`` says whether this host's gate noted that it judged a ``FORK_RESOLUTION`` entry (HR11). ``beside`` are the
+    other chains of this ledger that were read whole (HR13, HR14): each of their entries off ``chain`` is a head it would
+    abandon, and an entry they share with it is shown admitted where any of them shows it.
 
     Silence never loosens: whatever relaxes a check needs *shown admitted* or *proved never admitted*, and everything
     between them keeps the stricter side."""
 
     def __init__(self, chain: Any, reports: Mapping[WitnessSpec, Any], statements: Mapping[WitnessSpec, Any],
                  mark: HighWaterMark | None, side: Callable[[str], Any],
-                 judged: Callable[[Any], bool] = lambda entry: False) -> None:
+                 judged: Callable[[Any], bool] = lambda entry: False, beside: Iterable[Any] = ()) -> None:
         self.chain, self.reports, self.statements, self.mark, self._read = chain, reports, statements, mark, side
         self._judged = judged
         self.keys = host_keys(chain)
@@ -113,17 +118,19 @@ class Reading:
                      for w, cps in reports.items() if cps is not None}
         self._has = {w: {(c.position, c.entry_digest) for c in cps} for w, cps in self.held.items()}
         self.replica = _Side(chain)
+        self.beside = tuple(_Side(c) for c in beside)
 
-    def before_last(self) -> Reading:
+    def before_last(self, beside: Iterable[Any] = ()) -> Reading:
         """The same look on the chain before its last entry, that entry's own checkpoints left out: what the gate that
-        admitted it was shown, and what has come into evidence since (HR11)."""
+        admitted it was shown, and what has come into evidence since (HR11). ``beside`` is the side that entry
+        abandoned, where HR14 appended it."""
 
         last = self.chain.entries[-1]
         reports = {w: None if cps is None else [c for c in cps
                                                 if (c.position, c.entry_digest) != (last.position, last.digest)]
                    for w, cps in self.reports.items()}
         return Reading(replace(self.chain, entries=self.chain.entries[:-1]), reports, self.statements, self.mark,
-                       self._read, self._judged)
+                       self._read, self._judged, beside)
 
     # -- counting (§23.6; HR9; HR13 *Statuses*) -------------------------------------------------------------------
 
@@ -143,14 +150,17 @@ class Reading:
                            sum(1 for w in model.witnesses if w not in self._has), model.f, model.q_a)
 
     def shown(self, position: int) -> bool:
-        """The replica's entry at ``position`` is *shown admitted*: it or a later one is known admitted, or this host's
-        mark is at it or after it on this chain."""
+        """The chain's entry at ``position`` is *shown admitted*: on a chain read whole that holds it, it or a later one
+        is known admitted, or this host's mark is at it or after it."""
 
+        return any(self._admitted(side, position) for side in (self.replica, *self.beside)
+                   if side is self.replica or side.holds(position, self.chain.entries[position].digest))
+
+    def _admitted(self, side: _Side, position: int) -> bool:
         if self.mark is not None and self.mark.position >= position \
-                and self.replica.holds(self.mark.position, self.mark.entry_digest):
+                and side.holds(self.mark.position, self.mark.entry_digest):
             return True
-        return any(self._count(self.replica, p) == "KNOWN_ADMITTED"
-                   for p in range(self.replica.through, position - 1, -1))
+        return any(self._count(side, p) == "KNOWN_ADMITTED" for p in range(side.through, position - 1, -1))
 
     @cached_property
     def open_change(self) -> int | None:
@@ -162,10 +172,14 @@ class Reading:
 
     @cached_property
     def heads(self) -> dict[tuple[int, str], set[str]]:
-        """Every head off the replica's chain that a response or the mark shows, with the commits its checkpoints
-        name."""
+        """Every head off the replica's chain that a response, the mark or a chain read whole shows, with the commits
+        that name it."""
 
         out: dict[tuple[int, str], set[str]] = {}
+        for side in self.beside:
+            for e in side.chain.entries[: side.through + 1]:
+                if self._off_chain(e.position, e.digest):
+                    out.setdefault((e.position, e.digest), set()).add(e.commit)
         for cps in self.held.values():
             for c in cps:
                 if self._off_chain(c.position, c.entry_digest):
@@ -179,10 +193,11 @@ class Reading:
 
     @cached_property
     def sides(self) -> tuple[_Side, ...]:
-        """The chains those heads lie on, where the commit a checkpoint names is in the ledger's repository and reads as
-        this ledger's. The highest head first, so that a head another's chain contains costs no second read."""
+        """The chains those heads lie on: the ones read whole, and each a checkpoint's commit leads to, where a
+        repository at hand holds it and it reads as this ledger's. The highest head first, so that a head another's
+        chain contains costs no second read."""
 
-        out: list[_Side] = []
+        out: list[_Side] = list(self.beside)
         for (position, digest), commits in sorted(self.heads.items(), reverse=True):
             if any(side.holds(position, digest) for side in out):
                 continue
@@ -264,25 +279,130 @@ class Reading:
 
     # -- a loss's fields (F54 to F56) ------------------------------------------------------------------------------
 
-    def fields(self, trees: TreeSource) -> tuple[dict[str, Any], bytes]:
+    @property
+    def silent(self) -> list[WitnessSpec]:
+        return [w for w in sorted(self.reports, key=_order) if w not in self.held]
+
+    def fields(self, trees: TreeSource, replica: Any = None) -> tuple[dict[str, Any], bytes]:
         """A ``LEDGER_LOSS``'s fields and its report object. The report names each witness whole, and those that did
-        not respond, and says what that leaves open (HR8)."""
+        not respond, and says what that leaves open (HR8). With ``replica``, the chain this one is chosen over (HR14),
+        the report names both heads."""
 
         last, mark = self.entries[-1], self.mark
         witnesses = sorted(self.reports, key=_order)
+        own = last if replica is None else replica.entries[-1]
         report = canonical_json({
             "ledger_id": self.chain.ledger_id,
-            "replica_head": {"position": last.position, "digest": last.digest},
+            "replica_head": {"position": own.position, "digest": own.digest},
+            **({} if replica is None else {"chosen_head": {"position": last.position, "digest": last.digest}}),
             "high_water": {"position": mark.position, "entry_digest": mark.entry_digest} if mark is not None else None,
             "witnesses": [{"id": w.id, "kind": w.kind, "location": w.location,
                            "checkpoints": [c.to_json() for c in self.held[w]] if w in self.held else None}
                           for w in witnesses],
-            "not_responding": sorted({w.id for w in witnesses if w not in self.held}),
+            "not_responding": sorted({w.id for w in self.silent}),
             "retirement": NO_RETIREMENT_SHOWN,
         })
         return {"retained": {"position": last.position, "digest": last.digest}, "abandoned": self.named,
                 "report": "sha256:" + hashlib.sha256(report).hexdigest(),
                 "controls": controls(self.chain, trees)}, report
+
+
+class Choice:
+    """The rule that decides between a restore and a record when the operator names another chain of the ledger (Phase H
+    HR13; readings F47, F50): ``reading`` is one look at that chain, ``S``, with the ``replica``'s chain ``L`` and the
+    source's ``own`` chain read whole beside it. The heads continuing from ``S`` would abandon, its named set, decide:
+    none is a restore, all proved never admitted a ``FORK_RESOLUTION``, and anything else a ``LEDGER_LOSS``. None of the
+    chains is halted or unreadable, and all begin with one genesis; the caller has seen to that."""
+
+    def __init__(self, reading: Reading, replica: Any, own: Any = None) -> None:
+        self.reading, self.chosen, self.replica = reading, reading.chain, replica
+        pairs = zip(self.chosen.entries, replica.entries, strict=False)
+        self.shared = next((a.position for a, b in pairs if a.digest != b.digest),
+                           min(len(self.chosen.entries), len(replica.entries))) - 1
+        self.gained = self.chosen.entries[self.shared + 1:]
+        self.dropped = replica.entries[self.shared + 1:]
+        #: what the source holds beyond ``S``, or beside it: named in the record, kept only in the source
+        self.left_out = () if own is None else tuple(
+            e for e in own.entries if e.position >= len(self.chosen.entries)
+            or self.chosen.entries[e.position].digest != e.digest)
+
+    @cached_property
+    def state(self) -> str:
+        """``L``'s verdict beneath any retirement (HR9), from this look."""
+
+        return qualify_segments(self.replica, self.reading.reports, self.reading.keys, self.reading.mark).state
+
+    @cached_property
+    def route(self) -> str:
+        statuses = {n["status"] for n in self.reading.named}
+        return "RESTORE" if not statuses else \
+            "FORK_RESOLUTION" if statuses == {"PROVED_NEVER_ADMITTED"} else "LEDGER_LOSS"
+
+    @cached_property
+    def _observed(self) -> bool:
+        """Something observed, a checkpoint or the mark, lies on an entry only ``S`` has."""
+
+        gained = {(e.position, e.digest) for e in self.gained}
+        mark = self.reading.mark
+        return mark is not None and (mark.position, mark.entry_digest) in gained \
+            or any((c.position, c.entry_digest) in gained for cps in self.reading.held.values() for c in cps)
+
+    def refused(self) -> list[str]:
+        """Why no route is open at all, whatever the named set is."""
+
+        if not self.gained:
+            return ["the source holds no entry this replica lacks"]
+        problems = []
+        if self.reading.open_change is not None:
+            problems.append(f"the witness-set change at {self.reading.open_change} is not shown admitted: Phase H step "
+                            "H1d (HR16)")
+        problems += [f"the replica changed its witness set at {start}, after the last entry both sides share: Phase H "
+                     "step H1d (HR16)" for start in _changes(self.replica) if start > self.shared]
+        gained = {e.digest for e in self.gained}
+        for e in self.dropped:
+            if (e.lifecycle or {}).get("kind") in ("FORK_RESOLUTION", "LEDGER_LOSS") \
+                    and gained & {a.get("digest") for a in e.lifecycle["fields"]["abandoned"] if isinstance(a, Mapping)} \
+                    and self.reading.status(e.position, e.digest) != "PROVED_NEVER_ADMITTED":
+                problems.append(f"the {e.lifecycle['kind']} at {e.position} abandons an entry of the source and is not "
+                                "proved never admitted: abandoned entries are never merged (§23.8)")
+        commits = {(c.position, c.entry_digest): c.entry_commit for cps in self.reading.held.values() for c in cps}
+        commits.update({(e.position, e.digest): e.commit for e in self.replica.entries})
+        problems += [f"the source holds entry {e.position} under another commit than the one this ledger knows"
+                     for e in self.chosen.entries if commits.get((e.position, e.digest), e.commit) != e.commit]
+        if self.route == "LEDGER_LOSS" and self.state == "QUALIFIED" \
+                or self.route != "LEDGER_LOSS" and self.state == "QUALIFIED" and not self._observed:
+            problems.append(f"the replica is QUALIFIED: no {self.route} is admitted over it"
+                            + ("" if self.route == "LEDGER_LOSS" else ", and nothing observed lies on the source's side"))
+        return problems
+
+    def unrestorable(self) -> list[str]:
+        """Why this is no restore."""
+
+        if self.route != "RESTORE":
+            return [f"continuing from the source abandons {len(self.reading.named)} head(s): that takes a "
+                    f"{self.route}, signed by a human (ssds admission recover {self.route})"]
+        return [f"a restore would drop the retirement at {e.position} (§24.2)" for e in self.dropped
+                if (e.lifecycle or {}).get("kind") == "LINEAGE_RETIREMENT"]
+
+    def unrecordable(self, kind: str) -> list[str]:
+        """Why no record of ``kind`` is appended after ``S``'s last entry; that entry's own admission aside."""
+
+        if self.route == "RESTORE":
+            return ["continuing from the source abandons nothing: that is a restore, with no record (ssds admission "
+                    "restore)"]
+        problems = [] if self.route == kind else [f"continuing from the source takes a {self.route}, not a {kind}"]
+        return problems + [f"the source changed its witness set at {start}, after the last entry both sides share: "
+                           "Phase H step H1d (HR16)" for start in _changes(self.chosen) if start > self.shared]
+
+    @cached_property
+    def last_shown(self) -> int | None:
+        """``S``'s last entry that is shown admitted: a record follows no other (§22.4)."""
+
+        return next((e.position for e in reversed(self.chosen.entries) if self.reading.shown(e.position)), None)
+
+
+def _changes(chain: Any) -> list[int]:
+    return [start for start, _ in segments(chain)[1:]]
 
 
 def _order(witness: WitnessSpec) -> tuple[str, str, str]:
@@ -392,6 +512,6 @@ def resolution_problems(fields: Any, expected: Mapping[str, Any]) -> list[str]:
     return problems
 
 
-__all__ = ["NO_RETIREMENT_SHOWN", "Reading", "controls", "controls_problems", "entries_shown", "in_force",
+__all__ = ["Choice", "NO_RETIREMENT_SHOWN", "Reading", "controls", "controls_problems", "entries_shown", "in_force",
            "loss_problems", "new_model", "redesignation_problems", "report_ref", "resolution_problems",
            "reused_identifiers"]

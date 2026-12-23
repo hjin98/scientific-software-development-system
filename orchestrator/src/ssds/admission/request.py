@@ -62,6 +62,14 @@ def observe_only(home_root: Any, ledger_id: str, trees: Any, product: Any, ances
                      retained_trees=retained_trees, entry_policy=entry_policy, parents=parents)
 
 
+def recovery_source(path: Any, head: str | None) -> Any:
+    """Another chain of the ledger to continue from, as the operator names it (Phase H HR13): ``engine.Source``."""
+
+    from .engine import Source
+
+    return Source(path, head)
+
+
 def shadow_boundary(request: Any) -> str | None:
     """The real shadow ledger's boundary (reading F1, F120); ``engine.shadow_boundary``, which reads Phase F's
     accepted kinds."""
@@ -281,5 +289,5 @@ def retained_object_check(entries: Any, digest: str) -> tuple[bytes | None, str 
 __all__ = ["ATTESTATION_FIELDS", "AdmissionHalted", "AppendRefused", "BoundaryRefused", "ENVELOPE_FIELDS",
            "EntryInvalid", "REPORT_KINDS", "REQUEST_FIELDS", "ROUTES", "RUNNER_OBSERVATIONS", "attestation_message",
            "binding_digest", "binding_object", "envelope_digest", "envelope_message", "expected_head", "never_lost",
-           "observe_only", "preparation_problems", "PublicationWaiting", "request_id", "request_message", "resubmitted",
+           "observe_only", "preparation_problems", "PublicationWaiting", "recovery_source", "request_id", "request_message", "resubmitted",
            "retained_object_check", "shadow_boundary"]
