@@ -8,6 +8,7 @@
   that only settled losses name (new E12). The check's notes 1 to 6 are taken up (E13 is new). Part B is new: a limit that the check found, for a separate choice.
 - **Revision 2**: the recheck of revision 1 (`5944ac5ff`) was NO-PASS on E12 and on Part B. A copy whose own set is gone overlooked a set that its own chain names. E12 now
   says where such a copy starts, and E6 that its redesignation is held there first. Part B also names relays, and E13 speaks of readers.
+- **Revision 3**: the recheck of revision 2 (`1c1dad70b`) passed. One word of Part B, one cost in §5 and the figures of two mutants, run again to keep their outputs.
 
 It answers finding F-H-10, a SERIOUS CHALLENGE to Manual §22.4, §23.3 and §23.8 as amended by A23 (Phase H plan §10 S-19 and S-20).
 The stakeholder asked for the draft (SD-399, record item 207).
@@ -217,7 +218,7 @@ entry long after, and would then break a healthy ledger. If this edit is not acc
 with
 
 > so a set that was replaced is kept readable where it can be, and never put back into use. *[Amendment A23, SD-396.]*
-> - A head can be counted as never admitted while a home that had begun to write it goes on, or a participant relays it (§23.6). If its quorum is so completed at the last set that must hold a `FORK_RESOLUTION`, after the last reading there and before the resolution's own quorum, the head is read as current for a while and is then abandoned without a `LEDGER_LOSS`. The copies that hold it read `FORK` from then on; two versions do not both read as current. *[Amendment A24, <SD>.]*
+> - A head can be counted as never admitted while a home that had begun to write it goes on, or a participant relays it (§23.6). If its quorum is so completed at the last set that must hold a `FORK_RESOLUTION`, after the last reading there and before the resolution's own quorum, the head can be read as current for a while and is then abandoned without a `LEDGER_LOSS`. The copies that hold it read `FORK` from then on; two versions do not both read as current. *[Amendment A24, <SD>.]*
 
 ## 3. What it asks of the build (H1d, not authorized)
 
@@ -239,14 +240,14 @@ abandons an entry that once read as current and no loss of its chain names it. F
 
 | Class | The rule, mostly with late writers | Heads not judged again (E5, E6) | A copy without its own set reads only sets its chain put in force (E12) | No second reading, two changes at once |
 |---|---|---|---|---|
-| `LOCAL_TRUST` | 0 of 106,044 | 56 of 6,404 | 1,432 of 7,326 | 950 of 8,280 |
-| `TEAM` | 0 of 33,238 | 8 of 2,184 | 1,081 of 5,189 | 286 of 1,974 |
-| `HARDENED` | 0 of 4,017 | 1 of 217 | 320 of 1,709 | 12 of 129 |
+| `LOCAL_TRUST` | 0 of 106,044 | 56 of 6,404 | 2,690 of 14,194 | 950 of 8,280 |
+| `TEAM` | 0 of 33,238 | 8 of 2,184 | 1,541 of 7,625 | 286 of 1,974 |
+| `HARDENED` | 0 of 4,017 | 1 of 217 | 399 of 2,101 | 12 of 129 |
 
 The first and fourth columns are from this revision's program, the third from revision 1's and the last from revision 0's. Those two had shown no two current versions in 235,132 and
 246,851 runs of their rules, and did not contain the scene of E12. In one of the 235,132 a current entry was abandoned without a loss, at the last of two sets: Part B's limit. Later runs met it
 in `LOCAL_TRUST` too. Three runs of this revision's program first showed two current versions after a human's statement that a set is lost had become false, which §32.2 discloses;
-the program now leaves such steps out, and the runs in the table were made after that. *With the redesignation of E12's case not held by the sets reached:* 43 of 8,611 `LOCAL_TRUST` and 13 of 4,829 `TEAM`.
+the program now leaves such steps out, and the runs in the table were made after that (the outputs of those three were not kept). *With the redesignation of E12's case not held by the sets reached:* 85 of 20,178 `LOCAL_TRUST`, 33 of 11,097 `TEAM` and 6 of 2,831 `HARDENED`.
 
 *Without the notice of a loss (A23 as it stands):* with a late writer, 112 of 6,671 `LOCAL_TRUST` runs of revision 1's program; in earlier ones, 1,565 of 8,099 `TEAM` and 7,290 of 28,898 `LOCAL_TRUST` runs by the checker, and 11 of 338
 `HARDENED` runs by the author. With relays only, 135 of 3,908 `TEAM` runs. *With a record over an unfinished loss:* 21 of 9,455 `TEAM` and 62 of 11,955 `LOCAL_TRUST`.
@@ -262,6 +263,8 @@ two homes writing the *same* set in turns, which is modelled only between stages
 
 - A recovery that touched several sets leaves its entry at each: their hosts learn the abandoned heads and the other sets' locations. E9 and E11 say so.
 - A later recovery from a copy that does not yet hold or abandon that entry must reach all its sets, or have a human state one lost.
+- Where a copy's own set is gone, each other set that its chain names and that gives `r` answers must also be able to take the new record. A replaced set that is kept
+  read-only blocks it, until its witnesses are made writable or taken off, which hides what they show.
 - An unfinished loss or resolution can no longer be settled by a redesignation over it. A new recovery record takes its place, a loss
   with its boundary unless every abandoned head is proved never admitted.
 - *Alternatives.* Allowing relays of admitted changes only, as the plan's revision 56 proposed: it does not stop a late writer. Always
