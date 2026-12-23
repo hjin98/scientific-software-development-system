@@ -810,6 +810,44 @@ class Abandoned(Fixture):
                 self.recover(led, LOSS)  # or a loss that abandons it
                 self.works(led)
 
+    @each(*QUORUMS)
+    def test_how_long_the_sources_loss_keeps_the_record_possibly_admitted(self, led: Ledger) -> None:
+        """While the source shows that loss admitted, and no longer (*Limits*). Here a home older than it holds no mark at
+        it, and a holder both share is silent: the answers prove the record never admitted. A source that ends in the loss
+        is refused, for its last entry is not shown admitted; one trimmed before it is recorded over, naming both."""
+
+        led.read()
+        start, mark = led.ref, self.home.high_water(led.name).get()
+        x = led.append()
+        led.hold(x, *(w for w in self.all(led) if w != "a1"))
+        led.move(start)
+        resolution = led.append(led.resolving(x))
+        led.hold(resolution, "a1")
+        snapshot = led.ref
+        led.move(x.commit)
+        led.silence("a2")
+        self.recover(led, LOSS)
+        led.answer("a2")
+        loss = led.chain().entries[-1]
+        self.assertEqual([(a["digest"], a["status"]) for a in loss.lifecycle["fields"]["abandoned"]],
+                         [(resolution.digest, "POSSIBLY_ADMITTED")])
+        source = self.clone(led)
+        led.move(snapshot)
+        led.forget_mark()
+        plant_mark(self.home.high_water(led.name), mark.position, mark.entry_digest)
+        for head in (None, x.commit):
+            with self.subTest(head=head), self.unmoved(led, "never merged"):
+                self.prepared(led, LOSS, source, head)
+        led.silence("a1")
+        with self.unmoved(led, "last entry"):
+            self.prepared(led, RESOLUTION, source)
+        prepared = self.prepared(led, LOSS, source, x.commit)
+        self.assertEqual([(a["digest"], a["status"]) for a in prepared.record["fields"]["abandoned"]],
+                         [(resolution.digest, "PROVED_NEVER_ADMITTED"), (loss.digest, "POSSIBLY_ADMITTED")])
+        self.assertEqual(self.admitted(led, prepared), 2)
+        led.answer("a1")
+        self.works(led)
+
     @each()
     def test_an_entry_an_unjudged_resolution_names_stays_in_evidence(self, led: Ledger) -> None:
         """A redesignation after that resolution would settle it (HR11, revision 34)."""

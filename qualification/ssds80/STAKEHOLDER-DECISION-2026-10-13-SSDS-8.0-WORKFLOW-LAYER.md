@@ -3301,6 +3301,16 @@ stakeholder answered "Remove it".
   (Phase H plan §3.2, *Limits*, revision 44). This replaces SD-390 for the restore; SD-390 stands for the labels and for the
   stopping rule.
 
+**202. Gemini Helium reviews what Codex refuses (2026-12-23).** Claude Opus 5.6 reported that OpenAI's safety filter had
+stopped Codex's review of H1c without a report, and offered one more try without the question about hostile copies, or to
+wait while the stakeholder asks OpenAI for access. The stakeholder answered "Retry without it". That run was stopped too.
+Claude Opus 5.6 offered to wait for access, or to go on without a different-family review as an exception to SD-383. The
+stakeholder answered instead: "Use antigravity's Gemini Helium on high effort if codex ever blocks a request. That account
+is on a $20 monthly subscription so use it only if codex refuses."
+
+- **SD-392:** where Codex refuses or its provider blocks a request, the different-family review SD-383 asks for is made by
+  Gemini Helium at high effort, through the stakeholder's Antigravity account. Codex is asked first each time.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
