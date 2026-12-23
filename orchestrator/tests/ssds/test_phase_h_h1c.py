@@ -6,7 +6,9 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 import shutil
+import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
@@ -20,14 +22,14 @@ from ssds.admission.engine import Admission, AdmissionHalted, EntryInvalid, Reti
 from ssds.admission.genesis import host_key
 from ssds.admission.loss import NO_RETIREMENT_SHOWN
 from ssds.content.git import GitReadError, commit_parents, read_tree
-from ssds.ledger import append
+from ssds.ledger import append, qualification
 from ssds.ledger.append import append_entry, create_ledger_repository, import_commits, write_checkpoint
 from ssds.ledger.qualification import FileWitness, HighWaterMark
 from ssds.ledger.read import human_key_id, ledger_ref, read_chain
 
 from ._fixtures import approve, commit, entry, git, human_key, plant_mark, record, sshsig
 from . import test_gate_lift_l7c as l7c
-from .test_phase_h_h1b import QUORUMS, Fixture as Base, Killed, Ledger, each, killed_after
+from .test_phase_h_h1b import QUORUMS, SHAPE, Fixture as Base, Killed, Ledger, each, killed_after
 
 RESOLUTION, LOSS = "FORK_RESOLUTION", "LEDGER_LOSS"
 
@@ -1511,6 +1513,113 @@ class Interrupted(Restart):
                         tree, message = led.ref + "^{tree}", "ssds ledger"
                         led.move(git(led.repository, "commit-tree", tree, "-p", y.commit, "-p", other, "-m", message))
                     self.held_back(led, 2)
+
+
+class Ended(Restart):
+    """A process that really ends, so that nothing it would have tidied up is tidied (HR1), before each durable write of a
+    recovery: the import, the judged note, the entry with its ref, every checkpoint and the mark (HR11, HR13, HR14)."""
+
+    WRITES = ((engine, "import_commits"), (engine, "restore_head"), (engine, "append_on_side"),
+              (engine, "write_checkpoint"), (engine, "publish_private"), (qualification, "publish_private"))
+
+    def setUp(self) -> None:
+        super().setUp()
+        folder = self.root / "tmp"  # an ended process leaves its private view of the source behind
+        folder.mkdir()
+        patch = mock.patch.object(tempfile, "tempdir", str(folder))
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    @contextlib.contextmanager
+    def writing(self, cut: int | None = None):
+        """The names of the durable writes made here; the process ends before number ``cut``."""
+
+        done: list[str] = []
+
+        def watched(real, name):
+            def write(*args, **kw):
+                if len(done) == cut:
+                    os._exit(86)
+                done.append(Path(args[0]).parent.name + "/" + Path(args[0]).name if name == "publish_private" else name)
+                return real(*args, **kw)
+            return write
+
+        with contextlib.ExitStack() as patches:
+            for owner, name in self.WRITES:
+                patches.enter_context(mock.patch.object(owner, name, watched(getattr(owner, name), name)))
+            yield done
+
+    def ended(self, call, cut: int) -> None:
+        child = os.fork()
+        if child == 0:
+            try:
+                with self.writing(cut):
+                    call()
+            finally:
+                os._exit(1)  # it finished, or failed, without reaching the write
+        self.assertEqual(os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]), 86)
+
+    def recorded(self, led: Ledger, kind: str) -> None:
+        cls = led.cls
+        x, y, source = self.sides(led, kind)
+        prepared = self.prepared(led, kind, source)
+        with self.writing() as done:
+            self.admitted(led, prepared)
+        note = ["judged/" + self.home.judged(led.name, led.chain().entries[-1].lifecycle["id"]).name]
+        self.assertEqual(done, ["import_commits", *(note if kind == RESOLUTION else []), "append_on_side",
+                                *["write_checkpoint"] * SHAPE[cls][0], f"{led.name}/high-water.json"])
+        swap = done.index("append_on_side")
+        for cut in range(len(done)):
+            with self.subTest(kind=kind, cut=cut, before=done[cut]):
+                led = self.ledger(cls)
+                x, y, source = self.sides(led, kind)
+                prepared, before = self.prepared(led, kind, source), self.evidence(led)
+                self.ended(lambda: self.admitted(led, prepared), cut)
+                if cut <= swap:
+                    self.assertEqual(self.evidence(led), before)
+                    self.continued(led, self.admitted(led, prepared), y, x)
+                    continue
+                self.assertEqual(self.home.high_water(led.name).get(), before[1])
+                self.assertEqual(led.chain().entries[-1].parents, (y.commit, x.commit))
+                shutil.rmtree(source)
+                self.start(led, 2)
+                self.continued(led, 2, y, x)
+                self.assertEqual(self.home.high_water(led.name).get().position, 2)
+                self.works(led)
+
+    @each()
+    def test_a_resolution(self, led: Ledger) -> None:
+        self.recorded(led, RESOLUTION)
+
+    @each()
+    def test_a_loss(self, led: Ledger) -> None:
+        self.recorded(led, LOSS)
+
+    @each()
+    def test_a_restore(self, led: Ledger) -> None:
+        def case():
+            fresh = self.ledger(led.cls)
+            tip = self.grow(fresh)
+            fresh.read()
+            source = self.clone(fresh)
+            fresh.rewind()
+            fresh.forget_mark()
+            return fresh, source, tip.commit, fresh.ref
+
+        fresh, source, tip, _ = case()
+        with self.writing() as done:
+            fresh.admission().restore(Source(source))
+        self.assertEqual(done, ["import_commits", "restore_head", f"{fresh.name}/high-water.json"])
+        for cut in range(len(done)):
+            with self.subTest(before=done[cut]):
+                fresh, source, tip, old = case()
+                self.ended(lambda: fresh.admission().restore(Source(source)), cut)
+                self.assertEqual(fresh.ref, tip if done[cut].endswith(".json") else old)
+                if fresh.ref == old:
+                    fresh.admission().restore(Source(source))
+                self.start(fresh, 1)
+                self.assertEqual((fresh.ref, self.home.high_water(fresh.name).get().position), (tip, 1))
+                self.works(fresh)
 
 
 class InterruptedSides(Restart):
