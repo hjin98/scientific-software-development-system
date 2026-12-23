@@ -704,6 +704,132 @@ class Abandoned(Fixture):
         self.assertEqual(self.recover(led, LOSS, source), 2)
         self.works(led)
 
+    @each(*QUORUMS)
+    def test_a_loss_on_another_chain_at_hand_still_speaks_of_what_it_names(self, led: Ledger) -> None:
+        """The replica goes back to before that loss, and a second loss abandons the first. Then a witness returns with
+        the entries the first one called possibly admitted."""
+
+        led.read()
+        start = led.ref
+        e1, e2 = self.grow(led), self.grow(led)
+        led.read()
+        led.rewind(2)
+        led.silence("a0")
+        led.empty(*self.all(led)[1:])
+        led.admit(led.loss())
+        led.read()
+        led.move(start)
+        led.answer("a0")  # already back before the second loss is made, it labels them the same
+        labels = {a["digest"]: a["status"] for a in self.prepared(led, LOSS).record["fields"]["abandoned"]}
+        self.assertEqual([labels[e.digest] for e in (e1, e2)], ["POSSIBLY_ADMITTED"] * 2)
+        led.silence("a0")
+        self.recover(led, LOSS)
+        led.answer("a0")
+        with self.unmoved(led, "", EntryInvalid):
+            self.prepared(led, RESOLUTION)
+        self.assertEqual(self.prepared(led, LOSS).record["fields"]["abandoned"], [
+            {"position": e.position, "digest": e.digest, "status": "POSSIBLY_ADMITTED"} for e in (e1, e2)])
+        self.recover(led, LOSS)
+        self.works(led)
+
+    @each(*QUORUMS)
+    def test_also_where_the_second_loss_chose_a_source(self, led: Ledger) -> None:
+        led.read()
+        start = led.ref
+        e = self.grow(led)
+        led.read()
+        led.rewind()
+        led.silence("a0")
+        led.empty(*self.all(led)[1:])
+        led.admit(led.loss())
+        led.read()
+        first = led.ref
+        led.move(start)
+        led.hold(led.append(), *self.all(led)[1:])
+        source = self.clone(led)
+        led.move(first)
+        self.recover(led, LOSS, source)
+        led.answer("a0")
+        with self.unmoved(led, "", EntryInvalid):
+            self.prepared(led, RESOLUTION)
+        self.assertEqual(self.prepared(led, LOSS).record["fields"]["abandoned"],
+                         [{"position": 1, "digest": e.digest, "status": "POSSIBLY_ADMITTED"}])
+
+    def test_an_unadmitted_loss_on_another_chain_says_nothing(self) -> None:
+        led = self.ledger("TEAM")
+        led.read()
+        e = led.append()
+        held = led.rewind()
+        led.append(record(LOSS, target=None, actor=self.human(), fields={
+            "abandoned": [{"position": 1, "digest": e.digest, "status": "POSSIBLY_ADMITTED"}],
+            "retained": {"position": 0, "digest": led.chain().entries[0].digest}, "report": e.digest,
+            "controls": {"witnesses": led.model, "trust_roots": {}, "ruleset": {}}}))
+        beside = [read_chain(led.repository, led.name, at) for at in (held, led.rewind())]
+        self.assertEqual(led.admission().reading(led.chain(), beside=beside).status(1, e.digest), "PROVED_NEVER_ADMITTED")
+
+    @each(*QUORUMS)
+    def test_a_snapshot_ending_in_a_record_the_sources_loss_abandoned(self, led: Ledger) -> None:
+        """That record abandons an entry of the source, but the source's own admitted loss abandoned the record. It is
+        refused still where the record is known admitted (§23.8)."""
+
+        for known in (False, True):
+            with self.subTest(known=known):
+                led = self.ledger(led.cls)
+                led.read()
+                start = led.ref
+                x = led.append()
+                led.hold(x, "a0")
+                led.move(start)
+                resolution = led.append(led.resolving(x))
+                led.hold(resolution, *(self.all(led) if known else ["a1"]))
+                snapshot = led.ref
+                led.move(x.commit)
+                led.silence("a2")
+                self.recover(led, LOSS)
+                led.answer("a2")
+                led.read()
+                source = self.clone(led)
+                led.move(snapshot)
+                if known:
+                    with self.unmoved(led, "never merged"):
+                        led.admission().restore(Source(source))
+                else:
+                    self.assertEqual(led.admission().restore(Source(source))["state"], "QUALIFIED")
+                    self.works(led)
+
+    def test_what_the_sources_own_record_must_say_of_it(self) -> None:
+        """The same snapshot. A loss that names a head over the record covers it. No record at all does not, nor does a
+        resolution that called it proved never admitted once a silent witness leaves that open again."""
+
+        for case in ("a head over it", "no record", "a resolution"):
+            with self.subTest(case):
+                led = self.ledger("TEAM")
+                led.read()
+                start = led.ref
+                x = led.append()
+                led.hold(x, "a0")
+                led.move(start)
+                last = led.append(led.resolving(x))
+                if case == "a head over it":
+                    last = led.append()
+                led.hold(last, "a1")
+                snapshot = led.ref
+                led.move(x.commit)
+                if case == "a head over it":
+                    led.silence("a2")
+                    self.recover(led, LOSS)
+                    led.answer("a2")
+                elif case == "a resolution":
+                    self.recover(led, RESOLUTION)
+                source = self.clone(led)
+                led.move(snapshot)
+                if case == "a head over it":
+                    self.assertEqual(led.admission().restore(Source(source))["state"], "QUALIFIED")
+                    continue
+                led.silence("a2")
+                with self.unmoved(led, "never merged"):
+                    led.admission().restore(Source(source))
+
     @each()
     def test_an_entry_an_unjudged_resolution_names_stays_in_evidence(self, led: Ledger) -> None:
         """A redesignation after that resolution would settle it (HR11, revision 34)."""

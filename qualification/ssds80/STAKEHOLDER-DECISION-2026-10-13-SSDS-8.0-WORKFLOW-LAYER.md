@@ -3275,6 +3275,20 @@ build H1c".
   rule and HR15's three commands as written. No real ledger is touched, and every use of these commands on one needs its
   own authorization. H1d is not authorized, and merging or pushing H1c is asked separately.
 
+**200. One last repair of how H1c labels abandoned entries (2026-12-22).** Claude Opus 5.6 reported that the same-family
+review had not passed H1c for the third time on the same rule, and stopped repairing. Two cases were open. An admitted
+entry could be signed as "proved never admitted" although a signed loss on another copy at hand says it may have been
+admitted; this takes more witnesses that lost their data than the ledger's class tolerates. And the last repair refused
+for good a restore that used to work, which ordinary faults can cause. It offered to repair both once more on H1c's own
+branch, with a stopping rule: a later finding that needs more lost witnesses than the class tolerates is written down as a
+known limit, not repaired. The other choice was to take back the last round's stricter labelling and state these cases as
+known limits. It recommended the first. The stakeholder answered "Repair once more".
+
+- **SD-390:** both cases are repaired on H1c's branch (Phase H plan §9, revision 43). A later finding on this rule that
+  needs more lost witnesses than the class tolerates is stated in the plan's *Limits* and not repaired; one within the
+  declared faults still blocks. The stricter labelling itself changes HR13 as it was accepted, and its acceptance is asked
+  with H1c's integration.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

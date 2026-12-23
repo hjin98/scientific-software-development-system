@@ -232,9 +232,16 @@ class Reading:
         """Each head a recovery record of the chain already abandons, with the record's entry. A record counts only once
         shown admitted (HR11). On a chain with an open change a loss counts as before H1b, until H1d (HR16)."""
 
-        return [(e, a) for e in self.entries if (e.lifecycle or {}).get("kind") in ("FORK_RESOLUTION", "LEDGER_LOSS")
-                and (self.shown(e.position) or self.open_change is not None and e.lifecycle["kind"] == "LEDGER_LOSS")
-                for a in e.lifecycle["fields"]["abandoned"] if isinstance(a, Mapping)]
+        return [(e, a) for e, a in _abandonments(self.entries) if self.shown(e.position)
+                or self.open_change is not None and e.lifecycle["kind"] == "LEDGER_LOSS"]
+
+    @cached_property
+    def _records_at_hand(self) -> list[tuple[Any, Mapping[str, Any]]]:
+        """Those, and the same of every other chain at hand, where that chain shows the record admitted: what a record
+        says of a head's admission holds whichever chain is continued (HR13 *Statuses*)."""
+
+        return self._records + [(e, a) for side in self.sides for e, a in _abandonments(
+            side.chain.entries[: side.through + 1]) if self._admitted(side, e.position)]
 
     def beneath(self, position: int, digest: str) -> list[Any] | None:
         """The entries up to the one at ``position`` on the chain at hand that holds it; None where none does."""
@@ -269,13 +276,21 @@ class Reading:
         named = {a["digest"] for _, a in self._records}
         if any(p > position and d not in named and self.beneath(p, d) is None for p, d in self.heads):
             return True
-        for record, a in self._records:
+        for record, a in self._records_at_hand:
             if a["status"] != "PROVED_NEVER_ADMITTED" and a["position"] >= position:
                 under = self.beneath(a["position"], a["digest"])
                 if digest in {e.digest for e in under} if under is not None else a["position"] > position and not any(
                         s.holds(position, digest) and s.holds(record.position, record.digest) for s in self.sides):
                     return True
         return False
+
+    def signed_away(self, position: int, digest: str) -> bool:
+        """An admitted loss of the chain abandons the entry as one that may have been admitted, itself or under a head
+        the loss names."""
+
+        return any(self.shown(record.position) and a["status"] != "PROVED_NEVER_ADMITTED"
+                   and digest in {a["digest"], *(e.digest for e in self.beneath(a["position"], a["digest"]) or ())}
+                   for record, a in self._records)
 
     @cached_property
     def _claimed(self) -> set[tuple[int, str]]:
@@ -408,8 +423,11 @@ class Choice:
                      "step H1d (HR16)" for start in _changes(self.replica) if start > self.shared]
         gained = {e.digest for e in self.gained}
         for e in self.dropped:
-            if (e.lifecycle or {}).get("kind") not in ("FORK_RESOLUTION", "LEDGER_LOSS") \
-                    or self.reading.status(e.position, e.digest) == "PROVED_NEVER_ADMITTED":
+            if (e.lifecycle or {}).get("kind") not in ("FORK_RESOLUTION", "LEDGER_LOSS"):
+                continue
+            status = self.reading.status(e.position, e.digest)
+            if status == "PROVED_NEVER_ADMITTED" or status == "POSSIBLY_ADMITTED" \
+                    and self.reading.signed_away(e.position, e.digest):
                 continue
             abandoned = [a for a in e.lifecycle["fields"]["abandoned"] if isinstance(a, Mapping)]
             sides = [self.reading.beneath(a["position"], a["digest"]) for a in abandoned]
@@ -455,6 +473,13 @@ class Choice:
         """``S``'s last entry that is shown admitted: a record follows no other (§22.4)."""
 
         return next((e.position for e in reversed(self.chosen.entries) if self.reading.shown(e.position)), None)
+
+
+def _abandonments(entries: Iterable[Any]) -> list[tuple[Any, Mapping[str, Any]]]:
+    """Each head a recovery record among ``entries`` names, with the record's entry."""
+
+    return [(e, a) for e in entries if (e.lifecycle or {}).get("kind") in ("FORK_RESOLUTION", "LEDGER_LOSS")
+            for a in e.lifecycle["fields"]["abandoned"] if isinstance(a, Mapping)]
 
 
 def _changes(chain: Any) -> list[int]:
