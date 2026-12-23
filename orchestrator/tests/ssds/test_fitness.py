@@ -51,6 +51,7 @@ CLEAN: dict[str, str] = {
     f"{S}/ledger/read.py": "import subprocess\nsubprocess.run(['git', 'cat-file', '--batch'])\n",
     f"{S}/ledger/qualification.py": "",
     f"{S}/ledger/append.py": "import subprocess\nsubprocess.run(['git', 'update-ref', 'refs/ssds/ledger/x'])\n",
+    f"{S}/ledger/restore.py": "",
     f"{S}/admission/request.py": "",
     f"{S}/admission/genesis.py": (
         "from ssds.ledger import append, qualification\n"
@@ -157,14 +158,17 @@ class DependencyRuleDiscriminatorTests(_Discriminator):
     def test_only_admission_imports_the_append_api(self) -> None:
         for owner in ("interface", "dispatcher", "derivation", "api"):
             path = f"{S}/{owner}/x.py"
-            with self.subTest(owner=owner):
-                self.assertViolations({path: "import ssds.ledger.append as append\n"}, {("F3", path)})
+            for writer in ("append", "restore"):
+                with self.subTest(owner=owner, writer=writer):
+                    self.assertViolations({path: f"import ssds.ledger.{writer} as writer\n"}, {("F3", path)})
         path = f"{S}/cli.py"
-        self.assertViolations({path: "from ssds.ledger import append\n"}, {("F3", path)})
+        for writer in ("append", "restore"):
+            self.assertViolations({path: f"from ssds.ledger import {writer}\n"}, {("F3", path)})
 
     def test_the_ledger_package_does_not_re_export_append(self) -> None:
         path = f"{S}/ledger/__init__.py"
-        self.assertViolations({path: "from . import append\n"}, {("F3", path)})
+        for writer in ("append", "restore"):
+            self.assertViolations({path: f"from . import {writer}\n"}, {("F3", path)})
 
     def test_the_ledger_imports_no_other_component(self) -> None:
         path = f"{S}/ledger/store.py"

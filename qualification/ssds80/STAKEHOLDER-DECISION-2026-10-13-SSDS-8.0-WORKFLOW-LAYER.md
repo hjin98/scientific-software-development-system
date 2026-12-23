@@ -3256,6 +3256,75 @@ found a real input that causes the second. The stakeholder answered "Accept both
 - **SD-387:** both limits of H1b (Phase H plan §9, revision 39) are accepted as they stand. Merging and pushing H1b are
   asked separately, and H1c and H1d are not authorized.
 
+**199. H1b is integrated, and H1c may be built (2026-12-22).** Claude Opus 5.6 reported H1b's full suite and both reviews,
+and asked whether to merge H1b into the working branch, move `codex/l8-next` to the same commit and push the working
+branch. The stakeholder answered "Merge and push". Claude Opus 5.6 then named two things in H1c that need the stakeholder's
+decision and recommended both as the plan has them. First, who can approve a recovery that continues from another copy: the
+approving person's key must be valid on both copies, because otherwise a key revoked on one copy could approve switching to
+a copy that never recorded the revocation; the cost is that after a key change only one copy knows about, the other can be
+chosen only if some person's key is still valid on both. Second, the commands: `ssds admission restore`, which refuses
+where a signed record is needed; `ssds admission recover KIND`, which prepares the record, the report and the message to
+sign and changes nothing in the ledger; and `ssds admission recover --admit`, which takes the signature, checks everything
+again and only then changes the ledger. It asked whether to build H1c "on its own branch, with the both-copies approval rule
+and these three commands", using test ledgers only and with the same two reviews as H1b. The stakeholder answered "Yes,
+build H1c".
+
+- **SD-388:** H1b is integrated into the working branch and `codex/l8-next` as `920dc9ebd`, and the working branch is
+  pushed.
+- **SD-389:** H1c (Phase H plan §3.2, HR13 to HR15) is built on its own branch and on fixture ledgers, with HR14's approver
+  rule and HR15's three commands as written. No real ledger is touched, and every use of these commands on one needs its
+  own authorization. H1d is not authorized, and merging or pushing H1c is asked separately.
+
+**200. One last repair of how H1c labels abandoned entries (2026-12-22).** Claude Opus 5.6 reported that the same-family
+review had not passed H1c for the third time on the same rule, and stopped repairing. Two cases were open. An admitted
+entry could be signed as "proved never admitted" although a signed loss on another copy at hand says it may have been
+admitted; this takes more witnesses that lost their data than the ledger's class tolerates. And the last repair refused
+for good a restore that used to work, which ordinary faults can cause. It offered to repair both once more on H1c's own
+branch, with a stopping rule: a later finding that needs more lost witnesses than the class tolerates is written down as a
+known limit, not repaired. The other choice was to take back the last round's stricter labelling and state these cases as
+known limits. It recommended the first. The stakeholder answered "Repair once more".
+
+- **SD-390:** both cases are repaired on H1c's branch (Phase H plan §9, revision 43). A later finding on this rule that
+  needs more lost witnesses than the class tolerates is stated in the plan's *Limits* and not repaired; one within the
+  declared faults still blocks. The stricter labelling itself changes HR13 as it was accepted, and its acceptance is asked
+  with H1c's integration.
+
+**201. The restore exception is taken out of H1c (2026-12-22).** Claude Opus 5.6 reported that the label repair of item 200
+held and that the restore repair did not: with one witness silent, the exception it had added let a restore bring back an
+entry that an admitted record abandons. It offered to remove the exception, so that the rare restore stays refused and the
+plan states it as a known limit, or to narrow it to records that the witnesses' own answers prove were never admitted. It
+recommended removing it, and named the cost: after a return to an old backup in this rare sequence, `ssds admission restore`
+does not bring the copy forward, and the newer copy is put back by hand or a loss is signed that gives up its entries. The
+stakeholder answered "Remove it".
+
+- **SD-391:** the exception is removed from H1c's branch, and the refused restore, with its two ways out, is a stated limit
+  (Phase H plan §3.2, *Limits*, revision 44). This replaces SD-390 for the restore; SD-390 stands for the labels and for the
+  stopping rule.
+
+**202. Gemini Helium reviews what Codex refuses (2026-12-23).** Claude Opus 5.6 reported that OpenAI's safety filter had
+stopped Codex's review of H1c without a report, and offered one more try without the question about hostile copies, or to
+wait while the stakeholder asks OpenAI for access. The stakeholder answered "Retry without it". That run was stopped too.
+Claude Opus 5.6 offered to wait for access, or to go on without a different-family review as an exception to SD-383. The
+stakeholder answered instead: "Use antigravity's Gemini Helium on high effort if codex ever blocks a request. That account
+is on a $20 monthly subscription so use it only if codex refuses."
+
+- **SD-392:** where Codex refuses or its provider blocks a request, the different-family review SD-383 asks for is made by
+  Gemini Helium at high effort, through the stakeholder's Antigravity account. Codex is asked first each time.
+
+**203. H1c's stricter labelling is accepted, and H1c is integrated (2026-12-23).** Claude Opus 5.6 reported that H1c is
+finished, its full suite passing (309 of 309 modules) and both reviews closed, and asked three questions in one form.
+First, whether the stakeholder accepts a change to HR13: "When later evidence is missing, or another record contradicts it,
+it treats an entry as "possibly admitted" instead of "proved never admitted"." Its stated cost was that some recoveries
+then need a signed loss instead of the simpler fork resolution, and that a restore from a copy is refused where a recovery
+record abandoned an entry in it. The stakeholder answered "Accept it". Second, whether to merge `claude/h1c-build` into the
+working branch and move the local `codex/l8-next` to the same commit: "Merge it". Third, whether to push the working branch
+to the public repository afterwards: "Push it".
+
+- **SD-393:** the labelling of Phase H plan revisions 41 to 45 stands as a change to HR13 as it was accepted, with its costs
+  and the refused restore of SD-391 as *Limits* states them.
+- **SD-394:** H1c is integrated into the working branch and `codex/l8-next`, and the working branch is pushed. Every use of
+  H1c's commands on a real ledger still needs its own authorization (SD-389), and H1d is not authorized.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

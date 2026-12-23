@@ -3,7 +3,10 @@
 An append is a compare-and-swap of the single ledger ref from the expected
 previous entry commit, with object and reference fsync requested. The entry
 commit's first parent is the previous entry commit and its further parents are
-the content commits it references, so the ledger keeps them reachable.
+the content commits it references, so the ledger keeps them reachable. Building
+that commit and moving the ref are separate steps (Phase H HR15): ``append_entry``
+moves the ref only from the entry's own parent, and the two other moves there are
+belong to ``ledger.restore``.
 Commit metadata is fixed and never read. A checkpoint reaches a file witness
 by an exclusive, fsynced write that never overwrites, as does a retirement statement.
 
@@ -172,7 +175,8 @@ def _fetch_product(ledger_repo: Path, source_repo: Path, commits: Sequence[str])
     # No auto-gc in the ledger: Git's ``gc --auto`` after a fetch could briefly double pack space with no gate; 13c
     # owns the controlled repack (Phase G GR58, RN5).
     result = _git(ledger_repo, ["-c", "protocol.file.allow=always", "-c", "gc.auto=0", "-c", "maintenance.auto=false",
-                                "fetch", "--quiet", "--no-tags", "--", str(source), *commits], check=False)
+                                "fetch", "--quiet", "--no-tags", "--", str(source), *commits],
+                  extra={"GIT_ALLOW_PROTOCOL": "file"}, check=False)
     if result.returncode != 0:
         raise AppendFailed(result.stderr.decode("utf-8", "replace").strip())
     complete = _git(ledger_repo, ["rev-list", "--quiet", "--objects", *commits, "--not", "--all"], check=False)
@@ -218,9 +222,18 @@ def append_entry(
     *,
     moving: Callable[[], contextlib.AbstractContextManager[Any]] = contextlib.nullcontext,
 ) -> Appended:
-    """Sign and append ``entry`` if the ledger ref is still at ``expected_head``. ``moving()`` is held while the ref
-    moves, and only then: Admission passes the mark's lock (Phase H HR6); a repository outside an SSDS home has none.
-    Its value, the descriptors of the locks held, goes to the Git process that moves the ref."""
+    """Sign and append ``entry`` if the ledger ref is still at ``expected_head``, its own parent (``move_ref``)."""
+
+    parents = [expected_head] if expected_head else []
+    appended = build_entry(repo, entry, key, [*parents, *(c for c in dict.fromkeys(referenced) if c not in parents)],
+                           objects)
+    move_ref(repo, entry["ledger_id"], appended.commit, expected_head, moving=moving)
+    return appended
+
+
+def build_entry(repo: Path, entry: Mapping[str, Any], key: HostKey, parents: Sequence[str],
+                objects: Mapping[str, bytes] | None = None) -> Appended:
+    """Sign ``entry`` and write its commit on ``parents``. No ref moves: until one does, the ledger does not hold it."""
 
     ledger_id = entry["ledger_id"]
     entry_json, signature, digest = seal(entry, key)
@@ -230,24 +243,27 @@ def append_entry(
     if object_entries:
         files.append(("040000", _tree(repo, object_entries), "objects"))
     tree = _tree(repo, files)
-    parents = [expected_head] if expected_head else []
-    for commit in referenced:
-        if commit in parents:
-            continue
-        parents.append(commit)
     message = f"ssds ledger {ledger_id} #{entry['position']}\n".encode("utf-8")
     args = ["commit-tree", tree] + [x for p in parents for x in ("-p", p)]
     commit = _git(repo, args, message, _FIXED_IDENTITY).stdout.decode("ascii").strip()
-    with moving() as locks:
-        result = _git(repo, ["update-ref", ledger_ref(ledger_id), commit, expected_head or _ZERO], check=False,
-                      locks=locks or ())
-    if result.returncode != 0:
-        if ledger_head(repo, ledger_id) != expected_head:
-            raise AppendRefused(f"ledger {ledger_id} moved from {expected_head}")
-        raise AppendFailed(result.stderr.decode("utf-8", "replace").strip())
     body = checkpoint_body(ledger_id, entry["position"], digest, commit, key.key_id)
     checkpoint = Checkpoint(**body, signature=key.sign(checkpoint_message(body)).hex())
     return Appended(entry["position"], commit, digest, checkpoint)
+
+
+def move_ref(repo: Path, ledger_id: str, commit: str, expected: str | None, *,
+             moving: Callable[[], contextlib.AbstractContextManager[Any]] = contextlib.nullcontext) -> None:
+    """The one compare-and-swap of the ledger ref, from ``expected`` to ``commit``. ``moving()`` is held while the ref
+    moves, and only then: Admission passes the mark's lock (Phase H HR6); a repository outside an SSDS home has none.
+    Its value, the descriptors of the locks held, goes to the Git process that moves the ref."""
+
+    with moving() as locks:
+        result = _git(repo, ["update-ref", ledger_ref(ledger_id), commit, expected or _ZERO], check=False,
+                      locks=locks or ())
+    if result.returncode != 0:
+        if ledger_head(repo, ledger_id) != expected:
+            raise AppendRefused(f"ledger {ledger_id} moved from {expected}")
+        raise AppendFailed(result.stderr.decode("utf-8", "replace").strip())
 
 
 def write_checkpoint(witness: FileWitness, checkpoint: Checkpoint) -> None:
@@ -308,5 +324,5 @@ def retain(folder: Path, name: str, data: bytes) -> None:
         os.close(directory)
 
 
-__all__ = ["AppendFailed", "AppendRefused", "AppendUnavailable", "Appended", "HostKey", "append_entry", "create_ledger_repository", "import_estimate",
-           "import_commits", "retain", "retirement_statement", "seal", "write_checkpoint", "write_retirement"]
+__all__ = ["AppendFailed", "AppendRefused", "AppendUnavailable", "Appended", "HostKey", "append_entry", "build_entry",
+           "create_ledger_repository", "import_estimate", "import_commits", "move_ref", "retain", "retirement_statement", "seal", "write_checkpoint", "write_retirement"]

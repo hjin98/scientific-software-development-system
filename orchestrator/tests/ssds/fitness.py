@@ -32,7 +32,7 @@ FACADES = ("api", "spi")
 PUBLIC: dict[str, frozenset[str]] = {
     "content": frozenset({""}),
     "analyzers": frozenset({""}),
-    "ledger": frozenset({"read", "qualification", "append"}),
+    "ledger": frozenset({"read", "qualification", "append", "restore"}),
     "derivation": frozenset({""}),
     "admission": frozenset({"request"}),
     "dispatcher": frozenset({""}),
@@ -51,7 +51,7 @@ ALLOWED: dict[str, dict[str, frozenset[str]]] = {
     },
     "admission": {
         "derivation": frozenset({""}),
-        "ledger": frozenset({"read", "qualification", "append"}),
+        "ledger": frozenset({"read", "qualification", "append", "restore"}),
     },
     "dispatcher": {
         "derivation": frozenset({""}),
@@ -113,15 +113,17 @@ PROCESS_OS_CALLS = frozenset(
     | {f"spawn{s}" for s in ("l", "le", "lp", "lpe", "v", "ve", "vp", "vpe")}
 )
 LEDGER_APPEND = f"{SSDS}.ledger.append"
+#: The modules that move the ledger ref (Phase H HR15): the append, and the two moves that choose another side.
+LEDGER_WRITERS = frozenset({LEDGER_APPEND, f"{SSDS}.ledger.restore"})
 #: Named exceptions to B1 (Phase F plan §2; SD-164/R64): modules beyond content and ledger that may start a process,
 #: each confining its target at run time (the governed product repository is never one).
 PROCESS_EXCEPTIONS = frozenset({f"{SSDS}.admission.publish", f"{SSDS}.interface.envelope",
                                 f"{SSDS}.dispatcher.runner", f"{SSDS}.dispatcher.harness",
                                 f"{SSDS}.dispatcher.effects"})  # SD-164, R64: materialize rerun commits in scratch only
-#: The modules that may run a writing Git subcommand: the ledger append; the integration ref's compare-and-swap, fence
+#: The modules that may run a writing Git subcommand: the ledger's two; the integration ref's compare-and-swap, fence
 #: commits and the merge commit for C_n (L7, I9); the Git-envelope transport's run refs; and the rerun-commit writer's
 #: frame refs/objects in scratch repositories (SD-164; gate-lift plan §4.7 R64).
-GIT_WRITERS = frozenset({LEDGER_APPEND, f"{SSDS}.admission.publish", f"{SSDS}.interface.envelope",
+GIT_WRITERS = LEDGER_WRITERS | frozenset({f"{SSDS}.admission.publish", f"{SSDS}.interface.envelope",
                          f"{SSDS}.dispatcher.effects"})
 #: Git subcommands that write objects, refs, the index or files.
 WRITING_GIT = frozenset(
@@ -505,8 +507,8 @@ def _check_program_import(owner: str, imp: _Import, where: str) -> list[Violatio
     private += [name for name in imp.names if name.startswith("_")]
     if private:
         v("F11", f"private name or module {private} of {head}")
-    if head == "ledger" and tail == "append" and owner != "admission":
-        v("F3", f"only admission imports the ledger append API ({target})")
+    if target in LEDGER_WRITERS and owner != "admission":
+        v("F3", f"only admission imports what writes the ledger ({target})")
         return out
     if tail not in PUBLIC[head]:
         v("F11", f"{target} is internal to {head}")
@@ -583,8 +585,8 @@ def check(repo_root: Path, repo_files: list[str], model_stems: frozenset[str]) -
                 violations.append(Violation("B1", where, f"line {lineno}: only content and ledger start processes (os.{name})"))
         if module.name == f"{SSDS}.ledger":
             for imp in _imports(module, known):
-                if imp.target == LEDGER_APPEND:
-                    violations.append(Violation("F3", where, f"line {imp.line}: the ledger package re-exports append"))
+                if imp.target in LEDGER_WRITERS:
+                    violations.append(Violation("F3", where, f"line {imp.line}: the ledger package re-exports {imp.target}"))
         if (owner in PROCESS_OWNERS or module.name in PROCESS_EXCEPTIONS) and module.name not in GIT_WRITERS:
             for value, lineno in _git_subcommands(module.tree):
                 if value in WRITING_GIT:
