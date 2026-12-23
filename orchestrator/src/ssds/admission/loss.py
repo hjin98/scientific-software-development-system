@@ -214,7 +214,7 @@ class Reading:
         after it leaves it at least *possibly* admitted. With no such chain at hand, its own may have declared the very
         set that admitted it, so no count proves that it never was."""
 
-        ranks = [0]
+        ranks = [1 if self._maybe_beneath(position, digest) else 0]
         chains = [side for side in self.sides if side.holds(position, digest) and position <= side.through]
         for side in chains:
             ranks += [_STATUSES.index(self._count(side, p)) for p in range(position, side.through + 1)]
@@ -228,15 +228,47 @@ class Reading:
         return _STATUSES[max(ranks)]
 
     @cached_property
-    def _gone(self) -> set[Any]:
-        """The heads a recovery record of the chain already abandons: qualification no longer reads them. A record
-        counts only once shown admitted (HR11). On a chain with an open change a loss counts as before H1b, until H1d
-        (HR16)."""
+    def _records(self) -> list[tuple[Any, Mapping[str, Any]]]:
+        """Each head a recovery record of the chain already abandons, with the record's entry. A record counts only once
+        shown admitted (HR11). On a chain with an open change a loss counts as before H1b, until H1d (HR16)."""
 
-        return {a.get("digest") for e in self.entries
-                if (e.lifecycle or {}).get("kind") in ("FORK_RESOLUTION", "LEDGER_LOSS")
+        return [(e, a) for e in self.entries if (e.lifecycle or {}).get("kind") in ("FORK_RESOLUTION", "LEDGER_LOSS")
                 and (self.shown(e.position) or self.open_change is not None and e.lifecycle["kind"] == "LEDGER_LOSS")
-                for a in e.lifecycle["fields"]["abandoned"] if isinstance(a, Mapping)}
+                for a in e.lifecycle["fields"]["abandoned"] if isinstance(a, Mapping)]
+
+    def beneath(self, position: int, digest: str) -> list[Any] | None:
+        """The entries up to the one at ``position`` on the chain at hand that holds it; None where none does."""
+
+        return next((list(side.chain.entries[: position + 1]) for side in self.sides if side.holds(position, digest)), None)
+
+    @cached_property
+    def _gone(self) -> set[Any]:
+        """What those records abandon: the heads they name, which qualification no longer reads, and with each the
+        entries before it on its side (HR13). One of these stays in evidence while a response or the mark shows it, for
+        qualification still reads it, and before a head proved never admitted unless that is proved of it too."""
+
+        gone = {a.get("digest") for _, a in self._records}
+        observed = {(c.position, c.entry_digest) for cps in self.held.values() for c in cps}
+        if self.mark is not None:
+            observed.add((self.mark.position, self.mark.entry_digest))
+        for _, a in self._records:
+            gone |= {e.digest for e in self.beneath(a["position"], a["digest"]) or ()
+                     if (e.position, e.digest) not in observed and self._off_chain(e.position, e.digest)
+                     and (a["status"] != "PROVED_NEVER_ADMITTED"
+                          or self.status(e.position, e.digest) == "PROVED_NEVER_ADMITTED")}
+        return gone
+
+    def _maybe_beneath(self, position: int, digest: str) -> bool:
+        """A later head that may have been admitted, whose own chain is not at hand, may lie over the entry at
+        ``position``: then nothing proves that this entry never was (HR13 *Statuses*). A head a record abandons does not
+        lie over what follows that record."""
+
+        named = {a["digest"] for _, a in self._records}
+        over = [(p, None) for p, d in self.heads if p > position and d not in named and self.beneath(p, d) is None]
+        over += [(a["position"], e) for e, a in self._records if a["position"] > position
+                 and a["status"] != "PROVED_NEVER_ADMITTED" and self.beneath(a["position"], a["digest"]) is None]
+        return any(e is None or not any(side.holds(position, digest) and side.holds(e.position, e.digest)
+                                        for side in self.sides) for _, e in over)
 
     @cached_property
     def _claimed(self) -> set[tuple[int, str]]:
@@ -286,7 +318,7 @@ class Reading:
 
         found = {(start, side.chain.entries[start].digest): side.chain.entries[start]
                  for side in self.sides for start in _changes(side.chain)}
-        return [found[at] for at in sorted(found) if self._off_chain(*at)]
+        return [found[at] for at in sorted(found) if self._off_chain(*at) and at[1] not in self._gone]
 
     @property
     def silent(self) -> list[WitnessSpec]:
@@ -369,15 +401,23 @@ class Choice:
                      "step H1d (HR16)" for start in _changes(self.replica) if start > self.shared]
         gained = {e.digest for e in self.gained}
         for e in self.dropped:
-            if (e.lifecycle or {}).get("kind") in ("FORK_RESOLUTION", "LEDGER_LOSS") \
-                    and gained & {a.get("digest") for a in e.lifecycle["fields"]["abandoned"] if isinstance(a, Mapping)} \
-                    and self.reading.status(e.position, e.digest) != "PROVED_NEVER_ADMITTED":
+            if (e.lifecycle or {}).get("kind") not in ("FORK_RESOLUTION", "LEDGER_LOSS") \
+                    or self.reading.status(e.position, e.digest) == "PROVED_NEVER_ADMITTED":
+                continue
+            abandoned = [a for a in e.lifecycle["fields"]["abandoned"] if isinstance(a, Mapping)]
+            sides = [self.reading.beneath(a["position"], a["digest"]) for a in abandoned]
+            if gained & ({a["digest"] for a in abandoned} | {x.digest for side in sides for x in side or ()}):
                 problems.append(f"the {e.lifecycle['kind']} at {e.position} abandons an entry of the source and is not "
                                 "proved never admitted: abandoned entries are never merged (§23.8)")
-        commits = {(c.position, c.entry_digest): c.entry_commit for cps in self.reading.held.values() for c in cps}
-        commits.update({(e.position, e.digest): e.commit for e in self.replica.entries})
+            elif any(side is None and a["position"] > self.shared + 1 for a, side in zip(abandoned, sides, strict=True)):
+                problems.append(f"the {e.lifecycle['kind']} at {e.position} abandons a head whose own chain is not at "
+                                "hand: whether the source's entries lie before it cannot be told (§23.8)")
+        commits: dict[tuple[int, str], set[str]] = {}
+        for at, commit in [((c.position, c.entry_digest), c.entry_commit) for cps in self.reading.held.values()
+                           for c in cps] + [((e.position, e.digest), e.commit) for e in self.replica.entries]:
+            commits.setdefault(at, set()).add(commit)
         problems += [f"the source holds entry {e.position} under another commit than the one this ledger knows"
-                     for e in self.chosen.entries if commits.get((e.position, e.digest), e.commit) != e.commit]
+                     for e in self.chosen.entries if e.commit not in commits.get((e.position, e.digest), {e.commit})]
         if self.route == "LEDGER_LOSS" and self.state == "QUALIFIED" \
                 or self.route != "LEDGER_LOSS" and self.state == "QUALIFIED" and not self._observed:
             problems.append(f"the replica is QUALIFIED: no {self.route} is admitted over it"

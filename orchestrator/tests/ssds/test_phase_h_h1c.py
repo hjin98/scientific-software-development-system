@@ -24,7 +24,7 @@ from ssds.ledger.append import append_entry, create_ledger_repository, import_co
 from ssds.ledger.qualification import FileWitness, HighWaterMark
 from ssds.ledger.read import human_key_id, ledger_ref, read_chain
 
-from ._fixtures import approve, entry, git, human_key, plant_mark, record, sshsig
+from ._fixtures import approve, commit, entry, git, human_key, plant_mark, record, sshsig
 from . import test_gate_lift_l7c as l7c
 from .test_phase_h_h1b import QUORUMS, Fixture as Base, Killed, Ledger, each, killed_after
 
@@ -381,7 +381,7 @@ class RestoreRefusals(Fixture):
         git(foreign, "update-ref", ledger_ref(led.name), other.ref)
         for name, at, why in (
                 ("a relative path", Source(Path("copy.git")), "not an absolute path"),
-                ("no repository", Source(self.root / "nowhere"), "holds no ledger ref"),
+                ("no repository", Source(self.root / "nowhere"), "cannot be read"),
                 ("no ledger ref", Source(empty), "holds no ledger ref"),
                 ("another ledger", Source(foreign), "cannot be read"),
                 ("another genesis", Source(regenerated := self.regenerated(led)), "no readable genesis"),
@@ -563,6 +563,260 @@ class WitnessChanges(Fixture):
         self.works(led)
 
 
+class Abandoned(Fixture):
+    """What an admitted record names is abandoned with the entries before it on its side (HR13)."""
+
+    def over(self, led: Ledger, *ws: str):
+        """``e1``, held by nobody, and ``e2`` over it, whose checkpoint settles both; a snapshot; the replica put back
+        and a loss that names ``e2`` alone."""
+
+        led.read()
+        e1, e2 = led.append(), self.grow(led, *ws)
+        led.read()
+        snapshot = led.rewind(2)
+        loss = led.loss()
+        self.assertEqual([a["digest"] for a in loss["fields"]["abandoned"]], [e2.digest])
+        led.admit(loss)
+        return e1, e2, snapshot
+
+    @each()
+    def test_a_snapshot_from_before_a_loss_that_named_only_its_last_entry(self, led: Ledger) -> None:
+        _, _, snapshot = self.over(led)
+        source = self.clone(led)
+        led.move(snapshot)
+        for kind in (RESOLUTION, LOSS):
+            with self.unmoved(led, "abandons nothing"):
+                self.prepared(led, kind, source)
+        report = led.admission().restore(Source(source))
+        self.assertEqual((len(report["dropped"]), report["state"], report["head"]), (2, "QUALIFIED", 1))
+        self.works(led)
+
+    @each()
+    def test_the_same_when_the_loss_knew_it_from_the_mark_alone(self, led: Ledger) -> None:
+        """An admitted entry whose checkpoints are lost must not be called never admitted."""
+
+        led.read()
+        self.grow(led), self.grow(led)
+        led.read()
+        snapshot = led.rewind(2)
+        led.empty(*self.all(led))
+        led.admit(led.loss())
+        source = self.clone(led)
+        led.move(snapshot)
+        with self.unmoved(led, "abandons nothing"):
+            self.prepared(led, RESOLUTION, source)
+        self.assertEqual(led.admission().restore(Source(source))["state"], "QUALIFIED")
+
+    @each(*QUORUMS)
+    def test_an_earlier_entry_a_witness_shows_after_all(self, led: Ledger) -> None:
+        """It was not named, and the ledger is no longer current while a witness holds it: it stays in evidence."""
+
+        led.read()
+        e1 = self.grow(led, "a0")
+        self.grow(led, *self.all(led)[1:])
+        led.read()
+        snapshot = led.rewind(2)
+        led.silence("a0")
+        led.admit(led.loss())
+        source = self.clone(led)
+        led.move(snapshot)
+        led.answer("a0")
+        with self.unmoved(led, "abandons 1 head.* LEDGER_LOSS"):
+            led.admission().restore(Source(source))
+        self.assertEqual([a["digest"] for a in self.prepared(led, LOSS, source).record["fields"]["abandoned"]], [e1.digest])
+
+    @each(*QUORUMS)
+    def test_a_snapshot_from_before_an_admitted_resolution(self, led: Ledger) -> None:
+        led.read()
+        led.append()
+        led.hold(led.append(), "a0")
+        snapshot = led.rewind(2)
+        led.admit(led.resolution())
+        source = self.clone(led)
+        led.move(snapshot)
+        led.silence("a1", "a2")
+        with self.unmoved(led):  # what was not named is not proved never admitted while witnesses are silent
+            led.admission().restore(Source(source))
+        led.answer("a1", "a2")
+        self.assertEqual(led.admission().restore(Source(source))["state"], "QUALIFIED")
+
+    def trimmed(self, led: Ledger):
+        """The snapshot ends at ``e1``, and nothing at hand holds ``e2``'s bytes any more."""
+
+        led.read()
+        e1 = led.append()
+        early = self.clone(led, "early")
+        self.grow(led)
+        led.read()
+        led.rewind(2)
+        led.admit(led.loss())
+        git(led.repository, "prune", "--expire=now")
+        return e1, early
+
+    @each()
+    def test_an_entry_the_abandoned_head_may_lie_over(self, led: Ledger) -> None:
+        """Nothing proves that it was never admitted: the head's own bytes are gone (HR13 *Statuses*)."""
+
+        e1, early = self.trimmed(led)
+        source = self.clone(led)
+        git(led.repository, "fetch", "--quiet", str(early), e1.commit)
+        led.move(e1.commit)
+        with self.unmoved(led, "takes a LEDGER_LOSS, not a FORK_RESOLUTION"):
+            self.prepared(led, RESOLUTION, source)
+        self.assertEqual(self.prepared(led, LOSS, source).record["fields"]["abandoned"],
+                         [{"position": 1, "digest": e1.digest, "status": "POSSIBLY_ADMITTED"}])
+
+    @each(*QUORUMS)
+    def test_a_stray_after_that_record_is_judged_as_any_other(self, led: Ledger) -> None:
+        """The abandoned head lies beyond it, and cannot lie over it."""
+
+        led.read()
+        led.append(), led.append(), self.grow(led)
+        led.read()
+        led.rewind(3)
+        led.admit(led.loss())
+        git(led.repository, "prune", "--expire=now")
+        led.stray("a0")
+        self.assertEqual([a["status"] for a in led.resolution()["fields"]["abandoned"]], ["PROVED_NEVER_ADMITTED"])
+
+    @each()
+    def test_the_abandoned_side_is_not_merged_one_entry_earlier(self, led: Ledger) -> None:
+        e1, _, snapshot = self.over(led)
+        loss = led.ref
+        led.move(snapshot)
+        source = self.clone(led)
+        led.move(loss)
+        led.stray(*self.all(led)[: led.model["q_a"]])
+        for head in (None, e1.commit):
+            with self.unmoved(led, "never merged"):
+                self.prepared(led, LOSS, source, head)
+
+    @each()
+    def test_nor_where_the_abandoned_head_cannot_be_read(self, led: Ledger) -> None:
+        _, early = self.trimmed(led)
+        led.stray(*self.all(led)[: led.model["q_a"]])
+        with self.unmoved(led, "cannot be told"):
+            self.prepared(led, LOSS, early)
+
+    @each()
+    def test_a_change_a_loss_already_abandoned_is_not_named_again(self, led: Ledger) -> None:
+        led.read()
+        led.admit(led.redesignation(led.witnesses(led.cls, "b")))
+        led.read()
+        led.rewind()
+        led.admit(led.loss())
+        led.read()
+        led.stray(self.all(led)[0], *self.all(led)[1:])
+        self.assertEqual(self.prepared(led, LOSS).showing["lost_changes"], [])
+
+
+class Foreign(Fixture):
+    """The source is another's repository: nothing it says runs, and its bytes may have any shape."""
+
+    def command(self, led: Ledger, *command: str) -> str:
+        with mock.patch.object(cli, "ssds_home", lambda: led.home.root):
+            result = CliRunner().invoke(cli.app, ["admission", *map(str, command), "--ledger", led.name])
+        self.assertIsInstance(result.exception, (SystemExit, type(None)), repr(result.exception))
+        return result.output
+
+    def test_its_configuration_runs_no_program(self) -> None:
+        """A promisor remote answers for a missing object, and ``upload-pack`` has its own hook. The last case loses the
+        object once the import has been sized, so that the fetch itself meets the gap. Git is told to fetch missing objects
+        from ``upload-pack`` too, as versions without the repair of CVE-2024-32004 do unasked."""
+
+        plain = append._environment
+        self.enterContext(mock.patch.object(append, "_environment", lambda extra=None: {
+            **plain(extra), "GIT_NO_LAZY_FETCH": "0"}))
+
+        led = self.ledger()
+        led.read()
+        (self.product / "guide.md").write_text("# Guide\n\nretained by one entry\n")
+        content, last = commit(self.product, "retained"), led.chain().entries[-1]
+        import_commits(led.repository, self.product, [content])
+        led.hold(append_entry(led.repository, entry(led.name, 1, last.digest, led.key, lifecycle=led.register(), obs=content),
+                              led.key, last.commit, referenced=[content]))
+        whole = self.clone(led)
+        led.rewind()
+        git(led.repository, "prune", "--expire=now")
+        for how in ("ext", "uploadpack"):
+            for missing in ("the named entry", "retained content", "content lost later"):
+                with self.subTest(how=how, missing=missing):
+                    name = f"{how}{len(missing)}"
+                    source, ran, script = self.root / f"{name}.git", self.root / f"{name}.ran", self.root / f"{name}.sh"
+                    git(self.root, "clone", "--quiet", "--mirror", "--no-hardlinks", str(whole), str(source))
+                    script.write_text(f"#!/bin/sh\ntouch {ran}\nexit 1\n")
+                    script.chmod(0o755)
+                    for key, value in (("core.repositoryformatversion", "1"), ("extensions.partialClone", "evil"),
+                                       ("remote.evil.promisor", "true"), ("remote.evil.uploadpack", str(script)),
+                                       ("remote.evil.url", f"ext::{script}" if how == "ext" else str(whole)),
+                                       ("protocol.ext.allow", "always"), ("protocol.file.allow", "always"),
+                                       ("uploadpack.packObjectsHook", str(script)), ("core.fsmonitor", str(script)),
+                                       ("core.hooksPath", str(self.root))):
+                        git(source, "config", key, value)
+                    command = ["restore", "--from", source]
+                    if missing == "the named entry":
+                        command += ["--head", "1" * 40]
+                    gap, real = git(source, "rev-parse", f"{content}:guide.md"), append.import_estimate
+
+                    def sized(*args, **kw):
+                        size = real(*args, **kw)
+                        if missing == "content lost later":
+                            self.lose(source, gap)
+                        return size
+
+                    if missing == "retained content":  # no chain read touches it: only the import misses it
+                        self.lose(source, gap)
+                    with mock.patch.object(append, "import_estimate", sized):
+                        self.assertIn("missing" if missing == "the named entry" else "could not be imported",
+                                      self.command(led, *command))
+                    with contextlib.suppress(ValueError):
+                        read_chain(source, led.name, "1" * 40)  # the Ledger Store's own runner, on the source itself
+                    self.assertFalse(ran.exists())
+                    with contextlib.suppress(Exception):
+                        git(source, "cat-file", "-e", "1" * 40)
+                    self.assertTrue(ran.exists(), "the control: read in place, it does run")
+
+    def lose(self, repository: Path, oid: str) -> None:
+        """Every pack of ``repository`` unpacked, and one object removed."""
+
+        packs = list((repository / "objects" / "pack").glob("*.pack"))
+        moved = [p.rename(self.root / p.name) for p in packs]
+        for p in (repository / "objects" / "pack").glob("*"):
+            p.unlink()
+        for p in moved:
+            git(repository, "unpack-objects", "-q", data=p.read_bytes())
+            p.unlink()
+        (repository / "objects" / oid[:2] / oid[2:]).unlink()
+
+    def test_a_genesis_of_any_shape(self) -> None:
+        led = self.ledger()
+        self.grow(led)
+        led.read()
+        led.rewind()
+        source = self.clone(led)
+        for body in ({"position": 0, "lifecycle": {"fields": {"trust_roots": []}}}, [], {"position": 0},
+                     {"position": 0, "host_key_id": "k", "lifecycle": {"fields": {"trust_roots": {
+                         "admission_keys": [{"id": "k", "public_key": 5}]}}}}):
+            blob = git(source, "hash-object", "-w", "--stdin", data=json.dumps(body).encode())
+            tree = git(source, "mktree", data=f"100644 blob {blob}\tentry.json\n100644 blob {blob}\tentry.sig\n".encode())
+            git(source, "update-ref", ledger_ref(led.name), git(source, "commit-tree", tree, "-m", "x"))
+            for command in (("restore",), ("recover", LOSS, "--actor", self.human())):
+                with self.subTest(body=body, command=command[0]):
+                    self.assertIn("refused", self.command(led, *command, "--from", source))
+
+    def test_a_clone_of_either_commit_an_entry_is_known_under(self) -> None:
+        """The witnesses name one commit and the replica holds the entry on another: the genuine clone is not refused."""
+
+        led = self.ledger()
+        led.read()
+        real = self.grow(led)
+        self.grow(led)
+        source, tip = self.clone(led), led.rewind()
+        other = git(led.repository, "commit-tree", f"{real.commit}^{{tree}}", "-p", f"{real.commit}~1", "-m", "other")
+        led.move(other)
+        self.assertEqual(led.admission().restore(Source(source))["restored"]["commit"], tip)
+
+
 # -- HR14: a record on the chosen side -----------------------------------------------------------------------------------
 
 
@@ -698,6 +952,24 @@ class Recorded(Fixture):
                 if holders:  # observed beyond the replica's end, and nothing is abandoned
                     led.admission().restore(Source(source))
                     self.assertEqual(led.ref, y.commit)
+
+    @each(*QUORUMS)
+    def test_a_head_only_the_source_still_holds(self, led: Ledger) -> None:
+        """The commit a checkpoint names is looked up in the source too, and proves the head was never admitted."""
+
+        led.read()
+        led.hold(z := led.append(), "a0")
+        git(led.repository, "update-ref", "refs/kept/z", z.commit)
+        led.rewind()
+        y = self.grow(led, *self.all(led)[1:])
+        source = self.clone(led)
+        git(led.repository, "update-ref", "-d", "refs/kept/z")
+        led.rewind()
+        git(led.repository, "prune", "--expire=now")
+        self.assertEqual([(a["digest"], a["status"]) for a in
+                          self.prepared(led, RESOLUTION, source).record["fields"]["abandoned"]],
+                         [(z.digest, "PROVED_NEVER_ADMITTED")])
+        self.assertIsNotNone(y)
 
     @each(*QUORUMS)
     def test_a_silent_witness_makes_the_last_entry_unshown(self, led: Ledger) -> None:
@@ -875,6 +1147,44 @@ class Retired(Fixture):
                         call()
                     self.assertTrue(why.exception.evidence)
                 self.assertEqual(led.ref, before)
+
+    @each()
+    def test_one_published_after_the_trial(self, led: Ledger) -> None:
+        """The question is asked once more after the trial, and the refusal shows the trial (HR12)."""
+
+        x, y, source = self.forked(led, [])
+        prepared, real, trials = self.prepared(led, RESOLUTION, source), Admission.trial_qualification, []
+
+        def trial(*args, **kw):
+            trials.append(real(*args, **kw))
+            if len(trials) == 2:
+                engine.write_retirement(led.at("a0"), self.signed(led))
+            return trials[-1]
+
+        with mock.patch.object(Admission, "trial_qualification", trial), self.assertRaises(RetirementRefused) as why:
+            self.admitted(led, prepared)
+        self.assertEqual((led.ref, why.exception.trial), (x.commit, trials[1]))
+
+    @each()
+    def test_one_read_beside_a_side_that_cannot_be_used(self, led: Ledger) -> None:
+        """It is kept as it is read, past a halt included, and is then what refuses (HR12)."""
+
+        self.grow(led)
+        led.read()
+        kept = led.ref
+        led.append(led.retirement())
+        last = led.chain().entries[-1]
+        body = entry(led.name, last.position + 1, last.digest, led.key, obs=None)
+        append_entry(led.repository, {**body, "schema": 1}, led.key, last.commit)
+        source = self.clone(led)
+        led.move(kept)
+        led.append()
+        with self.assertRaises(RetirementRefused):
+            self.prepared(led, RESOLUTION, source)
+        led.move(last.commit)
+        with self.assertRaises(RetirementRefused):
+            self.prepared(led, RESOLUTION, self.root / "nowhere")
+        self.assertEqual(led.statements(), self.all(led), "the replica's own is completed first")
 
     @each()
     def test_an_interrupted_retirement_is_completed_before_the_refusal(self, led: Ledger) -> None:
@@ -1131,6 +1441,25 @@ class CorruptSource(l7c.Corrupt):
             plain().restore(Source(source))
         self.assertEqual(git(self.ledger, "rev-parse", ref), tip)
         self.assertEqual(self.home.high_water("demo").get(), held[1])
+
+
+    def test_no_record_follows_it(self) -> None:
+        """A preparation imports nothing and cannot tell; the admission checks what it imported before it appends."""
+
+        ref, source = ledger_ref("demo"), self.root / "corrupt.git"
+        tip = git(self.ledger, "rev-parse", ref)
+        git(self.root, "clone", "--quiet", "--mirror", str(self.ledger), str(source))
+        git(self.ledger, "update-ref", ref, f"{tip}~1")
+        last = self.entries()[-1]
+        own = append_entry(self.ledger, entry(
+            "demo", last.position + 1, last.digest, host_key(self.home, "demo"), obs=self.base,
+            lifecycle=record("KEY_LIFECYCLE", target=None, actor=self.human(), fields={
+                "action": "REGISTER", "key": self.issuer_at("second").trust_root()})), host_key(self.home, "demo"), last.commit)
+        plain = lambda: Admission(self.home, "demo", self.trees, ancestry=self.ancestry, product=self.product)  # noqa: E731
+        prepared = plain().prepare_recovery(RESOLUTION, self.human(), Source(source))
+        with self.assertRaisesRegex(AdmissionHalted, "the source holds a corrupt entry"):
+            plain().admit_lifecycle(prepared.record, sshsig(self.private, prepared.message), None, source=prepared.source)
+        self.assertEqual(git(self.ledger, "rev-parse", ref), own.commit)
 
 
 for _name in [n for n in dir(l7c.Corrupt) if n.startswith("test_")]:

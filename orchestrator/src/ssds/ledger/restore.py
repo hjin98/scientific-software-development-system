@@ -5,17 +5,19 @@ Both choose another chain of the same ledger over the replica's, so neither move
 Admission decides which one may happen, under the writer's lock; here is only the compare-and-swap, from the head that
 decision was made on. Nothing is written before it that the ledger holds, so a crash before it leaves the replica as it
 was, and one after it leaves the chosen side, with its recovery record where it needs one: no moment shows that side
-without the record.
+without the record. The other chain is read through :func:`source_view`.
 """
 
 from __future__ import annotations
 
 import contextlib
-from collections.abc import Callable, Mapping
+import tempfile
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
-from .append import Appended, build_entry, move_ref
+from .append import Appended, _git, build_entry, create_ledger_repository, move_ref
+from .read import ChainRejected, ledger_ref
 from .signatures import HostKey
 
 Moving = Callable[[], contextlib.AbstractContextManager[Any]]
@@ -43,4 +45,24 @@ def append_on_side(repo: Path, entry: Mapping[str, Any], key: HostKey, chosen: s
     return appended
 
 
-__all__ = ["append_on_side", "restore_head"]
+@contextlib.contextmanager
+def source_view(source: Path, ledger_id: str) -> Iterator[Path]:
+    """An empty private repository that borrows the objects of the repository at ``source``, with its ledger ref where
+    that one has one. Everything of a named source is read and imported through it, so no Git process that reads an
+    object runs under the source's own configuration, which could name a program to run (HR7; its promisor remotes, its
+    ``upload-pack``)."""
+
+    found = _git(source, ["rev-parse", "--path-format=absolute", "--git-path", "objects"]).stdout.rstrip(b"\n")
+    ref = _git(source, ["rev-parse", "--verify", "--quiet", ledger_ref(ledger_id)], check=False).stdout.decode().strip()
+    if not found or b"\n" in found:
+        raise ChainRejected("the source's object store cannot be named")
+    with tempfile.TemporaryDirectory(prefix="ssds-source-") as folder:
+        view = create_ledger_repository(Path(folder) / "view.git")
+        (view / "objects" / "info").mkdir(exist_ok=True)
+        (view / "objects" / "info" / "alternates").write_bytes(found + b"\n")
+        if ref:
+            _git(view, ["update-ref", ledger_ref(ledger_id), ref])
+        yield view
+
+
+__all__ = ["append_on_side", "restore_head", "source_view"]

@@ -54,7 +54,7 @@ from ssds.derivation import rollback_problems  # 7b-iii's shared lifecycle owner
 from ssds.derivation import rollback_exits, unit_rollback_codes  # 7b-iii-R5/R7: native unit exits at integration
 from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, append_entry, import_commits,
                                 retirement_statement, seal, write_checkpoint, write_retirement)
-from ssds.ledger.restore import append_on_side, restore_head
+from ssds.ledger.restore import append_on_side, restore_head, source_view
 from ssds.ledger.qualification import (SETTLE_ATTEMPTS, Checkpoint, FileWitness, HighWaterMark, HomeRefused,
                                        PinnedGenesis, Qualification, StateRefused, WitnessSpec, asked, checkpoint_body,
                                        checkpoint_message, currentness, host_keys, lineage_witnesses, publish_private,
@@ -1755,23 +1755,22 @@ class Admission:
         ``imported``: the chosen chain is read from the ledger's own repository, and its retained content checked. For a
         ``recovery`` anything read that shows a retirement refuses first (HR12); a restore is no recovery kind."""
 
-        with self._refusing() if recovery else contextlib.nullcontext():
-            if not source.path.is_absolute():
-                raise AdmissionHalted(f"the source {source.path} is not an absolute path")
+        with self._refusing() if recovery else contextlib.nullcontext(), contextlib.ExitStack() as held:
             pin = self._pinned()
             replica = self._whole("the replica", pin, lambda: self.chain())
-            own = self._whole("the source's own head", pin, lambda: read_chain(source.path, self.ledger_id), True)
+            view = held.enter_context(self._viewing(source))
+            own = self._whole("the source's own head", pin, lambda: read_chain(view, self.ledger_id), True)
             head = source.head or (own.entries[-1].commit if own.entries else None)
             if not is_commit(head):
                 raise AdmissionHalted(f"the source {source.path} holds no ledger ref of {self.ledger_id}, and no entry "
                                       "commit is named" if head is None else f"{head!r} is no entry commit")
             chosen = self._whole("the source", pin, lambda: read_chain(
-                self.repository if imported else source.path, self.ledger_id, head))
+                self.repository if imported else view, self.ledger_id, head))
             if any(c.entries[0].digest != replica.entries[0].digest for c in (chosen, own) if c.entries):
                 raise AdmissionHalted("the source begins with another genesis: it is not this ledger's (§23.8)")
             beside = [replica] + [own] * (bool(own.entries) and own.entries[-1].commit not in
                                           (replica.entries[-1].commit, head))
-            reading = self.reading(chosen, [w for c in beside for w in lineage_witnesses(c)], beside, source.path)
+            reading = self.reading(chosen, [w for c in beside for w in lineage_witnesses(c)], beside, view)
             choice = Choice(reading, replica, own if len(beside) > 1 else None)
             if not (recovery and self._retirement):
                 problems = choice.refused()
@@ -1791,25 +1790,42 @@ class Admission:
 
         try:
             chain = read()
-        except (ValueError, OSError) as why:  # ``ChainRejected`` included
-            raise AdmissionHalted(f"{name} cannot be read: {why}") from None
-        if absent and not chain.entries:
-            return chain
-        if not readable_ledger(chain, pin):
+            if absent and not chain.entries:
+                return chain
+            readable = readable_ledger(chain, pin)
+        except (ValueError, OSError, TypeError, AttributeError, KeyError, RecursionError) as why:
+            raise AdmissionHalted(f"{name} cannot be read: {why}") from None  # another's bytes may have any shape
+        if not readable:
             raise AdmissionHalted(f"{name} has no readable genesis of this ledger")
+        if pin is not None:  # so it begins with this ledger's genesis: a retirement on it counts, past a halt too
+            self._keep(entries_shown([chain]))
         if chain.halt is not None or chain.unreadable is not None:
             raise AdmissionHalted(f"{name} is halted or unreadable from {chain.readable_through + 1}: no side is chosen "
                                   "there (HR13)")
         return chain
 
+    @contextlib.contextmanager
+    def _viewing(self, source: Source) -> Iterator[Path]:
+        """The private view everything of ``source`` is read and imported through (``ledger.restore``)."""
+
+        if not source.path.is_absolute():
+            raise AdmissionHalted(f"the source {source.path} is not an absolute path")
+        with contextlib.ExitStack() as held:
+            try:
+                view = held.enter_context(source_view(source.path, self.ledger_id))
+            except (ValueError, OSError, AppendFailed) as why:
+                raise AdmissionHalted(f"the source {source.path} cannot be read: {why}") from None
+            yield view
+
     def _import(self, source: Source) -> None:
         """Bring the chosen entries and all they retain into the ledger's repository. No ref names them until the move:
         a request refused afterwards leaves unreferenced objects alone."""
 
-        try:
-            import_commits(self.repository, source.path, [source.head], home=self.home.root)
-        except AppendFailed as why:
-            raise AdmissionHalted(f"the source's entries could not be imported: {why}") from None
+        with self._viewing(source) as view:
+            try:
+                import_commits(self.repository, view, [source.head], home=self.home.root)
+            except AppendFailed as why:
+                raise AdmissionHalted(f"the source's entries could not be imported: {why}") from None
 
     def restore(self, source: Source) -> dict[str, Any]:
         """Move the ledger to the chain ``source`` names, where that abandons nothing (Phase H HR13): no record, no

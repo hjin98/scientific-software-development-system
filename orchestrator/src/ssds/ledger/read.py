@@ -292,13 +292,13 @@ _HARDENED = ["-c", "core.hooksPath=" + os.devnull, "-c", "core.fsmonitor=", "-c"
 
 def _environment(extra: Mapping[str, str] | None = None) -> dict[str, str]:
     """The one environment of those processes: no ``HOME``, no user or system configuration, no terminal prompt, no
-    replace objects, graft or shallow file."""
+    replace objects, graft or shallow file, and no transport, whatever the repository's own configuration allows."""
 
     keep = {name: value for name, value in os.environ.items() if name in ("PATH", "SYSTEMROOT")}
     absent = os.path.join(os.devnull, "absent")
     return {**keep, "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1",
             "GIT_CONFIG_GLOBAL": os.devnull, "GIT_NO_REPLACE_OBJECTS": "1", "GIT_GRAFT_FILE": absent,
-            "GIT_SHALLOW_FILE": absent, **(extra or {})}
+            "GIT_SHALLOW_FILE": absent, "GIT_ALLOW_PROTOCOL": "", **(extra or {})}
 
 
 def _git(repo: Path, args: list[str], data: bytes | None = None, check: bool = True) -> subprocess.CompletedProcess[bytes]:

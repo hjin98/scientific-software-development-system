@@ -175,7 +175,8 @@ def _fetch_product(ledger_repo: Path, source_repo: Path, commits: Sequence[str])
     # No auto-gc in the ledger: Git's ``gc --auto`` after a fetch could briefly double pack space with no gate; 13c
     # owns the controlled repack (Phase G GR58, RN5).
     result = _git(ledger_repo, ["-c", "protocol.file.allow=always", "-c", "gc.auto=0", "-c", "maintenance.auto=false",
-                                "fetch", "--quiet", "--no-tags", "--", str(source), *commits], check=False)
+                                "fetch", "--quiet", "--no-tags", "--", str(source), *commits],
+                  extra={"GIT_ALLOW_PROTOCOL": "file"}, check=False)
     if result.returncode != 0:
         raise AppendFailed(result.stderr.decode("utf-8", "replace").strip())
     complete = _git(ledger_repo, ["rev-list", "--quiet", "--objects", *commits, "--not", "--all"], check=False)
