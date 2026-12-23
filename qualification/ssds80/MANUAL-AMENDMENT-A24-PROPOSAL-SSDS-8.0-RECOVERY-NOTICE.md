@@ -1,6 +1,7 @@
-# Proposed amendment A24 — a recovery record leaves its notice at every witness set that must hold it
+# Amendment A24 — a recovery record leaves its notice at every witness set that must hold it
 
-**Status: proposed. Not accepted, not applied, not authority to build.** Governing SSDP 7.2.1.
+**Status: accepted (SD-400, record item 208, 2026-12-23) as revision 6, blob `92b863e5`, Part B included, and applied. Not authority to build.**
+Only the title and this status line have changed since. Governing SSDP 7.2.1.
 
 - **Revision 0** (`994e8d715`): the first text. The same-family check was NO-PASS on three sentences.
 - **Revision 1**: E5 let through only heads that the record itself abandons, so one old, settled abandonment stopped every later change of witnesses; and it
