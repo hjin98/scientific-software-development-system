@@ -230,6 +230,8 @@ of E2 to E9, E11 and E12 at step H1d: "Change notices and recovery across witnes
   there as abandoning what it names. E3 speaks of a reader, not of this trial.
 - A loss's own chain does not name the sets it reached through notices. H1d must keep them where a restart can find them, or
   have the gate find them again before it completes the loss.
+- Where a copy's own set is lost, the gate still reads the earlier sets of its chain that answer, as today's code does: one
+  of them can hold a conflicting record.
 - HR16's refusals stay until H1d is built.
 - H1d still owes the condition of plan §3.3 that A23 does not decide: a way out for an interrupted resolution whose named head
   an older set later shows admitted. For an interrupted change that cannot be completed, E7 names the way.
