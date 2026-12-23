@@ -10,7 +10,8 @@
   change to a set truly lost no longer counts, and a later entry of a chain also shows that a change was held.
 - **Revision 3**: repairs after the different-family check of `7418d2872` (Gemini Helium; OpenAI's filter had stopped Codex's
   run without a report), NO-PASS on one point: an entry that became current only through a change appended to it could be abandoned
-  without a `LEDGER_LOSS` (E5). Four wording notes are taken up in E2, E7 and E8a.
+  without a `LEDGER_LOSS` (E5). Four wording notes are taken up in E2, E7 and E8a. The same-family check of the repair
+  (`9f70f6d6a`) passed; its two notes are taken up in E7 and §6.
 
 It answers finding F-H-8, a candidate SERIOUS CHALLENGE to Manual §23.1 and §23.8 (Phase H plan §10 S-15). The stakeholder
 chose its direction (SD-395, record item 204) from the brief `PHASE-H-FH8-OPTIONS.md`: option 1, with entirely new
@@ -172,7 +173,7 @@ with
 >
 > - A change that its new set, counted alone, proves never admitted (§23.6) did not take effect. What abandoning it requires is §23.6's to say. A change is passed over when a record shown admitted abandons it, unless another such record, itself counting, abandons that record.
 > - Of the changes that remain, a last one is a change whose set shows no other remaining change to a different set. If the last ones name one set, it is the set in force; if no change remains, the copy's own set still is. Otherwise, and whenever a set that may be in force or was passed through does not give `r` answers, the gate refuses: naming a copy that holds the later entries (first row above) or waiting is the way.
-> - Only a human may state that a set is lost and that no copy continues the ledger after it. A set so stated no longer causes a refusal, and a change to it no longer remains. The record then says that continuity rests on that statement, an assumption beyond the fault model.
+> - Only a human may state that a set is lost and that no copy continues the ledger after it. A set so stated no longer causes a refusal for missing answers, and a change to it no longer remains. The record then says that continuity rests on that statement, an assumption beyond the fault model.
 > - A `LEDGER_LOSS` or `FORK_RESOLUTION` is held by `q_a` witnesses of every set reached, except one stated lost and one that only passed-over changes name and its own chain does not declare: the set in force after the others, and a new set last. The approving human is shown those sets.
 > - A retirement found at any set reached refuses every recovery (§24.2). *[Amendment A23, <SD>.]*
 
@@ -288,7 +289,7 @@ own set is lost, and relays of records that are not changes: no run of 77,822 ha
 
 **The count of E5.** A program goes through every case of an entry and a change appended to it: who holds each, who is
 silent, who denies. With the change counted at its new set alone, an entry that a reader could call current was "proved
-never admitted" in all three classes (1 of 8, 312 of 4,096 and 28,749 of 564,480 cases). With E5's count, in none. The
+never admitted" in all three classes (1 of 8, 240 of 4,096 and 17,205 of 564,480 cases). With E5's count, in none; the same-family checker's own program, with selective denials, agrees. The
 fault was also shown on today's code.
 
 **Not covered by any of these:** kept witnesses; a change made while the old set is not reachable, or made because the set in
