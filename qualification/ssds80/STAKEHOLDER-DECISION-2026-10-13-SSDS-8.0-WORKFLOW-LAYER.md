@@ -3336,6 +3336,19 @@ option, or later. The stakeholder answered "Yes, draft amendment".
 - **SD-395:** amendment A23 is drafted for option 1 with entirely new witnesses. The draft is checked and then put to the
   stakeholder. It is not accepted by this decision, and H1d is not authorized.
 
+**205. Amendment A23 is accepted (2026-12-23).** Claude Opus 5.6 put A23 revision 3 (blob `d989c6fe`, commit `97ae0129`) to
+the stakeholder, both families' checks having passed. It reported that OpenAI's safety filter had stopped Codex's check without
+a report and that Gemini Helium had made the different-family check (SD-392). It named the costs: every witness set on the
+way must answer, or a person must state that the silent one is lost and that no copy continues the ledger after it, and a wrong
+statement can leave two current copies; a change made while the old witnesses cannot be reached can leave an older copy
+reading as current when they return; replacing one of three witnesses takes three new locations; the hosts of the old
+witnesses learn where the new ones are. It said that no code exists and which cases the models leave out. It asked: "Do you
+accept amendment A23, revision 3, so that I apply its text to the Manual, the catalogue and the G2 register on its branch?"
+The stakeholder answered "Accept the text".
+
+- **SD-396:** A23 revision 3 is accepted and applied to the Manual, the catalogue and the G2 register (revision 22, row S-48) on
+  its branch. This authorizes neither H1d's detailing or build, nor a merge or a push.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

@@ -1,6 +1,7 @@
 # Proposed amendment A23 — the old witnesses keep a change of witness set
 
-**Status: proposed, revision 3. Not accepted, applied or authority to build.** Governing SSDP 7.2.1.
+**Status: accepted (SD-396, record item 205, 2026-12-23) as revision 3, blob `d989c6fe`, and applied. Not authority to build.**
+Only this status line has changed since. Governing SSDP 7.2.1.
 
 - **Revision 0** (`bfc0ce6c4`): the first text.
 - **Revision 1**: repairs after the same-family check of revision 0, NO-PASS on three points: what follows an unfinished change, which
