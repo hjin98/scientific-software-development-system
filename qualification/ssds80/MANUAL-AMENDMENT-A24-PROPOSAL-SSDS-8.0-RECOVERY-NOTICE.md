@@ -14,6 +14,7 @@
   a redesignation follow a provisional entry, and the accepted recovery gate also lets a loss or a resolution do so.
 - **Revision 5**: the same-family check of revision 4 (`f917aa724`) passed. Only the reasons for E3 and three sentences of §4 changed, not an edit of §2.
 - **Revision 6**: the recheck of revision 5 (`7805792a2`) passed. E7's exception now also covers the record's own chain, without which the sentence is false where that chain had left the lost set.
+  The different-family confirmation (Codex) of `c4777561d` passed the amendment and Part B; one sentence of the reasons for Part B was then made exact. No edit of §2 changed after it.
 
 It answers finding F-H-10, a SERIOUS CHALLENGE to Manual §22.4, §23.3 and §23.8 as amended by A23 (Phase H plan §10 S-19 and S-20).
 The stakeholder asked for the draft (SD-399, record item 207).
@@ -232,7 +233,7 @@ the owners are the same.
 
 A24 stands without this edit; this edit can be accepted only together with A24, whose E5 makes "the last set" true. The limit is older than A24 and also exists where only one set is involved. The checker showed it on fixture ledgers (`TEAM`, `HARDENED`),
 with entries and checkpoints written directly in the order of the race; no two live homes were run. For heads counted at an earlier set A24 closes it (E5).
-At the last set nothing is read after the writes. A rule for readers would not repair that: a participant may lawfully complete the abandoned
+At the last set a reading after the writes comes too late: the record is admitted by then. A rule for readers would not repair that: a participant may lawfully complete the abandoned
 entry long after, and would then break a healthy ledger. If this edit is not accepted, finding F-H-11 (plan §7) stays open as a challenge to §23.6.
 
 **E16. M §32.2 and C §32.2, the same text in both** (PART B, a separate choice: a limit older than A24). Replace
