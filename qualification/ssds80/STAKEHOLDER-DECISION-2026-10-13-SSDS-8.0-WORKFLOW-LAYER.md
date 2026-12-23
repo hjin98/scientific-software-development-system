@@ -3349,6 +3349,16 @@ The stakeholder answered "Accept the text".
 - **SD-396:** A23 revision 3 is accepted and applied to the Manual, the catalogue and the G2 register (revision 22, row S-48) on
   its branch. This authorizes neither H1d's detailing or build, nor a merge or a push.
 
+**206. A23 is integrated, and H1d's detailing is authorized (2026-12-23).** Claude Opus 5.6 asked whether to merge the branch
+`claude/a23-draft` into the working branch, move the local `codex/l8-next` to the same commit and push the working branch to
+the public repository. The stakeholder answered "Merge and push". It was done as `98b99c609`. Claude then asked whether to
+write the detailed design of step H1d in the Phase H plan on its own branch: the exact design and tests, checked by both
+model families, with no product code, building being a separate question. The stakeholder answered "Detail H1d".
+
+- **SD-397:** amendment A23 is integrated into the working branch and `codex/l8-next`, and the working branch is pushed.
+- **SD-398:** H1d is detailed in the Phase H plan and checked. This authorizes no build, no integration of the design, no push
+  and no use of a real ledger.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
