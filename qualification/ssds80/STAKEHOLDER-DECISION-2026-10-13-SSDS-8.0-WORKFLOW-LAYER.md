@@ -3359,6 +3359,17 @@ model families, with no product code, building being a separate question. The st
 - **SD-398:** H1d is detailed in the Phase H plan and checked. This authorizes no build, no integration of the design, no push
   and no use of a real ledger.
 
+**207. An amendment is drafted for losses held at several witness sets (2026-12-23).** The third same-family check of H1d's design found
+a gap in the Manual as amended by A23, and Claude Opus 5.6 stopped and put it to the stakeholder: a loss that several witness sets must
+hold leaves nothing there that says where else it is held, so an older copy's later loss can miss the set where the first is
+current, and both copies read as current. Claude said that its earlier statement, that H1d did not depend on a Manual change, was wrong. It
+recommended an amendment by which such a loss leaves its signed record at every set, over pausing H1d, and asked:
+"Shall I draft a second Manual amendment that closes this gap, and then repair the H1d design on its branch to match?" The
+stakeholder answered "Draft the amendment".
+
+- **SD-399:** amendment A24 is drafted, checked by both model families and then put to the stakeholder, and H1d's design is repaired
+  to match. This accepts neither text and authorizes no build, integration or push.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
