@@ -221,6 +221,8 @@ def observe(chain: Any, trees: Any, held: Any, ancestry: Any = None, parents: An
         report["held"] = [{**t.to_json(), "because": why} for t, why in deferred]
     except NotIssuable as refused:
         report["would_issue"], report["held"], report["withheld"] = [], [], str(refused)
+        if held.missing:  # no chain of this ledger to read: what is missing (Phase H HR10)
+            report["missing"] = list(held.missing)
     return report
 
 

@@ -3046,7 +3046,7 @@ class Section20(unittest.TestCase):
         names no head, triple, repository or newer revision, and leaves the producer untouched."""
 
         from ssds.dispatcher.consult import consult
-        from ssds.ledger.qualification import FileWitness
+        from ssds.ledger.qualification import FileWitness, lineage_witnesses
 
         from . import test_admission_genesis as genesis_fixture
         from . import test_phase_f_step7b as f7b
@@ -3066,7 +3066,7 @@ class Section20(unittest.TestCase):
                 producer.append(producer.genesis, 1, "2")
                 self.assertEqual(producer.team().qualification(producer.team().chain()).state, "FORK", "precondition")
                 before = (step8d.snapshot(producer.root / "ssds-home"), step8d.snapshot(producer.repository))
-                roots = producer.roots
+                roots = {w: producer.roots[w.id] for w in lineage_witnesses(producer.team().chain())}
                 decision = consult(
                     f.state(), f.issuer, lambda signed: f.admission.admit(signed, f.baseline), "model",
                     expected=producer.genesis.digest, read_chain=lambda: read_chain(producer.repository, "team"),

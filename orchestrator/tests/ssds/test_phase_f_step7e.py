@@ -53,7 +53,10 @@ class Segments(unittest.TestCase):
         return [self.cp(p) for p in positions]
 
     def qualify(self, chain, reports, mark=None, authoritative=True):
-        return qualify_segments(chain, reports, self.keys, mark, authoritative)
+        # each witness is its whole WitnessSpec (Phase H HR8); this fixture's identifiers are distinct, so its reports
+        # are written by identifier
+        named = {w: reports[w.id] for w in lineage_witnesses(chain) if w.id in reports}
+        return qualify_segments(chain, named, self.keys, mark, authoritative)
 
     def old_through(self, last: int) -> dict:
         return {"a0": self.holds(*range(last + 1)), "a1": self.holds(*range(last + 1)), "a2": None}
@@ -295,9 +298,10 @@ class LocalRedesign(RequestFixture):
         abandoned = self.engine.prepare_loss()["abandoned"]
         self.assertEqual([(a["position"], a["status"]) for a in abandoned], [(position - 1, "KNOWN_ADMITTED")])
 
-    def test_retirement_counts_only_the_set_in_force(self) -> None:
-        """Step 8a's ``currentness`` (F65): a statement an old witness holds is not counted toward the new set's
-        q_a; one old and one new witness holding it is one holder, below TEAM's two."""
+    def test_one_statement_at_an_old_witness_retires(self) -> None:
+        """Replaces ``test_retirement_counts_only_the_set_in_force``, which asserted F65's superseded count (SD-373,
+        SD-375; Phase H HR9): one authentic statement at any witness of the lineage, an older set's included, reads
+        ``RETIRED``, also where it names an entry the chain does not hold."""
 
         from ssds.admission.genesis import host_key
         from ssds.ledger.append import write_retirement
@@ -308,10 +312,8 @@ class LocalRedesign(RequestFixture):
         body = {"ledger_id": "demo", "kind": "RETIREMENT", "last_position": 99, "last_entry_digest": "sha256:" + "0" * 64,
                 "successor_ledger_id": "demo-2", "successor_genesis_digest": "sha256:" + "2" * 64}
         statement = RetirementStatement(body, ((key.key_id, key.sign(retirement_message(body)).hex()),))
+        self.assertEqual(self.held().state, "QUALIFIED")
         write_retirement(FileWitness(self.home.witness_root), statement)
-        write_retirement(FileWitness(self.new["n0"]), statement)
-        self.assertNotEqual(self.held().state, "RETIRED")
-        write_retirement(FileWitness(self.new["n1"]), statement)
         self.assertEqual(self.held().state, "RETIRED")
 
     def test_the_old_set_must_hold_it_where_it_is_reachable(self) -> None:

@@ -14,6 +14,7 @@ import json
 import time
 from collections import OrderedDict
 from collections.abc import Iterable
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
@@ -30,7 +31,8 @@ from ssds.derivation import trust_roots
 from ssds.interface.commands import make_commands
 from ssds.interface.operations import Refused, Session, qualified
 from ssds.dispatcher import CollectionRefused, Collector, DispatcherHome, Issuer, Journal, JournalCorrupt, Workspaces, observe
-from ssds.ledger.qualification import FileWitness, HighWaterMark, Home, HomeRefused, Qualification, WitnessSpec
+from ssds.ledger.qualification import (FileWitness, HighWaterMark, Home, HomeRefused, PinnedGenesis, Qualification,
+                                       WitnessSpec)
 from ssds.ledger.read import read_chain, with_id
 
 #: What a pass, or a request admitted through one, refuses with: reported as JSON and exit 1, never a traceback
@@ -127,18 +129,21 @@ class HomeAccess:
 
     def witness_reports(self, witnesses: Iterable[WitnessSpec]):
         witnesses = list(witnesses)
-        reports = {w.id: FileWitness(Path(w.location)).read(self.ledger_id) if w.kind == "FILE" else None
+        reports = {w: FileWitness(Path(w.location)).read(self.ledger_id) if w.kind == "FILE" else None
                    for w in witnesses}
-        statements = {w.id: FileWitness(Path(w.location)).statement(self.ledger_id) if w.kind == "FILE" else None
+        statements = {w: FileWitness(Path(w.location)).statement(self.ledger_id) if w.kind == "FILE" else None
                       for w in witnesses}
         return reports, statements
+
+    def pinned(self) -> PinnedGenesis | None:
+        return self.home.pinned(self.ledger_id)
 
     def high_water(self) -> HighWaterMark | None:
         return self.home.high_water(self.ledger_id).get()
 
     def settle(self, chain, seen: HighWaterMark | None, held: Qualification) -> bool:
-        if held.current and seen != HighWaterMark(held.head, held.head_digest):
-            self.home.check(self.ledger_id)  # the whole home again, before the mark is written (SD-59)
+        if held.current and (seen != HighWaterMark(held.head, held.head_digest) or self.pinned() is None):
+            self.home.check(self.ledger_id)  # the whole home again, before the mark or the pin is written (SD-59)
         return self.home.settle(self.ledger_id, chain, seen, held)
 
     def ancestry(self):
@@ -167,11 +172,17 @@ class Composition:
         resources.disk_gate(home).forget()  # one walk per command, at its first gate (GR58)
         resources.check_memory(home)  # at command start (GR57)
         self.repository = repository.resolve()
-        genesis = self.access.chain().genesis
-        self._baseline = genesis["fields"]["baseline_commit"] if genesis is not None else None
         self._baseline_checked = False
         self._readers: dict[Path, TreeReader] = {}
         self._tree_memo: OrderedDict[str, object] = OrderedDict()
+
+    @cached_property
+    def _baseline(self) -> str | None:
+        """The product baseline the ledger's genesis names, read with the first tree and not before: a chain the
+        Ledger Store rejects is ``qualified``'s to judge, by the pinned genesis (Phase H HR10)."""
+
+        genesis = self.access.chain().genesis
+        return genesis["fields"]["baseline_commit"] if genesis is not None else None
 
     def _reader(self, repository: Path) -> TreeReader:
         """One persistent reader per repository for this composition (GR55); a repository that cannot be opened
@@ -193,7 +204,7 @@ class Composition:
         # retained_trees itself stays independent of the product host for recovery (§22.4). The check runs once per
         # composition, at its first tree, through the persistent reader (GR55).
         resources.check_memory(self.access.home.root)  # at each tree read (GR57)
-        if self._baseline is not None and not self._baseline_checked:
+        if not self._baseline_checked and self._baseline is not None:
             try:
                 found = self._reader(self.repository).commit(self._baseline)
             except GitReadError:
