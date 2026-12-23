@@ -1,11 +1,13 @@
 # Proposed amendment A23 — the old witnesses keep a change of witness set
 
-**Status: proposed, revision 1. Not accepted, applied or authority to build.** Governing SSDP 7.2.1.
+**Status: proposed, revision 2. Not accepted, applied or authority to build.** Governing SSDP 7.2.1.
 
 - **Revision 0** (`bfc0ce6c4`): the first text.
 - **Revision 1**: repairs after the same-family check of revision 0, NO-PASS on three points: what follows an unfinished change, which
   set is last, and what a human states about a lost set. Relays, completion after a crash and the names of new sets are
   made exact. The core rule is unchanged.
+- **Revision 2**: repairs after the recheck of revision 1 (`7f1795838`), NO-PASS on two sentences of E7 that refused too much: a
+  change to a set truly lost no longer counts, and a later entry of a chain also shows that a change was held.
 
 It answers finding F-H-8, a candidate SERIOUS CHALLENGE to Manual §23.1 and §23.8 (Phase H plan §10 S-15). The stakeholder
 chose its direction (SD-395, record item 204) from the brief `PHASE-H-FH8-OPTIONS.md`: option 1, with entirely new
@@ -160,15 +162,15 @@ with
 >
 > *A change is written to the old set first.* No new witness receives it before `q_a` old ones hold it with its notice; where the old set is not reachable, those of it that answer hold it first. Admission gives the notice to every other old witness when it next reaches it. Only Admission carries a change from one set to another. *[Amendment A23, <SD>.]*
 >
-> *Nothing follows an unfinished change.* Until `q_a` witnesses of the set it puts in force are shown to hold a change, no entry is appended after it. After a crash, a change, a `LEDGER_LOSS` or a `FORK_RESOLUTION` is completed only while at least `r` witnesses of every set that must hold it answer, except a set its record states not reachable or lost, and nothing read there conflicts with it or lies beyond it, unless its chain abandons that head. Where a change cannot be completed, the ledger goes on by a recovery record appended after an entry before the change, which names the change among what it abandons. *[Amendment A23, <SD>.]*
+> *Nothing follows an unfinished change.* Until `q_a` witnesses of the set it puts in force are shown to hold a change, no entry is appended after it; a later entry of its chain, or this host's high-water mark at it or after it, shows this too. After a crash, a change, a `LEDGER_LOSS` or a `FORK_RESOLUTION` is completed only while at least `r` witnesses of every set that must hold it answer, except a set its record states not reachable or lost, and nothing read there conflicts with it or lies beyond it, unless its chain abandons that head. Where a change cannot be completed, the ledger goes on by a recovery record appended after an entry before the change, which names the change among what it abandons. *[Amendment A23, <SD>.]*
 >
 > *Recovery follows the notices.* When a recovery record is prepared, and again before it is appended, the gate reads the copy's own set, then every set a notice found there names, and so on until no other is shown. Every head found is evidence. *[Amendment A23, <SD>.]*
 >
 > - A change its new set proves never admitted (§23.6) did not take effect. A change is passed over when a record shown admitted abandons it, unless another such record, itself counting, abandons that record.
-> - Of the changes that remain, a last one is a change whose set shows no other remaining change to a different set. If there is one last set, it is the set in force; if no change remains, the copy's own set still is. If there is more than one, or a set that may be in force or was passed through does not give `r` answers, the gate refuses: naming a copy that holds the later entries (first row above) or waiting is the way.
-> - Only a human may state that a set is lost and that no copy continues the ledger after it. The record then says that continuity rests on that statement, an assumption beyond the fault model.
-> - A `LEDGER_LOSS` or `FORK_RESOLUTION` is held by `q_a` witnesses of every set reached, except one stated lost and one passed over that its own chain does not declare: the set in force after the others, and a new set last. The approving human is shown those sets.
-> - A retirement found at any set reached refuses every recovery (§24.2).*[Amendment A23, <SD>.]*
+> - Of the changes that remain, a last one is a change whose set shows no other remaining change to a different set. If the last ones name one set, it is the set in force; if no change remains, the copy's own set still is. Otherwise, and whenever a set that may be in force or was passed through does not give `r` answers, the gate refuses: naming a copy that holds the later entries (first row above) or waiting is the way.
+> - Only a human may state that a set is lost and that no copy continues the ledger after it. A change to a set so stated no longer remains. The record then says that continuity rests on that statement, an assumption beyond the fault model.
+> - A `LEDGER_LOSS` or `FORK_RESOLUTION` is held by `q_a` witnesses of every set reached, except one stated lost and one that only passed-over changes name and its own chain does not declare: the set in force after the others, and a new set last. The approving human is shown those sets.
+> - A retirement found at any set reached refuses every recovery (§24.2). *[Amendment A23, <SD>.]*
 
 **E8. M §21.1 and C §21.1, the same row in both** (what is stored where). Replace
 
@@ -244,13 +246,15 @@ copies, losses, crashes, restarts and relays. As many witnesses as the class tol
 After each step it looks for two versions that the witnesses' allowed answers let readers call current. This is the rule of
 §4, runs with two current versions of all runs (last column: the checker's runs of revision 0 without its notice):
 
-| Class | The rule | The rule, with replaced sets retired | Without the notice |
+| Class | The rule | The rule, when any set may fail for good | Without the notice |
 |---|---|---|---|
-| `LOCAL_TRUST` | 0 of 59,404 (12,359 with a loss) | 0 of 62,925 | 2,285 of 21,305 |
-| `TEAM` | 0 of 17,982 (3,902) | 0 of 12,891 | 580 of 4,893 |
-| `HARDENED` | 0 of 3,278 (420) | 0 of 1,168 | 70 of 1,049 |
+| `LOCAL_TRUST` | 0 of 76,368 | 0 of 94,425 | 2,285 of 21,305 |
+| `TEAM` | 0 of 18,294 | 0 of 24,838 | 580 of 4,893 |
+| `HARDENED` | 0 of 2,667 | 0 of 3,873 | 70 of 1,049 |
 
-*Can the ledger go on?* In 25,198 further runs every witness answers at the end. In 84 the home's own chain cannot go on; in
+These runs use random seeds that no earlier form used. In the second column a human states a set lost only where that is true.
+
+*Can the ledger go on?* In 25,198 runs of revision 1 every witness answers at the end. In 84 the home's own chain cannot go on; in
 every one, continuing from an earlier entry worked, which is the way E7 names.
 
 *Forms that failed, and what repaired them:*
@@ -263,19 +267,20 @@ every one, continuing from an earlier entry worked, which is the way E7 names.
 | a relay to a new set once `q_a` old witnesses hold the entry | 2 of 48,812 `LOCAL_TRUST`, 1 of 14,168 `TEAM` | relays stay inside one set |
 | completing while a set gives no answer | 1 of 31,414 `LOCAL_TRUST`, sets retired | every set answers |
 
-A sixth failure was a permanent refusal, found by the checker: two losses, one undoing the other, left two last sets.
+The checker also found two permanent refusals: two losses, one undoing the other, left two last sets; and a change to a set
+truly lost still counted as a last one. E7 now excludes both.
 
-**Not covered by the model:** kept witnesses; a change made while the old set is not reachable; a set stated lost (with
-replaced sets retired, the gate refused each time, because a copy did continue the ledger); a change over an ordinary
-provisional entry; fork resolutions and retirements, which the checker followed by reading only; two homes running Admission
-at once, which the plan already excludes (F3). `HARDENED` runs are few. The forms were repaired on the seeds that showed
-the failure and then rerun on overlapping ones. It is evidence for the rule, not a proof, and says nothing about code.
+**Not covered by the model:** kept witnesses; a change made while the old set is not reachable, or made because the set in
+force has failed; a change over an ordinary provisional entry; the host's mark; fork resolutions and retirements, which the
+checker followed by reading only; two homes running Admission at once, which the plan already excludes (F3). `HARDENED` runs
+are few, and no run is longer than 11 steps. It is evidence for the rule, not a proof, and says nothing about code.
 
 ## 7. Costs and alternatives
 
 - Recovering an older copy needs the set in force and each set on the way to answer, or a human's statement about one that
   is lost. So replaced witnesses are best kept readable; F-H-8's brief did not say this.
-- A change that cannot be completed costs a `LEDGER_LOSS`, where §22.4 allowed another change on top of it.
+- A change that cannot be completed costs a recovery record, where §22.4 allowed another change on top of it. It is a
+  `LEDGER_LOSS` unless every abandoned head is proved never admitted.
 - Replacing one of three witnesses needs three new locations.
 - The old witnesses' hosts learn the new set's locations and the approving human's key id, and a notice of a loss lists the
   heads it abandons. E8 and E9 state this.
