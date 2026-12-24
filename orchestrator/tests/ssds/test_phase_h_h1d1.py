@@ -1174,10 +1174,8 @@ class TwoHomes(Case):
         self.assertGreater(wins, 0, "one of them can win")
 
     def test_local_trust(self) -> None:
-        for kinds in (("redesignation",) * 2, ("loss", "loss"), ("loss", "redesignation")):
-            if kinds[1] == "redesignation" and kinds[0] == "loss":
-                continue  # a head in evidence refuses the redesignation from the start
-            self.races("LOCAL_TRUST", kinds)
+        for kind in KINDS:  # not one of each: the head a loss abandons refuses the redesignation from the start
+            self.races("LOCAL_TRUST", (kind, kind))
 
     def test_team_redesignations(self) -> None:
         self.races("TEAM", ("redesignation",) * 2)
