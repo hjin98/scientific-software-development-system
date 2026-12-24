@@ -925,7 +925,7 @@ class Admission:
         fields = self._abandoning(reading)[0]
         if witnesses is None:
             return fields
-        controls = {**fields["controls"], "witnesses": dict(witnesses)}
+        controls = {**fields["controls"], "witnesses": witnesses}
         problems = controls_problems(controls, fields["controls"], reading.declared, self.home.root)
         self._proposed(reading, WitnessModel.from_json(witnesses) if not problems else None, problems, fields["controls"])
         return {**fields, "controls": controls}

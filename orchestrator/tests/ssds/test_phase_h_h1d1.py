@@ -576,6 +576,10 @@ class NewSet(Case):
             led.admit(led.changing(turned))
         led.stray()
         led.forget_mark()
+        for other in ([1], "a set", {}, {**turned, "witnesses": None}):  # what is no set at all is refused as one
+            for prepare in (led.admission().prepare_loss, led.admission().prepare_redesignation):
+                with self.assertRaisesRegex(EntryInvalid, "is not sound"):
+                    prepare(other)
         for other in ({**turned, "N": str(turned["N"])}, {**turned, "more": 1}):  # nothing but the order may differ
             with self.assertRaises(EntryInvalid):
                 led.admit(led.naming(other))
