@@ -131,7 +131,7 @@ class Resolution(TeamLedger):
         git(self.repository, "update-ref", ledger_ref("team"), self.genesis.commit)
         admission = self.team({"w0": self.roots["w0"]})  # UNQUALIFIED: not a fork resolution's state
         with self.assertRaisesRegex(AdmissionHalted, "reading F50"):
-            self.resolve(admission)
+            self.resolve(admission, [])
 
 
 class SingleWitness(LossFixture):

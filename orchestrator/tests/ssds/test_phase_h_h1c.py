@@ -20,7 +20,7 @@ from ssds import cli
 from ssds.admission import engine
 from ssds.admission.engine import Admission, AdmissionHalted, EntryInvalid, RetirementRefused, Source
 from ssds.admission.genesis import host_key
-from ssds.admission.loss import NO_RETIREMENT_SHOWN
+from ssds.admission.loss import NO_RETIREMENT_SHOWN, in_force
 from ssds.content.git import GitReadError, commit_parents, read_tree
 from ssds.ledger import append, qualification
 from ssds.ledger.append import append_entry, create_ledger_repository, import_commits, write_checkpoint
@@ -93,19 +93,23 @@ class Fixture(Base):
         self.assertEqual((held.state, held.head, held.provisional), ("QUALIFIED", position, None))
 
     def recover(self, led: Ledger, kind: str, source: Path | None = None, head: str | None = None,
-                between=lambda: None) -> int:
+                between=lambda: None, **kw) -> int:
         """Prepared, signed and admitted, each by an Admission of its own; ``between`` runs before the admission."""
 
-        prepared = self.prepared(led, kind, source, head)
+        prepared = self.prepared(led, kind, source, head, **kw)
         between()
         return self.admitted(led, prepared)
 
-    def prepared(self, led: Ledger, kind: str, source: Path | None = None, head: str | None = None):
-        return led.admission().prepare_recovery(kind, self.human(), source and Source(source, head))
+    def prepared(self, led: Ledger, kind: str, source: Path | None = None, head: str | None = None, **kw):
+        """``head`` without a ``source`` is a step back (HR25)."""
+
+        named = None if source is None and head is None else Source(source, head)
+        return led.admission().prepare_recovery(kind, self.human(), named, **kw)
 
     def admitted(self, led: Ledger, prepared) -> int:
         self.last = led.admission()
         return self.last.admit_lifecycle(prepared.record, sshsig(self.private, prepared.message), None,
+                                         objects={} if prepared.scope is None else {"scope": prepared.scope},
                                          source=prepared.source)
 
     def continued(self, led: Ledger, position: int, y, x) -> None:
@@ -485,33 +489,54 @@ class RestoreRefusals(Fixture):
 
 
 class WitnessChanges(Fixture):
-    """HR16: what is left to H1d is refused, naming it."""
-
-    def refused(self, led: Ledger, source: Path, why: str = "H1d") -> None:
-        for call in (lambda a: a.restore(Source(source)),
-                     lambda a: a.prepare_recovery(LOSS, self.human(), Source(source)),
-                     lambda a: a.prepare_recovery(RESOLUTION, self.human(), Source(source))):
-            with self.unmoved(led, why):
-                call(led.admission())
+    """HR25: a side may differ by a change of the witness set. Until part H1d-2, HR16 refused each of these."""
 
     @each()
     def test_an_open_change_in_the_source(self, led: Ledger) -> None:
+        """No record follows it, for nothing shows it admitted; a restore brings it back, and the next start completes
+        it."""
+
         led.read()
-        led.append(led.changing(led.witnesses(led.cls, "b")))
+        change = led.append(led.changing(led.witnesses(led.cls, "b")))
         source = self.clone(led)
         led.rewind()
         led.stray(self.all(led)[0])
-        self.refused(led, source)
+        kind = LOSS if led.cls == "LOCAL_TRUST" else RESOLUTION  # one witness of several admits nothing
+        with self.unmoved(led, f"takes a {kind}"):
+            led.admission().restore(Source(source))
+        with self.unmoved(led, "is not shown admitted: no record follows it"):
+            self.prepared(led, kind, source)
+        led = self.ledger(led.cls)
+        led.read()
+        change = led.append(led.changing(led.witnesses(led.cls, "b")))
+        led.hold(change, self.all(led)[0])
+        source = self.clone(led)
+        led.rewind()
+        self.assertEqual(led.admission().restore(Source(source))["restored"]["digest"], change.digest)
+        self.assertNotEqual((led.state(), led.read().head), ("QUALIFIED", 1))
+        led.admission().held_head()
+        self.assertEqual((led.state(), led.read().head), ("QUALIFIED", 1))
+        self.works(led)
 
     @each()
     def test_a_change_only_the_replica_has(self, led: Ledger) -> None:
+        """It never took effect; the sets it names must hold the record all the same."""
+
         led.read()
         y = self.grow(led, *self.all(led)[: led.model["q_a"]])
         source = self.clone(led)
         led.rewind()
-        led.append(led.changing(led.witnesses(led.cls, "b")))
-        self.assertIsNotNone(y)
-        self.refused(led, source)
+        change = led.append(led.changing(led.witnesses(led.cls, "b")))
+        with self.unmoved(led, "takes a FORK_RESOLUTION"):
+            led.admission().restore(Source(source))
+        with self.unmoved(led, "not a LEDGER_LOSS"):
+            self.prepared(led, LOSS, source)
+        prepared = self.prepared(led, RESOLUTION, source)
+        self.assertEqual([s["witnesses"]["witnesses"][0]["id"] for s in prepared.showing["sets"] if s["stage"]],
+                         ["b0", "a0"], "it must hold it, and is not only offered it")
+        self.continued(led, self.admitted(led, prepared), y, change)
+        self.assertEqual(led.holders(2), sorted([*self.all(led), *(f"b{i}" for i in range(led.model["N"]))]))
+        self.works(led)
 
     @each()
     def test_an_open_change_both_have(self, led: Ledger) -> None:
@@ -521,34 +546,33 @@ class WitnessChanges(Fixture):
         source = self.clone(led)
         led.rewind()
         led.append()
-        self.refused(led, source)
+        with self.unmoved(led, "takes a FORK_RESOLUTION"):
+            led.admission().restore(Source(source))
+        with self.unmoved(led, "is not shown admitted: no record follows it"):
+            self.prepared(led, RESOLUTION, source)
 
     @each()
     def test_a_record_over_a_change_only_the_source_has(self, led: Ledger) -> None:
-        """A restore may bring back an admitted change; a record may not follow one."""
-
         led.read()
         led.admit(led.redesignation(led.witnesses(led.cls, "b")))
-        source = self.clone(led)
+        change, source = led.chain().entries[1], self.clone(led)
         led.rewind()
-        led.append()
-        for kind in (RESOLUTION, LOSS):
-            with self.unmoved(led, "H1d"):
-                self.prepared(led, kind, source)
+        x = led.append()
+        with self.unmoved(led, "not a LEDGER_LOSS"):
+            self.prepared(led, LOSS, source)
+        self.continued(led, self.recover(led, RESOLUTION, source), change, x)
+        self.works(led)
 
     @each()
-    def test_a_loss_on_another_side_changes_no_witness_set(self, led: Ledger) -> None:
+    def test_a_loss_on_another_side_that_changes_the_witness_set(self, led: Ledger) -> None:
         first = self.all(led)[0]
         x, y, source = self.forked(led, [first], self.all(led)[: led.model["q_a"]])
         if led.cls != "LOCAL_TRUST":
             led.silence(self.all(led)[-1])
-        prepared = self.prepared(led, LOSS, source)
-        fields = {**prepared.record["fields"]}
-        fields["controls"] = {**fields["controls"], "witnesses": led.witnesses(led.cls, "b")}
-        rec = record(LOSS, target=None, actor=self.human(), fields=fields)
-        message = engine.lifecycle_message(led.name, 2, y.digest, rec)
-        with self.unmoved(led, "changes no witness set", EntryInvalid):
-            led.admission().admit_lifecycle(rec, sshsig(self.private, message), None, source=prepared.source)
+        new = led.witnesses(led.cls, "b")
+        self.continued(led, self.recover(led, LOSS, source, witnesses=new), y, x)
+        self.assertEqual(in_force(led.chain()).to_json(), new)
+        self.works(led)
 
     def test_an_entry_one_of_three_witnesses_holds_after_a_replacement_that_kept_two(self) -> None:
         led = self.ledger("TEAM")
@@ -865,7 +889,7 @@ class Abandoned(Fixture):
             led.redesignation(led.witnesses(led.cls, "c"))
 
     def test_a_loss_not_shown_admitted_hides_only_what_it_names(self) -> None:
-        """On a chain with an open change a loss counts for its heads as before (HR16), and for nothing under them."""
+        """On a chain with an open change it hides nothing: a record counts only once shown admitted (HR11)."""
 
         led = self.ledger("TEAM")
         led.read()
@@ -881,7 +905,7 @@ class Abandoned(Fixture):
         led.append(loss)
         side = read_chain(led.repository, led.name, snapshot)
         named = led.admission().reading(led.chain(), beside=(side,)).named
-        self.assertEqual([n["digest"] for n in named], [e1.digest])
+        self.assertEqual([n["digest"] for n in named], [e1.digest, e2.digest])
 
     @each(*QUORUMS)
     def test_a_stray_under_a_head_nothing_at_hand_holds(self, led: Ledger) -> None:
@@ -956,8 +980,9 @@ class Abandoned(Fixture):
         led.rewind()
         led.admit(led.loss())
         led.read()
-        led.stray(self.all(led)[0], *self.all(led)[1:])
-        self.assertEqual(self.prepared(led, LOSS).showing["lost_changes"], [])
+        led.stray(*(w.id for w in in_force(led.chain()).witnesses))  # the loss found the change, and its set in force
+        prepared = self.prepared(led, LOSS)
+        self.assertEqual((prepared.showing["changes"], prepared.scope), ([], None))
 
 
 class Foreign(Fixture):
@@ -1364,7 +1389,8 @@ class Approvals(Fixture):
         x, y, source = self.forked(led, [])
         for kind, rec in self.requests(led):
             if kind not in (LOSS, RESOLUTION):
-                with self.subTest(kind), self.unmoved(led, "named source", EntryInvalid):
+                why = "takes no source but a step back" if kind == "WITNESS_SET_REDESIGNATION" else "after a named entry"
+                with self.subTest(kind), self.unmoved(led, why, EntryInvalid):
                     led.admission().admit_lifecycle(rec, "", None, source=Source(source))
         prepared = self.prepared(led, RESOLUTION, source)
         with self.unmoved(led, "obs = null", EntryInvalid):
@@ -1971,7 +1997,7 @@ class Commands(Fixture):
                     out = self.run_command(led, "recover", LOSS, "--actor", self.human())
                     self.assertIn(cli.CHANGE_NOT_RULED_OUT, out)
                     self.assertEqual("name it with --from" in out, change)
-                    self.assertEqual(out.count(f"  1 {lost.digest} (commit {lost.commit})"), int(change))
+                    self.assertEqual(out.count(f"  1 {lost.digest} to b0, b1, b2: LAST\n"), int(change))
                     if change:
                         report = json.loads(self.run_command(led, "restore", "--from", source))
                         self.assertEqual((report["restored"]["digest"], report["state"]), (lost.digest, "QUALIFIED"))
@@ -2012,8 +2038,9 @@ class Commands(Fixture):
                 (("recover", RESOLUTION, "--from", source), "needs --actor"),
                 (("recover", RESOLUTION, "--actor", "human:SHA256:nobody", "--from", source), "not a human key in force"),
                 (("recover", RESOLUTION, *actor), "only by a LEDGER_LOSS"),
-                (("recover", RESOLUTION, *actor, "--head", y.commit), "--head names an entry of --from"),
-                (("recover", "WITNESS_SET_REDESIGNATION", *actor), "only LEDGER_LOSS or FORK_RESOLUTION"),
+                (("recover", RESOLUTION, *actor, "--head", y.commit), "drops the unfinished recovery records"),
+                (("recover", "WITNESS_SET_REDESIGNATION", *actor), "a new witness set is named by"),
+                (("recover", "LINEAGE_RETIREMENT", *actor), "only LEDGER_LOSS or FORK_RESOLUTION or WITNESS"),
                 (("recover",), "exactly one of"),
                 (("recover", RESOLUTION, "--admit", self.root), "exactly one of"),
                 (("recover", "--admit", self.root), "cannot read"),

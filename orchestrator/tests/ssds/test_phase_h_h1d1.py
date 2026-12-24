@@ -475,8 +475,10 @@ class NewSet(Case):
         led.rewind(), led.forget_mark()
         taken = led.witnesses(led.cls, "c")
         led.empty("b0")
+        # where its set shows that it never took effect a redesignation is judged, and a loss otherwise (HR22)
+        prepare = led.admission().prepare_redesignation if led.cls == "LOCAL_TRUST" else led.admission().prepare_loss
         with self.assertRaisesRegex(EntryInvalid, "identifier or the location of another witness"):
-            led.admission().prepare_redesignation(self.member(taken, id="b0"))
+            prepare(self.member(taken, id="b0"))
 
     @each()
     def test_each_of_its_witnesses_answers_and_holds_nothing(self, led: Ledger) -> None:
@@ -499,7 +501,7 @@ class NewSet(Case):
     @each()
     def test_it_is_asked_again_after_the_last_wait(self, led: Ledger) -> None:
         for kind in KINDS:
-            for what in ("silent", "written", "linked", "moved"):
+            for what in ("silent", "shut", "written", "linked", "moved"):
                 if what == "moved" and led.cls != "LOCAL_TRUST":
                     continue  # only a FILE witness names a place on this host
                 with self.subTest(kind=kind, what=what):
@@ -513,6 +515,9 @@ class NewSet(Case):
                         with real(store, writing) as locks:  # the wait for the mark's lock is over
                             if what == "silent":
                                 led.silence("b0")
+                            elif what == "shut":  # there, and nothing in it can be read
+                                led.at("b0").root.chmod(0)
+                                self.addCleanup(led.at("b0").root.chmod, 0o700)
                             elif what == "written":
                                 led.hold(led.held, "b0")
                             elif what == "linked":
@@ -658,14 +663,14 @@ class Following(Case):
                         self.assertEqual((led.state(), led.read().head), ("QUALIFIED", 5))
                         continue
                     led.rewind()
-                    rec = led.loss(witnesses=self.model(led))
-                    self.assertEqual([a["position"] for a in rec["fields"]["abandoned"]], [4])
                     if gone == "emptied":
+                        rec = led.loss(witnesses=self.model(led))
+                        self.assertEqual([a["position"] for a in rec["fields"]["abandoned"]], [4])
                         self.assertEqual(led.admit(rec), 4)
                         self.assertEqual((led.state(), led.read().head), ("QUALIFIED", 4))
-                    else:  # it would have to state the old set lost: H1d-2 (HR24)
+                    else:  # it has to state the old set lost (HR24)
                         with self.assertRaisesRegex(AdmissionHalted, "gives 0 of the"):
-                            led.admit(rec)
+                            led.loss(witnesses=self.model(led))
 
     @each()
     def test_an_old_witness_comes_back_with_what_that_loss_abandoned(self, led: Ledger) -> None:
@@ -1017,23 +1022,23 @@ class Scoped(Case):
         led.move(tip)
         self.start(led)
         self.assertEqual(self.noted(led, 1), [])
-        for shown in (False, True):  # and so does one of a head the loss names, whose set its scope does not
-            with self.subTest(shown=shown):
+        for shown in (False, True):  # and so does a head the loss names, whose set its scope does not: by its notice, or
+            with self.subTest(shown=shown):  # by its chain, which this home still has
                 led = self.scoped(cls, changed=True)
                 if shown:
                     led.hold(led.x, "a0")
                 self.start(led)
-                self.assertEqual((led.state(), led.read().head) == ("QUALIFIED", 1), not shown)
+                self.assertNotEqual((led.state(), led.read().head), ("QUALIFIED", 1))
 
     @each()
-    def test_the_gate_takes_no_scope_yet(self, led: Ledger) -> None:
+    def test_the_gate_takes_no_scope_that_it_does_not_compute(self, led: Ledger) -> None:
         led.read()
         led.stray()
         led.forget_mark()
         rec = led.loss()
         rec = with_id({**rec, "refs": [{"store": "LEDGER", "digest": rec["fields"]["report"],
                                        "media_type": "application/json"}]})
-        with self.assertRaisesRegex((EntryInvalid, AdmissionHalted), "H1d-2"):
+        with self.assertRaisesRegex(EntryInvalid, "refs is not what the gate computes"):
             led.admit(rec)
         self.assertEqual(len(led.chain().entries), 1)
 

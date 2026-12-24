@@ -121,13 +121,19 @@ def _summary(ledger_id: str, rid: str, request: dict, actor: str) -> str:
 
 
 #: What the human who signs a ``LEDGER_LOSS`` is told (finding F-H-8; the replica alone cannot show it).
-CHANGE_NOT_RULED_OUT = ("A change of the witnesses after the entry this record follows cannot be ruled out. If one was "
-                        "admitted, another copy of the ledger that holds it can read as current beside this one.")
+CHANGE_NOT_RULED_OUT = ("A change of the witnesses that was made while the old ones could not be reached cannot be ruled "
+                        "out. If one was admitted, another copy of the ledger that holds it can read as current beside "
+                        "this one.")
+#: What the human who signs a change of the witness set is told (§23.8; Phase H HR26).
+KEEP_REPLACED = ("Witnesses that are replaced must stay readable and must never be used again, for this ledger or another: "
+                 "an older copy of the ledger finds the change there.")
 
 
-def _recovery_summary(ledger_id: str, record: dict, message: bytes, report: bytes, showing: dict) -> str:
+def _recovery_summary(ledger_id: str, record: dict, message: bytes, report: bytes, showing: dict,
+                      scope: bytes | None) -> str:
     """A readable account of a prepared recovery record: what it follows, every head it abandons with its admission
-    status, every witness that did not answer, and what the report says of a retirement (C-RET, case (7))."""
+    status, every witness that did not answer, what the report says of a retirement (C-RET, case (7)), the sets that must
+    hold it, every change of the witness set that was found, and what the human states (Phase H HR26)."""
 
     def named(entry: dict) -> str:
         return f"{entry['position']} {entry['digest']} (commit {entry['commit']})"
@@ -135,24 +141,39 @@ def _recovery_summary(ledger_id: str, record: dict, message: bytes, report: byte
     source, replica = showing.get("source"), showing["replica"]
     lines = [f"{record['kind']} {record['id']}", f"ledger {ledger_id}", f"signed by {record['actor']}",
              f"follows entry {named(showing['follows'])}",
-             f"  of {source['path']}" if source else "  the replica's own last entry",
+             "  the replica's own last entry" if not source else f"  of {source['path']}" if source["path"] else
+             "  of the replica: a step back, which drops the entries after it",
              f"the replica reads {replica['state']}; its last entry is {named(replica)}",
              "abandons for good:"]
     lines += [f"  {a['position']} {a['digest']} {a['status']}" for a in showing["abandoned"]]
-    if source:
+    if source and source["path"]:
         lines.append("entries of the source this record leaves there (they stay only in the source):"
                      if showing["left_out"] else "entries of the source this record leaves there: none")
         lines += [f"  {named(e)}" for e in showing["left_out"]]
         lines.append("Nothing of the source is imported yet: its retained content is checked at the admission.")
     lines.append("witnesses that did not answer:" if showing["silent"] else "witnesses that did not answer: none")
     lines += [f"  {w['id']} {w['kind']} {w['location']}" for w in showing["silent"]]
-    lines.append(json.loads(report)["retirement"])
+    lines.append("witness sets that must hold this record, in the order it is written to them:")
+    for found in showing["sets"]:
+        model = found["witnesses"]
+        held = "a new set, asked again at the admission" if found["answers"] is None else \
+            f"{found['answers']} answer, {model['r']} needed"
+        lines.append(f"  {', '.join(w['id'] for w in model['witnesses'])} ({model['class']}): {held}"
+                     + (f"; {found['entry']}" if found["entry"] else "") + ("; STATED LOST" if found["lost"] else "")
+                     + ("" if found["stage"] else "; it need not hold the record"))
+    lines.append("changes of the witness set found in other copies:" if showing["changes"] else
+                 "changes of the witness set found in other copies: none")
+    lines += [f"  {c['position']} {c['digest']} to {', '.join(w['id'] for w in c['witnesses']['witnesses'])}: {c['judged']}"
+              + ("" if c["approval_verified"] else "; its human approval cannot be verified here") for c in showing["changes"]]
+    if any(c["judged"] != "DID_NOT_TAKE_EFFECT" for c in showing["changes"]):
+        lines.append("Look for a copy of the ledger that holds such a change, and name it with --from, before you sign.")
+    if scope is not None and json.loads(scope)["statement"]:
+        lines.append(f"You state, of every set marked STATED LOST: {json.loads(scope)['statement']}")
+    if any(found["answers"] is None for found in showing["sets"]):
+        lines.append(KEEP_REPLACED)
     if record["kind"] == "LEDGER_LOSS":
         lines.append(CHANGE_NOT_RULED_OUT)
-    if showing["lost_changes"]:
-        lines.append("A chain that is abandoned here changed the witnesses. Look for a copy of the ledger that holds the "
-                     "change, and name it with --from, before you sign:")
-        lines += [f"  {named(e)}" for e in showing["lost_changes"]]
+    lines.append(json.loads(report)["retirement"])
     lines += ["",
               "qualification report:", json.dumps(json.loads(report), indent=2, sort_keys=True), "",
               "message to sign: " + message.decode("ascii").rstrip("\n")]
@@ -531,19 +552,27 @@ class Composition:
 
         return ("state", self.access.ledger_id, "recovery", record_id.removeprefix("sha256:"), name)
 
-    def prepare_recovery(self, kind: str, actor: str, source: Path | None, head: str | None) -> tuple[Path, str]:
+    def prepare_recovery(self, kind: str, actor: str, source: Path | None, head: str | None,
+                         witnesses: Path | None = None, lost: Iterable[str] = ()) -> tuple[Path, str]:
         """The recovery record ``actor`` would sign now, unsigned in its workspace with the message, the qualification
         report itself and the summary, which this returns with the workspace. Nothing is imported or moved."""
 
-        prepared = self.admission().prepare_recovery(kind, actor, None if source is None
-                                                     else recovery_source(source, head))
+        try:
+            named = None if witnesses is None else json.loads(witnesses.read_bytes())
+        except (OSError, ValueError, RecursionError) as exc:
+            raise Refused(f"cannot read the new witness set in {witnesses}: {exc}") from None
+        prepared = self.admission().prepare_recovery(
+            kind, actor, None if source is None and head is None else recovery_source(source, head), witnesses=named,
+            lost=lost)
         summary = _recovery_summary(self.access.ledger_id, prepared.record, prepared.message, prepared.report,
-                                    prepared.showing)
+                                    prepared.showing, prepared.scope)
         files = {"record.json": json.dumps(prepared.record, indent=2, sort_keys=True).encode() + b"\n",
                  "report.json": prepared.report, "summary.txt": summary.encode(),
                  "request-message.txt": prepared.message}
         if prepared.source is not None:
             files["source.json"] = json.dumps(prepared.showing["source"], indent=2, sort_keys=True).encode() + b"\n"
+        if prepared.scope is not None:
+            files["scope.json"] = prepared.scope
         state, identity = self.state(), prepared.record["id"]
         for name, data in files.items():
             state.create_private(self._recovery_parts(identity, name), data)
@@ -555,21 +584,23 @@ class Composition:
         witnesses answered otherwise than at the preparation, without changing the record, both reports are shown."""
 
         record, signature = _read_signed(directory, "record.json")
-        source = None
+        source, objects = None, {}
         try:
             report = json.loads((directory / "report.json").read_bytes())
             if (directory / "source.json").exists():
                 named = json.loads((directory / "source.json").read_bytes())
-                source = recovery_source(Path(named["path"]), named["commit"])
+                source = recovery_source(None if named["path"] is None else Path(named["path"]), named["commit"])
+            if (directory / "scope.json").exists():
+                objects["scope"] = (directory / "scope.json").read_bytes()
         except (OSError, ValueError, KeyError, TypeError, RecursionError) as exc:
             raise Refused(f"cannot read the prepared recovery in {directory}: {exc}") from None
         if not isinstance(record, dict) or record.get("kind") not in RECOVERY_KINDS:
             raise Refused(f"{directory}/record.json is no prepared {' or '.join(RECOVERY_KINDS)}")
         admission = self.admission()
-        position = admission.admit_lifecycle(record, signature, None, source=source)
+        position = admission.admit_lifecycle(record, signature, None, objects=objects, source=source)
         judged = json.loads(admission.judged_report)
         return {"ledger_id": self.access.ledger_id, "admitted": record["kind"], "record": record["id"],
-                "position": position, "abandoned": record["fields"]["abandoned"],
+                "position": position, "abandoned": record["fields"].get("abandoned", judged.get("abandoned", [])),
                 **({} if judged == report else {
                     "showing_changed": "the witnesses, or the mark, answered otherwise than when this was prepared; what "
                                        "it abandons did not change", "prepared_on": report, "judged_on": judged})}
@@ -762,8 +793,8 @@ def admission_serve(ledger: str = typer.Option(..., "--ledger", help="the ledger
     typer.echo(json.dumps(report, indent=2, sort_keys=True))
 
 
-#: The records ``admission recover`` prepares and admits (Phase H HR15): no other kind chooses between sides.
-RECOVERY_KINDS = ("LEDGER_LOSS", "FORK_RESOLUTION")
+#: The records ``admission recover`` prepares and admits (Phase H HR15, HR26).
+RECOVERY_KINDS = ("LEDGER_LOSS", "FORK_RESOLUTION", "WITNESS_SET_REDESIGNATION")
 
 
 @admission_app.command("restore")
@@ -788,11 +819,18 @@ def admission_recover(kind: str | None = typer.Argument(None, help=" or ".join(R
                       ledger: str = typer.Option(..., "--ledger", help="the ledger id in the SSDS home"),
                       source: Path | None = typer.Option(None, "--from", help="continue from this replica or clone (an "
                                                                               "absolute path), not from the replica"),
-                      head: str | None = typer.Option(None, "--head", help="the entry commit of --from to continue from"),
+                      head: str | None = typer.Option(None, "--head", help="the entry commit of --from to continue from; "
+                                                                         "without --from, the replica's entry before the "
+                                                                         "unfinished recovery records to drop"),
+                      witnesses: Path | None = typer.Option(None, "--witnesses", help="a new witness set, as JSON: for a "
+                                                                                      "redesignation, or a loss"),
+                      lost: list[str] | None = typer.Option(None, "--lost", help="state that the witness set which the "
+                                                                                 "entry with this digest put in force is "
+                                                                                 "lost for good; may be repeated"),
                       actor: str | None = typer.Option(None, "--actor", help="the human (human:SHA256:...) who signs"),
                       admit: Path | None = typer.Option(None, "--admit", help="a prepared recovery's directory, signed")
                       ) -> None:
-    """Prepare a LEDGER_LOSS or FORK_RESOLUTION for a human to sign, or --admit the signed one.
+    """Prepare a LEDGER_LOSS, FORK_RESOLUTION or WITNESS_SET_REDESIGNATION for a human to sign, or --admit the signed one.
 
     Preparing moves and imports nothing. What the record abandons is abandoned for good: read the summary and the
     qualification report before you sign. Nothing here signs: the key stays yours. With --from, admit it before any
@@ -802,17 +840,15 @@ def admission_recover(kind: str | None = typer.Argument(None, help=" or ".join(R
         if (kind is None) == (admit is None):
             raise Refused("give exactly one of KIND, to prepare a record, and --admit DIR")
         if admit is not None:
-            if source is not None or head is not None or actor is not None:
-                raise Refused("--admit takes the source and the signer from the prepared record")
+            if any(given is not None for given in (source, head, actor, witnesses)) or lost:
+                raise Refused("--admit takes everything else from the prepared record")
             typer.echo(json.dumps(Composition.recovering(ledger).admit_recovery(admit), indent=2, sort_keys=True))
             return
         if kind not in RECOVERY_KINDS:
             raise Refused(f"{kind!r} is not prepared here: only {' or '.join(RECOVERY_KINDS)}")
         if actor is None:
             raise Refused("preparing a record needs --actor, the human who will sign")
-        if head is not None and source is None:
-            raise Refused("--head names an entry of --from")
-        directory, summary = Composition.recovering(ledger).prepare_recovery(kind, actor, source, head)
+        directory, summary = Composition.recovering(ledger).prepare_recovery(kind, actor, source, head, witnesses, lost or ())
     except RECOVERY_REFUSALS as exc:
         typer.echo(json.dumps({"refused": str(exc)}, indent=2, sort_keys=True))
         raise typer.Exit(1) from None
