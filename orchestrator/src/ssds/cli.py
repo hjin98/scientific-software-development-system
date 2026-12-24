@@ -173,7 +173,7 @@ def _recovery_summary(ledger_id: str, record: dict, message: bytes, report: byte
         lines.append("Look for a copy of the ledger that holds such a change, and name it with --from, before you sign.")
     if scope is not None and json.loads(scope)["statement"]:
         lines.append(f"You state, of every set marked STATED LOST: {json.loads(scope)['statement']}")
-    if any(found["answers"] is None for found in showing["sets"]):
+    if showing["replaces"]:
         lines.append(KEEP_REPLACED)
     silent = record["kind"] == "WITNESS_SET_REDESIGNATION" and any(
         found["stage"] and found["answers"] is not None and found["answers"] < found["witnesses"]["r"]
@@ -833,9 +833,10 @@ def admission_recover(kind: str | None = typer.Argument(None, help=" or ".join(R
                                                                          "unfinished recovery records to drop"),
                       witnesses: Path | None = typer.Option(None, "--witnesses", help="a new witness set, as JSON: for a "
                                                                                       "redesignation, or a loss"),
-                      lost: list[str] | None = typer.Option(None, "--lost", help="state that the witness set which the "
-                                                                                 "entry with this digest put in force is "
-                                                                                 "lost for good; may be repeated"),
+                      lost: list[str] | None = typer.Option(None, "--lost", help="state that a witness set is lost for "
+                                                                                 "good: the digest of the entry that put "
+                                                                                 "it in force, or of the set itself, as a "
+                                                                                 "refusal shows it; may be repeated"),
                       actor: str | None = typer.Option(None, "--actor", help="the human (human:SHA256:...) who signs"),
                       admit: Path | None = typer.Option(None, "--admit", help="a prepared recovery's directory, signed")
                       ) -> None:

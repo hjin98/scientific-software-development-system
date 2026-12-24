@@ -2118,9 +2118,9 @@ class Admission:
     def prepare_recovery(self, kind: str, actor: str, source: Source | None = None, *, witnesses: Any = None,
                          lost: Iterable[str] = ()) -> PreparedRecovery:
         """The recovery record that ``actor`` would sign now (Phase H HR15, HR26): after the replica's last entry, or after
-        the one ``source`` names. ``witnesses`` is a new set for it to put in force, and ``lost`` are entries whose sets
-        it states lost (HR24). Nothing is imported, moved or appended; the gate that admits it computes everything
-        again."""
+        the one ``source`` names. ``witnesses`` is a new set for it to put in force, and ``lost`` are digests, each
+        of an entry whose set it states lost or of such a set itself (HR24). Nothing is imported, moved or appended; the
+        gate that admits it computes everything again."""
 
         if kind not in RECOVERY_RECORDS:
             raise EntryInvalid(f"a {kind} is not prepared here: only a {' or a '.join(sorted(RECOVERY_RECORDS))} is")
@@ -2151,7 +2151,8 @@ class Admission:
         for digest in lost:
             stated.append(reach.set_named(digest))
             if stated[-1] is None:
-                raise EntryInvalid(f"no entry {digest} that puts a witness set in force was read: nothing is stated lost")
+                raise EntryInvalid(f"{digest} is no entry that was read and puts a witness set in force, and no set that was "
+                                   "reached: nothing is stated lost")
         wanted = self._wanted(kind, reading, stated, witnesses, replica)
         entries = chain.entries[: chain.readable_through + 1]
         record = with_id({
@@ -2171,6 +2172,7 @@ class Admission:
             record, lifecycle_message(self.ledger_id, head.position + 1, head.digest, record), wanted.report, {
                 "follows": _names(head), "replica": {**_names(own), "state": state},
                 "abandoned": wanted.evidence["abandoned"], "sets": wanted.sets, "changes": wanted.reach.changes,
+                "replaces": wanted.replaces,
                 "silent": [{"id": w.id, "kind": w.kind, "location": w.location} for w in reading.silent], **showing},
             source, wanted.scope)
 

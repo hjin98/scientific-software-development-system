@@ -215,13 +215,15 @@ class Reach:
         return out
 
     def set_named(self, digest: str) -> WitnessModel | None:
-        """The set that the entry ``digest``, of a chain at hand or known from its notice, puts in force."""
+        """The set that the entry ``digest``, of a chain at hand or known from its notice, puts in force; or the set that
+        was reached and has that digest itself, for a scope can name one whose own entry nothing shows any more (HR24)."""
 
         for side in (self.reading.replica, *self.reading.sides):
             for start, model in side.found:
                 if side.chain.entries[start].digest == digest:
                     return model
-        return next((left.model for left in self._left if left.digest == digest), None)
+        return next((left.model for left in self._left if left.digest == digest),
+                    next((model for model in self.reached if _digest(model) == digest), None))
 
     def beyond(self, named: Iterable[WitnessModel]) -> list[str]:
         """The sets that must hold a record and that it does not name: what was read since it was made shows them."""
@@ -259,8 +261,8 @@ class Reach:
         for model, why in self.bound.items():
             excused = model in self.lost or model == self.own and kind == "WITNESS_SET_REDESIGNATION"
             if not excused and reading.answers(model) < model.r:
-                out.append(f"the set {named(model)}, which {why} put in force or led to, gives {reading.answers(model)} of "
-                           f"the {model.r} answers it needs. {_WAYS_ON}")
+                out.append(f"the set {named(model)} ({_digest(model)}), which {why} put in force or led to, gives "
+                           f"{reading.answers(model)} of the {model.r} answers it needs. {_WAYS_ON}")
         return out
 
     # -- what the record says of it (HR24) ---------------------------------------------------------------------------
@@ -310,6 +312,12 @@ def _ids(model: WitnessModel) -> str:
     return str([w.id for w in model.witnesses])
 
 
+def _digest(model: WitnessModel) -> str:
+    """The set's own digest: what names it where no entry that was read puts it in force."""
+
+    return "sha256:" + hashlib.sha256(canonical_json(model.to_json())).hexdigest()
+
+
 def _sets(scope: Any, model: WitnessModel | None) -> tuple[WitnessModel, ...]:
     return tuple(dict.fromkeys(m for m in (*(scope.sets if scope is not None else ()), model) if m is not None))
 
@@ -343,6 +351,8 @@ class Wanted:
             self.fields = {"abandoned": self.evidence["abandoned"]}
         else:
             self.fields = {"witnesses": witnesses, "continues_from": reading.entries[-1].digest}
+        #: whether another set than the chain's own is in force after it
+        self.replaces = (self.new or reach.force or reach.own) != reach.own
         self.scope = reach.scope(kind, self.new)
         self.unqualified = kind == "WITNESS_SET_REDESIGNATION" and reading.unqualified
         self.objects = {self.evidence["report"]: self.report} if kind == "LEDGER_LOSS" or self.unqualified else {}

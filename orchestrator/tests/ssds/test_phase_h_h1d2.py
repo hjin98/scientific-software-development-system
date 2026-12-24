@@ -9,6 +9,7 @@ from __future__ import annotations
 import contextlib
 import copy
 import json
+import re
 import shutil
 import unittest
 from unittest import mock
@@ -106,6 +107,14 @@ class Homes(Sides, Case):
         for w in self.ids(led, prefix):
             (path,) = [p for p in led.at(w).directory(led.name).glob(f"{e.position:012d}-*.notice") if e.digest[7:] in p.name]
             path.unlink()
+
+    def named_in(self, led: Ledger, **kw) -> dict[str, str]:
+        """The digest under which the refusal of a loss names each set that gives too few answers, by its letter."""
+
+        with self.assertRaises(AdmissionHalted) as halted:
+            self.prepared(led, LOSS, **kw)
+        return dict(re.findall(r"the set \['([a-z])0'[^]]*\] \((sha256:[0-9a-f]{64})\), which .*? gives",
+                               str(halted.exception)))
 
     def judged(self, prepared) -> dict[str, str]:
         return {c["witnesses"]["witnesses"][0]["id"][0]: c["judged"] for c in prepared.showing["changes"]}
@@ -209,7 +218,7 @@ class Older(Homes):
         newer.silence(*self.ids(led, "b"))
         with self.unmoved(older, r"--from.*or to wait.*the set \['b0'.*gives 0 of the"):
             self.prepared(older, LOSS)
-        with self.unmoved(older, "no entry sha256:0+ that puts", EntryInvalid):
+        with self.unmoved(older, "sha256:0+ is no entry .* and no set that was", EntryInvalid):
             self.prepared(older, LOSS, lost=["sha256:" + "0" * 64])
 
     @each()
@@ -650,6 +659,12 @@ class OwnSet(Homes):
         for attempt in (lambda: self.prepared(older, LOSS, lost=[second.digest]), lambda: self.admitted(older, prepared)):
             with self.unmoved(older, r"the set \['c0'.*gives 0 of the"):
                 attempt()
+        with self.unmoved(older, "is no entry that was read", EntryInvalid):  # its own entry is nowhere to be read
+            self.prepared(older, LOSS, lost=[first.digest, second.digest])
+        named = self.named_in(older)
+        self.assertEqual(set(named), {"b", "c"})
+        lost = self.prepared(older, LOSS, lost=[named["c"], second.digest], witnesses=older.witnesses(cls, "e"))
+        self.assertEqual([m["witnesses"][0]["id"] for m in json.loads(lost.scope)["lost"]], ["b0", "c0"])
         newer.answer(*self.ids(led, "c"))
         with self.watched(older, newer):
             self.admitted(older, prepared)
@@ -1169,6 +1184,21 @@ class Twice(Homes):
                     self.assertEqual(self.holds(two, first), self.ids(led, first))
                     self.goes_on(two, late, one)
 
+    @each(*QUORUMS)
+    def test_a_lost_set_that_only_the_first_ones_scope_names(self, led: Ledger) -> None:
+        """The one witness that showed the change is gone, and the new set of that change too. The refusal itself says how
+        the set is named, and the loss is admitted once it is stated lost."""
+
+        late, one, two, _ = self.scene(led.cls, LOSS, False)
+        two.silence("a0", *self.ids(led, "b"))
+        named = self.named_in(two)
+        self.assertEqual(set(named), {"b"})
+        prepared = self.prepared(two, LOSS, lost=[named["b"]])
+        self.assertEqual((self.stages(prepared), json.loads(prepared.scope)["statement"]), ("ac", LOST))
+        with self.watched(late, one, two):
+            self.admitted(two, prepared)
+        self.goes_on(two, one, late)
+
     @each()
     def test_the_home_of_the_change_recovers(self, led: Ledger) -> None:
         """It brings the first loss's copy back, or takes a loss of its own, which that one's set must hold."""
@@ -1393,6 +1423,18 @@ class Commands(Homes):
             report = json.loads(run("recover", "--admit", self.signed_in(out)))
             self.assertEqual((report["admitted"], report["position"]), (LOSS, 1))
         self.goes_on(older, newer)
+
+    @each("LOCAL_TRUST", "TEAM")
+    def test_what_is_said_of_replaced_witnesses(self, led: Ledger) -> None:
+        """Also where a loss takes over a set that is in force already, and not where the chain's own stays."""
+
+        older, _ = self.older(led.cls)
+        with self.at(older) as run:
+            self.assertIn(cli.KEEP_REPLACED, run("recover", LOSS, "--actor", self.human()))
+        led.read()
+        led.stray()
+        with self.at(led) as run:
+            self.assertNotIn(cli.KEEP_REPLACED, run("recover", LOSS, "--actor", self.human()))
 
     @each("LOCAL_TRUST", "TEAM")
     def test_a_planned_change(self, led: Ledger) -> None:
