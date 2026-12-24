@@ -932,9 +932,12 @@ class Admission:
                                   f"what is read allows that. {self._way_back(reading)}")
 
     def _way_back(self, reading: Reading) -> str:
-        """How to go on from before the unfinished recovery records at the chain's end (HR25, HR26)."""
+        """How to go on from before the unfinished recovery records at the chain's end (HR25, HR26): what a step back
+        would be judged on is read for it, for other sets may show more than those asked so far."""
 
-        kind = reading.back().takes
+        chain = reading.chain
+        kind = self.reading(replace(chain, entries=chain.entries[: reading.kept.position + 1]), lineage_witnesses(chain),
+                            (chain,), follow=True).takes
         return ("Otherwise step back from it: ssds admission recover "
                 f"{kind} --ledger {self.ledger_id} --head {reading.kept.commit} --actor <the human who signs>"
                 + (" --witnesses <the new set>" if kind == "WITNESS_SET_REDESIGNATION" else ""))

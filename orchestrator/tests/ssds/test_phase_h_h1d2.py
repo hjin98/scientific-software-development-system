@@ -181,6 +181,8 @@ class Older(Homes):
                     newer.silence(self.ids(led, "c")[-1])
                 prepared = self.prepared(older, LOSS)
                 self.assertEqual(self.judged(prepared)["c"], "LAST" if last == "c" else "DID_NOT_TAKE_EFFECT")
+                self.assertEqual([c["approval_verified"] for c in prepared.showing["changes"]], [True, False],
+                                 "nobody signed the second one, and it is followed all the same (§23.3)")
                 self.assertEqual(self.stages(prepared), "acb" if last == "b" else "abc")
                 with self.watched(older, newer):
                     self.admitted(older, prepared)
@@ -364,6 +366,28 @@ class Older(Homes):
         self.goes_on(third, older, newer)
 
     @each()
+    def test_a_loss_that_names_only_what_lay_over_the_change(self, led: Ledger) -> None:
+        """Nothing showed that loss the change itself. A copy with both chains sees that the change was abandoned too."""
+
+        older, newer = self.older(led.cls)
+        third = self.second(older)
+        newer.ordinary()
+        _, change, y = newer.chain().entries
+        for w in self.ids(led, "a"):
+            for path in newer.at(w).directory(newer.name).glob("000000000001-*"):
+                path.unlink()
+        write_checkpoint(newer.at("a0"), newer.admission()._checkpoint(newer.chain(), y))
+        self.recover(older, LOSS, witnesses=older.witnesses(led.cls, "d"))
+        named = [a["digest"] for a in older.chain().entries[1].lifecycle["fields"]["abandoned"]]
+        self.assertEqual(named, [y.digest])
+        self.at_hand(third, newer)
+        prepared = self.prepared(third, LOSS)
+        self.assertEqual(self.judged(prepared), {"b": "PASSED_OVER", "d": "LAST"})
+        self.assertIn(change.digest, [a["digest"] for a in prepared.showing["abandoned"]])
+        self.admitted(third, prepared)
+        self.goes_on(third, older)
+
+    @each()
     def test_a_scope_that_cannot_be_read(self, led: Ledger) -> None:
         """The chain of a record is at hand and the sets it names are not: nothing says where else it must be held."""
 
@@ -430,6 +454,97 @@ class Older(Homes):
             self.assertEqual([n["digest"] for n in named], [y.digest, change.digest])
 
 
+    @each()
+    def test_the_entry_beneath_a_change_that_is_not_at_hand(self, led: Ledger) -> None:
+        """The same where the entry's chain is at hand and the change over it is known from its notice alone: the copy
+        with the change reads that entry as current, so only a loss abandons it."""
+
+        cls = led.cls
+        older, newer = self.older(cls, "")
+        y = newer.append(key=newer.other)
+        newer.hold(y, "a0")
+        newer.read()
+        self.at_hand(older, newer)
+        prepared = self.prepared(newer, CHANGE, witnesses=newer.witnesses(cls, "b"))
+        with Durable(1 + 2 * len(self.ids(led, "a")))(), self.assertRaises(Killed):
+            self.admitted(newer, prepared)
+        self.assertEqual(self.holds(newer, "a"), self.ids(led, "a"))
+        self.assertIn((1, y.digest), self.current(newer, older))
+        change = newer.chain().entries[2].digest
+        named = older.admission().reading(older.chain(), follow=True).named
+        self.assertEqual([(n["digest"], n["status"]) for n in named],
+                         [(y.digest, "KNOWN_ADMITTED"), (change, "PROVED_NEVER_ADMITTED")])
+        with self.unmoved(older, "abandoned only by a LEDGER_LOSS", (AdmissionHalted, EntryInvalid)):
+            self.prepared(older, RESOLUTION)
+        with self.watched(older, newer):
+            self.recover(older, LOSS)
+        self.goes_on(older, newer)
+
+    @each(*QUORUMS)
+    def test_holders_without_the_notice(self, led: Ledger) -> None:
+        """They speak against "never" and do not show that the change, or the entry beneath it, was admitted."""
+
+        older, newer = self.older(led.cls, "")
+        y = newer.append(key=newer.other)
+        newer.hold(y, "a0")
+        change = newer.append(newer.changing(newer.witnesses(led.cls, "b")))
+        newer.hold(change, "a1", "b0")
+        newer.hold(change, *self.ids(led, "a")[2:], *self.ids(led, "b")[1:], noted=False)
+
+        def statuses() -> list[str]:
+            return [n["status"] for n in older.admission().reading(older.chain(), follow=True).named]
+
+        two = "KNOWN_ADMITTED" if SHAPE[led.cls][1] == 2 else "POSSIBLY_ADMITTED"  # y at a0, and the change at a1
+        self.assertEqual(statuses(), [two, "POSSIBLY_ADMITTED"])
+        self.at_hand(older, newer)
+        self.assertEqual(statuses(), [two, "POSSIBLY_ADMITTED"], "the same with the chain at hand")
+        newer.hold(change, *self.ids(led, "b"))
+        self.assertEqual(statuses(), ["KNOWN_ADMITTED"] * 2, "and so is what lies under it on its chain")
+
+    @each(*QUORUMS)
+    def test_no_holder_shows_the_notice(self, led: Ledger) -> None:
+        """As an older SSDS wrote it. The chain at hand alone says that the change lies over the entry."""
+
+        older, newer = self.older(led.cls, "")
+        y = newer.append(key=newer.other)
+        newer.hold(y, "a0")
+        change = newer.append(newer.changing(newer.witnesses(led.cls, "b")))
+        newer.hold(change, *self.ids(led, "a")[1:], noted=False)
+        self.at_hand(older, newer)
+        reading = older.admission().reading(older.chain(), follow=True)
+        self.assertEqual((reading.status(1, y.digest), reading.status(2, change.digest)),
+                         ("POSSIBLY_ADMITTED", "PROVED_NEVER_ADMITTED"))
+
+    @each(*QUORUMS)
+    def test_the_entry_beneath_a_loss(self, led: Ledger) -> None:
+        """A loss's notice does not say which set it leaves, so nothing proves that the entry was never admitted."""
+
+        older, newer = self.older(led.cls, "")
+        x = newer.stray("a0")
+        newer.forget_mark()
+        y = newer.append()
+        loss = newer.append(newer.naming(newer.witnesses(led.cls, "b")))
+        newer.hold(loss, "a0")
+        named = {n["digest"]: n["status"] for n in older.admission().reading(older.chain(), follow=True).named}
+        self.assertEqual(named, {x.digest: "POSSIBLY_ADMITTED", y.digest: "POSSIBLY_ADMITTED",
+                                 loss.digest: "PROVED_NEVER_ADMITTED"})
+
+    @each()
+    def test_the_mark_on_a_change_that_is_not_at_hand(self, led: Ledger) -> None:
+        """This home once read it as current, so it is not proved never admitted, whatever its set shows now."""
+
+        older, newer = self.older(led.cls)
+        change = newer.chain().entries[1]
+        for w in self.ids(led, "b"):
+            for path in newer.at(w).directory(newer.name).glob("000000000001-*"):
+                path.unlink()
+        reading = older.admission().reading(older.chain(), follow=True)
+        self.assertEqual(reading.status(1, change.digest), "PROVED_NEVER_ADMITTED")
+        shutil.copy(newer.home.high_water(newer.name).path, older.home.high_water(older.name).path)
+        reading = older.admission().reading(older.chain(), follow=True)
+        self.assertEqual(reading.status(1, change.digest), "POSSIBLY_ADMITTED")
+
+
 # -- the chain's own set is gone ----------------------------------------------------------------------------------------
 
 
@@ -453,6 +568,15 @@ class OwnSet(Homes):
                     self.admitted(newer, prepared)
                 self.assertEqual(len(self.holds(newer, "a")), len(self.ids(led, "a")) if earlier else 0)
                 self.goes_on(newer, older)
+
+    @each()
+    def test_two_earlier_sets_in_chain_order(self, led: Ledger) -> None:
+        _, newer = self.older(led.cls, "bc")
+        newer.silence(*self.ids(led, "c"))
+        prepared = self.prepared(newer, CHANGE, witnesses=newer.witnesses(led.cls, "n"))
+        self.assertEqual(self.stages(prepared), "abcn")
+        self.admitted(newer, prepared)
+        self.goes_on(newer)
 
     @each(*QUORUMS)
     def test_the_earlier_set_is_named_by_what_it_shows(self, led: Ledger) -> None:
@@ -688,6 +812,32 @@ class Restarted(Homes):
         self.goes_on(older, newer)
 
 
+    @each()
+    def test_it_answers_again_while_the_loss_is_provisional(self, led: Ledger) -> None:
+        """The first set lost what it showed of the change, so the older copy reads its loss as the next entry of a
+        qualified ledger. A start does not complete it, for the set stated lost is there, and so the step back is open."""
+
+        older, newer = self.older(led.cls)
+        ids = self.ids(led, "b")
+        newer.silence(*ids)
+        prepared = self.prepared(older, LOSS, lost=[newer.chain().entries[1].digest])
+        with Durable(1)(), self.assertRaises(Killed):
+            self.admitted(older, prepared)
+        for w in self.ids(led, "a"):
+            for path in older.at(w).directory(older.name).glob("000000000001-*"):
+                path.unlink()
+        held = older.admission().qualification(older.chain())
+        self.assertEqual((held.state, held.head, held.provisional), ("QUALIFIED", 0, 1))
+        newer.answer(*ids)
+        before = self.evidence(older)
+        self.start(older)
+        self.assertEqual(self.evidence(older), before)
+        prepared = self.prepared(older, LOSS, head=older.chain().entries[0].commit)
+        self.assertEqual(self.stages(prepared), "ab")
+        self.admitted(older, prepared)
+        self.goes_on(older, newer)
+
+
 # -- HR25: stepping back -------------------------------------------------------------------------------------------------
 
 
@@ -850,6 +1000,69 @@ class Back(Homes):
             stray = self.second(newer)  # so that no start completes it
             stray.hold(stray.append(), *ids)
         self.back(older, LOSS, older.chain().entries[0], older.chain().entries[1], newer)
+
+    @each()
+    def test_the_command_that_is_named(self, led: Ledger) -> None:
+        """Another home's change is held at the first set, and only its own set shows that it never took effect (HR26)."""
+
+        led.read()
+        other = self.second(led)
+        led.append(led.changing(led.witnesses(led.cls, "n")))
+        change = other.append(other.changing(other.witnesses(led.cls, "b")))
+        other.hold(change, "a0")
+        for attempt in (lambda: led.admission().held_head(), lambda: self.prepared(led, LOSS)):
+            with self.assertRaises(AdmissionHalted) as halted:
+                attempt()
+            command = str(halted.exception).split("ssds admission recover ")[1].split()
+            self.assertEqual((command[0], command[3], command[4]), (RESOLUTION, "--head", led.chain().entries[0].commit))
+        with self.unmoved(led, "takes a FORK_RESOLUTION, not a LEDGER_LOSS"):
+            self.prepared(led, LOSS, head=command[4])
+        with self.watched(led, other):
+            self.recover(led, command[0], head=command[4])
+        self.goes_on(led, other)
+
+    @each()
+    def test_two_unfinished_changes(self, led: Ledger) -> None:
+        """As an older SSDS could leave them: the first was admitted once, or nothing would have followed it."""
+
+        led.read()
+        kept = led.chain().entries[0]
+        first = led.append(led.changing(led.witnesses(led.cls, "b")))
+        second = led.append(led.changing(led.witnesses(led.cls, "c")))
+        reading = led.admission()._compared(Source(None, kept.commit), recovery=True).reading
+        self.assertEqual([(n["digest"], n["status"]) for n in reading.named],
+                         [(first.digest, "POSSIBLY_ADMITTED"), (second.digest, "PROVED_NEVER_ADMITTED")])
+
+    @each()
+    def test_what_two_dropped_records_had_left(self, led: Ledger) -> None:
+        """The second step back still counts the first dropped record and the head it had left, though no witness shows
+        them any more, and refuses where the chain of the first cannot be read."""
+
+        led.read()
+        kept, x = led.chain().entries[0], led.stray("a0")
+        led.forget_mark()
+        first = led.append(led.loss(witnesses=led.witnesses(led.cls, "b")))
+        lost = [first.digest]
+        led.silence(*self.ids(led, "b"))
+        prepared = self.prepared(led, LOSS, head=kept.commit, witnesses=led.witnesses(led.cls, "c"), lost=lost)
+        with Durable(1)(), self.assertRaises(Killed):
+            self.admitted(led, prepared)
+        second = led.chain().entries[1]
+        led.silence(*self.ids(led, "c"))
+        next(led.at("a0").directory(led.name).glob(f"*{x.digest[7:]}*.json")).unlink()
+        new = {"witnesses": led.witnesses(led.cls, "d")}
+        real = Admission._side
+
+        def side(admission, chain, commit, repository):
+            return None if commit == first.commit else real(admission, chain, commit, repository)
+
+        with mock.patch.object(Admission, "_side", side), \
+                self.unmoved(led, "what the LEDGER_LOSS at 1 was appended over cannot be read"):
+            self.prepared(led, LOSS, head=kept.commit, lost=[second.digest], **new)
+        prepared = self.prepared(led, LOSS, head=kept.commit, lost=[*lost, second.digest], **new)
+        self.assertEqual({a["digest"] for a in prepared.showing["abandoned"]}, {x.digest, first.digest, second.digest})
+        self.admitted(led, prepared)
+        self.goes_on(led)
 
     @each()
     def test_a_redesignation_whose_earlier_set_is_destroyed_too(self, led: Ledger) -> None:
@@ -1178,11 +1391,18 @@ class Commands(Homes):
                             self.file(led.witnesses(led.cls, "b")))
             self.assertIn(cli.KEEP_REPLACED, out)
             self.assertNotIn(cli.CHANGE_NOT_RULED_OUT, out)
+            self.assertIn("abandons for good: nothing\n", out)
+            self.assertNotIn(cli.OWN_SET_SILENT, out)
             directory = self.signed_in(out)
             self.assertFalse((directory / "scope.json").exists())
             report = json.loads(run("recover", "--admit", directory))
         self.assertEqual((report["admitted"], report["position"]), (CHANGE, 1))
         self.assertEqual(in_force(led.chain()).witnesses[0].id, "b0")
+        led.silence(*self.ids(led, "b"))
+        with self.at(led) as run:
+            self.assertIn(cli.OWN_SET_SILENT, run("recover", CHANGE, "--actor", self.human(), "--witnesses",
+                                                  self.file(led.witnesses(led.cls, "c"))))
+        led.answer(*self.ids(led, "b"))
         self.goes_on(led)
 
 

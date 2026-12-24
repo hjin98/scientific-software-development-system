@@ -124,6 +124,10 @@ def _summary(ledger_id: str, rid: str, request: dict, actor: str) -> str:
 CHANGE_NOT_RULED_OUT = ("A change of the witnesses that was made while the old ones could not be reached cannot be ruled "
                         "out. If one was admitted, another copy of the ledger that holds it can read as current beside "
                         "this one.")
+#: What the human who signs a redesignation out of a set that does not answer is told (Manual §32.2).
+OWN_SET_SILENT = ("The witnesses that this record replaces do not answer. If they answer again, another copy of the ledger "
+                  "that goes on from them can read as current beside this one, until an ordinary start here has written "
+                  "this record to them.")
 #: What the human who signs a change of the witness set is told (§23.8; Phase H HR26).
 KEEP_REPLACED = ("Witnesses that are replaced must stay readable and must never be used again, for this ledger or another: "
                  "an older copy of the ledger finds the change there.")
@@ -144,7 +148,7 @@ def _recovery_summary(ledger_id: str, record: dict, message: bytes, report: byte
              "  the replica's own last entry" if not source else f"  of {source['path']}" if source["path"] else
              "  of the replica: a step back, which drops the entries after it",
              f"the replica reads {replica['state']}; its last entry is {named(replica)}",
-             "abandons for good:"]
+             "abandons for good:" if showing["abandoned"] else "abandons for good: nothing"]
     lines += [f"  {a['position']} {a['digest']} {a['status']}" for a in showing["abandoned"]]
     if source and source["path"]:
         lines.append("entries of the source this record leaves there (they stay only in the source):"
@@ -161,8 +165,8 @@ def _recovery_summary(ledger_id: str, record: dict, message: bytes, report: byte
         lines.append(f"  {', '.join(w['id'] for w in model['witnesses'])} ({model['class']}): {held}"
                      + (f"; {found['entry']}" if found["entry"] else "") + ("; STATED LOST" if found["lost"] else "")
                      + ("" if found["stage"] else "; it need not hold the record"))
-    lines.append("changes of the witness set found in other copies:" if showing["changes"] else
-                 "changes of the witness set found in other copies: none")
+    lines.append("changes of the witness set found outside the chain this record follows:" if showing["changes"] else
+                 "changes of the witness set found outside the chain this record follows: none")
     lines += [f"  {c['position']} {c['digest']} to {', '.join(w['id'] for w in c['witnesses']['witnesses'])}: {c['judged']}"
               + ("" if c["approval_verified"] else "; its human approval cannot be verified here") for c in showing["changes"]]
     if any(c["judged"] != "DID_NOT_TAKE_EFFECT" for c in showing["changes"]):
@@ -173,6 +177,10 @@ def _recovery_summary(ledger_id: str, record: dict, message: bytes, report: byte
         lines.append(KEEP_REPLACED)
     if record["kind"] == "LEDGER_LOSS":
         lines.append(CHANGE_NOT_RULED_OUT)
+    elif record["kind"] == "WITNESS_SET_REDESIGNATION" and any(
+            found["stage"] and found["answers"] is not None and found["answers"] < found["witnesses"]["r"]
+            for found in showing["sets"]):
+        lines.append(OWN_SET_SILENT)
     lines.append(json.loads(report)["retirement"])
     lines += ["",
               "qualification report:", json.dumps(json.loads(report), indent=2, sort_keys=True), "",

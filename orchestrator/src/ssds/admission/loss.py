@@ -200,9 +200,14 @@ class Reading:
 
         model = next((m for start, m in reversed(side.found) if start <= position), None)
         having, holding = self.having((position, side.chain.entries[position].digest)), self.holding(position, side)
-        if position + 1 in side.changes:  # who holds a change also holds the entry it was appended to (§23.6; HR23)
+        # who holds a change also holds the entry it was appended to (§23.6; HR23), whether its chain is at hand or not
+        if position + 1 in side.changes:
             having |= self.having((position + 1, side.chain.entries[position + 1].digest))
             holding |= self.holding(position + 1, side)
+        for change in self.notices:
+            if change.model is not None and (change.at[0] - 1, change.prev) == (position, side.chain.entries[position].digest):
+                having |= self.having(change.at)
+                holding |= self.having(change.at, True)
         return self._over(model, having, holding)
 
     def _over(self, model: WitnessModel | None, having: set[WitnessSpec], holding: set[WitnessSpec]) -> str:
@@ -263,12 +268,6 @@ class Reading:
         drops those (HR25)."""
 
         return next(e for e in reversed(self.entries) if not is_recovery(e) or self.finished(e.position))
-
-    def back(self) -> Reading:
-        """The same look on the chain up to :attr:`kept`, what a step back drops beside it."""
-
-        return Reading(replace(self.chain, entries=self.chain.entries[: self.kept.position + 1]), self.reports,
-                       self.statements, self.mark, self._read, self._judged, (self.chain,))
 
     @property
     def takes(self) -> str:
@@ -723,7 +722,8 @@ def loss_problems(fields: Any, expected: Mapping[str, Any], known: Iterable[Witn
     if not statuses:
         problems.append("nothing is abandoned: an intact head is a redesignation (§23.8)")
     elif all(s == "PROVED_NEVER_ADMITTED" for s in statuses):
-        problems.append("every abandoned head is proved never admitted: a FORK_RESOLUTION with no boundary (§23.6)")
+        problems.append("every abandoned head is proved never admitted: a FORK_RESOLUTION with no boundary "
+                        "(§23.6), or a WITNESS_SET_REDESIGNATION where the chain's own set does not answer (§23.8)")
     return problems
 
 
