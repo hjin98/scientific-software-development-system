@@ -245,7 +245,7 @@ class Reach:
                 if self.judged.get(left.digest) in (REMAINS, LAST)) + f". {_WAYS_ON}")
         elif kind == "FORK_RESOLUTION" and self.force != self.own:
             out.append("a FORK_RESOLUTION changes no witness set, and the chain's own is not in force")
-        elif kind == "WITNESS_SET_REDESIGNATION" and self.force != self.own:
+        elif kind == "WITNESS_SET_REDESIGNATION" and self.force not in (None, self.own):  # None: refused below
             out.append("a change of witness set that was found may have taken effect: " + ", ".join(
                 f"{left.digest} at {left.position}" for left in self.found if self.judged.get(left.digest) == LAST)
                 + ". Restore the copy that holds it, or prepare a LEDGER_LOSS where none is left")

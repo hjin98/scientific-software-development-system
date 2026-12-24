@@ -570,7 +570,7 @@ class OwnSet(Homes):
                 prepared = self.prepared(newer, CHANGE, witnesses=newer.witnesses(led.cls, "n"))
                 self.assertEqual((self.stages(prepared), prepared.scope is not None, len(prepared.record["refs"])),
                                  ("abn", True, 2) if earlier else ("bn", False, 1))
-                with self.unmoved(newer, "says already that its own set did not answer"):
+                with self.unmoved(newer, r"HR22\): a redesignation's report says already that its own set did not answer"):
                     self.prepared(newer, CHANGE, witnesses=newer.witnesses(led.cls, "n"),
                                   lost=[newer.chain().entries[1].digest])
                 with self.watched(older, newer):

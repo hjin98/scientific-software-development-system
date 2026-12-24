@@ -988,7 +988,7 @@ The older case in *Limits* came with H1d-1, not with H1c; corrected. Two broken 
 1. *A bound set that could not be stated lost (HR24, HR26).* A record's scope can be the only thing left that names a set: the witness that showed the change is gone, and the set too. The gate then asked for that set and refused every digest that names it, so a lawful loss could not be prepared. HR24 lets any bound set be stated lost, but the only name it gave it was the digest of an entry that put it in force, and here none can be read; where the scope has the set as a stage alone, not even its bytes tell that digest. The set's own digest names it now, and the refusal shows it. The human signs the sets themselves, in the scope, so nothing is loosened: the digest only picks one of the sets that were reached, and one that gives its read quorum is still refused.
 2. *The summary did not say that replaced witnesses must stay readable* where a loss takes over a set that is in force already; it said so for a new set only (HR26). It says so now wherever another set than the chain's own is in force after the record.
 
-Three broken variants are added, 54 in all, and two tests; one test is extended.
+Three broken variants are added, 54 in all, and two tests; one test is extended. The same-family check of these repairs at `6bc4b709b` is PASS. On its note, the refusal of a redesignation that states its own set lost no longer gives a second reason with nothing named in it.
 
 ## 10. Survey record (revisions 1-77, read-only; code at `dabe4a6b2`; S-6 rewritten and S-7 added at revision 2, S-7 revised at revisions 4 and 5)
 
