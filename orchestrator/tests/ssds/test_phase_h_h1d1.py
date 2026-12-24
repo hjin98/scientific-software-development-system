@@ -335,6 +335,19 @@ class Notices(Case):
                 self.complete(led)
 
     @each()
+    def test_a_quorum_without_notices_is_none(self, led: Ledger) -> None:
+        """The whole old set holds the change's checkpoint and takes no notice: the new set gets nothing (HR20)."""
+
+        led.read()
+        old = [f"a{i}" for i in range(SHAPE[led.cls][0])]
+        led.hold(led.append(led.changing(led.witnesses(led.cls, "b"))), *old, noted=False)
+        for w in old:
+            (path,) = led.at(w).directory(led.name).glob("000000000001-*.json")
+            path.with_suffix(".notice").write_bytes(b"{}")
+        self.start(led)
+        self.assertEqual(led.holders(1), old)
+
+    @each()
     def test_one_that_cannot_be_read_raises(self, led: Ledger) -> None:
         led.admit(led.redesignation(led.witnesses(led.cls, "b")))
         self.alter(led, "b0", 1, lambda data: None)
@@ -671,6 +684,35 @@ class Following(Case):
             led.admit(rec)
         self.assertEqual(len(led.chain().entries), 1)
 
+    @each(*QUORUMS)
+    def test_its_last_witness_that_answers_must_hold_the_change(self, led: Ledger) -> None:
+        """The old set is excused, and the write to the one witness of it that answers fails: the new set waits (HR20)."""
+
+        for cut in (1, 2):
+            with self.subTest(cut=cut):
+                led = self.ledger(led.cls)
+                led.read()
+                led.silence(*self.all(led)[1:])
+                rec = led.redesignation(self.model(led))
+                fault = Durable(cut, OSError)
+                with fault(), contextlib.suppress(AdmissionHalted):
+                    led.admit(rec)
+                self.assertEqual((fault.fired, self.noted(led, 1)), (1, []))
+                self.start(led)
+                self.assertEqual((led.state(), led.read().head), ("QUALIFIED", 1))
+
+    @each()
+    def test_a_change_over_an_unfinished_one(self, led: Ledger) -> None:
+        """A chain no command makes: neither change is held. Nothing is written for the second one (HR21), and the first
+        is no ordinary entry that the second may leave un-held (HR18)."""
+
+        led.read()
+        for prefix in "bc":
+            led.append(led.changing(led.witnesses(led.cls, prefix)))
+        self.assertTrue(led.read().critical)
+        self.start(led)
+        self.assertEqual([led.holders(p) for p in (1, 2)], [[], []])
+
     @each()
     def test_over_an_entry_that_is_not_held(self, led: Ledger) -> None:
         """Every pairing of the three records with what lies beside that entry (A24 E3), whoever signed it."""
@@ -943,6 +985,23 @@ class Rest(Case):
                                  before, "the next start has nothing left to write")
 
     @each(*QUORUMS)
+    def test_nobody_while_the_ledger_is_retired_or_its_content_corrupt(self, led: Ledger) -> None:
+        for why in ("retired", "corrupt"):
+            with self.subTest(why=why):
+                led = self.ledger(led.cls)
+                led.read()
+                led.silence("a0")
+                led.admit(led.redesignation(led.witnesses(led.cls, "b")))
+                led.answer("a0")
+                if why == "retired":
+                    write_retirement(led.at("a1"), self.signed(led))
+                with mock.patch.object(Admission, "_corrupt", lambda *_: why == "corrupt"):
+                    self.start(led)
+                self.assertNotIn("a0", self.noted(led, 1))
+                self.start(led)
+                self.assertEqual("a0" in self.noted(led, 1), why == "corrupt", "and it comes once nothing stands against it")
+
+    @each(*QUORUMS)
     def test_none_of_a_change_that_is_not_shown_admitted(self, led: Ledger) -> None:
         """Another host's, held by the old set and by one of the new: nothing is copied for it."""
 
@@ -1097,11 +1156,15 @@ class TwoHomes(Case):
         return found
 
     def races(self, cls: str, kinds: tuple[str, str]) -> None:
+        """Every pair of steps; in HARDENED only up to the first write to the new set, after which the old set holds the
+        winner by its quorum."""
+
         most = self.race(cls, kinds, 10**6, 10**6)[0]
-        old = 2 + 2 * SHAPE[cls][0]  # the first look, the old set's writes, the look after them, the first new write
+        if cls == "HARDENED":  # the first look, the old set's writes, the look after them, the first new write
+            most = min(most, 3 + 2 * SHAPE[cls][0])
         wins = 0
-        for first in range(min(most, old + 1)):
-            for then in range(min(most, old + 1)):
+        for first in range(most):
+            for then in range(most):
                 with self.subTest(kinds=kinds, first=first, then=then):
                     *_, led, other = self.race(cls, kinds, first, then)
                     for home in (led, other, led):  # and started again, each
