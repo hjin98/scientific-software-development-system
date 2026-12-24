@@ -126,8 +126,8 @@ CHANGE_NOT_RULED_OUT = ("A change of the witnesses that was made while the old o
                         "this one.")
 #: What the human who signs a redesignation out of a set that does not answer is told (Manual §32.2).
 OWN_SET_SILENT = ("The witnesses that this record replaces do not answer. If they answer again, another copy of the ledger "
-                  "that goes on from them can read as current beside this one, until an ordinary start here has written "
-                  "this record to them.")
+                  "that still counts on them can read as current beside this one, until an ordinary start here has "
+                  "written this record to them.")
 #: What the human who signs a change of the witness set is told (§23.8; Phase H HR26).
 KEEP_REPLACED = ("Witnesses that are replaced must stay readable and must never be used again, for this ledger or another: "
                  "an older copy of the ledger finds the change there.")
@@ -175,12 +175,13 @@ def _recovery_summary(ledger_id: str, record: dict, message: bytes, report: byte
         lines.append(f"You state, of every set marked STATED LOST: {json.loads(scope)['statement']}")
     if any(found["answers"] is None for found in showing["sets"]):
         lines.append(KEEP_REPLACED)
-    if record["kind"] == "LEDGER_LOSS":
-        lines.append(CHANGE_NOT_RULED_OUT)
-    elif record["kind"] == "WITNESS_SET_REDESIGNATION" and any(
-            found["stage"] and found["answers"] is not None and found["answers"] < found["witnesses"]["r"]
-            for found in showing["sets"]):
+    silent = record["kind"] == "WITNESS_SET_REDESIGNATION" and any(
+        found["stage"] and found["answers"] is not None and found["answers"] < found["witnesses"]["r"]
+        for found in showing["sets"])
+    if silent:
         lines.append(OWN_SET_SILENT)
+    if silent or record["kind"] == "LEDGER_LOSS":
+        lines.append(CHANGE_NOT_RULED_OUT)
     lines.append(json.loads(report)["retirement"])
     lines += ["",
               "qualification report:", json.dumps(json.loads(report), indent=2, sort_keys=True), "",

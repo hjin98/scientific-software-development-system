@@ -1022,6 +1022,23 @@ class Back(Homes):
         self.goes_on(led, other)
 
     @each()
+    def test_a_retirement_that_the_command_would_meet(self, led: Ledger) -> None:
+        """Only the other home's new set shows it, so it is met where the command is worked out: it refuses (HR12)."""
+
+        led.read()
+        other = self.second(led)
+        led.append(led.changing(led.witnesses(led.cls, "n")))
+        change = other.append(other.changing(other.witnesses(led.cls, "b")))
+        other.hold(change, "a0")
+        write_retirement(other.at("b0"), self.signed(other))
+        for attempt in (lambda: led.admission().held_head(), lambda: self.prepared(led, LOSS)):
+            before = self.evidence(led)
+            with self.assertRaises(RetirementRefused) as refused:
+                attempt()
+            self.assertNotIn("ssds admission recover", str(refused.exception))
+            self.assertEqual(self.evidence(led), before)
+
+    @each()
     def test_two_unfinished_changes(self, led: Ledger) -> None:
         """As an older SSDS could leave them: the first was admitted once, or nothing would have followed it."""
 
@@ -1400,8 +1417,9 @@ class Commands(Homes):
         self.assertEqual(in_force(led.chain()).witnesses[0].id, "b0")
         led.silence(*self.ids(led, "b"))
         with self.at(led) as run:
-            self.assertIn(cli.OWN_SET_SILENT, run("recover", CHANGE, "--actor", self.human(), "--witnesses",
-                                                  self.file(led.witnesses(led.cls, "c"))))
+            out = run("recover", CHANGE, "--actor", self.human(), "--witnesses", self.file(led.witnesses(led.cls, "c")))
+            self.assertIn(cli.OWN_SET_SILENT, out)
+            self.assertIn(cli.CHANGE_NOT_RULED_OUT, out)
         led.answer(*self.ids(led, "b"))
         self.goes_on(led)
 

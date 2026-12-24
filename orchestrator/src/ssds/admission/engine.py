@@ -933,11 +933,14 @@ class Admission:
 
     def _way_back(self, reading: Reading) -> str:
         """How to go on from before the unfinished recovery records at the chain's end (HR25, HR26): what a step back
-        would be judged on is read for it, for other sets may show more than those asked so far."""
+        would be judged on is read for it, for other sets may show more than those asked so far. A retirement seen by
+        then refuses instead: no recovery is open (HR12)."""
 
         chain = reading.chain
         kind = self.reading(replace(chain, entries=chain.entries[: reading.kept.position + 1]), lineage_witnesses(chain),
                             (chain,), follow=True).takes
+        if self._retirement:
+            raise RetirementRefused(tuple(self._retirement.values()))
         return ("Otherwise step back from it: ssds admission recover "
                 f"{kind} --ledger {self.ledger_id} --head {reading.kept.commit} --actor <the human who signs>"
                 + (" --witnesses <the new set>" if kind == "WITNESS_SET_REDESIGNATION" else ""))
