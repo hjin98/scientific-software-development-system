@@ -383,6 +383,11 @@ class Reading:
         return any(model not in known for c, named in self._notices for model in named
                    if self._off_chain(c.position, c.entry_digest) and c.entry_digest not in self._settled)
 
+    def returned(self, scope: Scope | None) -> bool:
+        """Whether a set that ``scope`` states lost gives its read quorum after all (HR21)."""
+
+        return scope is not None and any(sum(w in self.held for w in m.witnesses) >= m.r for m in scope.lost)
+
     # -- what an interrupted record still rests on (HR11) ----------------------------------------------------------
 
     def resolution_stands(self, abandoned: Iterable[Mapping[str, Any]], judged: bool) -> bool:
@@ -602,11 +607,11 @@ def new_model(raw: Any, current: Mapping[str, Any], known: Iterable[WitnessSpec]
             problems.append(f"witness {w.id!r} has the identifier or the location of another witness of this ledger: a "
                             "new set is entirely new (§23.8)")
         elif w.kind == "FILE":
-            problems += [f"witness {w.id!r} at {w.location} {why}" for why in _misplaced(w, others, home)]
+            problems += [f"witness {w.id!r} at {w.location} {why}" for why in misplaced(w, others, home)]
     return model, problems
 
 
-def _misplaced(witness: WitnessSpec, others: Iterable[WitnessSpec], home: Path) -> list[str]:
+def misplaced(witness: WitnessSpec, others: Iterable[WitnessSpec], home: Path) -> list[str]:
     """Why a new ``FILE`` witness may not lie where it does (HR19)."""
 
     path = Path(witness.location)
@@ -628,6 +633,17 @@ def _misplaced(witness: WitnessSpec, others: Iterable[WitnessSpec], home: Path) 
     return []
 
 
+def _reordered(raw: Any, current: Mapping[str, Any]) -> bool:
+    """Whether ``raw`` is ``current``, at most with its witnesses in another order: a set has none (HR19)."""
+
+    try:
+        one, other = ((canonical_json({**model, "witnesses": []}), sorted(map(canonical_json, model["witnesses"])))
+                      for model in (raw, current))
+        return one == other
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 def controls_problems(controls: Any, expected: Mapping[str, Any], known: Iterable[WitnessSpec], home: Path) -> list[str]:
     """A loss re-establishes the controls in force (F46): equal, except that its witness member may name a new sound
     set, the redesignation it carries (F62)."""
@@ -636,7 +652,7 @@ def controls_problems(controls: Any, expected: Mapping[str, Any], known: Iterabl
         return ["controls is not the recomputed controls (§23.6; readings F54-F56)"]
     problems = [f"controls' {name} is not the one in force (F46)" for name in expected
                 if name != "witnesses" and controls[name] != expected[name]]
-    if controls["witnesses"] != expected["witnesses"]:
+    if not _reordered(controls["witnesses"], expected["witnesses"]):
         problems += new_model(controls["witnesses"], expected["witnesses"], known, home)[1]
     return problems
 

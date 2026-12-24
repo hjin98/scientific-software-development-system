@@ -52,6 +52,17 @@ class WitnessModel:
     f: int
     witnesses: tuple[WitnessSpec, ...]
 
+    def _set(self) -> tuple[Any, ...]:
+        return (self.deployment_class, self.n, self.q_a, self.r, self.f, *sorted(map(repr, self.witnesses)))
+
+    def __eq__(self, other: object) -> bool:
+        """Whether it is the same set: its quorums and its members, in whatever order a record names them (HR19)."""
+
+        return self._set() == other._set() if isinstance(other, WitnessModel) else NotImplemented
+
+    def __hash__(self) -> int:
+        return hash(self._set())
+
     @classmethod
     def from_json(cls, raw: Mapping[str, Any]) -> WitnessModel:
         return cls(raw["class"], raw["N"], raw["q_a"], raw["r"], raw["f"],
@@ -283,8 +294,12 @@ class FileWitness:
                     continue
             except (KeyError, TypeError, ValueError, RecursionError):
                 continue  # unreadable files are not checkpoints; they hold nothing
-            with contextlib.suppress(FileNotFoundError):
-                found = replace(found, notice=Notice.decode((folder / name).with_suffix(".notice").read_bytes()))
+            beside = (folder / name).with_suffix(".notice")
+            try:
+                found = replace(found, notice=Notice.decode(beside.read_bytes()))
+            except FileNotFoundError:
+                if beside.is_symlink():  # there, and leads nowhere
+                    raise
             out.append(found)
         return out
 

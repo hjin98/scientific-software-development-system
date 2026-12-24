@@ -190,9 +190,16 @@ class Ledger:
         return self.admit(self.register(), admission, self.case.baseline)
 
     def loss(self, admission: Admission | None = None, **controls) -> dict:
-        fields = (admission or self.admission()).prepare_loss()
+        fields = (admission or self.admission()).prepare_loss(controls.pop("witnesses", None))
         fields["controls"].update(controls)
         return record("LEDGER_LOSS", target=None, actor=self.case.human(), fields=fields)
+
+    def naming(self, model: dict) -> dict:
+        """A loss that names ``model`` without the gate's preparation, which would refuse it."""
+
+        rec = self.loss()
+        fields = {**rec["fields"], "controls": {**rec["fields"]["controls"], "witnesses": model}}
+        return with_id({**rec, "fields": fields})
 
     def resolving(self, *heads) -> dict:
         """A resolution as an older gate judged it: every one of ``heads`` proved never admitted, whatever is true."""
@@ -684,11 +691,14 @@ class Recognized(Fixture):
         new = led.witnesses(led.cls, "b")
         led.hold(led.append())
         led.rewind()
+        rec = led.loss(witnesses=new)
         write_retirement(led.at("b0"), self.signed(led))
         with self.assertRaises(RetirementRefused) as why:
-            led.admit(led.loss(witnesses=new))
+            led.admit(rec)
         self.assertIsNotNone(why.exception.trial)
         self.assertEqual(len(led.chain().entries), 1)
+        with self.assertRaises(RetirementRefused):
+            led.loss(witnesses=new)  # nor is one prepared once it shows
 
     def reused(self, cls: str) -> tuple[Ledger, WitnessSpec, WitnessSpec]:
         """A ledger whose second set reuses the identifier ``a0`` at another location: H1b admits no such change, but a
@@ -1374,7 +1384,10 @@ class Judged(Restart):
         led.append(led.resolving(x, z))
         self.assertNotEqual(led.state(), "QUALIFIED")
         self.held_back(led, requests=False)
-        self.nothing_follows(led)  # nor does a record after it settle it unseen
+        # nor does a record after it settle it unseen: what is read still names the head, and unproved
+        self.assertEqual({(n["digest"], n["status"]) for n in led.admission().reading(led.chain()).named},
+                         {(x.digest, "POSSIBLY_ADMITTED"), (z.digest, "PROVED_NEVER_ADMITTED")})
+        self.nothing_follows(led)
         with self.assertRaises((AdmissionHalted, EntryInvalid)):
             led.admit(led.resolving(z))
 
@@ -1413,13 +1426,14 @@ class Judged(Restart):
     def test_a_head_first_seen_after_the_crash_needs_a_new_record(self, led: Ledger) -> None:
         """While a named head still shows, the interrupted record must name every head in evidence (case 3)."""
 
-        led.stray("a0")
+        x = led.stray("a0")
         self.kill(lambda: led.admit(led.resolution()), 0)
         tip = led.rewind()
         z = led.append()
         led.hold(z, "a0")
         led.move(tip)
         self.held_back(led)
+        self.assertEqual({n["digest"] for n in led.admission().reading(led.chain()).named}, {x.digest, z.digest})
         self.nothing_follows(led)
 
     # -- entries nobody holds
@@ -1917,13 +1931,13 @@ class ByWitness(Fixture):
         led.hold(led.append())
         led.rewind()
         with self.assertRaisesRegex(EntryInvalid, "another witness of this ledger"):
-            led.admit(led.loss(witnesses=clash))
+            led.admit(led.naming(clash))
         self.assertEqual(len(led.chain().entries), 1)
         # nor may the same witness be kept under its own identifier (Phase H HR19)
         kept = {**new, "witnesses": [led.model["witnesses"][0], *new["witnesses"][1:]]}
         if led.cls != "LOCAL_TRUST":  # there it is the set in force, which a loss may name
             with self.assertRaisesRegex(EntryInvalid, "another witness of this ledger"):
-                led.admit(led.loss(witnesses=kept))
+                led.admit(led.naming(kept))
 
     def receipt(self, led: Ledger):
         chain, reports, statements, mark, held = qualified(Access(led))

@@ -1,6 +1,8 @@
 """Phase H part H1d-1 (plan §3.3, readings HR17 to HR21; Manual §23.3, §23.4 and §23.8 as amendments A23 and A24 have
-them): a change of witness set is safe at every crash point. Every claim is tested at the real owner, on fixture ledgers
-in each deployment class. Expected values are the Manual's and the readings'."""
+them): a change of witness set leaves one current version when Admission is killed before any durable write, when a
+write fails, when witnesses are silent, and when two homes change the set at once. A write is one call that retains a
+file, moves the ledger or raises the mark; what a power cut leaves inside one is not tested here. Every claim is tested
+at the real owner, on fixture ledgers in each deployment class. Expected values are the Manual's and the readings'."""
 
 from __future__ import annotations
 
@@ -352,7 +354,13 @@ class Notices(Case):
         led.admit(led.redesignation(led.witnesses(led.cls, "b")))
         self.alter(led, "b0", 1, lambda data: None)
         (path,) = led.at("b0").directory(led.name).glob("*.json")
-        path.with_suffix(".notice").mkdir()
+        notice = path.with_suffix(".notice")
+        notice.mkdir()
+        with self.assertRaises(OSError):
+            led.at("b0").read(led.name)
+        notice.rmdir()
+        self.assertIsNone(led.at("b0").read(led.name)[0].notice, "none is there")
+        notice.symlink_to(notice.with_name("nowhere"))
         with self.assertRaises(OSError):
             led.at("b0").read(led.name)
 
@@ -422,7 +430,7 @@ class Notices(Case):
 
 class NewSet(Case):
     def refused(self, led: Ledger, model: dict, why: str) -> None:
-        """At preparation, at the admission of a redesignation, and at that of a loss."""
+        """At the preparation and at the admission of a redesignation, and of a loss."""
 
         before = led.ref
         with self.assertRaisesRegex(EntryInvalid, why):
@@ -433,8 +441,10 @@ class NewSet(Case):
         x = led.stray()
         led.forget_mark()
         before = led.ref
+        with self.assertRaisesRegex(EntryInvalid, why):
+            led.admission().prepare_loss(model)
         with self.assertRaisesRegex((EntryInvalid, AdmissionHalted), why):
-            led.admit(led.loss(witnesses=model))
+            led.admit(led.naming(model))
         self.assertEqual(led.ref, before)
         for w in led.model["witnesses"]:  # as it was
             for path in led.at(w["id"]).directory(led.name).glob(f"{x.position:012d}-*"):
@@ -478,21 +488,38 @@ class NewSet(Case):
                 (folder / name).write_bytes(b"{}")  # not readable as one: it is something all the same
                 self.refused(led, new, "already holds something")
                 shutil.rmtree(folder)
+        elsewhere = self.home.root / f"{led.name}-elsewhere"
+        elsewhere.mkdir()
+        folder.symlink_to(elsewhere)  # its own folder is there, and what it would keep lies in the SSDS home
+        self.refused(led, new, "behind a link")
+        folder.unlink()
         led.silence("b0")
         self.refused(led, new, "does not answer|of an existing folder")
 
     @each()
     def test_it_is_asked_again_after_the_last_wait(self, led: Ledger) -> None:
         for kind in KINDS:
-            for what in ("silent", "written"):
+            for what in ("silent", "written", "linked", "moved"):
+                if what == "moved" and led.cls != "LOCAL_TRUST":
+                    continue  # only a FILE witness names a place on this host
                 with self.subTest(kind=kind, what=what):
                     led, rec = self.change(led.cls, kind)
+                    elsewhere = self.home.root / f"{led.name}-elsewhere"
+                    elsewhere.mkdir()
                     real, before = type(led.home.high_water(led.name)).moving, led.ref
 
                     @contextlib.contextmanager
                     def moving(store, writing, led=led, what=what):
                         with real(store, writing) as locks:  # the wait for the mark's lock is over
-                            led.silence("b0") if what == "silent" else led.hold(led.held, "b0")
+                            if what == "silent":
+                                led.silence("b0")
+                            elif what == "written":
+                                led.hold(led.held, "b0")
+                            elif what == "linked":
+                                led.at("b0").directory(led.name).symlink_to(elsewhere)
+                            else:
+                                led.at("b0").root.rmdir()
+                                led.at("b0").root.symlink_to(elsewhere)
                             yield locks
 
                     led.held = append_entry(
@@ -504,6 +531,7 @@ class NewSet(Case):
                         led.admit(rec)
                     self.assertEqual(led.ref, before)
                     self.assertEqual(self.views(led).get("home", (0,))[0], 0)
+                    self.assertEqual(list(elsewhere.iterdir()), [])
 
     def test_where_a_folder_may_lie(self) -> None:
         led = self.ledger()
@@ -535,6 +563,34 @@ class NewSet(Case):
         self.assertEqual(led.admit(led.loss(witnesses=led.model)), 1)
         self.assertEqual(self.noted(led, 1), sorted(w["id"] for w in led.model["witnesses"]))
         self.assertEqual(list(led.at("a0").directory(led.name).glob("*.notice")), [], "it changed nothing: no notice")
+
+    @each(*QUORUMS)
+    def test_a_set_has_no_order(self, led: Ledger) -> None:
+        """The set in force under another order of its witnesses is that set: a loss may name it so, with its bytes kept,
+        and a redesignation may not (HR19)."""
+
+        turned = {**led.model, "witnesses": led.model["witnesses"][::-1]}
+        with self.assertRaisesRegex(EntryInvalid, "the one in force"):
+            led.admission().prepare_redesignation(turned)
+        with self.assertRaisesRegex(EntryInvalid, "the one in force"):
+            led.admit(led.changing(turned))
+        led.stray()
+        led.forget_mark()
+        for other in ({**turned, "N": str(turned["N"])}, {**turned, "more": 1}):  # nothing but the order may differ
+            with self.assertRaises(EntryInvalid):
+                led.admit(led.naming(other))
+        self.assertEqual(led.admit(led.loss(witnesses=turned)), 1)
+        self.assertEqual(led.chain().entries[1].lifecycle["fields"]["controls"]["witnesses"], turned)
+        self.assertEqual((led.state(), led.read().head), ("QUALIFIED", 1))
+        self.assertEqual(list(led.at("a0").directory(led.name).glob("*.notice")), [], "it changed nothing: no notice")
+        self.assertEqual(len(qualification.segments(led.chain())), 1)
+        chain = led.chain()
+        reports, statements = Access(led).witness_reports(lineage_witnesses(chain))
+        receipt = gate_qualification_receipt(reports, statements, led.home.high_water(led.name).get())
+        self.assertEqual(qualify_gate_receipt(chain, receipt, 1, chain.entries[1].digest).state, "QUALIFIED")
+        self.assertEqual(led.ordinary(), 2)
+        self.assertEqual(led.admit(led.redesignation(led.witnesses(led.cls, "b"))), 3)
+        self.assertEqual((led.state(), led.read().head), ("QUALIFIED", 3))
 
 
 # -- HR20, HR21: what lies under a change, and a set that does not answer ---------------------------------------------------
@@ -901,6 +957,28 @@ class Scoped(Case):
                 self.assertEqual((led.state(), led.read().head) == ("QUALIFIED", 1), silent)
 
     @each()
+    def test_a_set_stated_lost_that_answers_again_while_it_is_written(self, led: Ledger) -> None:
+        """Before the first write, and after the first set's: nothing more is written (HR21)."""
+
+        ids = [f"c{i}" for i in range(SHAPE[led.cls][0])]
+        for late in (False, True):
+            with self.subTest(late=late):
+                led, real = self.scoped(led.cls, lost=True), Admission._distribute
+                led.silence(*ids)
+
+                def distribute(admission, appended, chain, led=led, late=late):
+                    if not late:
+                        led.answer(*ids)
+                    return real(admission, appended, chain)
+
+                writes = Durable(after=lambda write, led=led, late=late: led.answer(*ids) if late and
+                                 write == ("checkpoint", f"a{SHAPE[led.cls][0] - 1}") else None)
+                with mock.patch.object(Admission, "_distribute", distribute), writes():
+                    self.start(led)
+                self.assertEqual(self.noted(led, 1), [f"a{i}" for i in range(SHAPE[led.cls][0])] if late else [])
+                self.assertNotEqual((led.state(), led.read().head), ("QUALIFIED", 1))
+
+    @each()
     def test_a_scope_that_does_not_parse_completes_nothing(self, led: Ledger) -> None:
         with mock.patch.object(qualification.Scope, "decode", return_value=None):
             led = self.scoped(led.cls)
@@ -983,6 +1061,15 @@ class Rest(Case):
                 self.start(led)
                 self.assertEqual({p: p.stat().st_mtime_ns for folder in led.folders.values() for p in folder.rglob("*")},
                                  before, "the next start has nothing left to write")
+
+    @each(*QUORUMS)
+    def test_a_new_witness_that_kept_its_checkpoint_gets_its_notice_back(self, led: Ledger) -> None:
+        led.read()
+        led.admit(led.redesignation(led.witnesses(led.cls, "b")))
+        self.alter(led, "b0", 1, lambda data: None)
+        self.assertNotIn("b0", self.noted(led, 1))
+        self.start(led)
+        self.assertIn("b0", self.noted(led, 1))
 
     @each(*QUORUMS)
     def test_nobody_while_the_ledger_is_retired_or_its_content_corrupt(self, led: Ledger) -> None:
@@ -1138,6 +1225,7 @@ class TwoHomes(Case):
                 threads.append(thread)
                 thread.start()
                 self.assertTrue(turn[me].wait(60))
+            self.current(homes)  # with both of them paused
             for me in (0, 1):
                 resume[me].set()
                 threads[me].join(60)
