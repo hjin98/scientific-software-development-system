@@ -255,7 +255,8 @@ class Trial(RequestFixture):
         probe = entry("team", 1, head.digest, admission.key,
                       lifecycle=record("LINEAGE_RETIREMENT", target=None, actor=self.human(),
                                        fields={"successor": SUCCESSOR}))
-        held = admission.trial_qualification(chain, probe)
+        held, problems = admission.trial_qualification(admission._extended(chain, probe))
+        self.assertEqual(problems, [])
         self.assertEqual((held.state, held.head, held.provisional), ("QUALIFIED", 1, None))
         self.assertEqual(self.length("team"), 1, "a trial appends nothing")
         self.assertTrue(re.fullmatch(r"sha256:[0-9a-f]{64}", held.head_digest))

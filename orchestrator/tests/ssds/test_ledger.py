@@ -56,6 +56,7 @@ class LedgerFixture(unittest.TestCase):
         self.baseline = commit(self.product, "baseline")
         self.ledger = create_ledger_repository(self.root / "home" / "ledgers" / "demo.git")
         self.witness = FileWitness(self.root / "home" / "witnesses")
+        self.witness.root.mkdir(parents=True)  # no write makes a witness's root (Phase H HR20)
         self.key = HostKey.generate()
         self.human_private, self.human_line = human_key(self.root)
         import_commits(self.ledger, self.product, [self.baseline])
@@ -137,6 +138,7 @@ class CompleteWrites(LedgerFixture):
             self.assertTrue(store.advance(None, HighWaterMark(7, "sha256:" + "7" * 64), lambda: True))
             first = self.append_genesis()
             witness = FileWitness(self.root / "w2")
+            witness.root.mkdir()
             write_checkpoint(witness, first.checkpoint)
         self.assertEqual(store.get(), HighWaterMark(7, "sha256:" + "7" * 64))
         self.assertEqual([c.entry_digest for c in witness.read("demo")], [first.digest])
@@ -156,6 +158,7 @@ class CompleteWrites(LedgerFixture):
     def test_a_failing_checkpoint_write_acknowledges_nothing(self) -> None:
         first = self.append_genesis()
         target = self.root / "w3"
+        target.mkdir()
         body = json.dumps(first.checkpoint.to_json())
         result = self.child("import json\nfrom ssds.ledger.qualification import Checkpoint, FileWitness\n"
                             "from ssds.ledger.append import write_checkpoint\n"

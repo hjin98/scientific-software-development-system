@@ -11,11 +11,13 @@ from __future__ import annotations
 import unittest
 
 from ssds.admission.engine import AdmissionHalted, EntryInvalid
+from ssds.core.api.v1 import canonical_json
 from ssds.ledger.append import HostKey, append_entry, write_checkpoint
-from ssds.ledger.qualification import (Checkpoint, FileWitness, HighWaterMark, WitnessModel, WitnessSpec,
+from ssds.ledger.qualification import (Checkpoint, FileWitness, HighWaterMark, Notice, WitnessModel, WitnessSpec,
                                        checkpoint_body, checkpoint_message, lineage_witnesses, qualify_segments,
-                                       segment_witnesses, segments)
-from ssds.ledger.read import Chain, LedgerEntry
+                                       segments, stages)
+from ssds.ledger.read import Chain, LedgerEntry, entry_digest
+from ssds.ledger.signatures import entry_message
 
 from ._fixtures import approve, entry, genesis_record, git, record, sshsig
 from .test_admission_requests import RequestFixture
@@ -30,24 +32,33 @@ class Segments(unittest.TestCase):
     def setUp(self) -> None:
         self.key = HostKey.generate()
         self.keys = {self.key.key_id: self.key.public_hex}
+        self.changes = {P: self.change(P, NEW)}  # by position: a change is held with its notice, so it has real bytes
+
+    def change(self, position: int, model: WitnessModel, loss: bool = False) -> LedgerEntry:
+        fields = {"controls": {"witnesses": model.to_json()}} if loss else {"witnesses": model.to_json()}
+        body = {"ledger_id": "demo", "position": position, "host_key_id": self.key.key_id, "lifecycle": {
+            "kind": "LEDGER_LOSS" if loss else "WITNESS_SET_REDESIGNATION", "fields": fields, "refs": []}}
+        data = canonical_json(body)
+        signature = self.key.sign(entry_message(data))
+        return LedgerEntry(position, f"{position:040x}", (), body, data, signature, entry_digest(data, signature), {})
 
     def chain(self, length: int, redesign_at: int | None = P, loss: bool = False) -> Chain:
-        def body(i: int) -> dict:
-            if i == 0:
-                return {"lifecycle": {"kind": "GENESIS", "fields": {"witnesses": OLD.to_json()}}}
-            if i == redesign_at:
-                if loss:
-                    return {"lifecycle": {"kind": "LEDGER_LOSS", "fields": {"controls": {"witnesses": NEW.to_json()}}}}
-                return {"lifecycle": {"kind": "WITNESS_SET_REDESIGNATION", "fields": {"witnesses": NEW.to_json()}}}
-            return {}
+        def at(i: int) -> LedgerEntry:
+            if i and i == redesign_at:
+                if loss or i != P:
+                    self.changes[i] = self.change(i, NEW, loss)
+                return self.changes[i]
+            body = {} if i else {"lifecycle": {"kind": "GENESIS", "fields": {"witnesses": OLD.to_json()}}}
+            return LedgerEntry(i, f"{i:040x}", (), body, b"", b"", f"sha256:{i:064x}", {})
 
-        return Chain("demo", tuple(LedgerEntry(i, f"{i:040x}", (), body(i), b"", b"", f"sha256:{i:064x}", {})
-                                   for i in range(length)))
+        return Chain("demo", tuple(at(i) for i in range(length)))
 
     def cp(self, position: int, digest: str | None = None) -> Checkpoint:
-        body = checkpoint_body("demo", position, digest or f"sha256:{position:064x}", f"{position:040x}",
-                               self.key.key_id)
-        return Checkpoint(**body, signature=self.key.sign(checkpoint_message(body)).hex())
+        change = self.changes.get(position) if digest is None else None
+        digest = digest or (change.digest if change is not None else f"sha256:{position:064x}")
+        body = checkpoint_body("demo", position, digest, f"{position:040x}", self.key.key_id)
+        return Checkpoint(**body, signature=self.key.sign(checkpoint_message(body)).hex(),
+                          notice=Notice.of(change) if change is not None else None)
 
     def holds(self, *positions: int) -> list[Checkpoint]:
         return [self.cp(p) for p in positions]
@@ -65,16 +76,15 @@ class Segments(unittest.TestCase):
         chain = self.chain(6)
         self.assertEqual([(start, model.deployment_class) for start, model in segments(chain)],
                          [(0, "TEAM"), (P, "HARDENED")])
-        ids = lambda position: sorted(w.id for w in segment_witnesses(chain, position))  # noqa: E731
-        self.assertEqual(ids(P - 1), ["a0", "a1", "a2"])
-        self.assertEqual(ids(P), ["a0", "a1", "a2", "n0", "n1", "n2", "n3"], "the redesignation goes to both sets")
-        self.assertEqual(ids(P + 1), ["n0", "n1", "n2", "n3"])
+        ids = lambda position: [[w.id for w in s.model.witnesses] for s in stages(chain, position)]  # noqa: E731
+        self.assertEqual(ids(P - 1), [["a0", "a1", "a2"]])
+        self.assertEqual(ids(P), [["a0", "a1", "a2"], ["n0", "n1", "n2", "n3"]],
+                         "the redesignation goes to the old set and then to the new one")
+        self.assertEqual(ids(P + 1), [["n0", "n1", "n2", "n3"]])
         self.assertEqual(len(lineage_witnesses(chain)), 7)
         self.assertEqual([s for s, _ in segments(self.chain(6, loss=True))], [0, P], "a loss re-establishing the set")
         same = self.chain(6, loss=True)
-        same = Chain("demo", same.entries[:P] + (LedgerEntry(P, f"{P:040x}", (), {"lifecycle": {
-            "kind": "LEDGER_LOSS", "fields": {"controls": {"witnesses": OLD.to_json()}}}}, b"", b"",
-            f"sha256:{P:064x}", {}),) + same.entries[P + 1:])
+        same = Chain("demo", same.entries[:P] + (self.change(P, OLD, loss=True),) + same.entries[P + 1:])
         self.assertEqual([s for s, _ in segments(same)], [0], "a loss keeping the set starts no segment")
 
     def test_a_held_redesignation_qualifies_under_the_new_set(self) -> None:
@@ -116,9 +126,8 @@ class Segments(unittest.TestCase):
 
         third = WitnessModel("TEAM", 3, 2, 2, 0, tuple(WitnessSpec(f"t{i}", "GIT", f"third{i}") for i in range(3)))
         base = self.chain(6)
-        chain = Chain("demo", base.entries[:5] + (LedgerEntry(5, f"{5:040x}", (), {"lifecycle": {
-            "kind": "WITNESS_SET_REDESIGNATION", "fields": {"witnesses": third.to_json()}}}, b"", b"",
-            f"sha256:{5:064x}", {}),))
+        self.changes[5] = self.change(5, third)
+        chain = Chain("demo", base.entries[:5] + (self.changes[5],))
         self.assertEqual([s for s, _ in segments(chain)], [0, P, 5])
         reports = {**self.old_through(P), **{f"n{i}": self.holds(P, 4, 5) for i in range(3)}, "n3": None,
                    **{f"t{i}": [] for i in range(3)}}
@@ -129,8 +138,9 @@ class Segments(unittest.TestCase):
 
     def test_forged_new_checkpoints_hold_nothing(self) -> None:
         stranger = HostKey.generate()
-        body = checkpoint_body("demo", P, f"sha256:{P:064x}", f"{P:040x}", stranger.key_id)
-        forged = Checkpoint(**body, signature=stranger.sign(checkpoint_message(body)).hex())
+        change = self.changes[P]
+        body = checkpoint_body("demo", P, change.digest, f"{P:040x}", stranger.key_id)
+        forged = Checkpoint(**body, signature=stranger.sign(checkpoint_message(body)).hex(), notice=Notice.of(change))
         reports = {**self.old_through(P - 1), **{f"n{i}": [forged] for i in range(4)}}
         held = self.qualify(self.chain(P + 1), reports)
         self.assertEqual((held.state, held.head, held.provisional), ("QUALIFIED", P - 1, P))
@@ -188,8 +198,7 @@ class Readers(RequestFixture):
                           fields={"witnesses": model, "continues_from": head.digest})
         appended = append_entry(self.home.ledger_repository("demo"), entry("demo", head.position + 1, head.digest, key,
                                                                            lifecycle=redesign), key, head.commit)
-        for root in (self.home.witness_root, new_root):
-            write_checkpoint(FileWitness(root), appended.checkpoint)
+        self.admission.distribute(self.admission.chain().entries[appended.position])
         views = lambda: (self.admission.qualification(self.admission.chain()),  # noqa: E731
                          present(HomeAccess(self.home, "demo"), self.trees).qualification)
         for held in views():
@@ -415,7 +424,9 @@ class TeamRedesign(TeamLedger):
         self.assertEqual((position, held.state, held.head, held.provisional), (2, "QUALIFIED", 2, None))
 
     def test_a_loss_re_establishes_the_witness_set(self) -> None:
-        """§23.8's witness-loss row with a later head (F62): the loss carries the redesignation."""
+        """§23.8's witness-loss row with a later head (F62): the loss carries the redesignation. With the old set below
+        its read quorum the loss has to say so (Phase H HR20, HR24), which none does before H1d-2: it is refused until
+        the old set answers."""
 
         one = self.append(self.genesis, 1, "1")
         self.checkpoint(one, "w0", "w1", "w2")
@@ -435,6 +446,13 @@ class TeamRedesign(TeamLedger):
             admission.admit_lifecycle(rec, sshsig(self.private, admission.lifecycle_message(rec)), None)
         carried = {**fields, "controls": {**fields["controls"], "witnesses": TEAM_NEW}}
         rec = record("LEDGER_LOSS", target=None, actor=self.human(), fields=carried)
+        with self.assertRaisesRegex(AdmissionHalted, "gives 1 of the 2 answers"):
+            admission.admit_lifecycle(rec, sshsig(self.private, admission.lifecycle_message(rec)), None)
+        self.assertEqual(len(admission.chain().entries), 1)
+        admission = self.team({**self.roots, **new})
+        fields = admission.prepare_loss()
+        carried = {**fields, "controls": {**fields["controls"], "witnesses": TEAM_NEW}}
+        rec = record("LEDGER_LOSS", target=None, actor=self.human(), fields=carried)
         position = admission.admit_lifecycle(rec, sshsig(self.private, admission.lifecycle_message(rec)), None)
         held = admission.qualification(admission.chain())
         self.assertEqual((held.state, held.head), ("QUALIFIED", position))
@@ -442,7 +460,7 @@ class TeamRedesign(TeamLedger):
         from ssds.admission.loss import controls_problems
 
         bad = {**fields["controls"], "witnesses": {**TEAM_NEW, "q_a": 1}}
-        self.assertTrue(any("not sound" in p for p in controls_problems(bad, fields["controls"])))
+        self.assertTrue(any("not sound" in p for p in controls_problems(bad, fields["controls"], (), self.home.root)))
 
     def test_a_loss_changing_the_set_is_held_by_the_reachable_old_set_too(self) -> None:
         # S5 deployment_classes_sound at redesignation (G2 §5.3 group 4)
