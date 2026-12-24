@@ -10,20 +10,21 @@ from __future__ import annotations
 
 import contextlib
 import fcntl
+import hashlib
 import json
 import os
 import secrets
 import stat
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
 from ssds.core.api.v1 import canonical_json
 
 from .read import Chain, ChainRejected, LedgerEntry, entry_digest, is_digest, is_unit, ledger_head
-from .signatures import CHECKPOINT_DOMAIN, verify_host
+from .signatures import CHECKPOINT_DOMAIN, entry_message, verify_host
 
 DEPLOYMENT_CLASSES = {"LOCAL_TRUST": (1, 1, 1, 0), "TEAM": (3, 2, 2, 0), "HARDENED": (4, 3, 3, 1)}
 STATES = ("QUALIFIED", "FORK", "ROLLBACK", "BEHIND", "UNQUALIFIED", "RETIRED", "INTEGRITY_HALT")
@@ -85,6 +86,121 @@ def checkpoint_message(body: Mapping[str, Any]) -> bytes:
     return CHECKPOINT_DOMAIN + canonical_json(dict(body))
 
 
+# -- recovery records and their notices (catalogue §23.3, A23, A24; Phase H HR17) ----------------------------------
+
+#: The entries that choose what the ledger goes on from: nothing follows one that is unfinished (§23.8).
+RECOVERY_RECORDS = frozenset({"WITNESS_SET_REDESIGNATION", "LEDGER_LOSS", "FORK_RESOLUTION"})
+#: The object in which a record names every set that must hold it, where its own chain does not give them (HR24).
+SCOPE_FORMAT = "ssds.recovery-scope/1"
+
+
+def is_recovery(entry: LedgerEntry) -> bool:
+    return (entry.lifecycle or {}).get("kind") in RECOVERY_RECORDS
+
+
+def _scope_refs(record: Mapping[str, Any]) -> list[str | None]:
+    """The digests of the scopes ``record`` references: every reference of a loss or a resolution is one, and so is each
+    after a redesignation's first, which is its report (HR17, HR24). A record has at most one."""
+
+    refs = record.get("refs")
+    if not isinstance(refs, list):
+        return []
+    return [ref.get("digest") if isinstance(ref, Mapping) else None
+            for ref in (refs[1:] if record["kind"] == "WITNESS_SET_REDESIGNATION" else refs)]
+
+
+@dataclass(frozen=True)
+class Scope:
+    """A record's scope: the sets that must hold it, in the order they are written, those a human states lost, and those
+    the changes it lists name."""
+
+    stages: tuple[WitnessModel, ...]
+    lost: tuple[WitnessModel, ...]
+    changes: tuple[WitnessModel, ...]
+
+    @classmethod
+    def decode(cls, data: bytes) -> Scope | None:
+        try:
+            raw = json.loads(data)
+            if set(raw) != {"format", "stages", "lost", "changes", "statement"} or raw["format"] != SCOPE_FORMAT:
+                return None
+            found = cls(*(tuple(map(WitnessModel.from_json, sets)) for sets in (
+                raw["stages"], raw["lost"], [change["witnesses"] for change in raw["changes"]])))
+            for model in found.sets:
+                model.validate()
+            return found if found.stages else None
+        except (AttributeError, KeyError, TypeError, ValueError, RecursionError):
+            return None
+
+    @property
+    def sets(self) -> tuple[WitnessModel, ...]:
+        return self.stages + self.lost + self.changes
+
+
+@dataclass(frozen=True)
+class Notice:
+    """What a witness keeps beside the checkpoint of a change of witness set, and of a recovery record that sets its own
+    chain does not put in force must hold: the ledger entry itself, and its scope (§23.3). It says where else the ledger
+    may go on."""
+
+    entry_json: bytes
+    signature: bytes
+    scope: bytes | None = None
+
+    @classmethod
+    def of(cls, entry: LedgerEntry) -> Notice:
+        return cls(entry.entry_json, entry.signature,
+                   next((entry.objects[d] for d in _scope_refs(entry.lifecycle) if d in entry.objects), None))
+
+    def encode(self) -> bytes:
+        return canonical_json({"entry": self.entry_json.decode("utf-8"), "signature": self.signature.hex(),
+                               **({} if self.scope is None else {"scope": self.scope.decode("utf-8")})})
+
+    @classmethod
+    def decode(cls, data: bytes) -> Notice | None:
+        try:
+            raw = json.loads(data)
+            if not {"entry", "signature"} <= set(raw) <= {"entry", "signature", "scope"}:
+                return None
+            return cls(raw["entry"].encode("utf-8"), bytes.fromhex(raw["signature"]),
+                       raw["scope"].encode("utf-8") if "scope" in raw else None)
+        except (AttributeError, KeyError, TypeError, ValueError, RecursionError):
+            return None
+
+    def record(self, checkpoint: Checkpoint, host_keys: Mapping[str, str]) -> dict[str, Any] | None:
+        """The recovery record this notice carries, where it counts as ``checkpoint``'s: the entry that checkpoint names,
+        signed by a genesis Admission key, with the scope its record references and no other. None for anything else,
+        which is no notice."""
+
+        try:
+            if entry_digest(self.entry_json, self.signature) != checkpoint.entry_digest:
+                return None
+            entry = json.loads(self.entry_json)
+            key, record = host_keys.get(entry["host_key_id"]), entry["lifecycle"]
+            if key is None or (entry["ledger_id"], entry["position"]) != (checkpoint.ledger_id, checkpoint.position) \
+                    or record["kind"] not in RECOVERY_RECORDS:
+                return None
+            if _scope_refs(record) != ([] if self.scope is None else ["sha256:" + hashlib.sha256(self.scope).hexdigest()]):
+                return None
+            if record["kind"] == "FORK_RESOLUTION" and self.scope is None or record["kind"] != "FORK_RESOLUTION" \
+                    and named_set(record) is None:
+                return None
+            return record if verify_host(key, entry_message(self.entry_json), self.signature) else None
+        except (AttributeError, KeyError, TypeError, ValueError, RecursionError):
+            return None
+
+
+def named_set(record: Mapping[str, Any]) -> WitnessModel | None:
+    """The set a redesignation or a loss names, or None where it does not parse."""
+
+    try:
+        fields = record["fields"]
+        return WitnessModel.from_json(fields["witnesses"] if record["kind"] == "WITNESS_SET_REDESIGNATION"
+                                      else fields["controls"]["witnesses"])
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return None
+
+
 @dataclass(frozen=True)
 class Checkpoint:
     ledger_id: str
@@ -93,6 +209,8 @@ class Checkpoint:
     entry_commit: str
     host_key_id: str
     signature: str  # hex
+    #: what the witness keeps beside it (Phase H HR17): no part of its bytes, its signature or its equality
+    notice: Notice | None = field(default=None, compare=False, repr=False)
 
     @classmethod
     def from_json(cls, raw: Mapping[str, Any]) -> Checkpoint:
@@ -119,6 +237,17 @@ class Checkpoint:
         key = host_keys.get(self.host_key_id)
         return key is not None and verify_host(key, checkpoint_message(self.body()), bytes.fromhex(self.signature))
 
+    def noted(self, host_keys: Mapping[str, str]) -> bool:
+        """Whether its notice came with it, and counts."""
+
+        return self.notice is not None and self.notice.record(self, host_keys) is not None
+
+    @property
+    def name(self) -> str:
+        """The name it is kept under; its notice has the same one with the suffix ``.notice``."""
+
+        return f"{self.position:012d}-{self.entry_digest.removeprefix('sha256:')}.json"
+
 
 class FileWitness:
     """An append-only directory witness on another medium (local trust only, catalogue §23.3)."""
@@ -136,27 +265,42 @@ class FileWitness:
             return False
 
     def read(self, ledger_id: str) -> list[Checkpoint] | None:
-        """Every checkpoint the witness holds for the ledger, or None when the witness is unreachable. One whose
-        folder cannot be listed is: that it holds nothing is said only by a listing, or by a root without the folder."""
+        """Every checkpoint the witness holds for the ledger, each with its notice, or None when the witness is
+        unreachable. A notice is written first (Phase H HR17), so a checkpoint read here was written with the one read
+        after it. A notice without its checkpoint is never looked at; one that is there and cannot be read raises, as a
+        checkpoint does."""
+
+        names = self.names(ledger_id)
+        if names is None:
+            return None
+        folder, out = self.directory(ledger_id), []
+        for name in names:
+            if not name.endswith(".json"):
+                continue
+            try:
+                found = Checkpoint.from_json(json.loads((folder / name).read_bytes()))
+                if not found.signable():
+                    continue
+            except (KeyError, TypeError, ValueError, RecursionError):
+                continue  # unreadable files are not checkpoints; they hold nothing
+            with contextlib.suppress(FileNotFoundError):
+                found = replace(found, notice=Notice.decode((folder / name).with_suffix(".notice").read_bytes()))
+            out.append(found)
+        return out
+
+    def names(self, ledger_id: str) -> list[str] | None:
+        """The files the witness keeps for the ledger, or None when it does not answer. One whose folder cannot be listed
+        does not: that it holds nothing is said only by a listing, or by a root without the folder."""
 
         if not self._reachable():
             return None
         folder = self.directory(ledger_id)
         try:
-            names = sorted(name for name in os.listdir(folder) if name.endswith(".json"))
+            return sorted(os.listdir(folder))
         except FileNotFoundError:  # not a link to nowhere, nor a root gone meanwhile
             return [] if self._reachable() and not folder.is_symlink() else None
         except OSError:
             return None
-        out = []
-        for name in names:
-            try:
-                found = Checkpoint.from_json(json.loads((folder / name).read_bytes()))
-                if found.signable():
-                    out.append(found)
-            except (KeyError, TypeError, ValueError, RecursionError):
-                continue  # unreadable files are not checkpoints; they hold nothing
-        return out
 
     def statement(self, ledger_id: str) -> RetirementStatement | None:
         """The retirement statement the witness holds for the ledger, or None: an unreachable witness, no file, or one
@@ -503,8 +647,13 @@ def qualify(
     high_water: HighWaterMark | None = None,
     authoritative: bool = True,
     retired: bool = False,
+    *,
+    end: int | None = None,
+    notices: bool = True,
 ) -> Qualification:
-    """Classify the replica's chain against witness reports (catalogue §23.4)."""
+    """Classify the replica's chain against witness reports (catalogue §23.4). ``end`` is the position of the change that
+    ends the range ``model`` is read in: nothing is taken as abandoned by it, or by what follows it (Phase H HR18). A
+    record that has a notice is held only with it, except under the rule of ``/1`` receipts (``notices`` false)."""
 
     if chain.halt is not None:
         return Qualification("INTEGRITY_HALT")
@@ -524,8 +673,10 @@ def qualify(
     digests = chain.digests()
     top = len(digests) - 1
     seen = {(c.position, c.entry_digest) for cps in responders.values() for c in cps}
-    holders = {p: sum(1 for cps in responders.values() if any(c.position == p and c.entry_digest == digests[p] for c in cps))
-               for p in range(len(digests))}
+    with_notice = noticed(chain) if notices else frozenset()
+    holders = {p: sum(1 for cps in responders.values() if any(
+        c.position == p and c.entry_digest == digests[p] and (p not in with_notice or c.noted(host_keys)) for c in cps))
+        for p in range(len(digests))}
     quorum_held = sorted((p for p, n in holders.items() if n >= model.q_a), reverse=True)
 
     def assess(through: int) -> tuple[str, int]:
@@ -536,6 +687,7 @@ def qualify(
         ("OK", floor) or the failing state.
         """
 
+        through = through if end is None else min(through, end - 1)
         abandoned = _abandoned(chain, through) if through >= 0 else frozenset()
         by_position: dict[int, set[str]] = {}
         for position, digest in seen:
@@ -562,8 +714,8 @@ def qualify(
     for head in quorum_held:  # the highest quorum-held prefix whose own recovery records explain every mark
         state, floor = assess(head)
         if state == "OK" and head >= floor:
-            # §23.4's one exception: a redesignation appended over a provisional entry, not yet held (F61)
-            over = top == head + 2 and (chain.entries[top].lifecycle or {}).get("kind") == "WITNESS_SET_REDESIGNATION"
+            # §23.4's one exception: a recovery record appended over a provisional entry, not yet held (F61; A24 E17)
+            over = top == head + 2 and is_recovery(chain.entries[top]) and not is_recovery(chain.entries[top - 1])
             critical = ("more than one entry beyond the qualified head",) if top > head + 1 and not over else ()
             provisional = head + 1 if top >= head + 1 else None
             return Qualification("QUALIFIED", head, digests[head], provisional, critical)
@@ -597,16 +749,70 @@ def segments(chain: Chain) -> list[tuple[int, WitnessModel | None]]:
     return out
 
 
-def segment_witnesses(chain: Chain, position: int) -> list[WitnessSpec]:
-    """The witnesses an entry at ``position`` is checkpointed to: those of every segment it lies in (F59)."""
+def noticed(chain: Chain) -> frozenset[int]:
+    """The positions whose entry has a notice (Phase H HR17): every change of witness set, and a loss or a resolution
+    whose scope names a set the chain does not put in force there, or cannot be read."""
 
     found = segments(chain)
-    out: dict[WitnessSpec, None] = {}
-    for i, (start, model) in enumerate(found):
-        end = found[i + 1][0] if i + 1 < len(found) else None
-        if model is not None and start <= position and (end is None or position <= end):
-            out.update(dict.fromkeys(model.witnesses))
-    return list(out)
+    out = {start for start, _ in found[1:]}
+    for entry in chain.entries[: chain.readable_through + 1]:
+        if is_recovery(entry) and entry.position not in out and _scope_refs(entry.lifecycle):
+            own = next(model for start, model in reversed(found) if start <= entry.position)
+            scope = scope_of(entry)
+            if scope is None or any(model != own for model in scope.stages):
+                out.add(entry.position)
+    return frozenset(out)
+
+
+def scope_of(entry: LedgerEntry) -> Scope | None:
+    """The scope a recovery ``entry`` references, or None: it references none, or not one that can be read."""
+
+    refs = _scope_refs(entry.lifecycle)
+    return Scope.decode(entry.objects[refs[0]]) if len(refs) == 1 and refs[0] in entry.objects else None
+
+
+@dataclass(frozen=True)
+class Stage:
+    """A set that must hold an entry. An ``excused`` one need not give its read quorum: the record says that it did not
+    answer, or that it is lost, and while that is so every one of its witnesses that answers must hold the entry."""
+
+    model: WitnessModel
+    excused: bool = False
+
+
+def stages(chain: Chain, position: int) -> tuple[Stage, ...]:
+    """The sets that must hold the entry at ``position``, in the one order they are written in (Phase H HR20; F59, F61):
+    the set in force there; for a change, the old set and then the new one; for a record with a scope, what that says.
+    None where one of them cannot be read: such an entry is written nowhere."""
+
+    entry, found = chain.entries[position], segments(chain)
+    at = max((i for i, (start, _) in enumerate(found) if start <= position), default=None)
+    if at is None:
+        return ()
+    changes = at > 0 and found[at][0] == position
+    models, lost, excused = [m for _, m in found[at - 1 if changes else at: at + 1]], (), ()
+    if is_recovery(entry) and _scope_refs(entry.lifecycle):
+        scope = scope_of(entry)
+        if scope is None:
+            return ()
+        models, lost = list(scope.stages), scope.lost
+    if None in models:
+        return ()
+    if changes and entry.lifecycle["kind"] == "WITNESS_SET_REDESIGNATION":
+        old = found[at - 1][1]
+        excused = (old,) if old is not None and _unanswered(entry, old) else ()
+    return tuple(Stage(m, m in lost or m in excused) for m in models)
+
+
+def _unanswered(entry: LedgerEntry, old: WitnessModel) -> bool:
+    """Whether the report a redesignation references shows fewer than ``r`` answers from the set it replaces (F60)."""
+
+    try:
+        report = json.loads(entry.objects[entry.lifecycle["refs"][0]["digest"]])
+        answered = {(w["id"], w["kind"], w["location"]) for w in report["witnesses"] if w["checkpoints"] is not None}
+    except (IndexError, KeyError, TypeError, ValueError, RecursionError):
+        return False  # no report: nothing says that the old set did not answer
+    return sum((w.id, w.kind, w.location) in answered for w in old.witnesses) < old.r
 
 
 def lineage_witnesses(chain: Chain) -> list[WitnessSpec]:
@@ -627,14 +833,23 @@ def qualify_segments(
     high_water: HighWaterMark | None = None,
     authoritative: bool = True,
 ) -> Qualification:
-    """The checkpoint rules alone, the verdict beneath a retirement (Phase H HR9). Qualify ``chain`` across its witness
-    segments (reading F59), newest first, each under its own model and its own declared witnesses' reports. A later segment starting at ``p`` passes to the older one only when its holding from
-    ``p`` is proved never admitted (§23.6's bound, ``h + m + f < q_a``, ``h`` counting its witnesses reporting an
-    authentic checkpoint at ``p`` or later and ``m`` those not responding); the older segment then reads the
-    redesignation as provisional, its result counting inside its range, up to but excluding ``p``. Otherwise the
-    later segment's verdict is the answer, whatever it is: ``FORK`` and ``ROLLBACK`` included, and ``UNQUALIFIED``
-    when too few respond, so neither a denying witness nor an unreachable set lets an older set present a stale head
-    (plan revisions 26-27, checks of c36b278e B1 and 3b6ebcc0 R1). Old witnesses are not read once it may be held."""
+    """The checkpoint rules alone, the verdict beneath a retirement (Phase H HR9), as :func:`_by_segments` says."""
+
+    return _by_segments(chain, reports, host_keys, high_water, authoritative)
+
+
+def _by_segments(chain: Chain, reports: Mapping[WitnessSpec, Sequence[Checkpoint] | None], host_keys: Mapping[str, str],
+                 high_water: HighWaterMark | None, authoritative: bool = True, *, v1: bool = False) -> Qualification:
+    """Qualify ``chain`` across its witness segments (reading F59), newest first, each under its own model and its own
+    declared witnesses' reports. An older segment takes nothing as abandoned by the change that ends it, or after it, and
+    a record that has a notice is held only with it (Phase H HR18; ``v1``: without either, as ``/1`` receipts were made).
+    A later segment starting at ``p`` passes to the older one only when its holding from ``p`` is proved never admitted
+    (§23.6's bound, ``h + m + f < q_a``, ``h`` counting its witnesses reporting an authentic checkpoint at ``p`` or later
+    and ``m`` those not responding); the older segment then reads the redesignation as provisional, its result counting
+    inside its range, up to but excluding ``p``. Otherwise the later segment's verdict is the answer, whatever it is:
+    ``FORK`` and ``ROLLBACK`` included, and ``UNQUALIFIED`` when too few respond, so neither a denying witness nor an
+    unreachable set lets an older set present a stale head (plan revisions 26-27, checks of c36b278e B1 and 3b6ebcc0 R1).
+    Old witnesses are not read once it may be held."""
 
     if chain.halt is not None:
         return Qualification("INTEGRITY_HALT")
@@ -646,17 +861,19 @@ def qualify_segments(
         if model is None:
             return Qualification("UNQUALIFIED")
         own = {w.id: reports[w] for w in model.witnesses if w in reports}  # one model's identifiers are distinct
-        verdict = qualify(chain, own, model, host_keys, high_water, authoritative)
-        if i > 0:
+        # when a newer segment was skipped, its start is the end of this one's range, whatever this segment is (review
+        # ae5ab38 B1)
+        end = found[i + 1][0] if i + 1 < len(found) else None
+        verdict = qualify(chain, own, model, host_keys, high_water, authoritative, end=None if v1 else end,
+                          notices=not v1)
+        if i > 0:  # any checkpoint counts here, with its notice or without: nothing proves that it was never held
             responders = [cps for cps in own.values() if cps is not None]
             h = sum(1 for cps in responders if any(c.ledger_id == chain.ledger_id and c.position >= start
                                                    and c.authentic(host_keys) for c in cps))
             m = len({w.id for w in model.witnesses}) - len(responders)
             if loss_status(h, m, model.f, model.q_a) == "PROVED_NEVER_ADMITTED":
                 continue  # proved never held from its start: the older segment reads the redesignation as provisional
-        # this segment governs, FORK and ROLLBACK included; when a newer one was skipped, its start is the end of this
-        # one's range, whatever this segment is (review ae5ab38 B1)
-        end = found[i + 1][0] if i + 1 < len(found) else None
+        # this segment governs, FORK and ROLLBACK included
         if verdict.current and end is not None and verdict.head is not None and verdict.head >= end:
             # this set holds the next redesignation (or beyond), its successor does not: the redesignation is
             # provisional over the head before it
@@ -753,8 +970,9 @@ __all__ = [
     "Qualification", "RETIREMENT_DOMAIN", "RETIREMENT_FILE", "RetirementStatement",
     "STATES", "WitnessModel", "WitnessSpec", "checkpoint_body", "checkpoint_message", "loss_status",
     "asked", "currentness", "host_keys", "lineage_witnesses", "publish_private", "qualify", "qualify_segments",
-    "PinnedGenesis", "readable_ledger", "retirement_held", "retires", "same_ledger", "segment_witnesses",
-    "segments", "retirement_message",
+    "PinnedGenesis", "readable_ledger", "retirement_held", "retires", "same_ledger",
+    "Notice", "RECOVERY_RECORDS", "SCOPE_FORMAT", "Scope", "Stage", "enclosing_repository", "is_recovery", "named_set",
+    "noticed", "scope_of", "segments", "stages", "retirement_message",
     "retirement_verified", "write_all",
     "quorum_sound",
     # the home's resource limits (Phase G GR57, GR58)
@@ -887,11 +1105,10 @@ class Home:
         """The resolved home lies outside every repository (SD-56, Manual §26.3): no ancestor, nor the home
         itself, is a Git worktree (holds ``.git``) or a bare repository (``HEAD``, ``objects/``, ``refs/``)."""
 
-        resolved = self.root.resolve()
-        for directory in (resolved, *resolved.parents):
-            if _is_repository(directory):
-                raise HomeRefused(f"the SSDS home {self.root} lies inside the repository at {directory}; "
-                                  "set SSDS_HOME to a directory outside every repository")
+        directory = enclosing_repository(self.root.resolve())
+        if directory is not None:
+            raise HomeRefused(f"the SSDS home {self.root} lies inside the repository at {directory}; "
+                              "set SSDS_HOME to a directory outside every repository")
 
     def check(self, ledger_id: str) -> None:
         """Refuse before any filesystem effect: the home outside every repository, no link anywhere in this
@@ -967,6 +1184,12 @@ def _listing(directory: Path) -> list[Path]:
                           "reads") from None
 
 
+def enclosing_repository(resolved: Path) -> Path | None:
+    """The repository the ``resolved`` path is or lies in, if any."""
+
+    return next((directory for directory in (resolved, *resolved.parents) if _is_repository(directory)), None)
+
+
 def _is_repository(directory: Path) -> bool:
     """A Git worktree or a bare repository at ``directory``.
 
@@ -1015,7 +1238,7 @@ def _qualify_v1(chain: Chain, reports: Mapping[str, Any], statements: Mapping[st
                 high_water: HighWaterMark | None) -> Qualification:
     """The rule ``/1`` receipts were made under, so that a kept one gives the answer it always gave (Phase H HR8):
     each report given to every witness of its identifier, and ``RETIRED`` only from ``q_a`` matching statements at the
-    set in force that also match the chain. No live reader uses it."""
+    set in force that also match the chain, and the checkpoints alone, without Phase H HR18. No live reader uses it."""
 
     if chain.genesis is None:
         return Qualification("UNQUALIFIED")
@@ -1026,7 +1249,7 @@ def _qualify_v1(chain: Chain, reports: Mapping[str, Any], statements: Mapping[st
     if chain.halt is None and retirement_held([statements[w.id] for w in model.witnesses if w.id in statements],
                                               model.q_a, chain.ledger_id, keys, chain):
         return Qualification("RETIRED")
-    return qualify_segments(chain, {w: reports[w.id] for w in lineage_witnesses(chain)}, keys, high_water)
+    return _by_segments(chain, {w: reports[w.id] for w in lineage_witnesses(chain)}, keys, high_water, v1=True)
 
 
 def qualify_gate_receipt(chain: Chain, receipt: dict, position: int, digest: str) -> Qualification:

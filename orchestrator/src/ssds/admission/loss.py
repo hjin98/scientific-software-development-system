@@ -15,16 +15,20 @@ proved-never-admitted heads is a ``FORK_RESOLUTION`` with no boundary, and one a
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
+import os
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import replace
 from functools import cached_property
+from pathlib import Path
 from typing import Any
 
 from ssds.core.api.v1 import canonical_json
 from ssds.derivation import History, TreeSource, trust_roots
-from ssds.ledger.qualification import (HighWaterMark, WitnessModel, WitnessSpec, host_keys, loss_status,
-                                       qualify_segments, retires, segments)
+from ssds.ledger.qualification import (Checkpoint, HighWaterMark, Scope, WitnessModel, WitnessSpec, enclosing_repository,
+                                       host_keys, is_recovery, loss_status, named_set, noticed, qualify_segments, retires,
+                                       segments)
 
 
 def _sorted_keys(keys: Mapping[str, str]) -> list[dict[str, str]]:
@@ -89,6 +93,7 @@ class _Side:
         self.chain = chain
         self.through = chain.readable_through
         self.found = segments(chain)
+        self.noticed = noticed(chain)
 
     def holds(self, position: int, digest: str) -> bool:
         return 0 <= position < len(self.chain.entries) and self.chain.entries[position].digest == digest
@@ -117,6 +122,7 @@ class Reading:
                                key=lambda c: (c.position, c.entry_digest))
                      for w, cps in reports.items() if cps is not None}
         self._has = {w: {(c.position, c.entry_digest) for c in cps} for w, cps in self.held.items()}
+        self._noted = {w: {(c.position, c.entry_digest) for c in cps if c.noted(self.keys)} for w, cps in self.held.items()}
         self.replica = _Side(chain)
         self.beside = tuple(_Side(c) for c in beside)
 
@@ -146,8 +152,18 @@ class Reading:
         except ValueError:
             return "POSSIBLY_ADMITTED"  # nothing can be counted over a set that is no sound one
         head = (position, side.chain.entries[position].digest)
-        return loss_status(sum(1 for w in model.witnesses if head in self._has.get(w, ())),
-                           sum(1 for w in model.witnesses if w not in self._has), model.f, model.q_a)
+        status = loss_status(sum(1 for w in model.witnesses if head in self._has.get(w, ())),
+                             sum(1 for w in model.witnesses if w not in self._has), model.f, model.q_a)
+        # a copy without its notice does not hold a record that has one, but it does speak against "never" (HR18)
+        held = status != "KNOWN_ADMITTED" or len(self.holding(position, side) & set(model.witnesses)) >= model.q_a
+        return status if held else "POSSIBLY_ADMITTED"
+
+    def holding(self, position: int, side: _Side | None = None) -> set[WitnessSpec]:
+        """The witnesses that hold the chain's entry at ``position``, with its notice where it has one (HR18)."""
+
+        side = side or self.replica
+        head = (position, side.chain.entries[position].digest)
+        return {w for w, heads in (self._noted if position in side.noticed else self._has).items() if head in heads}
 
     def shown(self, position: int) -> bool:
         """The chain's entry at ``position`` is *shown admitted*: on a chain read whole that holds it, it or a later one
@@ -161,6 +177,20 @@ class Reading:
                 and side.holds(self.mark.position, self.mark.entry_digest):
             return True
         return any(self._count(side, p) == "KNOWN_ADMITTED" for p in range(side.through, position - 1, -1))
+
+    def finished(self, position: int) -> bool:
+        """Whether the chain's recovery record at ``position`` is not *unfinished* (plan §3.3): it is shown admitted, or
+        an entry that is no recovery record follows it, which was only appended after it was admitted (A24 E6). It says
+        what may follow a record and what a head left behind may stop, and loosens nothing else."""
+
+        return any(not is_recovery(e) for e in self.entries[position + 1:]) or self.shown(position)
+
+    @property
+    def unfinished(self) -> Any:
+        """The chain's last entry, where it is an unfinished recovery record: nothing is appended after it (HR21)."""
+
+        last = self.entries[-1]
+        return last if is_recovery(last) and not self.finished(last.position) else None
 
     @cached_property
     def open_change(self) -> int | None:
@@ -230,7 +260,7 @@ class Reading:
     @cached_property
     def _records(self) -> list[tuple[Any, Mapping[str, Any]]]:
         """Each head a recovery record of the chain already abandons, with the record's entry. A record counts only once
-        shown admitted (HR11). On a chain with an open change a loss counts as before H1b, until H1d (HR16)."""
+        shown admitted (HR11). On a chain with an open change a loss counts as before H1b, until H1d-2 (HR16)."""
 
         return [(e, a) for e, a in _abandonments(self.entries) if self.shown(e.position)
                 or self.open_change is not None and e.lifecycle["kind"] == "LEDGER_LOSS"]
@@ -301,6 +331,57 @@ class Reading:
 
         return [{"position": p, "digest": d, "status": self.status(p, d)}
                 for p, d in sorted(self._claimed.union(self.heads)) if d not in self._gone]
+
+    # -- what stops a record from being written (HR20) ---------------------------------------------------------------
+
+    @cached_property
+    def _settled(self) -> set[Any]:
+        """The heads that a finished record of the chain names."""
+
+        return {a.get("digest") for e, a in _abandonments(self.entries) if self.finished(e.position)}
+
+    def heads_at(self, witnesses: Iterable[WitnessSpec]) -> list[tuple[int, str]]:
+        """Every head off the chain that one of ``witnesses`` holds: each conflicts with its entries or lies beyond."""
+
+        return sorted({at for w in witnesses for at in self._has.get(w, ()) if self._off_chain(*at)})
+
+    def stopping(self, entry: Any, heads: Iterable[tuple[int, str]]) -> list[tuple[int, str]]:
+        """Which of ``heads``, all off the chain, stop ``entry`` (HR20; A24 E6): any but one that a finished record of
+        the chain abandons, and one that ``entry`` abandons itself, which must still be proved never admitted unless
+        ``entry`` is a ``LEDGER_LOSS``."""
+
+        own = {a["digest"] for _, a in _abandonments([entry])}
+        loss = (entry.lifecycle or {}).get("kind") == "LEDGER_LOSS"
+        return [(p, d) for p, d in heads if d not in self._settled
+                and not (d in own and (loss or self.status(p, d) == "PROVED_NEVER_ADMITTED"))]
+
+    @cached_property
+    def _notices(self) -> list[tuple[Checkpoint, list[WitnessModel]]]:
+        """Each checkpoint read with a notice that counts, and the sets that notice names."""
+
+        out = []
+        for c in (c for cps in self.held.values() for c in cps if c.notice is not None):
+            record = c.notice.record(c, self.keys)
+            if record is not None:
+                scope = Scope.decode(c.notice.scope) if c.notice.scope is not None else None
+                named = [named_set(record), *(scope.sets if scope is not None else ())]
+                out.append((c, [model for model in named if model is not None]))
+        return out
+
+    @cached_property
+    def declared(self) -> list[WitnessSpec]:
+        """Every witness of a set that the chain declares or that a notice in this look names (HR19)."""
+
+        models = [m for _, m in self.replica.found if m is not None] + [m for _, named in self._notices for m in named]
+        return list(dict.fromkeys(w for model in models for w in model.witnesses))
+
+    def unscoped(self, scope: Scope) -> bool:
+        """Whether a notice of an entry off the chain, which no finished record of it abandons, names a set that neither
+        ``scope`` nor the chain does: one that the gate which built the scope was not shown (HR21)."""
+
+        known = [*scope.sets, *(m for _, m in self.replica.found)]
+        return any(model not in known for c, named in self._notices for model in named
+                   if self._off_chain(c.position, c.entry_digest) and c.entry_digest not in self._settled)
 
     # -- what an interrupted record still rests on (HR11) ----------------------------------------------------------
 
@@ -410,9 +491,9 @@ class Choice:
         problems = []
         if self.reading.open_change is not None:
             problems.append(f"the witness-set change at {self.reading.open_change} is not shown admitted: Phase H step "
-                            "H1d (HR16)")
+                            "H1d-2 (HR16)")
         problems += [f"the replica changed its witness set at {start}, after the last entry both sides share: Phase H "
-                     "step H1d (HR16)" for start in _changes(self.replica) if start > self.shared]
+                     "step H1d-2 (HR16)" for start in _changes(self.replica) if start > self.shared]
         gained = {e.digest for e in self.gained}
         for e in self.dropped:
             if (e.lifecycle or {}).get("kind") not in ("FORK_RESOLUTION", "LEDGER_LOSS") \
@@ -455,7 +536,7 @@ class Choice:
                     "restore)"]
         problems = [] if self.route == kind else [f"continuing from the source takes a {self.route}, not a {kind}"]
         return problems + [f"the source changed its witness set at {start}, after the last entry both sides share: "
-                           "Phase H step H1d (HR16)" for start in _changes(self.chosen) if start > self.shared]
+                           "Phase H step H1d-2 (HR16)" for start in _changes(self.chosen) if start > self.shared]
 
     @cached_property
     def last_shown(self) -> int | None:
@@ -479,14 +560,14 @@ def _order(witness: WitnessSpec) -> tuple[str, str, str]:
     return witness.id, witness.kind, witness.location
 
 
-def loss_problems(fields: Any, expected: Mapping[str, Any], lineage: Iterable[WitnessSpec] = ()) -> list[str]:
+def loss_problems(fields: Any, expected: Mapping[str, Any], known: Iterable[WitnessSpec], home: Path) -> list[str]:
     """Why a loss's ``fields`` cannot be admitted against their recomputation ``expected``; none if they can."""
 
     if not isinstance(fields, Mapping) or set(fields) != {"retained", "abandoned", "report", "controls"}:
         return ["a loss carries exactly retained, abandoned, report and controls"]
     problems = [f"{name} is not the recomputed {name} (§23.6; readings F54-F56)"
                 for name in ("retained", "abandoned", "report") if fields[name] != expected[name]]
-    problems += controls_problems(fields["controls"], expected["controls"], lineage)
+    problems += controls_problems(fields["controls"], expected["controls"], known, home)
     statuses = [a["status"] for a in expected["abandoned"]]
     if not statuses:
         problems.append("nothing is abandoned: an intact head is a redesignation (§23.8)")
@@ -495,27 +576,14 @@ def loss_problems(fields: Any, expected: Mapping[str, Any], lineage: Iterable[Wi
     return problems
 
 
-def reused_identifiers(raw: Any, lineage: Iterable[WitnessSpec]) -> list[str]:
-    """Why a new witness set may not name its witnesses so (Phase H HR8): an identifier the lineage already gives
-    another kind or location would name two witnesses for the rest of the ledger's life, and a ``/1`` gate receipt,
-    which names a witness by its identifier alone, could never be made again."""
-
-    try:
-        model = WitnessModel.from_json(raw)
-    except (KeyError, TypeError, ValueError, AttributeError):
-        return []  # not sound: ``new_model`` says so
-    known: dict[str, set[WitnessSpec]] = {}
-    for w in lineage:
-        known.setdefault(w.id, set()).add(w)
-    return [f"witness {w.id!r} is another witness of this ledger: a new one needs an identifier of its own"
-            for w in model.witnesses if w.id in known and w not in known[w.id]]
-
-
-def new_model(raw: Any, current: Mapping[str, Any],
-              lineage: Iterable[WitnessSpec] = ()) -> tuple[WitnessModel | None, list[str]]:
+def new_model(raw: Any, current: Mapping[str, Any], known: Iterable[WitnessSpec],
+              home: Path) -> tuple[WitnessModel | None, list[str]]:
     """A re-established witness model: well formed, ``quorum_sound`` and class-sound (``WitnessModel.validate``, the
-    "deployment_classes_sound at redesignation"), different from the model in force (readings F60, F62), and with no
-    identifier the ``lineage``'s witnesses give another one (:func:`reused_identifiers`)."""
+    "deployment_classes_sound at redesignation"), different from the model in force (readings F60, F62), and entirely new
+    (§23.8; Phase H HR19): no witness of it has the identifier or the location of one that is ``known``, a set the chain
+    declares or a notice names, or of another of its own. So a set never answers for what an earlier one held, and an
+    identifier, all that a ``/1`` gate receipt names a witness by, stays one witness's for the ledger's life (HR8).
+    Whether they answer and hold nothing is asked of them, not here."""
 
     try:
         model = WitnessModel.from_json(raw)
@@ -524,10 +592,43 @@ def new_model(raw: Any, current: Mapping[str, Any],
         return None, [f"the new witness model is not sound: {exc}"]
     if model == WitnessModel.from_json(current):
         return None, ["the new witness model is the one in force"]
-    return model, reused_identifiers(raw, lineage)
+    if any(not isinstance(value, str) for w in model.witnesses for value in (w.id, w.location)):
+        return None, ["the new witness model is not sound: an identifier and a location are text"]
+    known = list(known)
+    problems = []
+    for i, w in enumerate(model.witnesses):
+        others = [*known, *model.witnesses[:i]]
+        if any(w.id == o.id or w.location == o.location for o in others):
+            problems.append(f"witness {w.id!r} has the identifier or the location of another witness of this ledger: a "
+                            "new set is entirely new (§23.8)")
+        elif w.kind == "FILE":
+            problems += [f"witness {w.id!r} at {w.location} {why}" for why in _misplaced(w, others, home)]
+    return model, problems
 
 
-def controls_problems(controls: Any, expected: Mapping[str, Any], lineage: Iterable[WitnessSpec] = ()) -> list[str]:
+def _misplaced(witness: WitnessSpec, others: Iterable[WitnessSpec], home: Path) -> list[str]:
+    """Why a new ``FILE`` witness may not lie where it does (HR19)."""
+
+    path = Path(witness.location)
+    try:
+        if not path.is_absolute() or os.path.realpath(path) != witness.location or not path.is_dir():
+            return ["is not named by the absolute, resolved path of an existing folder"]
+        if path.is_relative_to(home.resolve()):
+            return ["lies in the SSDS home"]
+        repository = enclosing_repository(path)
+    except (OSError, ValueError) as why:
+        return [f"cannot be examined: {why}"]
+    if repository is not None:
+        return [f"lies in the repository at {repository}"]
+    for other in others:
+        with contextlib.suppress(OSError, TypeError, ValueError):
+            place = Path(os.path.realpath(other.location)) if other.kind == "FILE" else None
+            if place is not None and (path.is_relative_to(place) or place.is_relative_to(path)):
+                return [f"contains, or lies in, witness {other.id!r}"]
+    return []
+
+
+def controls_problems(controls: Any, expected: Mapping[str, Any], known: Iterable[WitnessSpec], home: Path) -> list[str]:
     """A loss re-establishes the controls in force (F46): equal, except that its witness member may name a new sound
     set, the redesignation it carries (F62)."""
 
@@ -536,19 +637,19 @@ def controls_problems(controls: Any, expected: Mapping[str, Any], lineage: Itera
     problems = [f"controls' {name} is not the one in force (F46)" for name in expected
                 if name != "witnesses" and controls[name] != expected[name]]
     if controls["witnesses"] != expected["witnesses"]:
-        problems += new_model(controls["witnesses"], expected["witnesses"], lineage)[1]
+        problems += new_model(controls["witnesses"], expected["witnesses"], known, home)[1]
     return problems
 
 
 def redesignation_problems(fields: Any, head: Any, expected: Mapping[str, Any], unqualified: bool,
-                           refs: Any, lineage: Iterable[WitnessSpec] = ()) -> list[str]:
+                           refs: Any, known: Iterable[WitnessSpec], home: Path) -> list[str]:
     """Why a ``WITNESS_SET_REDESIGNATION``'s ``fields`` cannot be admitted after ``head`` (reading F60): exactly a
     sound new model and ``continues_from`` the intact head, with no evidence of a later head (any is a loss's, F62);
     under ``UNQUALIFIED`` the record's ``refs`` names the stored report its continuity rests on, and otherwise none."""
 
     if not isinstance(fields, Mapping) or set(fields) != {"witnesses", "continues_from"}:
         return ["a redesignation carries exactly its witnesses and continues_from"]
-    problems = new_model(fields["witnesses"], expected["controls"]["witnesses"], lineage)[1]
+    problems = new_model(fields["witnesses"], expected["controls"]["witnesses"], known, home)[1]
     if fields["continues_from"] != head.digest:
         problems.append("continues_from is not the intact head it is appended after (§23.8)")
     if expected["abandoned"]:
@@ -583,5 +684,4 @@ def resolution_problems(fields: Any, expected: Mapping[str, Any]) -> list[str]:
 
 
 __all__ = ["Choice", "NO_RETIREMENT_SHOWN", "Reading", "controls", "controls_problems", "entries_shown", "in_force",
-           "loss_problems", "new_model", "redesignation_problems", "report_ref", "resolution_problems",
-           "reused_identifiers"]
+           "loss_problems", "new_model", "redesignation_problems", "report_ref", "resolution_problems"]

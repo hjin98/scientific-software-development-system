@@ -55,10 +55,11 @@ from ssds.derivation import rollback_exits, unit_rollback_codes  # 7b-iii-R5/R7:
 from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, append_entry, import_commits,
                                 retirement_statement, seal, write_checkpoint, write_retirement)
 from ssds.ledger.restore import append_on_side, restore_head, source_view
-from ssds.ledger.qualification import (SETTLE_ATTEMPTS, Checkpoint, FileWitness, HighWaterMark, HomeRefused,
-                                       PinnedGenesis, Qualification, StateRefused, WitnessSpec, asked, checkpoint_body,
-                                       checkpoint_message, currentness, host_keys, lineage_witnesses, publish_private,
-                                       qualify, qualify_segments, readable_ledger, retires, segment_witnesses, segments)
+from ssds.ledger.qualification import (RETIREMENT_FILE, SETTLE_ATTEMPTS, Checkpoint, FileWitness, HighWaterMark,
+                                       HomeRefused, Notice, PinnedGenesis, Qualification, Stage, StateRefused, WitnessModel,
+                                       WitnessSpec, asked, checkpoint_body, checkpoint_message, currentness, host_keys,
+                                       is_recovery, lineage_witnesses, named_set, noticed, publish_private, qualify,
+                                       qualify_segments, readable_ledger, retires, scope_of, segments, stages)
 from ssds.ledger.read import (ChainRejected, CUTOVER_RULESET, JOINT_FIXTURE_SYSTEMS, is_rollback, is_subject_cutover, is_unit_cutover, rollback_form_refusal, MODE_INHERITANCE_SYSTEMS, LedgerEntry, entry_violations, is_commit, read_chain, record_id, record_violations,
                               submits, transformation_id, verify_sshsig, with_id)
 
@@ -70,8 +71,8 @@ from .checks import (changes_content, content_identity, gate_reference_diagnosti
 from .genesis import AdmissionHome, host_key
 from .lifecycle import (IDENTITY_KINDS, identity_problems, lifecycle_message, lifecycle_problems, migration_problems,
                         redaction_problems, retirement_problems)
-from .loss import Choice, Reading, entries_shown, in_force as loss_in_force, loss_problems, redesignation_problems, \
-    report_ref, resolution_problems, reused_identifiers, statements_shown
+from .loss import Choice, Reading, entries_shown, in_force as loss_in_force, loss_problems, new_model, \
+    redesignation_problems, report_ref, resolution_problems, statements_shown
 from .currency import Currency
 from .evidence import (assessment_references, custody_problems, reading_shape, realization_references,
                        realization_shape)
@@ -340,6 +341,7 @@ class Admission:
         #: every retirement evidence any look of this instance read: a later look that misses it loosens nothing, for
         #: a retirement is never undone (C-RET, "anything read during the attempt"; HR12)
         self._retirement: dict[bytes, dict[str, Any]] = {}
+        self._noticed = False  # whether this start has looked for witnesses that lack a change's notice (HR21)
         #: the qualification report the last ``LEDGER_LOSS`` or ``FORK_RESOLUTION`` was prepared from or judged on
         self.judged_report: bytes | None = None
         self._held_history: tuple[Any, History] | None = None
@@ -770,7 +772,7 @@ class Admission:
             raise AdmissionHalted(str(why)) from None
 
     @contextlib.contextmanager
-    def _moving(self, seen: Any, observed: str | None) -> Iterator[tuple[int, int]]:
+    def _moving(self, seen: Any, observed: str | None, fresh: WitnessModel | None = None) -> Iterator[tuple[int, int]]:
         """Both locks while the ledger ref moves, for the process that moves it. After the last wait, and before the
         move: a mark ``seen`` must still be the stored one, and with a publisher composed the live integration ref is
         read again and must still be ``observed`` (R93's second read, §22.1)."""
@@ -781,6 +783,9 @@ class Admission:
                 raise _MarkMoved("the high-water mark moved after the evidence was read")
             if observed is not None and self.publisher is not None and self._observe() != observed:
                 raise _ObservationMoved("the live integration ref moved before the append (R93): nothing is appended")
+            problems = self._unfit(fresh)
+            if problems:
+                raise AdmissionHalted(f"nothing is appended: {problems}")
             yield locks
 
     def _settled(self, chain=None) -> tuple[Any, Qualification, HighWaterMark | None]:
@@ -809,27 +814,23 @@ class Admission:
         reports, statements = self._ask(chain, asked(chain, pin), pin)
         return currentness(chain, reports, statements, self._mark() if seen is _STORED else seen, pin=pin)
 
-    def _verdict(self, chain, extra: Checkpoint | None = None) -> Qualification:
-        """The checkpoint rules' verdict alone, beneath any retirement (Phase H HR9). With ``extra``, the trial of
-        reading F51: each witness this host can write is also taken to hold that checkpoint."""
+    def _verdict(self, chain) -> Qualification:
+        """The checkpoint rules' verdict alone, beneath any retirement (Phase H HR9)."""
 
         reports, _ = self._ask(chain, lineage_witnesses(chain), self._pinned())
-        if extra is not None:
-            files = self._files(segment_witnesses(chain, extra.position))
-            reports = {w: (cps + [extra] if cps is not None and w in files and _writable(files[w], self.ledger_id)
-                           else cps) for w, cps in reports.items()}
         return qualify_segments(chain, reports, host_keys(chain), self._mark())
 
     # -- what one look shows (Phase H HR9 to HR13; ``loss.Reading``) ------------------------------------------------
 
     def reading(self, chain, witnesses: Iterable[WitnessSpec] = (), beside: Iterable[Any] = (),
-                source: Path | None = None) -> Reading:
+                source: Path | None = None, *, trial: bool = False) -> Reading:
         """What the responses of every segment's witnesses, and of ``witnesses`` beside them, and the mark show about
         ``chain``, whose genesis is readable. ``beside`` are other chains of this ledger already read whole, and
-        ``source`` a repository besides the ledger's own in which the chain a checkpoint names is looked up."""
+        ``source`` a repository besides the ledger's own in which the chain a checkpoint names is looked up. In a
+        ``trial`` the chain's last entry is no evidence of a retirement: it is the one that is tried."""
 
         beside = tuple(beside)
-        self._keep(entries_shown([chain, *beside]))
+        self._keep(entries_shown([replace(chain, entries=chain.entries[:-1]) if trial else chain, *beside]))
         reports, statements = self._ask(chain, dict.fromkeys((*lineage_witnesses(chain), *witnesses)), self._pinned())
         seen: dict[str, Any] = {}
 
@@ -893,15 +894,27 @@ class Admission:
 
     def _abandoning(self, reading: Reading, replica: Any = None) -> tuple[dict[str, Any], bytes]:
         """The fields of a ``LEDGER_LOSS`` over ``reading``, and its report. On a chain with an open witness-set change
-        neither a loss nor a resolution is prepared or admitted, until H1d (HR16). ``replica`` is the chain another
+        neither a loss nor a resolution is prepared or admitted, until H1d-2 (HR16). ``replica`` is the chain another
         side is chosen over (HR14)."""
 
+        self._continues(reading)
         if reading.open_change is not None:
             raise AdmissionHalted(f"the witness-set change at {reading.open_change} is not shown admitted: no "
-                                  "LEDGER_LOSS and no FORK_RESOLUTION is judged on such a chain until Phase H step H1d "
-                                  "(HR16)")
+                                  "LEDGER_LOSS and no FORK_RESOLUTION is judged on such a chain until Phase H step "
+                                  "H1d-2 (HR16)")
         fields, self.judged_report = reading.fields(self.trees, replica)
         return fields, self.judged_report
+
+    @staticmethod
+    def _continues(reading: Reading) -> None:
+        """Nothing follows an unfinished recovery record (§23.8; Phase H HR21): the next one would settle it without the
+        sets it had to reach."""
+
+        last = reading.unfinished
+        if last is not None:
+            raise AdmissionHalted(f"the {last.lifecycle['kind']} at {last.position} is not shown admitted, and nothing "
+                                  "follows an unfinished recovery record (§23.8): an ordinary start completes it where "
+                                  "what is read allows that; stepping back from it is Phase H step H1d-2 (HR25)")
 
     def prepare_loss(self) -> dict[str, Any]:
         """The fields of a ``LEDGER_LOSS`` the human gate would sign now: what the operator puts in the record. A
@@ -909,53 +922,105 @@ class Admission:
 
         return self._abandoning(self._prepared())[0]
 
-    def _extended(self, chain, entry: Mapping[str, Any]):
-        """``chain`` extended by ``entry``, sealed as the append will seal it, and that entry's checkpoint."""
+    def _extended(self, chain, entry: Mapping[str, Any], objects: Mapping[str, bytes] | None = None):
+        """``chain`` extended by ``entry`` with the ``objects`` stored beside it, sealed as the append will seal it."""
 
         entry_json, signature, digest = seal(entry, self.key)
         placeholder = "0" * 40  # the commit is not yet made; qualification reads digests
-        extended = replace(chain, entries=chain.entries[: chain.readable_through + 1] + (LedgerEntry(
-            entry["position"], placeholder, (), dict(entry), entry_json, signature, digest, {}),))
-        return extended, self._checkpoint(extended.entries[-1])
+        return replace(chain, entries=chain.entries[: chain.readable_through + 1] + (LedgerEntry(
+            entry["position"], placeholder, (), dict(entry), entry_json, signature, digest, dict(objects or {})),))
 
-    def _checkpoint(self, entry: LedgerEntry) -> Checkpoint:
-        """This host's checkpoint of ``entry``; its signature is deterministic, so the same one is rebuilt."""
+    def _checkpoint(self, chain, entry: LedgerEntry) -> Checkpoint:
+        """This host's checkpoint of ``chain``'s ``entry``, with its notice where it has one (HR17); its signature is
+        deterministic, so the same one is rebuilt."""
 
         body = checkpoint_body(self.ledger_id, entry.position, entry.digest, entry.commit, self.key.key_id)
-        return Checkpoint(**body, signature=self.key.sign(checkpoint_message(body)).hex())
+        return Checkpoint(**body, signature=self.key.sign(checkpoint_message(body)).hex(),
+                          notice=Notice.of(entry) if entry.position in noticed(chain) else None)
 
-    def trial_qualification(self, chain, entry: Mapping[str, Any]) -> Qualification:
-        """The trial qualification before a recovery append (reading F51): ``chain`` extended by ``entry``, its
-        checkpoint taken as held by every witness this host can write among the segments its position lies in."""
+    def _look(self, chain, written: Iterable[Stage]) -> Reading:
+        """What is read around a write of ``chain``'s last entry to the sets ``written`` (HR20). What a recovery record
+        may leave behind rests on every count (HR13); any other entry goes to one set, and only that one is asked."""
 
-        return self._verdict(*self._extended(chain, entry))
+        last, witnesses = chain.entries[-1], [w for stage in written for w in stage.model.witnesses]
+        if is_recovery(last):
+            return self.reading(chain, witnesses, self._replaced(chain, last) or ())
+        files = self._files(witnesses)
+        return Reading(chain, {w: files[w].read(self.ledger_id) if w in files else None for w in witnesses}, {}, None,
+                       lambda commit: None)
 
-    def old_set_holds(self, chain, entry: Mapping[str, Any]) -> bool:
-        """The other half of a redesignation's dual trial (reading F61): where the set in force before ``entry``
-        reaches its read quorum, the extended chain qualifies under it too, at ``entry``'s position, with the
-        checkpoint at every writable witness of that set; an unreachable old set is not asked (§23.8)."""
+    def trial_qualification(self, chain) -> tuple[Qualification, list[str]]:
+        """The trial of a recovery append (readings F51, F61): what ``chain`` would read once its last entry's checkpoint
+        is held by every witness this host can write among the sets that must hold it, and why it could not be written so
+        (HR20). Under each of those sets in turn it reads ``QUALIFIED`` at the entry, and no head there stops it. A set
+        the record excuses cannot give that reading: every one of its witnesses that answers is writable instead."""
 
-        old = loss_in_force(chain)
-        extended, extra = self._extended(chain, entry)
-        files = self._files(old.witnesses)
-        reports = {w.id: files[w].read(self.ledger_id) if w in files else None for w in old.witnesses}
-        if sum(1 for cps in reports.values() if cps is not None) < old.r:
-            return True
-        writable = {w.id for w in files if _writable(files[w], self.ledger_id)}
-        reports = {w: (cps + [extra] if cps is not None and w in writable else cps) for w, cps in reports.items()}
-        held = qualify(extended, reports, old, self.host_keys(chain), self._mark())
-        return held.current and held.head == entry["position"] and held.provisional is None
+        last, written = chain.entries[-1], stages(chain, chain.entries[-1].position)
+        if not written:
+            return Qualification("UNQUALIFIED"), ["a set that must hold it cannot be read"]
+        reading = self.reading(chain, [w for stage in written for w in stage.model.witnesses],
+                               self._replaced(chain, last) or (), trial=True)
+        files, extra = self._files(w for stage in written for w in stage.model.witnesses), self._checkpoint(chain, last)
+        writable = {w for w, file in files.items() if w in reading.held and _writable(file, self.ledger_id)}
+        reports = {w: [*cps, extra] if w in writable else cps for w, cps in reading.reports.items()}
+        verdict = qualify_segments(chain, {w: reports[w] for w in lineage_witnesses(chain)}, reading.keys, reading.mark)
+        problems = []
+        for i, stage in enumerate(written):
+            model = stage.model
+            name, answer = f"the set {[w.id for w in model.witnesses]}", [w for w in model.witnesses if w in reading.held]
+            stopping = reading.stopping(last, reading.heads_at(model.witnesses))
+            if stopping:
+                problems.append(f"{name} holds {stopping}, which the entry conflicts with and may not leave behind")
+            if len(answer) < model.r:
+                if not stage.excused:
+                    problems.append(f"{name} gives {len(answer)} of the {model.r} answers it needs, and the record does "
+                                    "not say so")
+                elif not writable.issuperset(answer):
+                    problems.append(f"{name}: a witness that answers cannot be written")
+            elif i < len(written) - 1:
+                held = qualify(chain, {w.id: reports[w] for w in model.witnesses}, model, reading.keys, reading.mark)
+                if not _settles(held, last.position):
+                    problems.append(f"{name}, which is reachable, would not hold it: {held.state} at {held.head}; it is "
+                                    "admitted under both, the set it replaces and the new one (§23.8)")
+        return verdict, problems
+
+    def _unfit(self, model: WitnessModel | None) -> list[str]:
+        """Why a new set cannot be put in force now (HR19): each of its witnesses answers, and holds nothing for the
+        ledger, readable or not."""
+
+        files, problems = self._files(model.witnesses if model is not None else ()), []
+        for w in model.witnesses if model is not None else ():
+            names = files[w].names(self.ledger_id) if w in files else None
+            if names is None:
+                problems.append(f"the new witness {w.id!r} does not answer (§23.8)")
+            elif any(name.endswith((".json", ".notice")) or name == RETIREMENT_FILE for name in names):
+                problems.append(f"the new witness {w.id!r} already holds something for this ledger (§23.8)")
+        return problems
+
+    def _notice_bytes(self, chain) -> int:
+        """The bytes of the notices that ``chain``'s last entry can leave in this home, one at each witness kept there: the
+        estimate of its append counts them (HR20)."""
+
+        last, home = chain.entries[-1], self.home.root.resolve()
+        if last.position not in noticed(chain):
+            return 0
+        return len(Notice.of(last).encode()) * len({w for stage in stages(chain, last.position) for w in stage.model.witnesses
+                                                    if w.kind == "FILE" and Path(w.location).resolve().is_relative_to(home)})
 
     def prepare_redesignation(self, witnesses: Mapping[str, Any]) -> tuple[dict[str, Any], list[dict[str, str]]]:
         """The fields and ``refs`` of a ``WITNESS_SET_REDESIGNATION`` to ``witnesses`` the human gate would sign now
         (reading F60): continuing from the replica's last readable entry, naming the report under ``UNQUALIFIED``."""
 
         reading = self._prepared()
+        self._continues(reading)
         chain = reading.chain
-        problems = reused_identifiers(witnesses, lineage_witnesses(chain))
+        expected = reading.fields(self.trees)[0]
+        model, problems = new_model(witnesses, expected["controls"]["witnesses"], reading.declared, self.home.root)
+        if not problems:
+            self._unretired(chain, model.witnesses)  # a retirement it holds refuses, and is no mere leftover (HR12)
+            problems = self._unfit(model)
         if problems:
             raise EntryInvalid(f"the witness set cannot be changed so: {problems}")
-        expected = reading.fields(self.trees)[0]
         unqualified = currentness(chain, reading.reports, reading.statements, reading.mark,
                                   pin=self._pinned()).state == "UNQUALIFIED"
         head = chain.entries[chain.readable_through]
@@ -988,64 +1053,84 @@ class Admission:
 
     def _completed(self, chain, held: Qualification, mark: HighWaterMark | None) -> tuple[Any, Qualification, Any]:
         """``chain``, its qualification and the mark, once the missing checkpoints of what this host appended last are
-        written, where :meth:`_completable` allows it; nothing is appended. The completion is a write: it runs under
-        the writer's lock, on what is read once the lock is held (Phase H HR6). One that does not succeed leaves the
-        ledger as it reads, and the caller judges that."""
+        written, where :meth:`_completable` allows it, and once every witness that needs a change's notice has it
+        (:meth:`_noticing`); nothing is appended. The completion is a write: it runs under the writer's lock, on what is
+        read once the lock is held (Phase H HR6). One that does not succeed leaves the ledger as it reads, and the caller
+        judges that."""
 
-        if self._completable(chain, held) is None:
+        if self._completable(chain, held) is not None:
+            with self._writer() as taken:
+                if taken:
+                    chain, held, mark = self._settled()
+                entry = self._completable(chain, held)
+                if entry is not None:
+                    self.distribute(entry, chain)
+                    chain, held, mark = self._settled()
+        return self._noticing(chain, held, mark)
+
+    def _noticing(self, chain, held: Qualification, mark: HighWaterMark | None) -> tuple[Any, Qualification, Any]:
+        """Once in a start: give a change that is shown admitted to every witness that needs its notice (Phase H HR21),
+        under the writer's lock. It decides nothing; a write that fails is tried again at the next start."""
+
+        if self._noticed or len(segments(chain)) < 2 or chain.halt is not None or chain.unreadable is not None \
+                or not readable_ledger(chain, self._pinned()):
             return chain, held, mark
-        with self._writer() as taken:
-            if taken:
+        self._noticed = True
+        if self._unnoticed(chain):
+            with self._writer() as taken:
+                if taken:
+                    chain, held, mark = self._settled()
+                for witness, checkpoint in self._unnoticed(chain):
+                    with contextlib.suppress(OSError, ValueError, AppendFailed):
+                        write_checkpoint(witness, checkpoint)
                 chain, held, mark = self._settled()
-            while (entry := self._completable(chain, held)) is not None:
-                self.distribute(entry, chain)
-                chain, held, mark = self._settled()
-                reached = self._verdict(chain).head
-                if reached is None or reached < entry.position:
-                    break
         return chain, held, mark
 
-    def _completable(self, chain, held: Qualification) -> LedgerEntry | None:
-        """The entry whose missing checkpoints this host writes now, or None. Only for an entry of this host's own at
-        the end of a chain of this ledger with no halt, no unreadable entry, no earlier retirement and no corrupt entry
-        (R116), and only in HR11's three cases. Once a retirement statement was read, nothing but the
-        retirement is completed; that is asked last, so that every look made here counts:
+    def _unnoticed(self, chain) -> list[tuple[FileWitness, Checkpoint]]:
+        """Which witness lacks which change that is shown admitted: one of its old set that answers, the notice or both;
+        one of its new set only the notice of a checkpoint it holds, for one that lost its checkpoint is a lost witness,
+        which the human gate decides. What another host signed is copied from a witness of the same set. None where a
+        retirement was read, or the retained content is corrupt or cannot be checked."""
 
-        1. a provisional entry of any kind but a retirement, or the un-held entries a witness-set change was appended
-           over, in order, and then the change; a ``FORK_RESOLUTION`` only while :meth:`Reading.resolution_stands`;
-        2. a retirement not yet held, when the trial with its checkpoint holds it and no statement names another one;
-        3. a ``LEDGER_LOSS`` or ``FORK_RESOLUTION`` changing no witness set, none being open, that is not held: when no
-           chain read holds a retirement either, the mark is not at it, the trial holds it, and today's evidence, read
-           on the chain before it, still allows it."""
+        reading, found, out = self.reading(chain), segments(chain), []
+        for (_, old), (start, new) in zip(found, found[1:], strict=False):
+            if not reading.shown(start):
+                continue
+            entry, holding = chain.entries[start], reading.holding(start)
+            for model in (old, new):
+                witnesses = [w for w in (model.witnesses if model is not None else ()) if w in reading.held]
+                source = self._checkpoint(chain, entry) if entry.entry["host_key_id"] == self.key.key_id else next(
+                    (c for w in witnesses if w in holding for c in reading.held[w]
+                     if (c.position, c.entry_digest) == (start, entry.digest) and c.noted(reading.keys)), None)
+                lacking = [w for w in witnesses if w not in holding and (model is old or any(
+                    (c.position, c.entry_digest) == (start, entry.digest) for c in reading.held[w]))]
+                files = self._files(lacking)
+                out += [(files[w], source) for w in lacking] if source is not None else []
+        return [] if self._retirement or out and self._corrupt(chain) else out
+
+    def _completable(self, chain, held: Qualification) -> LedgerEntry | None:
+        """The entry whose missing checkpoints this host writes now, or None: only the last entry of a chain of this
+        ledger, its admission settling what lies beneath it (§22.4), and only one of this host's own, with no halt, no
+        unreadable entry, no earlier retirement and no corrupt entry (R116). Once a retirement statement was read, nothing
+        but the retirement is completed; that is asked last, so that every look made here counts. It is
+
+        1. an ordinary entry that is provisional; or
+        2. a retirement not yet held, when the trial with its checkpoint holds it and no statement names another one; or
+        3. a recovery record, when :meth:`_record_interrupted` says so."""
 
         if not chain.entries or chain.halt is not None or chain.unreadable is not None:
             return None
         last, pending = chain.entries[-1], held.provisional if held.current else None
-        kind = (last.lifecycle or {}).get("kind")
-        if held.current and pending is None and not _retiring(last) \
-                or pending is None and kind not in ("LINEAGE_RETIREMENT", "LEDGER_LOSS", "FORK_RESOLUTION"):
+        if pending is None and not _retiring(last) and (held.current or not is_recovery(last)):
             return None
         if any(_retiring(e) for e in chain.entries[:-1]) or not readable_ledger(chain, self._pinned()):
             return None
-        changes = {start for start, _ in segments(chain)[1:]}
-        entry = None
-        if _retiring(last):
-            entry = last if self._retirement_interrupted(chain) else None
-        elif pending is not None and (pending == last.position or last.position in changes):
-            entry = chain.entries[pending]
-            if self._replaced(chain, entry) is None:
-                return None
-            if (entry.lifecycle or {}).get("kind") == "FORK_RESOLUTION" and not self.reading(chain).resolution_stands(
-                    entry.lifecycle["fields"]["abandoned"], self._was_judged(entry)):
-                return None
-        elif kind in ("LEDGER_LOSS", "FORK_RESOLUTION") and last.position not in changes \
-                and self._record_interrupted(chain):
-            entry = last
-        if entry is None or any(e.entry["host_key_id"] != self.key.key_id for e in chain.entries[entry.position:]) \
-                or self._corrupt(chain):
+        interrupted = self._retirement_interrupted(chain) if _retiring(last) else \
+            self._record_interrupted(chain, pending == last.position) if is_recovery(last) else pending == last.position
+        if not interrupted or last.entry["host_key_id"] != self.key.key_id or self._corrupt(chain):
             return None
         stated = any("statement" in e for e in self._retirement.values())
-        return None if stated and not _retiring(entry) else entry
+        return None if stated and not _retiring(last) else last
 
     def _retirement_interrupted(self, chain) -> bool:
         """HR11's case 2, for the ``LINEAGE_RETIREMENT`` at the chain's end: not held, and held once every witness this
@@ -1055,22 +1140,48 @@ class Admission:
         if self._ends_retired(chain):
             return False
         own = retirement_statement(self.key, self.ledger_id, last).body
-        return _settles(self._verdict(chain, self._checkpoint(last)), last.position) \
-            and all(e.get("statement", own) == own for e in self._retirement.values())
+        return self._would_settle(chain) and all(e.get("statement", own) == own for e in self._retirement.values())
 
-    def _record_interrupted(self, chain) -> bool:
-        """HR11's case 3, for the ``LEDGER_LOSS`` or ``FORK_RESOLUTION`` at the chain's end."""
+    def _would_settle(self, chain) -> bool:
+        verdict, problems = self.trial_qualification(chain)
+        return not problems and _settles(verdict, chain.entries[-1].position)
 
-        last = chain.entries[-1]
-        replaced = self._replaced(chain, last)
-        if replaced is None:
+    def _record_interrupted(self, chain, provisional: bool) -> bool:
+        """HR11's cases 1 and 3 as HR21 leaves them, for the recovery record at the chain's end; ``provisional``: the
+        ledger is current and reads it as the head's one successor. Every set that must hold it gives its read quorum,
+        unless the record excuses that one, and no unfinished recovery record lies beneath it. Then:
+
+        - a change of witness set, in whatever state the ledger reads: it is not shown admitted, no head in evidence on
+          the chain before it stops it, a loss still names every one of them, and the trial holds it;
+        - a loss that is provisional; and a resolution, while :meth:`Reading.resolution_stands`;
+        - a loss or a resolution that is not, no change being open: the mark is not at it, today's evidence, read on the
+          chain before it, still allows it, and the trial holds it.
+
+        But for a provisional loss or resolution, no chain read holds a retirement either."""
+
+        last, written = chain.entries[-1], stages(chain, chain.entries[-1].position)
+        replaced, scope = self._replaced(chain, last), scope_of(last)
+        if replaced is None or not written:
             return False
-        reading = self.reading(chain, beside=replaced)
+        reading = self.reading(chain, [w for s in (scope.sets if scope is not None else ()) for w in s.witnesses], replaced)
+        before, beneath = reading.before_last(replaced), chain.entries[-2]
+        answers = lambda model: sum(w in reading.held for w in model.witnesses)  # noqa: E731
+        if is_recovery(beneath) and not before.finished(beneath.position) \
+                or any(answers(s.model) < s.model.r and not s.excused for s in written) \
+                or scope is not None and (any(answers(m) >= m.r for m in scope.lost) or before.unscoped(scope)):
+            return False
+        kind, judged = last.lifecycle["kind"], self._was_judged(last)
+        if last.position in {start for start, _ in segments(chain)[1:]}:
+            return not reading.shown(last.position) \
+                and not before.stopping(last, [(n["position"], n["digest"]) for n in before.named]) \
+                and (kind != "LEDGER_LOSS" or before.record_stands(last.lifecycle, judged)) \
+                and self._would_settle(chain) and not self._retirement
+        if provisional:
+            return kind == "LEDGER_LOSS" or reading.resolution_stands(last.lifecycle["fields"]["abandoned"], judged)
         if reading.mark is not None and reading.mark.entry_digest == last.digest:
             return False  # an entry that was admitted here and is no longer held is a lost witness: the human gate's
-        before = reading.before_last(replaced)
-        return before.open_change is None and before.record_stands(last.lifecycle, self._was_judged(last)) \
-            and _settles(self._verdict(chain, self._checkpoint(last)), last.position) and not self._retirement
+        return before.open_change is None and before.record_stands(last.lifecycle, judged) \
+            and self._would_settle(chain) and not self._retirement
 
     def _replaced(self, chain, entry: LedgerEntry) -> tuple[Any, ...] | None:
         """The side ``entry`` was appended over, read again from its commit's second parent (HR14): one chain, or none
@@ -1152,7 +1263,8 @@ class Admission:
                                       "checked (R116): its statement is not written")
             for witness in self._files(lineage_witnesses(chain)).values():
                 try:
-                    write_retirement(witness, statement)
+                    if witness.names(self.ledger_id) is not None:  # no write makes a witness answer (HR20)
+                        write_retirement(witness, statement)
                 except (OSError, AppendFailed):
                     continue  # a witness holding another file holds nothing of this statement
             if not self._published_at_quorum(chain, statement.body):
@@ -1165,8 +1277,8 @@ class Admission:
         return sum(1 for s in statements.values() if retires(s, self.ledger_id, keys) and s.body == body) >= model.q_a
 
     def distribute(self, appended: LedgerEntry, chain=None) -> None:
-        """Write ``appended``'s checkpoint to every witness this host reaches; one that fails holds nothing. Only under
-        the writer's lock, and only for an entry of the chain read since it was taken (Phase H HR6, S-14)."""
+        """Write ``appended``, the last entry, to the sets that must hold it, as :meth:`_distribute` says. Only under the
+        writer's lock, and only for an entry of the chain read since it was taken (Phase H HR6, S-14)."""
 
         with self._writer() as taken:
             if taken or chain is None:
@@ -1174,23 +1286,46 @@ class Admission:
             position = appended.entry["position"]
             if not (position < len(chain.entries) and chain.entries[position].digest == appended.digest):
                 raise AdmissionHalted(f"entry {position} is no longer in the ledger: its checkpoint is not written")
-            self._distribute(appended, chain)
+            self._distribute(appended, replace(chain, entries=chain.entries[: position + 1]))
 
     def _distribute(self, appended: LedgerEntry, chain) -> None:
+        """Write the checkpoint of ``chain``'s last entry, with its notice where it has one, to one set after another
+        (:func:`stages`; Phase H HR20). Each set is read before its first write and again after its last; the next one
+        gets nothing until that reading shows that this one holds the entry, and no head that stops it. Only a witness
+        that answered is written, and one that fails holds nothing. A retirement that one of these looks is the first to
+        show stops it too (HR12). What is not reached stays provisional."""
+
         if appended.entry["host_key_id"] != self.key.key_id:
             raise AdmissionHalted("a provisional entry appended under another host key: its checkpoint is that key's (§22.4)")
-        checkpoint = self._checkpoint(appended)
-        files = self._files(sorted(segment_witnesses(chain, appended.entry["position"]),  # every segment it lies in
-                                   key=lambda w: (w.id, w.kind, w.location)))
-        for witness in files.values():
-            try:
-                write_checkpoint(witness, checkpoint)
-            except (OSError, ValueError, AppendFailed):
-                continue  # one holding another file of that name holds nothing of this entry; the quorum decides
+        written, checkpoint = stages(chain, appended.position), self._checkpoint(chain, appended)
+        if not written:
+            return
+        known = set(self._retirement)
+        look = self._look(chain, written)
+        for i, stage in enumerate(written):
+            witnesses = sorted(stage.model.witnesses, key=lambda w: (w.id, w.kind, w.location))
+            if look.stopping(appended, look.heads_at(witnesses)) or set(self._retirement) - known:
+                return
+            for w, witness in self._files(w for w in witnesses if w in look.held).items():
+                try:
+                    write_checkpoint(witness, checkpoint)
+                except (OSError, ValueError, AppendFailed):
+                    continue  # one holding another file of that name holds nothing of this entry; the quorum decides
+            if i == len(written) - 1:
+                return
+            look = self._look(chain, written)
+            answer, holding = [w for w in witnesses if w in look.held], look.holding(appended.position)
+            if stage.excused and len(answer) < stage.model.r:
+                met = holding.issuperset(answer)
+            else:
+                met = len(holding.intersection(witnesses)) >= stage.model.q_a
+            if not met or look.stopping(appended, look.heads_at(witnesses)):
+                return
 
     def commit(self, entry: Mapping[str, Any], head: LedgerEntry, objects: Mapping[str, bytes] | None = None,
                referenced: Iterable[str] = (), *, observed: str | None = None, evidence: Any = _STORED,
-               judged: Mapping[str, Any] | None = None, replaced: str | None = None) -> Any:
+               judged: Mapping[str, Any] | None = None, replaced: str | None = None,
+               fresh: WitnessModel | None = None, notices: int = 0) -> Any:
         """Append ``entry`` by the ledger's single-ref compare-and-swap (§21.3; a loss raises ``AppendRefused``),
         distribute its checkpoint, and report it only once a witness quorum holds it, raising the high-water mark
         (§22.4: "only then is the request reported admitted"). An entry not yet held stays provisional: Admission
@@ -1208,10 +1343,12 @@ class Admission:
         the entry records: if the live one is another by then, nothing is appended (``_ObservationMoved``).
 
         ``judged`` is a ``FORK_RESOLUTION`` this gate has just judged: its note is written before the append (HR11).
-        ``replaced`` is the replica's head where ``head`` ends another side: the ref moves from it (HR14)."""
+        ``replaced`` is the replica's head where ``head`` ends another side: the ref moves from it (HR14). ``fresh`` is
+        the new set the entry puts in force: it is asked again after the last wait, whether it answers and holds nothing
+        (HR19). ``notices`` are the bytes of the notices the entry leaves in this home."""
 
         resources.check_memory(self.home.root)
-        estimate = len(canonical_json(dict(entry))) + resources.APPEND_MARGIN + sum(
+        estimate = len(canonical_json(dict(entry))) + resources.APPEND_MARGIN + notices + sum(
             len(v.encode("utf-8") if isinstance(v, str) else v) + resources.OBJECT_MARGIN
             for v in (objects or {}).values())
         resources.check_disk(self.home.root, estimate, f"appending entry {head.entry['position'] + 1}")
@@ -1221,7 +1358,7 @@ class Admission:
             if judged is not None:
                 self._note(judged, head.digest)
             with resources.suppressed():
-                moving = lambda: self._moving(evidence, observed)  # noqa: E731
+                moving = lambda: self._moving(evidence, observed, fresh)  # noqa: E731
                 try:
                     if replaced is None:
                         appended = append_entry(self.repository, entry, self.key, head.commit, objects=objects,
@@ -1550,11 +1687,12 @@ class Admission:
                 if self._ends_retired(chain):
                     with contextlib.suppress(AdmissionHalted):  # the refusal follows either way
                         self.publish_retirement(chain)
-            self._unretired(chain)
+            reading = self._unretired(chain)
             if not admissible(kind, held):
                 raise AdmissionHalted(f"a {kind} is not admitted while the ledger is {held.state}"
                                       f"{' with a provisional entry' if held.provisional is not None else ''} "
                                       f"(reading F50)")
+            self._continues(reading)
             if held.current and held.provisional is None:
                 with self._refusing():
                     chain = self.held_head()  # the settled head (§24.2): the mark raised, a retired ledger halted
@@ -1591,8 +1729,7 @@ class Admission:
         head = entries[-1]
         position = head.entry["position"] + 1
         actor = self._approved(record, signature, head, roots.humans)
-        objects = None
-        dual = kind == "WITNESS_SET_REDESIGNATION"  # admitted under both sets where the old is reachable (F61)
+        objects = fresh = None  # ``fresh``: the new witness set the record puts in force, if it does (HR19)
         if kind == "RULESET_ADOPTION":
             try:
                 _, objects = selected_policy(history, record, submitted_objects)
@@ -1608,15 +1745,16 @@ class Admission:
             problems = schema_migration_problems(record, active_schema(entries),
                                                   history.ruleset(head.position)['system'])
         elif kind == "LEDGER_LOSS":
-            expected, report = self._abandoning(self._unretired(chain))
-            problems = record_violations(record) + loss_problems(record.get("fields"), expected,
-                                                                 lineage_witnesses(chain))
+            reading = self._unretired(chain)
+            expected, report = self._abandoning(reading)
+            problems = record_violations(record) + _unscoped(record) + loss_problems(
+                record.get("fields"), expected, reading.declared, self.home.root)
             objects = {expected["report"]: report}  # the qualification report, stored with the entry (F55)
-            controls = (record.get("fields") or {}).get("controls")
-            dual = isinstance(controls, Mapping) and controls.get("witnesses") != expected["controls"]["witnesses"]
+            if not problems and record["fields"]["controls"]["witnesses"] != expected["controls"]["witnesses"]:
+                fresh = named_set(record)
         elif kind == "FORK_RESOLUTION":
-            problems = record_violations(record) + resolution_problems(record.get("fields"),
-                                                                       self._abandoning(self._unretired(chain))[0])
+            problems = record_violations(record) + _unscoped(record) + resolution_problems(
+                record.get("fields"), self._abandoning(self._unretired(chain))[0])
         elif kind == "REDACTION_NOTICE":
             stored = {d for e in entries for d in e.objects}
             problems = record_violations(record) + redaction_problems(record.get("fields"), stored)
@@ -1680,28 +1818,33 @@ class Admission:
                 kind, record.get("fields"), repository_lists(chain, held_at), position, policy_at(history, held_at),
                 actor)
         elif kind == "WITNESS_SET_REDESIGNATION":
-            expected, report = self._unretired(chain).fields(self.trees)
+            reading = self._unretired(chain)
+            expected, report = reading.fields(self.trees)
             unqualified = held.state == "UNQUALIFIED"
             problems = record_violations(record) + redesignation_problems(
-                record.get("fields"), head, expected, unqualified, record.get("refs"), lineage_witnesses(chain))
+                record.get("fields"), head, expected, unqualified, record.get("refs"), reading.declared, self.home.root)
+            fresh = named_set(record) if not problems else None
             if unqualified:
                 objects = {expected["report"]: report}  # the evidence continuity rests on, stored (F60)
         else:
             problems = record_violations(record) + _content_problems(kind, record.get("fields"), roots, position,
                                                                      self.ledger_id)
         entry = self._lifecycle_entry(record, signature, obs, entries, problems)
-        signed = entry["lifecycle"]
+        signed, noted = entry["lifecycle"], {}
         if kind not in _HEAD_KINDS and not opted:
+            extended = self._extended(chain, entry, objects)
             with self._refusing():
-                trial = self.trial_qualification(chain, entry)
+                trial, unwritable = self.trial_qualification(extended)
             # asked again here, of a proposed set's witnesses too: a retirement first seen now refuses the request
             # whatever the trial says, which extends the chain and can read QUALIFIED over one (C-RET; HR12)
-            self._unretired(chain, lineage_witnesses(self._extended(chain, entry)[0]), trial)
-            _would_hold(kind, trial, position)
-            if dual and not self.old_set_holds(chain, entry):
-                raise AdmissionHalted(f"this {kind} would not be held by the reachable set it replaces: it is admitted "
-                                      f"under both (§23.8; reading F61)")
-        noted = {"judged": signed} if kind == "FORK_RESOLUTION" else {}
+            self._unretired(chain, lineage_witnesses(extended), trial)
+            unfit = self._unfit(fresh)
+            if unfit:
+                raise EntryInvalid(f"the witness set cannot be changed so: {unfit}")
+            _would_hold(kind, trial, position, unwritable)
+            noted = {"fresh": fresh, "notices": self._notice_bytes(extended)}
+            if kind == "FORK_RESOLUTION":
+                noted["judged"] = signed
         appended = self.commit(entry, head, objects=objects, referenced=referenced, evidence=evidence,
                                observed=obs if observing else None, **noted)
         if kind == "LINEAGE_RETIREMENT":
@@ -1894,7 +2037,7 @@ class Admission:
         """The record that chooses the replica's own side, if the gate admits one now (reading F50)."""
 
         reading = self.reading(choice.replica)
-        if reading.open_change is not None or not reading.named:
+        if reading.unfinished is not None or reading.open_change is not None or not reading.named:
             return None
         kind = "FORK_RESOLUTION" if all(n["status"] == "PROVED_NEVER_ADMITTED" for n in reading.named) else "LEDGER_LOSS"
         return kind if choice.state in RECOVERY_STATES[kind] else None
@@ -1929,7 +2072,7 @@ class Admission:
             expected, report = self._abandoning(reading, choice.replica)
             showing = {"source": {"path": str(source.path), **_names(chain.entries[-1])},
                        "left_out": [_names(e) for e in choice.left_out]}
-        problems = loss_problems(expected, expected) if kind == "LEDGER_LOSS" else \
+        problems = loss_problems(expected, expected, (), self.home.root) if kind == "LEDGER_LOSS" else \
             resolution_problems({"abandoned": expected["abandoned"]}, expected)
         entries = chain.entries[: chain.readable_through + 1]
         if any(actor not in trust_roots(c.entries[: c.readable_through + 1]).humans for c in sides):
@@ -1965,16 +2108,17 @@ class Admission:
                                trust_roots(choice.replica.entries).humans)
                 expected, report = self._abandoning(choice.reading, choice.replica)
                 fields = record.get("fields")
-                problems = record_violations(record) + (
-                    loss_problems(fields, expected, lineage_witnesses(chain)) if kind == "LEDGER_LOSS"
+                problems = record_violations(record) + _unscoped(record) + (
+                    loss_problems(fields, expected, choice.reading.declared, self.home.root) if kind == "LEDGER_LOSS"
                     else resolution_problems(fields, expected))
                 if kind == "LEDGER_LOSS" and not problems and fields["controls"] != expected["controls"]:
-                    problems.append("a loss on another side changes no witness set: Phase H step H1d (HR16)")
+                    problems.append("a loss on another side changes no witness set: Phase H step H1d-2 (HR16)")
                 entry = self._lifecycle_entry(record, signature, None, entries, problems)
                 with self._refusing():
-                    trial = self.trial_qualification(chain, entry)
+                    trial, unwritable = self.trial_qualification(self._extended(
+                        chain, entry, {expected["report"]: report} if kind == "LEDGER_LOSS" else None))
                 self._unretired(chain, lineage_witnesses(choice.replica), trial)  # asked after the last look (HR12)
-                _would_hold(kind, trial, entry["position"])
+                _would_hold(kind, trial, entry["position"], unwritable)
             if not imported:
                 source = replace(source, head=entries[-1].commit)
                 self._import(source)
@@ -2885,10 +3029,19 @@ def _settles(verdict: Qualification, position: int) -> bool:
     return verdict.current and verdict.head == position and verdict.provisional is None
 
 
-def _would_hold(kind: str, trial: Qualification, position: int) -> None:
+def _would_hold(kind: str, trial: Qualification, position: int, problems: Iterable[str]) -> None:
     if not _settles(trial, position):
         raise AdmissionHalted(f"the trial qualification of this {kind} is {trial.state} at {trial.head}: "
                               f"it would not be held (reading F51)")
+    if problems:
+        raise AdmissionHalted(f"this {kind} could not be written to every set that must hold it (HR20): "
+                              f"{'; '.join(problems)}")
+
+
+def _unscoped(record: Mapping[str, Any]) -> list[str]:
+    """A loss's or a resolution's references are its scope (HR24), which the gate builds from Phase H step H1d-2 on."""
+
+    return [] if record.get("refs") == [] else ["the record references an object: a scope is Phase H step H1d-2 (HR24)"]
 
 
 def _names(entry: LedgerEntry) -> dict[str, Any]:

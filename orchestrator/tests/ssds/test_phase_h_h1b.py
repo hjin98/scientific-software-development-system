@@ -31,9 +31,9 @@ from ssds.interface.operations import present, qualified
 from ssds.ledger import qualification
 from ssds.ledger.append import (HostKey, append_entry, create_ledger_repository, import_commits,
                                 retirement_statement, write_checkpoint, write_retirement)
-from ssds.ledger.qualification import (FileWitness, HighWaterMark, RetirementStatement, StateRefused, WitnessSpec,
-                                       currentness, gate_qualification_receipt, lineage_witnesses, qualify_gate_receipt,
-                                       retirement_message, segment_witnesses)
+from ssds.ledger.qualification import (FileWitness, HighWaterMark, Notice, RetirementStatement, StateRefused,
+                                       WitnessSpec, currentness, gate_qualification_receipt, lineage_witnesses, noticed,
+                                       qualify_gate_receipt, retirement_message, stages)
 from ssds.ledger.read import ChainRejected, human_key_id, ledger_ref, read_chain, with_id
 
 from ._fixtures import approve, commit, entry, genesis_record, git, plant_mark, record, sshsig
@@ -136,12 +136,19 @@ class Ledger:
         last = chain.entries[-1]
         if lifecycle is None and not body:
             lifecycle, obs = self.register(), self.case.baseline
-        return append_entry(self.repository, entry(self.name, last.position + 1, last.digest, key, lifecycle=lifecycle,
-                                                   obs=obs, **body), key, last.commit)
+        appended = append_entry(self.repository, entry(self.name, last.position + 1, last.digest, key, lifecycle=lifecycle,
+                                                       obs=obs, **body), key, last.commit)
+        chain = read_chain(self.repository, self.name, appended.commit)
+        if appended.position not in noticed(chain):
+            return appended
+        return replace(appended, checkpoint=replace(appended.checkpoint, notice=Notice.of(chain.entries[-1])))
 
-    def hold(self, appended, *ws: str) -> None:
+    def hold(self, appended, *ws: str, noted: bool = True) -> None:
+        """``noted`` False: as an SSDS before Phase H part H1d-1 wrote it, with no notice of a change."""
+
+        checkpoint = appended.checkpoint if noted else replace(appended.checkpoint, notice=None)
         for w in ws or [w["id"] for w in self.model["witnesses"]]:
-            write_checkpoint(self.at(w), appended.checkpoint)
+            write_checkpoint(self.at(w), checkpoint)
 
     def stray(self, *ws: str):
         """An entry this ledger's chain lost: held by ``ws``, its commit still in the repository."""
@@ -240,28 +247,6 @@ def killed_after(writes: int, name: str = "write_checkpoint"):
         return real(*args)
 
     with mock.patch.object(engine, name, write):
-        yield done
-
-
-@contextlib.contextmanager
-def writes(cut: int | None = None):
-    """Every durable write of the ledger, the witnesses and the operator state, by name; killed before number ``cut``."""
-
-    done: list[str] = []
-
-    def watched(real, name):
-        def write(*args, **kw):
-            if len(done) == cut:
-                raise Killed
-            done.append(name or Path(args[0]).name)
-            return real(*args, **kw)
-        return write
-
-    with contextlib.ExitStack() as patches:
-        for owner, name in ((engine, "append_entry"), (engine, "write_checkpoint"), (engine, "write_retirement"),
-                            (engine, "publish_private"), (qualification, "publish_private")):
-            patches.enter_context(mock.patch.object(owner, name, watched(
-                getattr(owner, name), None if name == "publish_private" else name)))
         yield done
 
 
@@ -803,12 +788,22 @@ class Restart(Fixture):
             led.admission().held_head()
         self.assertEqual(led.holders(last), holders)
         self._made += 1
-        real = lambda: (("a new set", led.redesignation(led.witnesses(led.cls, f"n{self._made}-"))),  # noqa: E731
-                        ("loss", led.loss()), ("resolution", led.resolution()))
-        for kind, rec in (*self.requests(led), *real()) if requests else ():
+        asked = [(kind, lambda rec=rec: rec) for kind, rec in self.requests(led)] + [
+            ("a new set", lambda: led.redesignation(led.witnesses(led.cls, f"n{self._made}-"))),
+            ("loss", led.loss), ("resolution", led.resolution)]
+        for kind, make in asked if requests else ():
             with self.subTest(request=kind), self.assertRaises((AdmissionHalted, EntryInvalid)):
-                led.admit(rec)
+                led.admit(make())
         self.assertEqual((led.holders(last), led.ref), (holders, before))
+
+    def nothing_follows(self, led: Ledger) -> None:
+        """No recovery record follows an unfinished one (Phase H HR21); stepping back from it is H1d-2's (HR25)."""
+
+        before = led.ref
+        for make in (led.loss, led.resolution, lambda: led.redesignation(led.witnesses(led.cls, "after"))):
+            with self.assertRaisesRegex(AdmissionHalted, "nothing follows an unfinished recovery record"):
+                make()
+        self.assertEqual(led.ref, before)
 
     def interrupt(self, led: Ledger, kind: str, writes: int) -> int:
         """A record of ``kind`` admitted by the real gate and killed after ``writes`` checkpoints; its position."""
@@ -1046,7 +1041,8 @@ class OneLook(Restart):
                 self.assertGreater(self.every_look(led, lambda: led.admission().held_head(), ""), 1)
 
     def test_a_retirement_nobody_admitted_stops_no_provisional_entry(self) -> None:
-        """An old witness returns with a chain that holds one: recovery is closed (C-RET), ordinary work goes on."""
+        """An old witness returns with a chain that holds one: recovery is closed (C-RET), ordinary work goes on. A change
+        of witness set is not completed while it shows (Phase H HR21), and is once it does not."""
 
         for kind in ("ordinary", "redesignation", "resolution"):
             with self.subTest(kind=kind):
@@ -1067,6 +1063,11 @@ class OneLook(Restart):
                 led.answer("a0")
                 last = len(led.chain().entries) - 1
                 self.assertEqual(led.read().provisional, last)
+                if kind == "redesignation":
+                    self.held_back(led)
+                    led.silence("a0")
+                    self.settled(led, last)
+                    continue
                 self.assertEqual(led.ordinary(), last + 1)
                 with self.assertRaises(RetirementRefused):
                     led.admission().prepare_loss()
@@ -1148,8 +1149,8 @@ class Interrupted(Restart):
                 with self.subTest(kind=kind, writes=writes):
                     led = self.ledger(led.cls)
                     position = self.interrupt(led, kind, writes)
-                    if led.cls != "LOCAL_TRUST" and writes and kind in ("ordinary", "redesignation"):
-                        self.assertEqual(led.state(), "UNQUALIFIED")  # F61's route and a change's own, unchanged
+                    if led.cls != "LOCAL_TRUST" and writes and kind == "ordinary":
+                        self.assertEqual(led.state(), "UNQUALIFIED")  # F61's route, unchanged
                         self.held_back(led, requests=False)
                         continue
                     self.settled(led, position)
@@ -1212,8 +1213,8 @@ class Interrupted(Restart):
                         led.admission().held_head()
 
     @each()
-    def test_a_loss_that_changes_the_witness_set_is_not_completed(self, led: Ledger) -> None:
-        """HR11's case 3 leaves it, and the mixed state it can end in, to H1d."""
+    def test_a_loss_that_changes_the_witness_set_is_completed(self, led: Ledger) -> None:
+        """While the head it abandons still shows and the ledger reads ``FORK`` (Phase H HR21)."""
 
         for writes in (0,) if led.cls == "LOCAL_TRUST" else (0, 1):
             with self.subTest(writes=writes):
@@ -1222,7 +1223,7 @@ class Interrupted(Restart):
                 rec = led.loss(witnesses=led.witnesses(led.cls, "b"))
                 self.kill(lambda: led.admit(rec), writes)
                 self.assertEqual((led.state(), len(led.holders(1))), ("FORK", writes))
-                self.held_back(led, requests=False)
+                self.settled(led, 1)
 
     @each(*QUORUMS)
     def test_a_head_the_mark_names_takes_a_loss(self, led: Ledger) -> None:
@@ -1244,14 +1245,11 @@ class Interrupted(Restart):
         x = led.stray("a0")
         self.kill(lambda: led.admit(led.resolution()), 0)
         led.hold(x)
-        self.held_back(led, requests=False)
-        again = led.resolution()
-        self.assertEqual([(a["digest"], a["status"]) for a in again["fields"]["abandoned"]],
-                         [(x.digest, "KNOWN_ADMITTED")], "a record nobody admitted hides nothing (F-H-3)")
-        with self.assertRaises(EntryInvalid):
-            led.admit(again)
-        self.assertEqual(led.admit(led.loss()), 2)
-        self.settled(led, 2)
+        self.held_back(led)
+        reading = led.admission().reading(led.chain())
+        self.assertEqual(reading.named, [{"position": 1, "digest": x.digest, "status": "KNOWN_ADMITTED"}],
+                         "a record nobody admitted hides nothing (F-H-3)")
+        self.nothing_follows(led)
 
     @each(*QUORUMS)
     def test_no_single_write_leaves_both_sides_current(self, led: Ledger) -> None:
@@ -1274,8 +1272,8 @@ class Interrupted(Restart):
 
     @each(*QUORUMS)
     def test_which_abandonments_count(self, led: Ledger) -> None:
-        """An admitted resolution whose witnesses are later lost still counts by the mark; without it, its heads come
-        back into evidence and a loss is needed."""
+        """An admitted resolution whose witnesses are later lost still counts by the mark; without it, nothing shows it
+        admitted, its heads come back into evidence, and nothing follows it."""
 
         led.stray("a0")
         led.admit(led.resolution())
@@ -1284,9 +1282,8 @@ class Interrupted(Restart):
         mark = led.home.high_water(led.name).path.read_bytes()
         led.forget_mark()
         new = led.witnesses(led.cls, "b")
-        with self.assertRaises(EntryInvalid):
-            led.admit(led.redesignation(new))
-        self.assertEqual(len(led.admission().prepare_loss()["abandoned"]), 1)
+        self.nothing_follows(led)
+        self.assertEqual(len(led.admission().reading(led.chain()).named), 1)
         led.home.high_water(led.name).path.write_bytes(mark)
         self.assertEqual(led.admission().prepare_loss()["abandoned"], [])
         self.settled(led, led.admit(led.redesignation(new)))
@@ -1340,45 +1337,6 @@ class Interrupted(Restart):
         self.settled(led, 1)
 
 
-class Changed(Restart):
-    #: HR16: what one start leaves closed after a witness-set change was killed, by the checkpoints it had written, the
-    #: old set's first. As at d926ac9e8, before H1b; everything else completes or was already whole.
-    CLOSED = {("LOCAL_TRUST", "redesignation"): (), ("LOCAL_TRUST", "loss"): (0,),
-              ("TEAM", "redesignation"): (1,), ("TEAM", "loss"): (0, 1),
-              ("HARDENED", "redesignation"): (1, 2, 6), ("HARDENED", "loss"): (0, 1, 2, 6)}
-
-    def change(self, cls: str, kind: str):
-        led = self.ledger(cls)
-        led.read()
-        new = led.witnesses(cls, "b")
-        if kind == "loss":
-            led.stray()
-        rec = led.loss(witnesses=new) if kind == "loss" else led.redesignation(new)
-        return led, rec
-
-    def test_a_witness_set_change_killed_before_every_write(self) -> None:
-        """Every durable write from the append on: the entry, each checkpoint, the mark (HR16)."""
-
-        for (cls, kind), closed in self.CLOSED.items():
-            led, rec = self.change(cls, kind)
-            with writes() as done:
-                led.admit(rec)
-            total = 2 * SHAPE[cls][0]
-            self.assertEqual(done, ["append_entry", *["write_checkpoint"] * total, "high-water.json"])
-            for cut in range(len(done)):
-                with self.subTest(cls=cls, kind=kind, cut=cut):
-                    led, rec = self.change(cls, kind)
-                    with writes(cut), self.assertRaises(Killed):
-                        led.admit(rec)
-                    length, held = len(led.chain().entries), cut - 1
-                    self.assertEqual(length, 1 if cut == 0 else 2, "nothing before the append")
-                    with contextlib.suppress(AdmissionHalted):
-                        led.admission().held_head()
-                    self.assertEqual(len(led.chain().entries), length, "a start appends nothing")
-                    if cut:
-                        self.assertEqual(led.read().head == 1 and led.state() == "QUALIFIED", held not in closed)
-
-
 class Judged(Restart):
     """Which resolutions may be completed, and the counts behind that."""
 
@@ -1416,13 +1374,9 @@ class Judged(Restart):
         led.append(led.resolving(x, z))
         self.assertNotEqual(led.state(), "QUALIFIED")
         self.held_back(led, requests=False)
-        # nor does a record after it settle it unseen: the head it names is named again, unproved
-        self.assertEqual({(a["digest"], a["status"]) for a in led.loss()["fields"]["abandoned"]},
-                         {(x.digest, "POSSIBLY_ADMITTED"), (z.digest, "PROVED_NEVER_ADMITTED")})
-        for rec in (led.resolution(), led.resolving(z), led.redesignation(led.witnesses(led.cls, "c"))):
-            with self.assertRaises((AdmissionHalted, EntryInvalid)):
-                led.admit(rec)
-        self.settled(led, led.admit(led.loss()))
+        self.nothing_follows(led)  # nor does a record after it settle it unseen
+        with self.assertRaises((AdmissionHalted, EntryInvalid)):
+            led.admit(led.resolving(z))
 
     @each(*QUORUMS)
     def test_nor_in_a_home_older_than_the_change(self, led: Ledger) -> None:
@@ -1459,16 +1413,14 @@ class Judged(Restart):
     def test_a_head_first_seen_after_the_crash_needs_a_new_record(self, led: Ledger) -> None:
         """While a named head still shows, the interrupted record must name every head in evidence (case 3)."""
 
-        x = led.stray("a0")
+        led.stray("a0")
         self.kill(lambda: led.admit(led.resolution()), 0)
         tip = led.rewind()
         z = led.append()
         led.hold(z, "a0")
         led.move(tip)
-        self.held_back(led, requests=False)
-        again = led.resolution()
-        self.assertEqual({a["digest"] for a in again["fields"]["abandoned"]}, {x.digest, z.digest})
-        self.settled(led, led.admit(again))
+        self.held_back(led)
+        self.nothing_follows(led)
 
     # -- entries nobody holds
 
@@ -1484,18 +1436,18 @@ class Judged(Restart):
                 self.settled(led, 2)
 
     @each()
-    def test_a_change_over_an_unheld_entry_completes_as_before(self, led: Ledger) -> None:
+    def test_a_change_over_an_unheld_entry_completes(self, led: Ledger) -> None:
+        """Only the last entry is written: admitted, it settles the one beneath it (Phase H HR21)."""
+
         for writes in (0, 1):
             with self.subTest(writes=writes):
                 led = self.ledger(led.cls)
                 led.append()
                 change = led.append(led.changing(led.witnesses(led.cls, "b")))
                 if writes:
-                    led.hold(change, "b0")
-                if led.read().provisional is None:
-                    continue  # already settled by that one copy
+                    led.hold(change, "a0")
                 self.settled(led, 2)
-                self.assertTrue(led.holders(1))
+                self.assertEqual(led.holders(1), [])
 
     def test_another_hosts_entry_is_not_completed(self) -> None:
         """It stands in no one's way: a witness-set change is admitted over it and settles both (§22.4)."""
@@ -1944,7 +1896,7 @@ class ByWitness(Fixture):
     def test_each_location_of_one_identifier_is_a_witness_of_its_own(self) -> None:
         led, earlier, later = self.reused("TEAM")
         chain = led.chain()
-        self.assertEqual(sorted(w.location for w in segment_witnesses(chain, 1) if w.id == "a0"),
+        self.assertEqual(sorted(w.location for s in stages(chain, 1) for w in s.model.witnesses if w.id == "a0"),
                          sorted((earlier.location, later.location)), "the change is written to both")
         reports, _ = Access(led).witness_reports(lineage_witnesses(chain))
         self.assertEqual(len(reports), 6)
@@ -1967,11 +1919,11 @@ class ByWitness(Fixture):
         with self.assertRaisesRegex(EntryInvalid, "another witness of this ledger"):
             led.admit(led.loss(witnesses=clash))
         self.assertEqual(len(led.chain().entries), 1)
-        # the same witness kept under its own identifier is no clash
-        if led.cls == "TEAM":
-            kept = {**new, "witnesses": [led.model["witnesses"][0], *new["witnesses"][1:]]}
-            led.admit(led.loss(witnesses=kept))
-            self.assertEqual(led.state(), "QUALIFIED")
+        # nor may the same witness be kept under its own identifier (Phase H HR19)
+        kept = {**new, "witnesses": [led.model["witnesses"][0], *new["witnesses"][1:]]}
+        if led.cls != "LOCAL_TRUST":  # there it is the set in force, which a loss may name
+            with self.assertRaisesRegex(EntryInvalid, "another witness of this ledger"):
+                led.admit(led.loss(witnesses=kept))
 
     def receipt(self, led: Ledger):
         chain, reports, statements, mark, held = qualified(Access(led))

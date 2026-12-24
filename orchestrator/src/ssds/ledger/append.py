@@ -272,10 +272,13 @@ def write_checkpoint(witness: FileWitness, checkpoint: Checkpoint) -> None:
     The complete checkpoint is written and fsynced in a fresh, exclusively created temporary file, then
     given its name by a hard link, which fails if the name exists, so the name only ever denotes a
     complete checkpoint (Review b341109 A-B13). An existing checkpoint of that name must be this one.
+    One that has a notice is written after it, so no reader sees it without (Phase H HR17).
     """
 
-    name = f"{checkpoint.position:012d}-{checkpoint.entry_digest.removeprefix('sha256:')}.json"
-    retain(witness.directory(checkpoint.ledger_id), name, canonical_json(checkpoint.to_json()))
+    folder = witness.directory(checkpoint.ledger_id)
+    if checkpoint.notice is not None:
+        retain(folder, Path(checkpoint.name).with_suffix(".notice").name, checkpoint.notice.encode())
+    retain(folder, checkpoint.name, canonical_json(checkpoint.to_json()))
 
 
 def retirement_statement(key: HostKey, ledger_id: str, last: Any) -> RetirementStatement:
@@ -298,9 +301,10 @@ def write_retirement(witness: FileWitness, statement: RetirementStatement) -> No
 
 def retain(folder: Path, name: str, data: bytes) -> None:
     """Durably retain ``data`` at ``folder/name``, append-only (``write_checkpoint``'s discipline): an existing file
-    of that name must hold exactly ``data``."""
+    of that name must hold exactly ``data``. ``folder`` is the ledger's own at a witness, made on the first write; the
+    witness's root never is: a lost witness that a write brought back would deny what it held (Phase H HR20)."""
 
-    folder.mkdir(parents=True, exist_ok=True)
+    folder.mkdir(exist_ok=True)
     path = folder / name
     temporary = folder / f".{name}.{secrets.token_hex(8)}.tmp"
     descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)  # a new file only

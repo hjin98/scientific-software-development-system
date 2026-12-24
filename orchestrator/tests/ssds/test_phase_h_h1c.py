@@ -29,7 +29,7 @@ from ssds.ledger.read import human_key_id, ledger_ref, read_chain
 
 from ._fixtures import approve, commit, entry, git, human_key, plant_mark, record, sshsig
 from . import test_gate_lift_l7c as l7c
-from .test_phase_h_h1b import QUORUMS, SHAPE, Fixture as Base, Killed, Ledger, each, killed_after
+from .test_phase_h_h1b import QUORUMS, Fixture as Base, Killed, Ledger, each, killed_after
 
 RESOLUTION, LOSS = "FORK_RESOLUTION", "LEDGER_LOSS"
 
@@ -555,7 +555,8 @@ class WitnessChanges(Fixture):
         led.read()
         new = led.witnesses("TEAM", "b")
         new["witnesses"] = led.model["witnesses"][1:] + new["witnesses"][:1]
-        led.admit(led.redesignation(new))
+        change = led.append(led.changing(new))  # no gate admits such a set since Phase H HR19: an older chain has it
+        led.hold(change), led.hold(change, "b0")
         led.read()
         y = self.grow(led, "a2", "b0")
         source = self.clone(led)
@@ -807,8 +808,12 @@ class Abandoned(Fixture):
                 led.move(newer)  # the newer copy put back by hand
                 self.assertEqual(led.read().state, "QUALIFIED")
                 led.move(snapshot)
-                self.recover(led, LOSS)  # or a loss that abandons it
-                self.works(led)
+                if known:
+                    self.recover(led, LOSS)  # or a loss that abandons it
+                    self.works(led)
+                else:
+                    with self.unmoved(led, "nothing follows an unfinished recovery record"):
+                        self.recover(led, LOSS)
 
     @each(*QUORUMS)
     def test_how_long_the_sources_loss_keeps_the_record_possibly_admitted(self, led: Ledger) -> None:
@@ -850,14 +855,14 @@ class Abandoned(Fixture):
 
     @each()
     def test_an_entry_an_unjudged_resolution_names_stays_in_evidence(self, led: Ledger) -> None:
-        """A redesignation after that resolution would settle it (HR11, revision 34)."""
+        """A redesignation after that resolution would settle it (HR11, revision 34), so none follows it (HR21)."""
 
         e1, _, _ = self.over(led)
         led.read()
         led.append(led.resolving(e1))
         self.assertEqual([n["digest"] for n in led.admission().reading(led.chain()).named], [e1.digest])
-        with self.unmoved(led, "a later head is in evidence", EntryInvalid):
-            led.admit(led.redesignation(led.witnesses(led.cls, "c")))
+        with self.unmoved(led, "nothing follows an unfinished recovery record"):
+            led.redesignation(led.witnesses(led.cls, "c"))
 
     def test_a_loss_not_shown_admitted_hides_only_what_it_names(self) -> None:
         """On a chain with an open change a loss counts for its heads as before (HR16), and for nothing under them."""
@@ -1411,7 +1416,7 @@ class Retired(Fixture):
 
         with mock.patch.object(Admission, "trial_qualification", trial), self.assertRaises(RetirementRefused) as why:
             self.admitted(led, prepared)
-        self.assertEqual((led.ref, why.exception.trial), (x.commit, trials[1]))
+        self.assertEqual((led.ref, why.exception.trial), (x.commit, trials[1][0]))
 
     @each()
     def test_one_read_beside_a_side_that_cannot_be_used(self, led: Ledger) -> None:
@@ -1597,6 +1602,11 @@ class Ended(Restart):
                 os._exit(1)  # it finished, or failed, without reaching the write
         self.assertEqual(os.waitstatus_to_exitcode(os.waitpid(child, 0)[1]), 86)
 
+    def answering(self, led: Ledger) -> int:
+        """Only a witness that answers is written (Phase H HR20)."""
+
+        return sum(led.at(w).root.is_dir() for w in self.all(led))
+
     def recorded(self, led: Ledger, kind: str) -> None:
         cls = led.cls
         x, y, source = self.sides(led, kind)
@@ -1605,7 +1615,7 @@ class Ended(Restart):
             self.admitted(led, prepared)
         note = ["judged/" + self.home.judged(led.name, led.chain().entries[-1].lifecycle["id"]).name]
         self.assertEqual(done, ["import_commits", *(note if kind == RESOLUTION else []), "append_on_side",
-                                *["write_checkpoint"] * SHAPE[cls][0], f"{led.name}/high-water.json"])
+                                *["write_checkpoint"] * self.answering(led), f"{led.name}/high-water.json"])
         swap = done.index("append_on_side")
         for cut in range(len(done)):
             with self.subTest(kind=kind, cut=cut, before=done[cut]):
