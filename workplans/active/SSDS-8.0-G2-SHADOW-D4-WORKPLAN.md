@@ -5,6 +5,7 @@ protocol_version: 7.2.1
 target_system_version: 8.0.0
 status: accepted
 revision_status: >-
+  revision 23 (S-48 extended by A24, accepted, SD-400, record item 208; build and qualification owed to Phase H step H1d, not authorized);
   revision 22 (S-48, A23 accepted, SD-396, record item 205; changes of witness set; build and qualification owed to Phase H step H1d, not authorized);
   revision 21 (S-47, A22 accepted, SD-325 to SD-328 and item 168 follow-up; build and qualification owed; SD-322 corrects S-5);
   revision 20 (S-46, A21's provisional reliance on a subject with no acting acceptance: LEGACY, reconstructed ancestor and EXTERNAL; accepted with A21 (SD-313, record item 162) after both families' checks; not built; SC-G2 stays open until A21 is built and qualified);
@@ -17,6 +18,7 @@ revision_status: >-
 created_date: 2026-10-18
 revised_date: 2026-12-23
 revision: >-
+  23 (S-48 as amended by A24, SD-400; not built);
   22 (S-48; accepted with A23, SD-396; not built);
   21 (S-47 and SD-322; accepted with A22, build owed);
   20 (S-46; accepted with A21, SD-313; not built);
@@ -124,6 +126,8 @@ REVISION 16 (2026-11-29; accepted, SD-284, record item 150): Stage S batch 16 S-
         an independent GPT-family check and stakeholder acceptance of the checked text; all are done (SD-284), so
         they bind, not built.
         No new code is installed, no ACCEPT stop lifts, and no schema-1 refusal is rewritten.
+REVISION 23 (2026-12-23; accepted, SD-400, record item 208): S-48 also registers amendment A24, how a loss or a fork resolution that
+        several witness sets must hold is recorded at each. No new row. It binds the build at Phase H step H1d, not authorized. Not built.
 REVISION 22 (2026-12-23; accepted, SD-396, record item 205): S-48 registers amendment A23, how a change of witness set is
         recorded and how recovery follows it. It binds the build at Phase H step H1d, which is not authorized. Not built.
 REVISION 21 (2026-12-14; SD-325 to SD-328 and item 168 follow-up): S-47 registers A22. SC-RR-CONTAIN closure
@@ -920,13 +924,13 @@ the existing old-target route-4 behavior and the shared decision chain. Build an
 |---|---|---|---|---|
 | §13.7 the item-level review's wait; §10.4 route 4; §10.2's `REREVIEW` and `COORDINATE(plan)` rows; §15.5's answers; revision 11 row 2 (a) and (b) (S-47; SC-RR-CONTAIN) | **REPLACE, on `ssds-rules/4`.** In row 2 (a), "no longer current while no part's outputs have moved" reads "no longer current"; row 2 (a) and (b) are derived only while no required part is `OPEN` and the result is reviewable (catalogue §13.7, by the coverage owner's own predicate), and (b) ends when either stops holding. The carried item-level `REVIEW` (an objection naming no part, every part done) is derived only while the result is reviewable. Row 2's closing "Route 4 and §13.7's waits are unchanged" is superseded on `/4`. Not reviewable, with no part `OPEN` and the item `OPEN` and not waived, joins route 4's item-level condition on its existing decision chain. Derivation identity bump at build | §10.3, §10.4, §13.7 (A22) | §6's cells and mutants, through signed scratch Admission and the real owners | Closes SC-RR-CONTAIN and SD-318's claim limit on `/4` once built, qualified, **and** SC-COVER-1 is resolved by the coverage owner, with both its histories run through signed Admission. Until then the closure is provisional: it excludes items whose containers don't fully resolve. `/1` to `/3` keep row 2 (a)'s strand as a known limitation. F1 is not widened. Separately, and on every rules system, the register's §13.7 partition row (ACCEPT) is read as E10 states it, which is what is built |
 
-**Row added by S-48 (revision 22, accepted with amendment A23 by SD-396, record item 205).** Catalogue §23.8 owns the rule.
-A23's §5 lists what it asks of the build, and the Phase H plan's step H1d owns the build cells. Build and qualification are owed;
+**Row added by S-48 (revision 22, accepted with amendment A23 by SD-396, record item 205; extended at revision 23 by amendment A24,
+SD-400, record item 208).** Catalogue §23.8 owns the rule. A23's §5 and A24's §3 list what they ask of the build, and the Phase H plan's step H1d owns the build cells. Build and qualification are owed;
 H1d is not authorized.
 
 | Catalogue § | Proposed disposition | Realizes Manual § | Evidence and real-owner acceptance owed | Bounded effect |
 |---|---|---|---|---|
-| §21.1, §22.4, §23.3, §23.4, §23.6, §23.8, §24.2 and §32.2 as amended by A23 (S-48; F-H-8) | **ACCEPT, register application of A23, accepted with it (SD-396).** Change notices and recovery across witness sets: catalogue §21.1, §22.4, §23.3, §23.4, §23.6, §23.8 and §24.2 as amended by A23. Owner: Ledger Store (`ledger`) for the notice, Admission for the gate. | §21.1, §22.4, §23.3, §23.4, §23.6, §23.8, §24.2, §32.2 (A23) | H1d's cells, through real Admission, the witnesses and the readers, crashes and older copies included | Answers F-H-8 once built and qualified. Until then no change of witnesses is made on a real ledger, and no loss is approved on a copy that may be older than one. The residual of §32.2 stays |
+| §21.1, §22.4, §23.3, §23.4, §23.6, §23.8, §24.2 and §32.2 as amended by A23 and by A24 (S-48; F-H-8, F-H-10) | **ACCEPT, register application of A23 and A24, accepted with them (SD-396, SD-400).** Change and recovery notices, and recovery across witness sets: catalogue §21.1, §22.4, §23.3, §23.4, §23.6, §23.8 and §24.2 as amended by A23 and by A24. Owner: Ledger Store (`ledger`) for the notice, Admission for the gate. | §21.1, §22.4, §23.3, §23.4, §23.6, §23.8, §24.2, §32.2 (A23, A24) | H1d's cells, through real Admission, the witnesses and the readers, crashes and older copies included | Answers F-H-8 and F-H-10 once built and qualified. Until then no change of witnesses is made on a real ledger, and no loss is approved on a copy that may be older than one. The residuals of §32.2 stay, F-H-11 included |
 
 ### 4.3 Stop rules
 

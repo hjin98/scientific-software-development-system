@@ -3349,6 +3349,39 @@ The stakeholder answered "Accept the text".
 - **SD-396:** A23 revision 3 is accepted and applied to the Manual, the catalogue and the G2 register (revision 22, row S-48) on
   its branch. This authorizes neither H1d's detailing or build, nor a merge or a push.
 
+**206. A23 is integrated, and H1d's detailing is authorized (2026-12-23).** Claude Opus 5.6 asked whether to merge the branch
+`claude/a23-draft` into the working branch, move the local `codex/l8-next` to the same commit and push the working branch to
+the public repository. The stakeholder answered "Merge and push". It was done as `98b99c609`. Claude then asked whether to
+write the detailed design of step H1d in the Phase H plan on its own branch: the exact design and tests, checked by both
+model families, with no product code, building being a separate question. The stakeholder answered "Detail H1d".
+
+- **SD-397:** amendment A23 is integrated into the working branch and `codex/l8-next`, and the working branch is pushed.
+- **SD-398:** H1d is detailed in the Phase H plan and checked. This authorizes no build, no integration of the design, no push
+  and no use of a real ledger.
+
+**207. An amendment is drafted for losses held at several witness sets (2026-12-23).** The third same-family check of H1d's design found
+a gap in the Manual as amended by A23, and Claude Opus 5.6 stopped and put it to the stakeholder: a loss that several witness sets must
+hold leaves nothing there that says where else it is held, so an older copy's later loss can miss the set where the first is
+current, and both copies read as current. Claude said that its earlier statement, that H1d did not depend on a Manual change, was wrong. It
+recommended an amendment by which such a loss leaves its signed record at every set, over pausing H1d, and asked:
+"Shall I draft a second Manual amendment that closes this gap, and then repair the H1d design on its branch to match?" The
+stakeholder answered "Draft the amendment".
+
+- **SD-399:** amendment A24 is drafted, checked by both model families and then put to the stakeholder, and H1d's design is repaired
+  to match. This accepts neither text and authorizes no build, integration or push.
+
+**208. Amendment A24 is accepted, with its Part B (2026-12-23).** Claude Opus 5.6 put A24 revision 6 (blob `92b863e5`, commit `e921bb28`) to the
+stakeholder. Both families' checks of the amendment and of Part B had passed. Claude said that Codex had not seen the last repair of H1d's design and the
+wording changes after it, which do not touch the amendment, and that nothing is built, so that the evidence is simulation and review
+only. It named two consequences: a loss or a fork resolution may follow an entry that is not confirmed yet, as the merged code
+already allows and the Manual did not; and Part B only discloses the older timing gap (F-H-11), by which an entry can be read as current for a while and then be
+dropped without a recorded loss. It recommended accepting both, and asked: "Do you accept amendment A24 and its separate note, to be applied to the Manual and
+its mechanism catalogue on the H1d branch? You can accept both, accept only the amendment, or reject it." The stakeholder answered
+"Accept both".
+
+- **SD-400:** A24 revision 6 is accepted, Part B included, and applied to the Manual, the catalogue and the G2 register (revision 23, row S-48) on
+  H1d's branch. This answers Q-H1D-1 to Q-H1D-4 of the Phase H plan. It accepts no design and authorizes no build, merge, push or use of a real ledger.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
