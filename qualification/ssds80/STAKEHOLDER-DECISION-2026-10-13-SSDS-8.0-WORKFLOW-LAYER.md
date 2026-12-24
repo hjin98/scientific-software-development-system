@@ -3382,6 +3382,17 @@ its mechanism catalogue on the H1d branch? You can accept both, accept only the 
 - **SD-400:** A24 revision 6 is accepted, Part B included, and applied to the Manual, the catalogue and the G2 register (revision 23, row S-48) on
   H1d's branch. This answers Q-H1D-1 to Q-H1D-4 of the Phase H plan. It accepts no design and authorizes no build, merge, push or use of a real ledger.
 
+**209. A24 and H1d's design are integrated and pushed, and part H1d-1 is authorized to build (2026-12-23).** Claude Opus 5.6 asked to merge
+the branch with the accepted amendment A24 and step H1d's design into the working branch and to push it to GitHub. The stakeholder answered
+"Merge and push". It is integrated as `51287406a` and pushed. Claude then described H1d-1 as the part that makes a change of witnesses safe
+if it is interrupted at any point (the signed notices, how they are read, the order of writing, and finishing after a crash), said that Codex had not seen the design's
+last small repair (plan revisions 64 and 65) and that its review of the built code would include it, and asked: "Do you want me to build H1d-1 now, on its own branch and tested
+only on throwaway test ledgers, with checks by both model families before I ask about merging?" The stakeholder answered "Build H1d-1".
+
+- **SD-401:** the integration `51287406a` and its push are authorized and done. No use of a real ledger.
+- **SD-402:** part H1d-1 (HR17 to HR21 of the Phase H plan, §3.3) is authorized to build on its own branch (`claude/h1d1-build`), tested on fixture ledgers only, with
+  checks by both model families. It authorizes no merge, no push of the build, no use of a real ledger and no work on H1d-2.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
