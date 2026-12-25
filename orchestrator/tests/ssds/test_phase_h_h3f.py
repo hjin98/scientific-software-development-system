@@ -33,9 +33,9 @@ NO_FOLDER = ("The new witness '{0}' at `{1}` has no folder for this ledger, so i
              "this place may have kept this ledger. Choose a new place. Mount the medium, and see that `findmnt -T <a "
              "folder on it>` names it. There run `mkdir \"NEW\" && mkdir \"NEW/{2}\"`, where NEW is a folder that does not "
              "exist yet. If the first `mkdir` fails, choose another name. Then name NEW as the witness's location.")
-GONE = ("The witness's folder {0}/{1} is not there: its medium is away, or a preparation ended before it made the folder. "
-        "If a medium belongs at `{0}`, mount it and repeat the command. Do not make the folder. If it is still not there "
-        "then, use another ledger id.")
+GONE = ("The witness's folder {0}/{1} is missing. Its medium may be away, the folder may have been lost, or a preparation "
+        "may have stopped before creating it. If a medium belongs at `{0}`, mount it and repeat the command. Do not make "
+        "the folder. If it is still missing then, use another ledger id.")
 SIGNER = ("The witness is the folder `{0}/{1}`. Sign only if this ledger id was never used before, and if a medium that "
           "belongs at `{0}` is mounted now. If you cannot tell, do not sign: use another ledger id.")
 ELSEWHERE = ("This genesis was prepared in another place: its witness is at {0}/witness, and this home's is at {1}/witness. "

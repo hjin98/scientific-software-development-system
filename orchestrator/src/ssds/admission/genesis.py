@@ -426,9 +426,9 @@ def _folder_problem(home: "AdmissionHome", ledger_id: str) -> str | None:
             f"The witness's folder {folder} cannot be written. Give yourself that right (chmod 700) and repeat the command.")
     if os.path.lexists(folder):
         return f"The witness's folder {folder} cannot be listed."
-    return (f"The witness's folder {folder} is not there: its medium is away, or a preparation ended before it made the "
-            f"folder. If a medium belongs at `{home.witness_root}`, mount it and repeat the command. Do not make the "
-            "folder. If it is still not there then, use another ledger id.")
+    return (f"The witness's folder {folder} is missing. Its medium may be away, the folder may have been lost, or a "
+            f"preparation may have stopped before creating it. If a medium belongs at `{home.witness_root}`, mount it and "
+            "repeat the command. Do not make the folder. If it is still missing then, use another ledger id.")
 
 
 def _make_folder(folder: Path) -> None:
