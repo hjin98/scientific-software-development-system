@@ -350,19 +350,17 @@ class Notices(Case):
         self.assertEqual(led.holders(1), old)
 
     @each()
-    def test_one_that_cannot_be_read_raises(self, led: Ledger) -> None:
+    def test_one_that_cannot_be_read_is_no_answer(self, led: Ledger) -> None:
         led.admit(led.redesignation(led.witnesses(led.cls, "b")))
         self.alter(led, "b0", 1, lambda data: None)
         (path,) = led.at("b0").directory(led.name).glob("*.json")
         notice = path.with_suffix(".notice")
         notice.mkdir()
-        with self.assertRaises(OSError):
-            led.at("b0").read(led.name)
+        self.assertIsNone(led.at("b0").read(led.name))
         notice.rmdir()
         self.assertIsNone(led.at("b0").read(led.name)[0].notice, "none is there")
         notice.symlink_to(notice.with_name("nowhere"))
-        with self.assertRaises(OSError):
-            led.at("b0").read(led.name)
+        self.assertIsNone(led.at("b0").read(led.name))
 
     @each()
     def test_a_ledger_changed_before_there_were_notices(self, led: Ledger) -> None:

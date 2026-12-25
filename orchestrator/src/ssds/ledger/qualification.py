@@ -9,6 +9,7 @@ Dispatcher consult this module before presenting anything as current.
 from __future__ import annotations
 
 import contextlib
+import errno
 import fcntl
 import hashlib
 import json
@@ -267,11 +268,52 @@ class Checkpoint:
         return f"{self.position:012d}-{self.entry_digest.removeprefix('sha256:')}.json"
 
 
+#: The most bytes read of a file that a witness keeps (Manual §25.4; Phase H H7R3): a checkpoint or a statement is a few
+#: hundred, and a notice holds a ledger entry and its scope.
+WITNESS_FILE_BOUND, NOTICE_BOUND = 1 << 20, 16 << 20
+
+
+def read_whole(path: Path, bound: int) -> bytes:
+    """The bytes of the regular file ``path``, at most ``bound`` of them; ``OSError`` for anything else (Phase H H7R3).
+    It is opened once, through no link, and never waited for, as a pipe would be."""
+
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise OSError(errno.EINVAL, "not a regular file")
+        data = bytearray()
+        while chunk := os.read(descriptor, 1 << 16):
+            data += chunk
+            if len(data) > bound:
+                raise OSError(errno.EFBIG, f"larger than {bound} bytes")
+        return bytes(data)
+    finally:
+        os.close(descriptor)
+
+
+@dataclass(frozen=True)
+class Unjudged:
+    """A file that a witness keeps, or may keep, and that cannot be read whole: what it says is not known, and is never
+    taken as nothing (Phase H H7R3)."""
+
+    file: Path
+    cause: str
+
+    @classmethod
+    def of(cls, file: Path, why: OSError) -> Unjudged:
+        return cls(file, why.strerror or str(why))
+
+    def at(self, witness: WitnessSpec) -> str:
+        return f"witness {witness.id!r}: {self.file} cannot be read: {self.cause}"
+
+
 class FileWitness:
     """An append-only directory witness on another medium (local trust only, catalogue §23.3)."""
 
     def __init__(self, root: Path) -> None:
         self.root = root
+        #: the files for which the last :meth:`read` gave no report
+        self.unread: tuple[Unjudged, ...] = ()
 
     def directory(self, ledger_id: str) -> Path:
         return self.root / ledger_id
@@ -283,32 +325,42 @@ class FileWitness:
             return False
 
     def read(self, ledger_id: str) -> list[Checkpoint] | None:
-        """Every checkpoint the witness holds for the ledger, each with its notice, or None when the witness is
-        unreachable. A notice is written first (Phase H HR17), so a checkpoint read here was written with the one read
-        after it. A notice without its checkpoint is never looked at; one that is there and cannot be read raises, as a
-        checkpoint does."""
+        """Every checkpoint the witness holds for the ledger, each with its notice, or None when it gives no report: it
+        is unreachable, or a checkpoint or the notice beside it is there and cannot be read whole (Phase H H7R3). Such a
+        file may hide a higher checkpoint, so it is not passed over; ``unread`` then names each. A notice is written
+        first (HR17), so a checkpoint read here was written with the one read after it. A notice without its checkpoint
+        is never looked at."""
 
+        self.unread = ()
         names = self.names(ledger_id)
         if names is None:
             return None
-        folder, out = self.directory(ledger_id), []
+        folder, listed, out, unread = self.directory(ledger_id), set(names), [], []
         for name in names:
             if not name.endswith(".json"):
                 continue
+            data = notice = None
+            path, beside = folder / name, (folder / name).with_suffix(".notice")
             try:
-                found = Checkpoint.from_json(json.loads((folder / name).read_bytes()))
+                data = read_whole(path, WITNESS_FILE_BOUND)
+            except OSError as why:
+                unread.append(Unjudged.of(path, why))
+            try:
+                notice = read_whole(beside, NOTICE_BOUND)
+            except OSError as why:
+                if not isinstance(why, FileNotFoundError) or beside.name in listed:  # there, or gone since the listing
+                    unread.append(Unjudged.of(beside, why))
+            if unread:
+                continue
+            try:
+                found = Checkpoint.from_json(json.loads(data))
                 if not found.signable():
                     continue
             except (KeyError, TypeError, ValueError, RecursionError):
-                continue  # unreadable files are not checkpoints; they hold nothing
-            beside = (folder / name).with_suffix(".notice")
-            try:
-                found = replace(found, notice=Notice.decode(beside.read_bytes()))
-            except FileNotFoundError:
-                if beside.is_symlink():  # there, and leads nowhere
-                    raise
-            out.append(found)
-        return out
+                continue  # read whole, and no checkpoint: it holds nothing
+            out.append(replace(found, notice=None if notice is None else Notice.decode(notice)))
+        self.unread = tuple(unread)
+        return None if unread else out
 
     def names(self, ledger_id: str) -> list[str] | None:
         """The files the witness keeps for the ledger, or None when it does not answer. One whose folder cannot be listed
@@ -333,10 +385,11 @@ class FileWitness:
             return False
         return False
 
-    def statement(self, ledger_id: str) -> RetirementStatement | None:
+    def statement(self, ledger_id: str) -> RetirementStatement | Unjudged | None:
         """The retirement statement the witness holds for the ledger, or None: an unreachable witness, no file, or one
-        that is not a closed-shape regular file (a bare marker is none). A folder that cannot be searched raises: what
-        may be there is not taken as nothing."""
+        that is not a closed-shape regular file (a bare marker is none). It is :class:`Unjudged` where the folder cannot
+        be searched or the file cannot be read whole: one statement retires the ledger, so what may be there is not
+        taken as nothing (Phase H H7R3)."""
 
         path = self.directory(ledger_id) / RETIREMENT_FILE
         try:
@@ -344,8 +397,14 @@ class FileWitness:
                 return None
         except (FileNotFoundError, NotADirectoryError, ValueError):  # ValueError: a location that no path can have
             return None
+        except OSError as why:
+            return Unjudged.of(path, why)
         try:
-            found = RetirementStatement.from_json(json.loads(path.read_bytes()))
+            data = read_whole(path, WITNESS_FILE_BOUND)
+        except OSError as why:
+            return Unjudged.of(path, why)
+        try:
+            found = RetirementStatement.from_json(json.loads(data))
             canonical_json(found.body)  # a body with no such form was signed by nobody
             return replace(found, signatures=tuple(s for s in found.signatures if "".join(s).isascii()))
         except (KeyError, TypeError, ValueError, AttributeError, RecursionError):
@@ -404,14 +463,14 @@ class RetirementStatement:
         return False
 
 
-def retirement_verified(statement: RetirementStatement | None, ledger_id: str, host_keys: Mapping[str, str],
+def retirement_verified(statement: RetirementStatement | Unjudged | None, ledger_id: str, host_keys: Mapping[str, str],
                         chain: Chain | None = None) -> bool:
     """Whether ``statement`` names ``ledger_id``, is well formed and is signed under the trust roots ``host_keys``.
     With ``chain``, only the replay of a ``/1`` gate receipt's rule, it must also name the ``LINEAGE_RETIREMENT`` entry
     where that chain holds its last position; no live reader asks that (SD-375; Phase H HR8, HR9)."""
 
-    if statement is None or statement.body["ledger_id"] != ledger_id or statement.body["kind"] != "RETIREMENT" \
-            or not statement.authentic(host_keys):
+    if not isinstance(statement, RetirementStatement) or statement.body["ledger_id"] != ledger_id \
+            or statement.body["kind"] != "RETIREMENT" or not statement.authentic(host_keys):
         return False
     position = statement.body["last_position"]
     if not isinstance(position, int) or isinstance(position, bool) or position < 1:
@@ -423,13 +482,13 @@ def retirement_verified(statement: RetirementStatement | None, ledger_id: str, h
     return last.digest == statement.body["last_entry_digest"] and lifecycle.get("kind") == "LINEAGE_RETIREMENT"
 
 
-def retires(statement: RetirementStatement | None, ledger_id: str, host_keys: Mapping[str, str]) -> bool:
+def retires(statement: RetirementStatement | Unjudged | None, ledger_id: str, host_keys: Mapping[str, str]) -> bool:
     """The statement test every reader and the recovery gate share (SD-373, SD-375; Phase H HR9): one statement that
     names this ledger, is well formed and is signed by a genesis Admission key. It is matched to no chain."""
 
     try:
         return retirement_verified(statement, ledger_id, host_keys)
-    except (TypeError, ValueError):  # a body canonical JSON cannot encode was signed by nobody
+    except (TypeError, ValueError, RecursionError):  # a body canonical JSON cannot encode was signed by nobody
         return False
 
 
@@ -648,7 +707,8 @@ class Qualification:
     head_digest: str | None = None
     provisional: int | None = None  # the replica's single provisional successor of H*
     critical: tuple[str, ...] = ()  # integrity obligations with CRITICAL attention
-    missing: tuple[str, ...] = ()  # what a reader lacks: a chain of this ledger, or a version it reads (HR10, HR27)
+    #: what a reader lacks: a chain of this ledger, a version it reads, or a statement it can judge (HR10, HR27, H7R3)
+    missing: tuple[str, ...] = ()
 
     @property
     def current(self) -> bool:
@@ -971,13 +1031,15 @@ def asked(chain: Chain, pin: PinnedGenesis | None) -> list[WitnessSpec]:
 
 
 def currentness(chain: Chain, reports: Mapping[WitnessSpec, Sequence[Checkpoint] | None],
-                statements: Mapping[WitnessSpec, RetirementStatement | None], high_water: HighWaterMark | None = None,
-                authoritative: bool = True, pin: PinnedGenesis | None = None) -> Qualification:
+                statements: Mapping[WitnessSpec, RetirementStatement | Unjudged | None],
+                high_water: HighWaterMark | None = None, authoritative: bool = True,
+                pin: PinnedGenesis | None = None) -> Qualification:
     """The ledger's qualification, composed once for every reader (Phase F step 8a, reading F65; Phase H HR9): from
     what the witnesses of :func:`asked` report and hold, the mark and the pinned genesis. In order: ``INTEGRITY_HALT``
-    for any halt, genesis included; ``RETIRED`` when any response holds a statement that retires this ledger; then the
-    checkpoint rules (:func:`qualify_segments`), under which no head at or past an entry of an unreadable version is
-    current (HR27). Admission, the Interface and the Dispatcher all call it.
+    for any halt, genesis included; ``RETIRED`` when any response holds a statement that retires this ledger;
+    ``UNQUALIFIED``, naming the file, when the statement of any of them cannot be judged (H7R3); then the checkpoint
+    rules (:func:`qualify_segments`), under which no head at or past an entry of an unreadable version is current (HR27).
+    Admission, the Interface and the Dispatcher all call it.
 
     With no chain of this ledger to read (none, no readable genesis, or one that begins with another genesis than the
     pinned one), the statement test runs from the pin alone, and ``UNQUALIFIED`` names what is missing (HR10)."""
@@ -986,10 +1048,13 @@ def currentness(chain: Chain, reports: Mapping[WitnessSpec, Sequence[Checkpoint]
         return Qualification("INTEGRITY_HALT")
     witnesses = set(asked(chain, pin))
     held = [s for w, s in statements.items() if w in witnesses]
+    unjudged = [s.at(w) for w, s in statements.items() if w in witnesses and isinstance(s, Unjudged)]
     if readable_ledger(chain, pin):
         keys = host_keys(chain)
         if any(retires(s, chain.ledger_id, keys) for s in held):
             return Qualification("RETIRED")
+        if unjudged:
+            return Qualification("UNQUALIFIED", missing=tuple(unjudged))
         held = qualify_segments(chain, reports, keys, high_water, authoritative)
         if held.current and held.head > chain.readable_through:  # §3.6: it ends current assertion at that position
             return Qualification("UNQUALIFIED", missing=(
@@ -1003,7 +1068,7 @@ def currentness(chain: Chain, reports: Mapping[WitnessSpec, Sequence[Checkpoint]
                           f"{pin.digest}")
     elif chain.genesis is None:
         missing.insert(0, "no readable genesis")
-    return Qualification("UNQUALIFIED", missing=tuple(missing))
+    return Qualification("UNQUALIFIED", missing=(*missing, *unjudged))
 
 
 def loss_status(h: int, m: int, f: int, q_a: int) -> str:
@@ -1029,6 +1094,7 @@ __all__ = [
     "Notice", "RECOVERY_RECORDS", "SCOPE_FORMAT", "Scope", "Stage", "enclosing_repository", "is_recovery", "named_set",
     "noticed", "scope_of", "segments", "stages", "retirement_message",
     "retirement_verified", "write_all",
+    "NOTICE_BOUND", "Unjudged", "WITNESS_FILE_BOUND", "read_whole",
     "quorum_sound",
     "HARDENED", "git_environment", "scratch_refusal",  # for every Git runner outside the ledger (H6R1, H6R3)
     # the home's resource limits (Phase G GR57, GR58)
