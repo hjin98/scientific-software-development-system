@@ -305,17 +305,26 @@ class FileWitness:
 
     def names(self, ledger_id: str) -> list[str] | None:
         """The files the witness keeps for the ledger, or None when it does not answer. One whose folder cannot be listed
-        does not: that it holds nothing is said only by a listing, or by a root without the folder."""
+        does not: that it holds nothing is said only by a listing (Phase H H3R8)."""
 
         if not self._reachable():
             return None
-        folder = self.directory(ledger_id)
         try:
-            return sorted(os.listdir(folder))
-        except FileNotFoundError:  # not a link to nowhere, nor a root gone meanwhile
-            return [] if self._reachable() and not folder.is_symlink() else None
+            return sorted(os.listdir(self.directory(ledger_id)))
         except OSError:
             return None
+
+    def unmounted(self, ledger_id: str) -> bool:
+        """Whether the root is there without the ledger's folder, as an empty mount point is while its medium is away
+        (Phase H H3R8). A folder that is there and cannot be looked at is not this."""
+
+        try:
+            os.lstat(self.directory(ledger_id))
+        except FileNotFoundError:
+            return self._reachable()
+        except (OSError, ValueError):
+            return False
+        return False
 
     def statement(self, ledger_id: str) -> RetirementStatement | None:
         """The retirement statement the witness holds for the ledger, or None: an unreachable witness, no file, or one

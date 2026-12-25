@@ -78,7 +78,7 @@ class Ledger:
         specs = []
         for i in range(n):
             folder = self.case.root / f"{self.name}-{prefix}{i}"
-            folder.mkdir(exist_ok=True)
+            (folder / self.name).mkdir(parents=True, exist_ok=True)  # no write makes a witness's folder (H3R8)
             spec = WitnessSpec(f"{prefix}{i}", kind, str(folder) if kind == "FILE" else f"git:{folder.name}")
             self.folders[spec] = folder
             specs.append({"id": spec.id, "kind": spec.kind, "location": spec.location})
@@ -101,7 +101,9 @@ class Ledger:
 
     def empty(self, *ws: str) -> None:
         for w in ws:
-            shutil.rmtree(self.at(w).directory(self.name), ignore_errors=True)
+            folder = self.at(w).directory(self.name)
+            shutil.rmtree(folder)
+            folder.mkdir()
 
     def holders(self, position: int) -> list[str]:
         digest = self.chain().entries[position].digest
@@ -1168,8 +1170,8 @@ class Interrupted(Restart):
 
     @each()
     def test_an_admitted_loss_whose_witnesses_are_emptied_stays_unheld(self, led: Ledger) -> None:
-        """The mark is at it: a lost witness, which the human gate decides. Writing to a lost ``FILE`` witness would
-        recreate its folder; the entry never reads as held again that way."""
+        """The mark is at it: a lost witness, which the human gate decides. A root that is gone, or there without the
+        ledger's folder, does not answer, and no write makes either (H3R8)."""
 
         led.stray()
         position = led.admit(led.loss())
@@ -1181,10 +1183,14 @@ class Interrupted(Restart):
         with self.assertRaises(AdmissionHalted):
             led.admission().held_head()
         self.assertEqual((led.holders(position), led.state()), ([], "UNQUALIFIED"))
-        # without the mark nothing shows it was ever admitted, and what is read still allows it
         led.forget_mark()
-        if led.cls != "LOCAL_TRUST":
-            self.settled(led, position)
+        with self.assertRaises(AdmissionHalted):
+            led.admission().held_head()
+        self.assertEqual(led.state(), "UNQUALIFIED")
+        # folders that list as empty hold nothing: nothing shows it was ever admitted, and what is read still allows it
+        for w in led.model["witnesses"]:
+            led.at(w["id"]).directory(led.name).mkdir(parents=True)
+        self.settled(led, position)
 
     @each()
     def test_a_witness_holding_another_file_is_one_not_written(self, led: Ledger) -> None:
@@ -1536,7 +1542,7 @@ class CorruptEntry(l7c.Corrupt):
     """R116's fixture: a verified, witnessed entry that is corrupt. Nothing after it is completed (HR11)."""
 
     def test_no_kind_is_completed(self) -> None:
-        (self.root / "w2").mkdir()
+        (self.root / "w2" / "demo").mkdir(parents=True)
         for kind in ("KEY_LIFECYCLE", "WITNESS_SET_REDESIGNATION", "LINEAGE_RETIREMENT", "LEDGER_LOSS",
                      "FORK_RESOLUTION"):
             with self.subTest(kind=kind):
@@ -1660,6 +1666,7 @@ class Pinned(Fixture):
         self.assertRegex(prepare_genesis(self.spec(), self.home, self.trees).problems[0], "already pins a genesis")
         pin = self.pin(led).read_bytes()
         self.pin(led).unlink()  # as when it was prepared: the preparation looks too (Phase H H7R1)
+        led.home.witness_directory("demo").mkdir(parents=True)  # and its folder there (H3R8)
         prepared = prepare_genesis(self.spec(), self.home, self.trees)
         self.pin(led).write_bytes(pin)
         with self.assertRaisesRegex(GenesisRefused, "already pins a genesis"):
@@ -1725,7 +1732,7 @@ class Pinned(Fixture):
         body = {**self.led_genesis(led)}
         appended = append_entry(led.repository, entry(led.name, 0, None, led.key, lifecycle=body), led.key, led.ref)
         led.move(appended.commit)
-        shutil.rmtree(led.at("a0").directory(led.name))
+        led.empty("a0")
         led.hold(appended)
         return appended.digest
 
@@ -1888,7 +1895,7 @@ class Malformed(Fixture):
         with mock.patch.object(os, "stat", unreachable):
             self.assertFalse(engine._writable(led.at("a0"), led.name), "nor is one to write")
         shutil.rmtree(folder)
-        self.assertEqual(led.at("a0").read(led.name), [], "a root without the folder holds nothing")
+        self.assertIsNone(led.at("a0").read(led.name), "nor does a root without the folder")
         folder.symlink_to(folder.with_name("elsewhere"))
         self.assertIsNone(led.at("a0").read(led.name), "a link to nowhere")
         folder.unlink()

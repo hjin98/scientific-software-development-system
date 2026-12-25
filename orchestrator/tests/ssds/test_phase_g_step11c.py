@@ -347,9 +347,13 @@ class Refusals(Pilot):
         self.assert_refused("prepare after admit", summary=self.root / "again.json", reason="pilot.git exists")
         self.assertEqual((self.pilot_home / "genesis" / LEDGER / "report.json").read_bytes(), report)
         witness_only = self.root / "home-witness"
-        (witness_only / "witness" / LEDGER).mkdir(parents=True)
+        folder = witness_only / "witness" / LEDGER
+        folder.mkdir(parents=True)
+        (folder / "a file").touch()
         self.assert_refused("a witness of this ledger", witness_only, summary=self.root / "w.json",
                             reason=f"witness/{LEDGER} exists")
+        (folder / "a file").unlink()  # an empty one is what a stopped preparation leaves (Phase H H3R8)
+        self.assertEqual(self.prepare(witness_only, summary=self.root / "w.json"), 0, self.err)
 
     def test_inputs_inside_the_home(self) -> None:
         h = self.root / "h-summary"

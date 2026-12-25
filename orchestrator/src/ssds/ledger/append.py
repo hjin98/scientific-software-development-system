@@ -306,10 +306,9 @@ def write_retirement(witness: FileWitness, statement: RetirementStatement) -> No
 
 def retain(folder: Path, name: str, data: bytes) -> None:
     """Durably retain ``data`` at ``folder/name``, append-only (``write_checkpoint``'s discipline): an existing file
-    of that name must hold exactly ``data``. ``folder`` is the ledger's own at a witness, made on the first write; the
-    witness's root never is: a lost witness that a write brought back would deny what it held (Phase H HR20)."""
+    of that name must hold exactly ``data``. ``folder`` is never made here, nor is a witness's root: a lost witness that a
+    write brought back would deny what it held (Phase H HR20, H3R8)."""
 
-    folder.mkdir(exist_ok=True)
     path = folder / name
     temporary = folder / f".{name}.{secrets.token_hex(8)}.tmp"
     descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)  # a new file only

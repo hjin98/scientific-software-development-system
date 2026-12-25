@@ -673,6 +673,7 @@ class Prepare(Genesis):
             with self.subTest(mode=oct(mode)):
                 self.fresh()
                 self.path.parent.mkdir(parents=True)
+                self.home.witness_directory("demo").mkdir(parents=True)  # with a key and no folder that is said (H3R8)
                 self.path.write_bytes(data)
                 self.path.chmod(mode)
                 before = files(self.home.root / "keys")

@@ -34,10 +34,10 @@ class ObjectScan(GenesisFixture):
         self.baseline = commit(self.product, "synthetic policy fixture")
         return prepare_genesis(self.spec(), self.home, self.trees)
 
-    def assert_no_git_write(self, before):
+    def assert_no_git_write(self, before, witness):
         self.assertEqual(product_state(self.product), before)
         self.assertFalse(self.home.ledger_repository("demo").exists())
-        self.assertEqual(FileWitness(self.home.witness_root).read("demo"), [])
+        self.assertEqual(FileWitness(self.home.witness_root).read("demo"), witness)
         self.assertIsNone(self.home.high_water("demo").get())
 
     def assert_prepare_refused(self, text: str, obj: str = "policy"):
@@ -50,7 +50,7 @@ class ObjectScan(GenesisFixture):
         self.assertIsNone(prepared.genesis)
         self.assertFalse((prepared.workspace / "objects.json").exists())
         self.assertFalse((prepared.workspace / "proposal.json").exists())
-        self.assert_no_git_write(before)
+        self.assert_no_git_write(before, None)  # no folder is made, so the witness does not answer (Phase H H3R8)
 
     def test_high_identity_values_admit_unchanged(self):
         self.assertEqual(ENTROPY_BITS, 4.5)
@@ -148,4 +148,4 @@ class ObjectScan(GenesisFixture):
                 with self.assertRaises(GenesisRefused) as refused:
                     admit_genesis(self.home, "demo", signature)
                 self.assertEqual(refused.exception.problems, (f"SECRET_DETECTED in the {obj} object",))
-                self.assert_no_git_write(before)
+                self.assert_no_git_write(before, [])

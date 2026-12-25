@@ -543,6 +543,7 @@ class Refusals(GenesisFixture):
         self.assertEqual(product_state(other), before)
         witness.chmod(0o700)
         (witness / "demo").unlink()
+        (witness / "demo").mkdir()  # as the preparation left it: an admission never makes it (Phase H H3R8)
         self.assertEqual(admit_genesis(self.home, "demo", signature).qualification, "QUALIFIED", "the clean control")
         self.assertEqual(product_state(other), before)
 

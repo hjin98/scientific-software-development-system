@@ -834,7 +834,7 @@ class Admission:
                 raise _ObservationMoved("the live integration ref moved before the append (R93): nothing is appended")
             problems = self._unfit(fresh)
             if problems:
-                raise AdmissionHalted(f"nothing is appended: {problems}")
+                raise AdmissionHalted(f"nothing is appended: {'; '.join(problems)}")
             yield locks
 
     def _settled(self, chain=None) -> tuple[Any, Qualification, HighWaterMark | None]:
@@ -1008,7 +1008,7 @@ class Admission:
             self._unretired(reading.chain, wanted.new.witnesses)  # a retirement it holds refuses: no mere leftover (HR12)
             problems = self._unfit(wanted.new)
         if problems:
-            raise EntryInvalid(f"the witness set cannot be changed so: {problems}")
+            raise EntryInvalid(f"the witness set cannot be changed so: {'; '.join(problems)}")
 
     def _extended(self, chain, entry: Mapping[str, Any], objects: Mapping[str, bytes] | None = None,
                   replaced: str | None = None):
@@ -1103,6 +1103,8 @@ class Admission:
                              for why in misplaced(w, [o for o in model.witnesses if o != w], self.home.root)]
             if w in files and os.path.islink(files[w].directory(self.ledger_id)):  # no error where that cannot be told
                 problems.append(f"the new witness {w.id!r} keeps this ledger's folder behind a link (§23.8)")
+            elif w.kind == "FILE" and files[w].unmounted(self.ledger_id):
+                problems.append(_NO_FOLDER.format(w.id, w.location, self.ledger_id))
             elif names is None:
                 problems.append(f"the new witness {w.id!r} does not answer (§23.8)")
             elif any(name.endswith((".json", ".notice")) or name == RETIREMENT_FILE for name in names):
@@ -1165,13 +1167,22 @@ class Admission:
         return ""
 
     def _stopped(self, chain) -> str:
-        """What a halted start adds where the chain ends in a recovery record that it could not complete (HR26)."""
+        """What a halted start adds: each ``FILE`` witness that must hold the chain's last entry and may not be mounted
+        (H3R8), and the step back where the chain ends in a recovery record that it could not complete (HR26). With a
+        step back it names no new set, which is refused there."""
 
-        if not chain.entries or not is_recovery(chain.entries[-1]) or chain.halt is not None \
-                or chain.unreadable is not None or not readable_ledger(chain, self._pinned()):
+        if not chain.entries or chain.halt is not None or not readable_ledger(chain, self._pinned()):
             return ""
-        reading = self.reading(chain)
-        return f". {self._way_back(reading)}" if reading.unfinished is not None else ""
+        back = ""
+        if is_recovery(chain.entries[-1]) and chain.unreadable is None:
+            reading = self.reading(chain)
+            back = f". {self._way_back(reading)}" if reading.unfinished is not None else ""
+        files = self._files(w for stage in stages(chain, chain.readable_through) if not stage.excused
+                            for w in stage.model.witnesses if w.kind == "FILE")
+        return "".join(f". The witness {w.id!r} has no folder {file.directory(self.ledger_id)}: its medium may not be "
+                       "mounted: mount it and start again. Do not make this folder"
+                       + ("" if back else ". If the witness is lost, a person names a new set with `recover`")
+                       for w, file in files.items() if file.unmounted(self.ledger_id)) + back
 
     # -- completing what a crash interrupted (Manual §22.4, §23.8; C-RET *Completion*; Phase H HR11) ----------------
 
@@ -2326,7 +2337,7 @@ class Admission:
         self._unretired(before, [*lineage_witnesses(extended), *(reading.reports if reading is not None else ())], trial)
         unfit = self._unfit(fresh)
         if unfit:
-            raise EntryInvalid(f"the witness set cannot be changed so: {unfit}")
+            raise EntryInvalid(f"the witness set cannot be changed so: {'; '.join(unfit)}")
         _would_hold(kind, trial, extended.entries[-1].position, unwritable)
 
     def _refuse_ruleset(self, chain, record, signature, obs, why, referenced):
@@ -3153,16 +3164,21 @@ def _absorbs(record: Mapping[str, Any]) -> bool:
 
 
 def _writable(witness: FileWitness, ledger_id: str) -> bool:
-    """Whether this host can write ``witness``'s folder for the ledger (or create it)."""
+    """Whether this host can write ``witness``'s folder for the ledger, which no write makes (H3R8)."""
 
     folder = witness.directory(ledger_id)
     try:
-        target = folder if folder.is_dir() else witness.root
-        return target.is_dir() and os.access(target, os.W_OK | os.X_OK)
+        return folder.is_dir() and os.access(folder, os.W_OK | os.X_OK)
     except OSError:
         return False
 
 
+#: Why a new ``FILE`` witness without the ledger's folder is refused, and how a place for one is made (Phase H H3R8). The
+#: commands never name the refused place: a medium that belongs there may hold this ledger.
+_NO_FOLDER = ("The new witness {0!r} at `{1}` has no folder for this ledger, so it does not answer. Do not make one there: "
+              "this place may have kept this ledger. Choose a new place. Mount the medium, and see that `findmnt -T <a "
+              "folder on it>` names it. There run `mkdir \"NEW\" && mkdir \"NEW/{2}\"`, where NEW is a folder that does not "
+              "exist yet. If the first `mkdir` fails, choose another name. Then name NEW as the witness's location.")
 #: The recovery gate (reading F50): the qualification states each recovery-tier kind is admitted in. A state with
 #: ``+PROVISIONAL`` admits the kind only over a provisional entry. A kind with no admissible state is refused, and
 #: nothing is admitted under ``INTEGRITY_HALT`` or ``RETIRED`` (§5.7's route waits for F47's ref restore, Phase H).

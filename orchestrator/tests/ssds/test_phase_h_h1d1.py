@@ -486,10 +486,10 @@ class NewSet(Case):
         folder = led.at("b0").directory(led.name)
         for name in (f"{0:012d}-{'0' * 64}.json", f"{0:012d}-{'0' * 64}.notice", "RETIREMENT"):
             with self.subTest(holds=name):
-                folder.mkdir()
                 (folder / name).write_bytes(b"{}")  # not readable as one: it is something all the same
                 self.refused(led, new, "already holds something")
-                shutil.rmtree(folder)
+                (folder / name).unlink()
+        folder.rmdir()
         elsewhere = self.home.root / f"{led.name}-elsewhere"
         elsewhere.mkdir()
         folder.symlink_to(elsewhere)  # its own folder is there, and what it would keep lies in the SSDS home
@@ -521,9 +521,10 @@ class NewSet(Case):
                             elif what == "written":
                                 led.hold(led.held, "b0")
                             elif what == "linked":
+                                led.at("b0").directory(led.name).rmdir()
                                 led.at("b0").directory(led.name).symlink_to(elsewhere)
                             else:
-                                led.at("b0").root.rmdir()
+                                shutil.rmtree(led.at("b0").root)
                                 led.at("b0").root.symlink_to(elsewhere)
                             yield locks
 
@@ -543,7 +544,7 @@ class NewSet(Case):
         new = led.witnesses("LOCAL_TRUST", "b")
         base, inside = self.root / "places", self.home.root / "elsewhere"
         repository = init_repo(self.root / "a-repository")
-        for folder in (base / "plain", inside, repository / "folder", Path(led.model["witnesses"][0]["location"]) / "in"):
+        for folder in (base / "plain" / led.name, inside, repository / "folder", Path(led.model["witnesses"][0]["location"]) / "in"):
             folder.mkdir(parents=True)
         (base / "link").symlink_to(base / "plain")
         named = "absolute, resolved path"

@@ -37,6 +37,7 @@ from ssds.admission.genesis import (  # noqa: E402
     GenesisSpec,
     admit_genesis,
     prepare_genesis,
+    signing_conditions,
 )
 from ssds.cli import HomeAccess  # noqa: E402
 from ssds.content import read_tree  # noqa: E402
@@ -77,7 +78,8 @@ def prepare(args: argparse.Namespace) -> int:
     spec = GenesisSpec(project=PROJECT, ledger_id=args.ledger_id, product_repository=repository,
                        baseline_commit=resolve_commit(repository, args.baseline), human_keys=(public,),
                        protocol=protocol, modes=modes)
-    prepared = prepare_genesis(spec, AdmissionHome(ssds_home()), lambda commit: read_tree(repository, commit))
+    home = AdmissionHome(ssds_home())
+    prepared = prepare_genesis(spec, home, lambda commit: read_tree(repository, commit))
     if prepared.report is not None:
         print(f"validation report: {prepared.report}")
     if not prepared.valid:
@@ -88,6 +90,7 @@ def prepare(args: argparse.Namespace) -> int:
     message = prepared.workspace / "approval-message.txt"
     print(f"genesis digest:    {prepared.digest}")
     print(f"approval message:  {message}")
+    print(signing_conditions(home, args.ledger_id))
     print(f"sign it with:      ssh-keygen -Y sign -f <your private key> -n ssds {message}")
     return 0
 
