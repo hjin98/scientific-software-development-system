@@ -322,7 +322,7 @@ def retain(folder: Path, name: str, data: bytes) -> None:
         try:
             os.link(temporary, path)
         except FileExistsError:
-            if path.is_symlink() or path.read_bytes() != data:
+            if path.is_symlink() or not path.is_file() or path.read_bytes() != data:  # a pipe is never opened
                 raise AppendFailed(f"the witness holds a different file at {path}") from None
     finally:
         temporary.unlink(missing_ok=True)

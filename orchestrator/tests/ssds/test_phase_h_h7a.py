@@ -682,6 +682,45 @@ class Prepare(Genesis):
                 self.assertEqual(files(self.home.root / "keys"), before)
                 self.assertFalse((self.folder / "proposal.json").exists())
 
+    def test_a_record_that_is_refused_makes_no_key(self) -> None:
+        for change in ({"recorded_at": "bad"}, {"project": ""}, {"protocol": ""}):
+            with self.subTest(change=change):
+                self.fresh()
+                prepared = self.prepared(**change)
+                self.assertFalse(prepared.valid)
+                self.assertTrue(all(p.startswith("record: ") for p in prepared.problems), prepared.problems)
+                self.assertEqual(files(self.home.root / "keys"), {})
+
+    def test_an_earlier_proposal_gives_the_id(self) -> None:
+        self.ready()
+        named = self.named()
+        self.path.write_bytes(b"")
+        prepared = self.prepared()
+        self.assertFalse(prepared.valid)
+        self.said(prepared.problems[0], self.path, "demo", NOTHING, "The file of the Admission key holds no Ed25519 key.",
+                  named)
+
+    def test_a_pipe_that_appears_stops_nothing(self) -> None:
+        """It is never opened, so the lock is given back and the next preparation, without it, goes through."""
+
+        real = HostKey.generate
+
+        def appears():
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            os.mkfifo(self.path, 0o600)
+            return real()
+
+        done: list = []
+        with mock.patch.object(HostKey, "generate", appears):
+            waiting = threading.Thread(target=lambda: done.append(self.prepared()), daemon=True)
+            waiting.start()
+            waiting.join(20)
+        self.assertFalse(waiting.is_alive(), "it waits at the pipe")
+        self.assertFalse(done[0].valid)
+        self.assertRegex(done[0].problems[0], "cannot be opened|not a regular file")
+        self.path.unlink()
+        self.ready()
+
     def test_a_key_that_appears_is_not_replaced(self) -> None:
         """By hand, after the look and before the key is made."""
 

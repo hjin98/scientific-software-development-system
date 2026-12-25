@@ -385,13 +385,9 @@ class Admission:
 
     @property
     def key(self) -> HostKey:
-        """:meth:`signer`, before the ledger ref moves. Each use reads the file again; a test may set it."""
+        """:meth:`signer`, before the ledger ref moves. Each use reads the file again."""
 
         return self.signer()
-
-    @key.setter
-    def key(self, key: HostKey) -> None:
-        self._key = key
 
     @contextlib.contextmanager
     def _signing(self, told: str = NOTHING_SIGNED) -> Iterator[None]:
