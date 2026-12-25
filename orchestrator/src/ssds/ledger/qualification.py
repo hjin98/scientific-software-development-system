@@ -1101,7 +1101,8 @@ class Home:
         self._file("state", ledger_id, "high-water.lock")
         return HighWaterStore(self._file("state", ledger_id, "high-water.json"))
 
-    def writer(self, ledger_id: str) -> contextlib.AbstractContextManager[int]:
+    @contextlib.contextmanager
+    def writer(self, ledger_id: str) -> Iterator[int]:
         """The writer's lock (Phase H HR6, S-14): held over every write that can admit something. It is taken before
         the mark's lock, never after, and once, by the outermost operation. It is the first write of a home, so it makes one
         that is not there, private from the start; one that is there keeps its mode (H6R6)."""
@@ -1112,7 +1113,8 @@ class Home:
             self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
         except OSError as exc:
             raise StateRefused(f"the SSDS home {self.root} cannot be made: {exc.strerror}") from None
-        return exclusive(path)
+        with exclusive(path) as descriptor:
+            yield descriptor
 
     def _pin(self, ledger_id: str) -> Path:
         self.check_ledger_id(ledger_id)

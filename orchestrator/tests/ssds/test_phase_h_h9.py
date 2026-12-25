@@ -399,10 +399,13 @@ class CutRequest(Cuts):
 
 class CutGenesis(Cuts):
     def test_a_genesis_has_no_old_head(self) -> None:
-        """A ref that is not there is then where the move began, and only a Git that cannot start leaves it unknown."""
+        """No ref is then where the move began; one that stands and is not read leaves it unknown."""
 
         for cut, answers, error, said in (("K1", (), AppendFailed, KILLED.format(-9)), ("K3", (), None, None),
-                                          ("K1", (NO_START,), AppendRefused, "it is not known whether")):
+                                          ("K1", (128,), AppendFailed, KILLED.format(-9)),
+                                          ("K1", (NO_START,), AppendRefused, "it is not known whether"),
+                                          ("K3", (128,), AppendRefused, "it is not known whether"),
+                                          ("K3", (NO_START,), AppendRefused, "it is not known whether")):
             with self.subTest(cut=cut, answers=answers):
                 led = self.ledger()
                 o, tip = Operation(led, lambda: (None, None)), led.ref
@@ -411,6 +414,29 @@ class CutGenesis(Cuts):
                 with self.cut(o, cut, answers), refused:
                     move_ref(led.repository, led.name, tip, None)
                 self.assertEqual(read.ledger_head(led.repository, led.name), tip if cut == "K3" else None)
+
+
+class HomeGone(h7a.Keys):
+    def test_a_home_that_cannot_be_made_keeps_the_request(self) -> None:
+        """The home is away while the writer's lock is asked for: a refusal, nothing written, and the request waits."""
+
+        led = self.of("LOCAL_TRUST")
+        request, before = self.request("later"), self.state(led)
+        admission, away, real = led.admission(), self.root / "away", type(led.home).writer
+        admission.submit(request)
+
+        def gone(home: Any, ledger_id: str) -> Any:
+            home.root.rename(away)
+            home.root.write_text("in its place")
+            return real(home, ledger_id)
+
+        with mock.patch.object(type(led.home), "writer", gone), \
+                self.assertRaisesRegex(AdmissionHalted, "the SSDS home .* cannot be made"):
+            admission.process(self.baseline)
+        led.home.root.unlink()
+        away.rename(led.home.root)
+        self.assertEqual((admission.queue, self.state(led)), ([request], before))
+        self.assertEqual([d.decision for d in admission.process(self.baseline)], ["ACCEPT"])
 
 
 class CutIntegration(l7d.Integrating):

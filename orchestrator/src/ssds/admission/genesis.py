@@ -60,6 +60,7 @@ from ssds.ledger.read import (
     is_digest,
     ledger_head,
     ledger_ref,
+    names_a_ref,
     read_chain,
     is_unit,
     record_violations,
@@ -838,20 +839,6 @@ def _genesis_key(home: "AdmissionHome", ledger_id: str, known: Iterable[str]) ->
         raise GenesisRefused([str(why)]) from None
 
 
-def _names_a_ref(repository: Path) -> bool:
-    """Whether any ref stands in ``repository``, sound or not, loose or packed (Phase H H4R2): Git answers for a torn ref,
-    or one that names a lost object, as for none."""
-
-    def unlisted(why: OSError) -> None:
-        if not isinstance(why, FileNotFoundError):
-            raise why
-
-    if any(not name.endswith(".lock") for _, _, names in os.walk(repository / "refs", onerror=unlisted) for name in names):
-        return True
-    packed = repository / "packed-refs"
-    return packed.exists() and any(line.strip() and line[:1] not in (b"#", b"^") for line in packed.read_bytes().splitlines())
-
-
 def _begun(home: "AdmissionHome", ledger_id: str, record: Mapping[str, Any], key: HostKey) -> LedgerEntry | None:
     """The entry of this very genesis that the ledger ref names, or None where there is no ref (Phase H H4R2). Refused
     unless the repository's objects hold no entry commit but that one, or, without a ref, at most one of this genesis:
@@ -862,7 +849,7 @@ def _begun(home: "AdmissionHome", ledger_id: str, record: Mapping[str, Any], key
         return None
     entry = None
     try:
-        ref = _names_a_ref(repository)
+        ref = names_a_ref(repository)
         commits = entry_commits(repository, ledger_id)
         ours = commits == [ledger_head(repository, ledger_id)] if ref else len(commits) < 2
         if ours and commits:

@@ -267,7 +267,7 @@ class Repeated(Genesis):
                 self.assertRaises(GenesisRefused) as why:
             self.admit(signature)
         self.assertRegex(why.exception.problems[0], NOT_COMPLETED)
-        self.assertIn("was not completed: git ended with status -9 and no message.", why.exception.problems[0])
+        self.assertIn("was not completed: it is not known whether ledger demo moved", why.exception.problems[0])
         self.finishes(signature)
 
     def test_the_checkpoint_is_there_and_its_write_ended_in_an_error(self) -> None:
@@ -878,7 +878,7 @@ def moved_and_failed():
 
 class LateDeath(Fixture):
     def test_a_lifecycle_record_and_a_resolution(self) -> None:
-        """Each command ends without its answer, and the next start completes the one entry."""
+        """Each command succeeds, for the ref names its entry, and the next start changes nothing."""
 
         led = self.ledger()
         led.ordinary()

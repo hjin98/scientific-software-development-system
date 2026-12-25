@@ -435,8 +435,9 @@ class Admission:
             try:
                 decisions.append(self.admit(request, obs))
             except (AdmissionHalted, PublicationWaiting, Undecidable):
-                # nothing was appended for it: it is revalidated at the next head (§8.3 step 9), retried once the
-                # takeover wait has run (R102), or once the graph can answer (R100: never a conclusion)
+                # it has no decision here: the next attempt finds its entry by its id, or revalidates it at the next
+                # head (§8.3 step 9), once the takeover wait has run (R102) or the graph can answer (R100: never a
+                # conclusion)
                 self.queue.insert(0, request)
                 raise
         return decisions

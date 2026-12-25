@@ -326,6 +326,20 @@ def ledger_head(repo: Path, ledger_id: str) -> str | None:
     return result.stdout.decode("ascii").strip() if result.returncode == 0 else None
 
 
+def names_a_ref(repo: Path) -> bool:
+    """Whether any ref stands in ``repo``, sound or not, loose or packed (Phase H H4R2): Git answers for a torn ref,
+    or one that names a lost object, as for none."""
+
+    def unlisted(why: OSError) -> None:
+        if not isinstance(why, FileNotFoundError):
+            raise why
+
+    if any(not name.endswith(".lock") for _, _, names in os.walk(repo / "refs", onerror=unlisted) for name in names):
+        return True
+    packed = repo / "packed-refs"
+    return packed.exists() and any(line.strip() and line[:1] not in (b"#", b"^") for line in packed.read_bytes().splitlines())
+
+
 class _Objects:
     """One ``git cat-file --batch`` process answering every object read of a chain read, in request order.
 
