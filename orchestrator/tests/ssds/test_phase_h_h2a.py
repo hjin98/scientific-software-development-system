@@ -1007,8 +1007,13 @@ class Signings(retained.Retained):
                         self.assertEqual(Journal(self.home, "demo").entries(), [])
 
     def test_both_are_signed_at_a_sound_head(self) -> None:
+        """And not for another entry at the same place."""
+
         (original, _), held = self.pending(), self.held()
         task = ready(self.chain(), self.trees, held)[0]
+        for sign in self.signing(replace(held, head_digest="sha256:" + "0" * 64), self.workflow(), task, original):
+            with self.assertRaisesRegex(NotIssuable, "not at the named head"):
+                sign()
         for sign in self.signing(held, self.workflow(), task, original):
             self.assertEqual(sign().envelope["issued_at_position"], held.head)
         self.assertEqual([e["kind"] for e in Journal(self.home, "demo").entries()], ["INTENT", "ISSUED", "HANDED"])
