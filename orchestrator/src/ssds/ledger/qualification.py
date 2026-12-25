@@ -24,6 +24,7 @@ from typing import Any
 from ssds.core.api.v1 import canonical_json
 
 from .read import Chain, ChainRejected, LedgerEntry, entry_digest, is_digest, is_unit, ledger_head
+from .schema import ABANDONED, WITNESS_SET, nested_violations
 from .signatures import CHECKPOINT_DOMAIN, entry_message, verify_host
 
 DEPLOYMENT_CLASSES = {"LOCAL_TRUST": (1, 1, 1, 0), "TEAM": (3, 2, 2, 0), "HARDENED": (4, 3, 3, 1)}
@@ -65,6 +66,8 @@ class WitnessModel:
 
     @classmethod
     def from_json(cls, raw: Mapping[str, Any]) -> WitnessModel:
+        if not WITNESS_SET(raw):
+            raise ValueError("a witness set is its class, its quorums and its witnesses: numbers and text")
         return cls(raw["class"], raw["N"], raw["q_a"], raw["r"], raw["f"],
                    tuple(WitnessSpec(w["id"], w["kind"], w["location"]) for w in raw["witnesses"]))
 
@@ -194,8 +197,7 @@ class Notice:
                 return None
             if scope_refs(record) != ([] if self.scope is None else ["sha256:" + hashlib.sha256(self.scope).hexdigest()]):
                 return None
-            if record["kind"] == "FORK_RESOLUTION" and self.scope is None or record["kind"] != "FORK_RESOLUTION" \
-                    and named_set(record) is None:
+            if record["kind"] == "FORK_RESOLUTION" and self.scope is None or nested_violations(record):
                 return None
             return record if verify_host(key, entry_message(self.entry_json), self.signature) else None
         except (AttributeError, KeyError, TypeError, ValueError, RecursionError):
@@ -646,13 +648,16 @@ def abandonments(entry: LedgerEntry) -> list[Mapping[str, Any]]:
 
     record = entry.lifecycle or {}
     if record.get("kind") in ("FORK_RESOLUTION", "LEDGER_LOSS"):
-        return [a for a in record["fields"]["abandoned"]
-                if isinstance(a, Mapping) and isinstance(a.get("digest", ""), str)]
+        fields = record.get("fields")
+        named = fields.get("abandoned") if isinstance(fields, Mapping) else None
+        # an entry of a version that is not read may be held, and hold anything here
+        return [a for a in named if isinstance(a, Mapping) and isinstance(a.get("digest"), str)] \
+            if isinstance(named, list) else []
     if record.get("kind") != "WITNESS_SET_REDESIGNATION":
         return []
     try:
         named = json.loads(entry.objects[record["refs"][0]["digest"]])["abandoned"]
-        return [a for a in named if isinstance(a["digest"], str) and type(a["position"]) is int]
+        return [a for a in named if ABANDONED(a)]
     except (IndexError, KeyError, TypeError, ValueError, RecursionError):
         return []
 
@@ -772,10 +777,6 @@ def segments(chain: Chain) -> list[tuple[int, WitnessModel | None]]:
             else:
                 continue
             model = WitnessModel.from_json(raw)
-            if not all(isinstance(v, int) for v in (model.n, model.q_a, model.r, model.f)) or not all(
-                    isinstance(v, str) for v in (model.deployment_class, *(
-                        v for w in model.witnesses for v in (w.id, w.kind, w.location)))):
-                model = None
         except (KeyError, TypeError, ValueError, AttributeError):
             model = None
         if kind == "LEDGER_LOSS" and model is not None and model == out[-1][1]:

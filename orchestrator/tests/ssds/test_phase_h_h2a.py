@@ -5,6 +5,9 @@ and §5.7's and the reading's own."""
 
 from __future__ import annotations
 
+import contextlib
+import copy
+import functools
 import hashlib
 import json
 import tempfile
@@ -14,16 +17,16 @@ from pathlib import Path
 
 from ssds.admission.engine import AdmissionHalted
 from ssds.admission.genesis import host_key
-from ssds.cli import HomeAccess
+from ssds.cli import RECOVERY_REFUSALS, HomeAccess
 from ssds.dispatcher.consult import consultation
 from ssds.dispatcher.requests import reissues
 from ssds.dispatcher.schedule import NotIssuable, observe, ready
 from ssds.interface.operations import Session
 from ssds.ledger.append import append_entry, create_ledger_repository, write_checkpoint, write_retirement
 from ssds.ledger.evolution import read_declarations
-from ssds.ledger.qualification import (RECOVERY_RECORDS, RETIREMENT_FILE, Checkpoint, FileWitness, RetirementStatement,
-                                       checkpoint_body, checkpoint_message, currentness, lineage_witnesses,
-                                       retirement_message)
+from ssds.ledger.qualification import (RECOVERY_RECORDS, RETIREMENT_FILE, SCOPE_FORMAT, Checkpoint, FileWitness, Notice,
+                                       RetirementStatement, Scope, abandonments, checkpoint_body, checkpoint_message,
+                                       currentness, lineage_witnesses, retirement_message)
 from ssds.ledger.read import ChainRejected, RawEntry, entry_digest, ledger_ref, read_chain, read_raw, verify_chain, with_id
 from ssds.ledger.schema import CUTOVER_RULESET, KINDS
 from ssds.ledger.signatures import HostKey, entry_message
@@ -37,6 +40,9 @@ D, C = "sha256:" + "a" * 64, "c" * 40
 REV, TRIPLE = {"unit": "guide", "rev": D}, {"subject": "guide", "scope_id": D, "rev": D}
 RECORD, UNITS = {"record": D}, {"units": ["guide"]}
 REPORT = {"materiality": "ROUTINE", "blocking": False}
+MODEL = {"class": "LOCAL_TRUST", "N": 1, "q_a": 1, "r": 1, "f": 0,
+         "witnesses": [{"id": "w1", "kind": "FILE", "location": "/w"}]}
+HEAD = {"position": 9, "digest": D, "status": "PROVED_NEVER_ADMITTED"}
 
 #: One sound record of every kind that an entry carries: its target, its outcome, and each of its kind's fields that such
 #: a record may have. GENESIS is the fixture's own.
@@ -94,11 +100,12 @@ SOUND = {
     "PROJECT_FORK": (None, None, {"project": "p", "repositories": []}),
     "REPOSITORY_IDENTITY": (None, None, {"repositories": ["file:///r"]}),
     "REPLICA_REDESIGNATION": (None, None, {"location": {}}),
-    "WITNESS_SET_REDESIGNATION": (None, None, {"witnesses": {}, "continues_from": D}),
-    "LEDGER_LOSS": (None, None, {"retained": {}, "abandoned": [], "report": D, "controls": {}}),
-    "FORK_RESOLUTION": (None, None, {"abandoned": []}),
+    "WITNESS_SET_REDESIGNATION": (None, None, {"witnesses": MODEL, "continues_from": D}),
+    "LEDGER_LOSS": (None, None, {"retained": {"position": 1, "digest": D}, "abandoned": [HEAD], "report": D,
+                                 "controls": {"witnesses": MODEL, "trust_roots": {}, "ruleset": {}}}),
+    "FORK_RESOLUTION": (None, None, {"abandoned": [HEAD]}),
     "LINEAGE_MIGRATION": (None, None, {"predecessor": {}}),
-    "LINEAGE_RETIREMENT": (None, None, {"successor": {}}),
+    "LINEAGE_RETIREMENT": (None, None, {"successor": {"ledger_id": "next", "genesis_digest": D}}),
     "REDACTION_NOTICE": (None, None, {"objects": [D]}),
 }
 #: The other forms of a mode transition, whose fields exclude one another.
@@ -123,6 +130,31 @@ def wrong(member: str, sound) -> list:
     """One value of each type that ``member`` never has."""
 
     return [(name, v) for name, v in VALUES.items() if name not in UNIONS.get(member, {kind_of(sound)})]
+
+
+#: The members that readers take from inside the objects of a recovery record or a retirement.
+_SET = [*((name,) for name in ("class", "N", "q_a", "r", "f", "witnesses")),
+        *(("witnesses", 0, name) for name in ("id", "kind", "location"))]
+TAKEN = [("LINEAGE_RETIREMENT", ("successor", name)) for name in ("ledger_id", "genesis_digest")] \
+    + [(kind, ("abandoned", 0, name)) for kind in ("LEDGER_LOSS", "FORK_RESOLUTION") for name in HEAD] \
+    + [("LEDGER_LOSS", ("retained", "position")), ("LEDGER_LOSS", ("controls", "witnesses"))] \
+    + [(kind, (*at, *path)) for kind, at in (("LEDGER_LOSS", ("controls", "witnesses")),
+                                             ("WITNESS_SET_REDESIGNATION", ("witnesses",))) for path in _SET]
+
+
+def at(fields: dict, path: tuple):
+    return functools.reduce(lambda found, name: found[name], path, fields)
+
+
+def changed(fields: dict, path: tuple, value=None, *, absent: bool = False) -> dict:
+    """A copy of ``fields`` with ``value`` at ``path``, or without that member."""
+
+    out = copy.deepcopy(fields)
+    if absent:
+        del at(out, path[:-1])[path[-1]]
+    else:
+        at(out, path[:-1])[path[-1]] = value
+    return out
 
 
 def text(body: dict) -> bytes:
@@ -228,6 +260,16 @@ class Members(Chains):
         raws = [] if kind == "GENESIS" else self.start()
         return [*raws, self.carrying(raws, kind, rec)]
 
+    def holding(self, kind: str, fields: dict) -> list[RawEntry]:
+        """The chain whose last entry carries a record of ``kind`` with ``fields``."""
+
+        return self.placed(kind, identified({**record(kind, target=None), "fields": fields}))
+
+    def good(self, raws: list[RawEntry]):
+        chain = verify_chain("demo", raws)
+        self.assertEqual((chain.halt, chain.unreadable), (None, None), chain.halt_reasons)
+        return chain
+
     def test_the_sound_records_are_of_every_kind_and_every_field(self) -> None:
         found: dict[str, set] = {}
         for kind, rec in self.sound():
@@ -274,27 +316,55 @@ class Members(Chains):
         raws = [*self.start(), self.carrying(self.start(), "GENESIS", with_id({**self.genesis, "fields": fields}))]
         self.assertEqual(len(verify_chain("demo", [*raws, self.after(raws)]).entries), 4)  # it changes no key
 
+    def test_what_is_read_inside_a_recovery_record(self) -> None:
+        """A member that a reader takes from inside a recovery record or a retirement is one like every other: without
+        it, or with another type, the record halts the chain. What nobody reads there says nothing."""
 
-    def test_a_recovery_record_of_any_content(self) -> None:
-        """What a record's objects hold is no member of it, so it is no halt: a set that is none qualifies nothing."""
+        for kind, path in TAKEN:
+            good = at(SOUND[kind][2], path)
+            number = type(good) is int
+            values = [(of, value) for of, value in wrong(path[-1], good) if not (number and value is True)]  # it equals 1
+            for of, value in values + [("negative", -1)] * number:
+                with self.subTest(kind, member=path, of=of):
+                    self.halted(self.holding(kind, changed(SOUND[kind][2], path, value)))
+            if path[0] != "retained":  # its place has a default
+                with self.subTest(kind, member=path, of="absent"):
+                    self.halted(self.holding(kind, changed(SOUND[kind][2], path, absent=True)))
+            for name, fields in (("another member", changed(SOUND[kind][2], (*path[:-1], "note"), [1])),
+                                 *([("true", changed(SOUND[kind][2], path, True))] if number else [])):
+                with self.subTest(kind, member=path, sound=name):
+                    self.good(self.holding(kind, fields))
+        self.good(self.holding("LEDGER_LOSS", {**SOUND["LEDGER_LOSS"][2], "retained": {}, "abandoned": []}))
 
-        one = {"id": "w1", "kind": "FILE", "location": "/w"}
-        model = {"class": "LOCAL_TRUST", "N": 1, "q_a": 1, "r": 1, "f": 0, "witnesses": [one]}
-        changes = [{**model, name: value} for name in model for _, value in wrong(name, model[name]) if value != 1.5]
-        changes += [{**model, "witnesses": [{**one, name: value}]} for name in one for value in (None, 5, [], {})]
-        loss = {"retained": {}, "abandoned": [], "report": D}
-        rows = [(kind, fields) for m in changes for kind, fields in (
-            ("WITNESS_SET_REDESIGNATION", {"witnesses": m, "continues_from": D}),
-            ("LEDGER_LOSS", {**loss, "controls": {"witnesses": m}}))]
-        rows += [(kind, {**fields, "abandoned": [{"position": 1, "digest": value}]}) for value in (None, 5, [], {})
-                 for kind, fields in (("LEDGER_LOSS", {**loss, "controls": {}}), ("FORK_RESOLUTION", {}))]
-        for kind, fields in rows:
-            with self.subTest(kind, fields=fields):
-                raws = [*self.start(), self.carrying(self.start(), kind, record(kind, target=None, fields=fields))]
-                chain = verify_chain("demo", raws)
-                self.assertIsNone(chain.halt, chain.halt_reasons)
-                for reports in ({}, {w: [] for w in lineage_witnesses(chain)}):
-                    self.assertEqual(currentness(chain, reports, {}).current, False)
+    def test_a_set_that_is_not_sound(self) -> None:
+        """A witness set with every member and no sound quorums is no halt (F59): nothing qualifies under it."""
+
+        for kind in ("WITNESS_SET_REDESIGNATION", "LEDGER_LOSS"):
+            path = ("witnesses",) if kind != "LEDGER_LOSS" else ("controls", "witnesses")
+            for name, value in (("class", "OTHER"), ("N", 7), ("q_a", 0), ("witnesses", [])):
+                with self.subTest(kind, member=name):
+                    chain = self.good(self.holding(kind, changed(SOUND[kind][2], (*path, name), value)))
+                    for reports in ({}, {w: [] for w in lineage_witnesses(chain)}):
+                        self.assertEqual(currentness(chain, reports, {}).state, "UNQUALIFIED")
+
+    def test_what_the_objects_of_a_record_hold(self) -> None:
+        """An object is no member of an entry, so nothing in it is a halt: a head that a redesignation's report names
+        without its members is none, and a scope with a set that is not written as one is no scope."""
+
+        raws = self.start()
+        for named, found in (([5, {}, {**HEAD, "position": -100}, {**HEAD, "status": None}, HEAD], [HEAD]), (5, []), (None, [])):
+            data = text({"abandoned": named})
+            digest = hashlib.sha256(data).hexdigest()
+            rec = with_id({**record("WITNESS_SET_REDESIGNATION", target=None, fields=SOUND["WITNESS_SET_REDESIGNATION"][2]),
+                           "refs": [{"store": "LEDGER", "digest": "sha256:" + digest, "media_type": "application/json"}]})
+            raw = self.carrying(raws, "WITNESS_SET_REDESIGNATION", rec)
+            chain = self.good([*raws, replace(raw, files={**raw.files, f"objects/{digest}.json": data})])
+            self.assertEqual(abandonments(chain.entries[-1]), found)
+        scope = {"format": SCOPE_FORMAT, "stages": [MODEL], "lost": [], "changes": [], "statement": None}
+        self.assertEqual(len(Scope.decode(text(scope)).sets), 1)
+        for name in ("id", "kind", "location"):
+            for value in (None, 5, [], {}):
+                self.assertIsNone(Scope.decode(text({**scope, "stages": [changed(MODEL, ("witnesses", 0, name), value)]})))
 
 
 class Values(Chains):
@@ -582,6 +652,68 @@ class Heads(ledgers.Fixture):
         self.assertEqual([a["position"] for a in prepared.showing["abandoned"]], [2])
 
 
+    def faults(self, led: ledgers.Ledger):
+        """A recovery record or a retirement, sound but for one member inside it that a reader takes."""
+
+        new = led.witnesses(led.cls, "b")
+        sound = {"LINEAGE_RETIREMENT": {"successor": ledgers.SUCCESSOR}, "FORK_RESOLUTION": {"abandoned": [HEAD]},
+                 "WITNESS_SET_REDESIGNATION": {"witnesses": new, "continues_from": led.chain().entries[-1].digest},
+                 "LEDGER_LOSS": {**SOUND["LEDGER_LOSS"][2], "controls": {"witnesses": new, "trust_roots": {}, "ruleset": {}}}}
+        for kind, path, value in (
+                *((kind, ("abandoned",), [item]) for kind in ("LEDGER_LOSS", "FORK_RESOLUTION") for item in (
+                    {}, {"digest": D}, {"position": 1}, {**HEAD, "position": "x"}, {**HEAD, "position": None},
+                    {**HEAD, "position": []}, {**HEAD, "position": -100}, {**HEAD, "digest": []},
+                    {"position": 1, "digest": D})),
+                ("LINEAGE_RETIREMENT", ("successor",), {}), ("LEDGER_LOSS", ("controls",), {}),
+                ("LEDGER_LOSS", ("controls", "witnesses"), {}), ("LEDGER_LOSS", ("retained", "position"), "x"),
+                ("WITNESS_SET_REDESIGNATION", ("witnesses",), {})):
+            yield kind, path, value, record(kind, target=None, actor=self.human(), fields=changed(sound[kind], path, value))
+
+    @ledgers.each("LOCAL_TRUST", "TEAM")
+    def test_a_fault_inside_a_recovery_record(self, led: ledgers.Ledger) -> None:
+        """The chain is halted there for every reader, so no part of Admission reads the record: not one that starts,
+        nor one that prepares, whether witnesses hold the entry or not."""
+
+        led.read()
+        ws = [w["id"] for w in led.model["witnesses"]]
+        for kind, path, value, rec in self.faults(led):
+            appended = led.append(rec)
+            for holders in ([], ws[:1], ws):
+                with self.subTest(kind, member=path, value=value, holders=holders):
+                    if holders:
+                        led.hold(appended, *holders)
+                    self.assertEqual((led.chain().halt, led.state()), (1, "INTEGRITY_HALT"))
+                    with self.assertRaisesRegex(AdmissionHalted, "INTEGRITY_HALT"):
+                        led.admission().held_head()
+                    # a retirement is evidence also past a halt, and no recovery follows it (HR12)
+                    self.nothing_recovers(led, "is retired" if kind == "LINEAGE_RETIREMENT" else "INTEGRITY_HALT")
+                    for prepare in (lambda: led.admission().prepare_loss(),
+                                    lambda: led.admission().prepare_redesignation(led.witnesses(led.cls, "c"))):
+                        with contextlib.suppress(*RECOVERY_REFUSALS):
+                            prepare()
+            led.rewind()
+            led.empty(*ws)
+
+    def test_a_notice_of_such_a_record(self) -> None:
+        """The ref was moved back by hand, and one witness still holds the entry with what would be its notice: a record
+        that its own chain halts at is none, and the loss names the entry as a head like any other."""
+
+        led = self.ledger("TEAM")
+        led.hold(led.append())
+        led.read()
+        for kind, path, value, rec in self.faults(led):
+            if kind == "LINEAGE_RETIREMENT":
+                continue  # it has no notice
+            with self.subTest(kind, member=path, value=value):
+                appended = led.append(rec)
+                notice = Notice.of(led.chain().entries[-1])
+                led.hold(replace(appended, checkpoint=replace(appended.checkpoint, notice=notice)), "a0")
+                led.rewind()
+                prepared = led.admission().prepare_recovery("LEDGER_LOSS", self.human())
+                self.assertEqual([(a["position"], a["digest"]) for a in prepared.showing["abandoned"]], [(2, appended.digest)])
+                led.empty("a0")
+
+
 class Answers(Consultation):
     """HR27's table over ready work, asked at each of its columns."""
 
@@ -707,6 +839,16 @@ class Answers(Consultation):
             "NaN": {"data": b"NaN"}, "a lone surrogate": {"data": b'"\xed\xa0\x80"'},
             "deep nesting": {"data": b"[" * 3000 + b"]" * 3000}}.items()])
 
+    def test_a_lifecycle_of_any_content_in_an_unreadable_entry(self) -> None:
+        """What an entry of a version that is not read carries is not looked into, also where witnesses hold it."""
+
+        self.each([(f"{schema!r} {kind} {content}", [{"change": {
+            "schema": schema, "entry_kind": "LIFECYCLE", "absorption": None, "lifecycle": {"kind": kind, **content}}}],
+            "UNQUALIFIED", "UNQUALIFIED", f"{self.good}")
+            for schema in (99, "2") for kind in ("LEDGER_LOSS", "FORK_RESOLUTION") for content in (
+                {}, {"fields": 5}, {"fields": {"left_behind": []}}, {"fields": {"abandoned": None}},
+                {"fields": {"abandoned": [5, {}, {"digest": []}]}})])
+
     def test_a_retirement_beside_an_unreadable_entry(self) -> None:
         self.add({"schema": 99})
         body = {"ledger_id": "demo", "kind": "RETIREMENT", "last_position": 1, "last_entry_digest": D,
@@ -728,6 +870,7 @@ class Undeclared(Answers):
 
     REPOSITORIES = None
     test_each_cause = test_a_retirement_beside_an_unreadable_entry = None
+    test_a_lifecycle_of_any_content_in_an_unreadable_entry = None
 
     def sound(self) -> None:
         rec = self.consulted()

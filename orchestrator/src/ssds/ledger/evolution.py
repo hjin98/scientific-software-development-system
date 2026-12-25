@@ -10,7 +10,7 @@ from typing import Any
 
 from ssds.core.api.v1 import canonical_json
 from .schema import (CUTOVER_RULESET, GENERAL_SLOTS, KINDS, MEMORY_SLOTS,
-                     _ENVELOPE_REQUIRED, record_violations)
+                     _ENVELOPE_REQUIRED, nested_violations, record_violations)
 
 
 def read_declarations() -> dict:
@@ -111,7 +111,7 @@ def entry_record_problems(record: Any, schema: int, entries: Any) -> list[str]:
     errors = record_violations(record, schema=1 if schema == 1 else None)
     if not errors and record['schema'] != schema and not (schema == 2 and historical_reissue(record, entries)):
         errors.append('record schema differs from the in-force reader')
-    return errors
+    return errors or nested_violations(record)
 
 
 def record_version_code(record: Any, schema: int, *, reissue: bool = False) -> str | None:

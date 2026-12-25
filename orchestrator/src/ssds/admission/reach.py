@@ -100,7 +100,7 @@ class Reach:
             if n.at not in out and reading.off_chain(*n.at):
                 heads = n.record["fields"].get("abandoned", ())
                 # a new set is entirely new (HR19), so no entry off the chain can have put the chain's own set in force
-                out[n.at] = Left(*n.at, n.prev, n.record, tuple(a for a in heads if isinstance(a, Mapping)), n.model,
+                out[n.at] = Left(*n.at, n.prev, n.record, tuple(heads), n.model,
                                  _sets(n.scope, n.model), n.model or n.scope.stages[-1], n.model not in (None, self.own))
         return [out[at] for at in sorted(out)]
 

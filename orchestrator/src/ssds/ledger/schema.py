@@ -718,6 +718,45 @@ LIFECYCLE_TIER = frozenset(k for k, s in KINDS.items() if s.tier == "lifecycle")
 RECOVERY_LIFECYCLE = frozenset({"LEDGER_LOSS", "FORK_RESOLUTION", "WITNESS_SET_REDESIGNATION",
                                 "REPLICA_REDESIGNATION", "LINEAGE_RETIREMENT"})
 
+
+def _holds(required: Mapping[str, Check]) -> Check:
+    """An object with at least these members, each within its check."""
+
+    return lambda v: isinstance(v, dict) and all(name in v and check(v[name]) for name, check in required.items())
+
+
+def _is_text(v: Any) -> bool:
+    return isinstance(v, str)
+
+
+def _is_number(v: Any) -> bool:
+    return isinstance(v, int) and v >= 0  # ``true`` equals 1, for Admission too, which compares what it recomputes
+
+
+#: A witness set as it is written (catalogue §23.3). Whether it is a sound one is ``WitnessModel.validate``'s to say.
+WITNESS_SET = _holds({"class": _is_text, "N": _is_number, "q_a": _is_number, "r": _is_number, "f": _is_number,
+                      "witnesses": list_of(_holds({"id": _is_text, "kind": _is_text, "location": _is_text}))})
+#: One head that a recovery record abandons, with its admission status (catalogue §23.6).
+ABANDONED = _holds({"position": _is_number, "digest": _is_text, "status": _is_text})
+#: What the readers take from inside a recovery record and a retirement, whose objects the closed schema leaves open.
+_TAKEN: dict[str, dict[str, Check]] = {
+    "LEDGER_LOSS": {"retained": lambda v: isinstance(v, dict) and _is_number(v.get("position", 0)),
+                    "abandoned": list_of(ABANDONED), "controls": _holds({"witnesses": WITNESS_SET})},
+    "FORK_RESOLUTION": {"abandoned": list_of(ABANDONED)},
+    "WITNESS_SET_REDESIGNATION": {"witnesses": WITNESS_SET},
+    "LINEAGE_RETIREMENT": {"successor": _holds({"ledger_id": _is_text, "genesis_digest": _is_text})},
+}
+
+
+def nested_violations(record: Mapping[str, Any]) -> list[str]:
+    """What is missing, or of another type, inside a stored lifecycle ``record`` where its readers take it (Phase H
+    HR27). Admission recomputes these objects whole, so no record it admitted has such a fault."""
+
+    taken = _TAKEN.get(record["kind"], {})
+    return [f"kind field {name} does not hold what is read in it" for name, check in taken.items()
+            if not check(record["fields"].get(name))]
+
+
 _ENVELOPE_REQUIRED: dict[str, Check] = {
     "id": is_digest,
     "kind": lambda v: isinstance(v, str) and v in KINDS,

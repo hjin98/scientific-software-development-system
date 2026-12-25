@@ -771,8 +771,6 @@ def new_model(raw: Any, current: Mapping[str, Any], known: Iterable[WitnessSpec]
     if canonical_json(raw) != canonical_json(model.to_json()):
         return None, ["the new witness model is not sound: it says something besides its class, its quorums and its "
                       "witnesses"]
-    if any(not isinstance(value, str) for w in model.witnesses for value in (w.id, w.location)):
-        return None, ["the new witness model is not sound: an identifier and a location are text"]
     known = list(known)
     problems = []
     for i, w in enumerate(model.witnesses):
