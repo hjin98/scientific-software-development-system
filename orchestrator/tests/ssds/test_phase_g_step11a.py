@@ -360,6 +360,7 @@ class HistoryRewriting(GenesisFixture):
         self.assertEqual(pairs, {"core.useReplaceRefs=false", "core.hooksPath=" + os.devnull, "core.fsmonitor=",
                                  "core.commitGraph=false", "protocol.allow=never"})
         self.assertEqual(clone_boundary.HARDENED, options, "clone_boundary carries the same values")
+        self.assertEqual(clone_boundary.ENV, {**env, "GIT_OPTIONAL_LOCKS": "0"})
 
 
 class LazyFetch(Hostile):

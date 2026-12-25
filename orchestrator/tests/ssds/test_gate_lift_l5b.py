@@ -246,13 +246,14 @@ class WriterFitness(unittest.TestCase):
         self.assertIn("ssds.dispatcher.effects", PROCESS_EXCEPTIONS)
         self.assertEqual(_run({f"{S}/dispatcher/effects.py":
                                "import subprocess\nfrom ssds.derivation import IntegrationCommit\n"
-                               "ARGS = ['git', 'hash-object', '-w']\nREF = ['git', 'update-ref']\n"}), set())
+                               "ARGS = ['git', *HARDENED, 'hash-object', '-w']\n"
+                               "REF = ['git', *HARDENED, 'update-ref']\n"}), set())
 
     def test_a_writer_outside_the_rows_and_a_private_import_are_fitness_failures(self) -> None:
         """L5b's test row: a writer outside the exceptions fails; Manual §26.2 preserves the import boundary."""
 
         path = f"{S}/dispatcher/not_effects.py"
-        self.assertEqual(_run({path: "import subprocess\nARGS = ['git', 'update-ref']\n"}), {("B1", path)})
+        self.assertEqual(_run({path: "import subprocess\nARGS = ['git', *HARDENED, 'update-ref']\n"}), {("B1", path)})
         path = f"{S}/dispatcher/effects.py"
         self.assertEqual(_run({path: "from ssds.derivation.icommit import IntegrationCommit\n"}), {("F11", path)})
 

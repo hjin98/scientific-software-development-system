@@ -30,7 +30,7 @@ from ssds.core.api.v1 import canonical_json
 
 from .qualification import (RETIREMENT_FILE, Checkpoint, FileWitness, RetirementStatement, checkpoint_body,
                             checkpoint_message, retirement_message, write_all)
-from .read import _HARDENED, _environment, entry_digest, ledger_head, ledger_ref
+from .read import HARDENED, entry_digest, git_environment, ledger_head, ledger_ref
 from .signatures import HostKey, entry_message
 
 _ZERO = "0" * 40
@@ -64,8 +64,8 @@ def _git(repo: Path, args: list[str], data: bytes | None = None, extra: Mapping[
 
     try:
         result = subprocess.run(  # noqa: S603 - fixed argv
-            ["git", *_DURABLE, *_HARDENED, "-C", str(repo), *args], input=data, capture_output=True, check=False,
-            env=_environment(extra), pass_fds=tuple(locks),
+            ["git", *_DURABLE, *HARDENED, "-C", str(repo), *args], input=data, capture_output=True, check=False,
+            env=git_environment(extra), pass_fds=tuple(locks),
         )
     except OSError as exc:  # Git could not be started: operational, never an answer (L7c's re-check, Codex M1)
         raise AppendUnavailable(f"git could not run: {exc}") from None
@@ -148,8 +148,8 @@ def _product_git(repo: Path, args: list[str], data: bytes | None = None) -> subp
     fsmonitor's empty value, no replace objects, grafts, shallow file or commit-graph, and no transport."""
 
     try:
-        return subprocess.run(["git", *_HARDENED, "-C", str(Path(repo).absolute()), *args],  # noqa: S603
-                              input=data, capture_output=True, check=False, env=_environment())
+        return subprocess.run(["git", *HARDENED, "-C", str(Path(repo).absolute()), *args],  # noqa: S603
+                              input=data, capture_output=True, check=False, env=git_environment())
     except OSError as exc:  # Git could not be started: operational, never an answer
         raise AppendUnavailable(f"git could not run: {exc}") from None
 
@@ -163,7 +163,7 @@ def _fetch_product(ledger_repo: Path, source_repo: Path, commits: Sequence[str])
     those files rewrite. After the fetch, every fetched commit's history must be complete in the ledger, read under
     the ledger's own hardened environment; otherwise the fetch fails (revision 61's re-check, R-B1). The product
     path is absolute and follows ``--``, so it is never read as an option or a ``host:path`` transport. The ledger
-    side keeps the durable object writes."""
+    side keeps the durable object writes, and runs no program its own configuration names for an alternate's refs."""
 
     source = Path(source_repo).absolute()
     found = _product_git(source, ["rev-parse", "--path-format=absolute", "--git-common-dir"])
@@ -176,7 +176,7 @@ def _fetch_product(ledger_repo: Path, source_repo: Path, commits: Sequence[str])
     # No auto-gc in the ledger: Git's ``gc --auto`` after a fetch could briefly double pack space with no gate; 13c
     # owns the controlled repack (Phase G GR58, RN5).
     result = _git(ledger_repo, ["-c", "protocol.file.allow=always", "-c", "gc.auto=0", "-c", "maintenance.auto=false",
-                                "fetch", "--quiet", "--no-tags", "--", str(source), *commits],
+                                "-c", "core.alternateRefsCommand=:", "fetch", "--quiet", "--no-tags", "--", str(source), *commits],
                   extra={"GIT_ALLOW_PROTOCOL": "file"}, check=False)
     if result.returncode != 0:
         raise AppendFailed(result.stderr.decode("utf-8", "replace").strip())

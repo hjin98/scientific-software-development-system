@@ -291,14 +291,14 @@ def verify_chain(ledger_id: str, raws: Sequence[RawEntry]) -> Chain:
 # -- the Git store ------------------------------------------------------------------------
 
 
-#: The options of every Git process the Ledger Store starts, on the ledger's side and the product's (Phase G GR41;
-#: Phase H HR7): no hook, fsmonitor, replace object or commit-graph, and no transport; the one import allows itself the
-#: local one.
-_HARDENED = ["-c", "core.hooksPath=" + os.devnull, "-c", "core.fsmonitor=", "-c", "core.useReplaceRefs=false",
-             "-c", "core.commitGraph=false", "-c", "protocol.allow=never"]
+#: The options of every Git process SSDS starts outside Core (Phase G GR41; Phase H HR7, H6R1): no hook, fsmonitor,
+#: replace object or commit-graph, and no transport; the ledger's one import allows itself the local one. ``content``,
+#: which may not import this module, keeps the same values in ``content/git.py``.
+HARDENED = ["-c", "core.hooksPath=" + os.devnull, "-c", "core.fsmonitor=", "-c", "core.useReplaceRefs=false",
+            "-c", "core.commitGraph=false", "-c", "protocol.allow=never"]
 
 
-def _environment(extra: Mapping[str, str] | None = None) -> dict[str, str]:
+def git_environment(extra: Mapping[str, str] | None = None) -> dict[str, str]:
     """The one environment of those processes: no ``HOME``, no user or system configuration, no terminal prompt, no
     replace objects, graft or shallow file, and no transport, whatever the repository's own configuration allows."""
 
@@ -311,8 +311,8 @@ def _environment(extra: Mapping[str, str] | None = None) -> dict[str, str]:
 
 def _git(repo: Path, args: list[str], data: bytes | None = None, check: bool = True) -> subprocess.CompletedProcess[bytes]:
     result = subprocess.run(  # noqa: S603 - fixed argv
-        ["git", *_HARDENED, "-C", str(repo), *args], input=data, capture_output=True, check=False,
-        env=_environment(),
+        ["git", *HARDENED, "-C", str(repo), *args], input=data, capture_output=True, check=False,
+        env=git_environment(),
     )
     if check and result.returncode != 0:
         raise ChainRejected(result.stderr.decode("utf-8", "replace").strip())
@@ -336,8 +336,8 @@ class _Objects:
 
     def __init__(self, repo: Path) -> None:
         self._process = subprocess.Popen(  # noqa: S603 - fixed argv
-            ["git", *_HARDENED, "-C", str(repo), "cat-file", "--batch"],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=_environment(),
+            ["git", *HARDENED, "-C", str(repo), "cat-file", "--batch"],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=git_environment(),
         )
         self._stderr: bytes | None = None
 
@@ -515,6 +515,7 @@ def index_records(chain: Chain, through: int | None = None) -> RecordIndex:
 __all__ = [
     "is_frame", "source_ref",
     "ACTOR_CLASSES", "CHALLENGE_TIER", "Chain", "ChainRejected", "KINDS", "LEDGER_REF_PREFIX", "LIFECYCLE_TIER", "LedgerEntry",
+    "HARDENED", "git_environment",  # every Git process outside Core
     "ACTOR_RE", "CONSULTATION_REASONS", "TARGET_TYPES",  # L8e: the member guards' and the policy's (R156-R160)
     "MEMORY_NONE_REASON", "MEMORY_SLOTS",
     "OBSERVATION_TIER", "PEM_READER_CAUSES", "PEM_TRIGGERS", "RECOVERY_LIFECYCLE", "RawEntry", "RecordIndex", "SCHEMA_VERSION", "SUPPORT_TIER",

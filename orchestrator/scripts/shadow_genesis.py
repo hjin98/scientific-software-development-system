@@ -30,7 +30,9 @@ from pathlib import Path
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPOSITORY / "orchestrator" / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from clone_boundary import ENV, HARDENED  # noqa: E402
 from ssds.admission.genesis import (  # noqa: E402
     AdmissionHome,
     GenesisRefused,
@@ -62,8 +64,8 @@ def accepted_protocol(repository: Path) -> str:
 
 
 def resolve_commit(repository: Path, revision: str) -> str:
-    result = subprocess.run(["git", "-C", str(repository), "rev-parse", "--verify", "--quiet", revision + "^{commit}"],
-                            capture_output=True, text=True, check=False)
+    result = subprocess.run(["git", *HARDENED, "-C", str(repository), "rev-parse", "--verify", "--quiet",
+                             revision + "^{commit}"], capture_output=True, text=True, check=False, env=ENV)
     if result.returncode != 0:
         raise SystemExit(f"{revision} is not a commit of {repository}")
     return result.stdout.strip()

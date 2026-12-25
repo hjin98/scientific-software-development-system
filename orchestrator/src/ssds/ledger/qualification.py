@@ -15,6 +15,7 @@ import json
 import os
 import secrets
 import stat
+import subprocess
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -23,7 +24,8 @@ from typing import Any
 
 from ssds.core.api.v1 import canonical_json
 
-from .read import Chain, ChainRejected, LedgerEntry, entry_digest, is_digest, is_unit, ledger_head
+from .read import (HARDENED, Chain, ChainRejected, LedgerEntry, entry_digest, git_environment, is_digest, is_unit,
+                   ledger_head)
 from .schema import ABANDONED, WITNESS_SET, nested_violations
 from .signatures import CHECKPOINT_DOMAIN, entry_message, verify_host
 
@@ -1028,6 +1030,7 @@ __all__ = [
     "noticed", "scope_of", "segments", "stages", "retirement_message",
     "retirement_verified", "write_all",
     "quorum_sound",
+    "HARDENED", "git_environment", "scratch_refusal",  # for every Git runner outside the ledger (H6R1, H6R3)
     # the home's resource limits (Phase G GR57, GR58)
     "APPEND_MARGIN", "OBJECT_MARGIN", "DEFAULT_CEILING_FRACTION", "DEFAULT_DISK_CAP", "DEFAULT_DISK_FLOOR", "DiskGate",
     "ResourceExhausted", "Settings", "blob_budget", "cgroup_limit", "check_disk", "check_memory", "configured_ceiling",
@@ -1100,10 +1103,16 @@ class Home:
 
     def writer(self, ledger_id: str) -> contextlib.AbstractContextManager[int]:
         """The writer's lock (Phase H HR6, S-14): held over every write that can admit something. It is taken before
-        the mark's lock, never after, and once, by the outermost operation."""
+        the mark's lock, never after, and once, by the outermost operation. It is the first write of a home, so it makes one
+        that is not there, private from the start; one that is there keeps its mode (H6R6)."""
 
         self.check_ledger_id(ledger_id)
-        return exclusive(self._file("state", ledger_id, "writer.lock"))
+        path = self._file("state", ledger_id, "writer.lock")
+        try:
+            self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        except OSError as exc:
+            raise StateRefused(f"the SSDS home {self.root} cannot be made: {exc.strerror}") from None
+        return exclusive(path)
 
     def _pin(self, ledger_id: str) -> Path:
         self.check_ledger_id(ledger_id)
@@ -1259,6 +1268,51 @@ def _is_repository(directory: Path) -> bool:
     head, objects, refs = (_mode(directory / name) for name in ("HEAD", "objects", "refs"))
     return (head is not None and not stat.S_ISDIR(head)
             and all(m is not None and (stat.S_ISDIR(m) or stat.S_ISLNK(m)) for m in (objects, refs)))
+
+
+def scratch_refusal(scratch: Path, governed: Path) -> str | None:
+    """What a writer into the ``scratch`` repository must refuse, or None: a write there could land in the ``governed``
+    product repository (Phase F F70; gate-lift R64, R109; Phase H H6R3).
+
+    The writers write objects, refs under ``refs/`` and their reflogs, all in a repository's common directory: the main
+    worktree's in the folders of those names, a linked worktree's own refs and reflog under ``worktrees``. Those folders may hold no symbolic link, the structural rule of :class:`Home`, and the common directory and every place of
+    the product lie apart. A mount is not seen. A Git process that cannot run raises."""
+
+    def asked(repo: Path, *args: str) -> Path | None:
+        found = subprocess.run(["git", *HARDENED, "-C", str(repo), "rev-parse", "--path-format=absolute",  # noqa: S603
+                                *args], capture_output=True, check=False, env=git_environment(), timeout=60)
+        path = os.fsdecode(found.stdout.removesuffix(b"\n"))
+        return Path(path).resolve() if found.returncode == 0 and path else None
+
+    common, git_dir = asked(scratch, "--git-common-dir"), asked(scratch, "--git-dir")
+    product = asked(governed, "--git-common-dir")
+    if common is None or git_dir is None or product is None:
+        return f"{governed if product is None else scratch}: no Git repository"
+    written = ("objects", "refs", "logs", "worktrees")
+    for place in (product, asked(governed, "--show-toplevel"), *((product / name).resolve() for name in written)):
+        if place is not None and (common.is_relative_to(place) or place.is_relative_to(common)):
+            return f"the governed product repository: {common} is not apart from {place}"
+    into = "a scratch repository whose writes could reach the governed product repository"
+    if git_dir != common and git_dir.parent != common / "worktrees":
+        return f"{into}: {git_dir} is no worktree of its common directory {common}"
+    pending = [path for path in (common / name for name in written) if os.path.lexists(path)]
+    for path in pending:
+        if path.is_symlink():
+            return f"{into}: {path} is a symbolic link"
+    while pending:
+        folder = pending.pop()
+        try:
+            with os.scandir(folder) as entries:
+                for entry in entries:
+                    if entry.is_symlink():
+                        return f"{into}: {entry.path} is a symbolic link"
+                    if entry.is_dir(follow_symlinks=False):
+                        pending.append(Path(entry.path))
+        except FileNotFoundError:  # gone since it was listed, as a push's own folder is when it ends
+            continue
+        except OSError as why:
+            return f"{into}: {folder} cannot be listed ({why.strerror})"
+    return None
 
 
 class HomeRefused(ValueError):

@@ -221,10 +221,10 @@ def per_object_read_raw(repo, head):
     """The reader before the cost repair, a process per object: the oracle the batched reader must equal."""
     from ssds.ledger.read import ChainRejected, RawEntry
 
-    from ssds.ledger.read import _environment
+    from ssds.ledger.read import git_environment
 
     def run(*args):
-        result = subprocess.run(['git', '-C', str(repo), *args], capture_output=True, check=False, env=_environment())
+        result = subprocess.run(['git', '-C', str(repo), *args], capture_output=True, check=False, env=git_environment())
         if result.returncode:
             raise ChainRejected(result.stderr.decode('utf-8', 'replace').strip())
         return result.stdout

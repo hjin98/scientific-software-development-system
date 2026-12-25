@@ -13,7 +13,8 @@ A snapshot holds refs, reflogs, objects and status, plus filesystem fingerprints
 (ignored files included) and Git storage. Symlinks are recorded without following them. Submodules and special
 files refuse the comparison. ``compare`` exits 1 on an endpoint difference. A write reverted between snapshots
 cannot be excluded by this sensor; the read-only execution paths also need review. Reads may update access times,
-which are excluded. Git optional locks are off, so ``status`` never refreshes the index.
+which are excluded. Git optional locks are off, so ``status`` never refreshes the index. ``status`` runs a content
+filter that the repository's own configuration names, where a file must be read again.
 """
 
 from __future__ import annotations
@@ -27,12 +28,16 @@ import subprocess
 import sys
 from pathlib import Path
 
-ENV = {**os.environ, "GIT_OPTIONAL_LOCKS": "0", "LC_ALL": "C"}
+sys.dont_write_bytecode = True  # this file may lie in the repository it certifies
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from clone_boundary import ENV, HARDENED  # noqa: E402
+
 SCHEMA = 2
 
 
 def git(repository: Path, *args: str) -> bytes:
-    return subprocess.run(["git", "--no-optional-locks", "-C", str(repository), *args], check=True,
+    return subprocess.run(["git", *HARDENED, "--no-optional-locks", "-C", str(repository), *args], check=True,
                           capture_output=True, stdin=subprocess.DEVNULL, env=ENV, timeout=600).stdout
 
 

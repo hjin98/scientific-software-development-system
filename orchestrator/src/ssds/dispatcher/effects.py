@@ -7,12 +7,12 @@ constant metadata. This writer only materializes those bytes and retains a merge
 from __future__ import annotations
 
 import hashlib
-import os
 import re
 import subprocess
 from pathlib import Path
 
 from ssds.derivation import IntegrationCommit
+from ssds.ledger.qualification import HARDENED, git_environment, scratch_refusal
 
 
 class CommitWriteRefused(RuntimeError):
@@ -20,26 +20,11 @@ class CommitWriteRefused(RuntimeError):
 
 
 def _git(repo: Path, args: list[str], data: bytes | None = None, *, check: bool = True) -> subprocess.CompletedProcess:
-    # No inherited Git redirection, user/system configuration, replace objects, prompts or scratch hooks.
-    env = {k: v for k, v in os.environ.items() if k in ("PATH", "SYSTEMROOT")}
-    env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull, GIT_NO_REPLACE_OBJECTS="1",
-               GIT_TERMINAL_PROMPT="0", LC_ALL="C")
-    result = subprocess.run(["git", "-C", str(repo), "-c", "core.hooksPath=/dev/null",
-                             "-c", "core.useReplaceRefs=false", *args],
-                            input=data, capture_output=True, env=env, check=False, timeout=60)
+    result = subprocess.run(["git", "-C", str(repo), *HARDENED, *args], input=data, capture_output=True,
+                            env=git_environment(), check=False, timeout=60)
     if check and result.returncode:
         raise CommitWriteRefused(result.stderr.decode("utf-8", "replace").strip())
     return result
-
-
-def _common_dir(repo: Path) -> Path:
-    return Path(_git(repo, ["rev-parse", "--path-format=absolute", "--git-common-dir"])
-                .stdout.decode().strip()).resolve()
-
-
-def _git_path(repo: Path, name: str) -> Path:
-    return Path(_git(repo, ["rev-parse", "--path-format=absolute", "--git-path", name])
-                .stdout.decode().strip()).resolve()
 
 
 class IntegrationCommitWriter:
@@ -57,15 +42,9 @@ class IntegrationCommitWriter:
         self.governed_product = Path(governed_product)
 
     def write(self, spec: IntegrationCommit, frame_id: str) -> str | None:
-        common = _common_dir(self.scratch)
-        product_common = _common_dir(self.governed_product)
-        top = _git(self.governed_product, ["rev-parse", "--show-toplevel"], check=False)
-        product_top = Path(top.stdout.decode().strip()).resolve() if top.returncode == 0 else None
-        protected = (product_common,) + ((product_top,) if product_top is not None else ())
-        # An independent common directory can still have its objects redirected through a directory symlink.
-        if any(path.is_relative_to(root) for path in (common, _git_path(self.scratch, "objects"))
-               for root in protected):
-            raise CommitWriteRefused("the rerun-commit writer refuses the governed product repository")
+        refused = scratch_refusal(self.scratch, self.governed_product)
+        if refused is not None:
+            raise CommitWriteRefused(f"the rerun-commit writer refuses {refused}")
         if _git(self.scratch, ["rev-parse", "--show-object-format=storage"]).stdout.strip() != b"sha1":
             raise CommitWriteRefused("the rerun-commit writer requires a SHA-1 scratch repository (R42)")
         if not isinstance(spec, IntegrationCommit):
@@ -77,10 +56,6 @@ class IntegrationCommitWriter:
         if not isinstance(frame_id, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", frame_id):
             raise CommitWriteRefused("the frame ref requires id(Y), a transformation identity")
         ref = "refs/ssds/integration/" + frame_id.removeprefix("sha256:")  # I5's isolated ref (R64)
-        if any(path.is_relative_to(root) for path in (_git_path(self.scratch, ref),
-                                                     _git_path(self.scratch, "logs/" + ref))
-               for root in protected):
-            raise CommitWriteRefused("the frame ref redirects into the governed product repository")
         old = _git(self.scratch, ["rev-parse", "--verify", "--quiet", ref], check=False)
         if old.returncode not in (0, 1) or old.returncode == 0 and old.stdout.strip().decode() != spec.commit:
             raise CommitWriteRefused("the frame ref is already bound to another commit or cannot be read")

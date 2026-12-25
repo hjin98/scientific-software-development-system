@@ -3,7 +3,7 @@
 The checker reads source trees and ``pyproject.toml`` files only; it never imports
 the code it checks. It reports every violation it sees as a :class:`Violation`
 with the rule code of the Phase D plan (§4 of
-``workplans/active/SSDS-8.0-G2-PHASE-D-PLAN.md``). Fitness checks are sensors of
+``workplans/active/SSDS-8.0-G2-PHASE-D-PLAN.md``; B2 is the Phase H plan's H6R2). Fitness checks are sensors of
 the dependency rule, not architecture truth: behaviour routed through runtime data
 is invisible to them.
 """
@@ -135,6 +135,8 @@ WRITING_GIT = frozenset(
         "worktree", "write-tree",
     }
 )
+#: The shared options of a Git process (Phase H H6R1, H6R2): ``ledger/read.py``'s, and ``content/git.py``'s own copy.
+GIT_OPTIONS = frozenset({"HARDENED", "_NO_REPLACE"})
 MODELS_MARKER = "ssds80/models"
 #: The sensor and its own discriminators name the models directory as data; their imports are still checked.
 SENSOR_FILES = frozenset({"orchestrator/tests/ssds/fitness.py", "orchestrator/tests/ssds/test_fitness.py"})
@@ -388,13 +390,17 @@ def _strings(tree: ast.Module) -> list[tuple[str, int]]:
 
 
 def _git_subcommands(tree: ast.Module) -> list[tuple[str, int]]:
-    """Subcommands of argv-shaped literals: ``["git", <options>, sub, ...]`` or a list starting with ``sub``."""
+    """Subcommands of argv-shaped literals: ``["git", <options>, sub, ...]`` or a list starting with ``sub``. An
+    expanded element (``*HARDENED``) is left out."""
 
     found = []
     for node in ast.walk(tree):
-        if not isinstance(node, (ast.List, ast.Tuple)) or not node.elts:
+        if not isinstance(node, (ast.List, ast.Tuple)):
             continue
-        values = [e.value if isinstance(e, ast.Constant) and isinstance(e.value, str) else None for e in node.elts]
+        values = [e.value if isinstance(e, ast.Constant) and isinstance(e.value, str) else None
+                  for e in node.elts if not isinstance(e, ast.Starred)]
+        if not values:
+            continue
         if values[0] == "git":
             rest = values[1:]
             while rest and rest[0] is not None and rest[0].startswith("-"):
@@ -404,6 +410,19 @@ def _git_subcommands(tree: ast.Module) -> list[tuple[str, int]]:
         elif values[0] is not None:
             found.append((values[0], node.lineno))
     return found
+
+
+def _git_without_options(tree: ast.Module) -> list[int]:
+    """Lines of the list and tuple literals that begin with ``"git"`` and hold no shared options (Phase H H6R2)."""
+
+    return [
+        node.lineno
+        for node in ast.walk(tree)
+        if isinstance(node, (ast.List, ast.Tuple)) and node.elts
+        and isinstance(node.elts[0], ast.Constant) and node.elts[0].value == "git"
+        and not any(isinstance(e, ast.Starred) and isinstance(e.value, ast.Name) and e.value.id in GIT_OPTIONS
+                    for e in node.elts)
+    ]
 
 
 def _called_builtins(tree: ast.Module) -> list[tuple[str, int]]:
@@ -591,6 +610,8 @@ def check(repo_root: Path, repo_files: list[str], model_stems: frozenset[str]) -
             for value, lineno in _git_subcommands(module.tree):
                 if value in WRITING_GIT:
                     violations.append(Violation("B1", where, f"line {lineno}: writing Git subcommand {value!r}"))
+        for lineno in _git_without_options(module.tree):
+            violations.append(Violation("B2", where, f"line {lineno}: a Git command without the shared options"))
         for value, lineno in _strings(module.tree):
             if MODELS_MARKER in value:
                 violations.append(Violation("F13", where, f"line {lineno}: names the Stage S models"))
