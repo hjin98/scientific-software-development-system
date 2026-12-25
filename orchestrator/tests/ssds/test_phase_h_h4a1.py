@@ -5,6 +5,7 @@ outcomes and the sentences expected are the reading's. "Unchanged" leaves out th
 from __future__ import annotations
 
 import contextlib
+import errno
 import hashlib
 import os
 import re
@@ -38,10 +39,8 @@ UNWRITTEN = ("Its first receipt was never written, or the witness has lost what 
              "signature. If you do not know that, change nothing, keep every copy, and ask.")
 OTHER = ("The witness's folder {} holds {!r}, which does not read as the checkpoint that this host signs for this genesis. "
          "This command changed nothing. Change nothing, keep every copy, and ask.")
-KEPT_LATER = (r"^The genesis of demo is in the ledger, and its checkpoint is not kept yet: .+\. Once that is resolved, repeat "
-              r"this command with the same signature\.$")
-NOT_WRITTEN = (r"(?s)^Git could not write the genesis of demo, which is not in the ledger: .+\. Once that is resolved, repeat "
-               r"this command with the same signature\.$")
+NOT_COMPLETED = (r"(?s)^The genesis of demo was not completed: .+\. Once that is resolved, repeat this command with the same "
+                 r"signature: it looks first at what is there\.$")
 GIT_WRITES = {"init", "fetch", "hash-object", "mktree", "commit-tree", "update-ref"}
 
 
@@ -53,6 +52,12 @@ def tree(root: Path) -> dict[str, str | None] | None:
         return None
     return {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None
             for p in sorted(root.rglob("*")) if p.name not in ("writer.lock", "high-water.lock")}
+
+
+def listing(root: Path) -> list[tuple[str, int]]:
+    """Names and sizes, for a tree with a file that cannot be read."""
+
+    return sorted((str(p.relative_to(root)), p.lstat().st_size) for p in root.rglob("*") if p.is_file())
 
 
 def written(root: Path) -> dict[str, tuple[int, int]]:
@@ -255,10 +260,65 @@ class Repeated(Genesis):
         signature = self.ready()
         with moved_and_failed(), self.assertRaises(GenesisRefused) as why:
             self.admit(signature)
-        self.assertEqual(why.exception.problems, (
-            "Git reported a failure while it wrote the ref of ledger demo, but the ref is there. Repeat this command with "
-            "the same signature: it looks at what is there first.",))
+        self.assertIn("was not completed: ledger demo moved", why.exception.problems[0])
         self.finishes(signature)
+        self.fresh()  # and the read that asks whether it moved fails too
+        signature = self.ready()
+        with moved_and_failed(), mock.patch.object(append, "ledger_head", return_value=None), \
+                self.assertRaises(GenesisRefused) as why:
+            self.admit(signature)
+        self.assertRegex(why.exception.problems[0], NOT_COMPLETED)
+        self.assertIn("was not completed: Git gave no reason.", why.exception.problems[0])
+        self.finishes(signature)
+
+    def test_the_checkpoint_is_there_and_its_write_ended_in_an_error(self) -> None:
+        self.fresh()
+        signature, real = self.ready(), genesis.write_checkpoint
+
+        def write(witness, checkpoint):
+            real(witness, checkpoint)
+            raise OSError(errno.EIO, "Input/output error")
+
+        with mock.patch.object(genesis, "write_checkpoint", write), self.assertRaises(GenesisRefused) as why:
+            self.admit(signature)
+        self.assertRegex(why.exception.problems[0], NOT_COMPLETED)
+        self.assertEqual(len(FileWitness(self.witness).read("demo")), 1)
+        self.finishes(signature)
+
+    def test_the_witness_is_listed_once_before_the_write(self) -> None:
+        """No second answer is asked for, which a medium that goes could give as silence."""
+
+        self.fresh()
+        self.cut(signature := self.ready())
+        asked, real = [], FileWitness.names
+
+        def names(witness, ledger_id):
+            asked.append(ledger_id)
+            return real(witness, ledger_id)
+
+        def write(*_):
+            self.assertEqual(asked, ["demo"])
+            raise Killed
+
+        with mock.patch.object(FileWitness, "names", names), mock.patch.object(genesis, "write_checkpoint", write), \
+                self.assertRaises(Killed):
+            self.admit(signature)
+
+    def test_a_product_whose_history_has_an_entry_s_message(self) -> None:
+        (self.product / "note").write_text("one\n")
+        git(self.product, "add", "note")
+        baseline = commit(self.product, "ssds ledger demo #1")
+        for ref in (True, False):
+            with self.subTest(ref=ref):
+                self.fresh()
+                signature = self.ready(baseline_commit=baseline)
+                if ref:
+                    self.cut(signature)
+                    self.finishes(signature)
+                else:
+                    with mock.patch.object(append, "move_ref", side_effect=Killed), self.assertRaises(Killed):
+                        self.admit(signature)
+                    self.starts_afresh(signature)
 
     def test_the_key_is_gone_before_the_genesis_is_finished(self) -> None:
         """There is no ledger to read yet, and a new preparation is refused."""
@@ -300,7 +360,7 @@ class Repeated(Genesis):
 
                 with mock.patch.object(genesis, "write_checkpoint", write), self.assertRaises(GenesisRefused) as why:
                     self.admit(signature)
-                self.assertRegex(why.exception.problems[0], KEPT_LATER)
+                self.assertRegex(why.exception.problems[0], NOT_COMPLETED)
                 if how == "read-only":
                     self.refused(signature, f"The witness's folder {self.folder_} cannot be written. Give yourself that "
                                             "right (chmod 700) and repeat the command.")
@@ -521,7 +581,7 @@ class Import(Genesis):
                     else:
                         with self.assertRaises(GenesisRefused) as why:
                             self.admit(signature)
-                        self.assertRegex(why.exception.problems[0], NOT_WRITTEN)
+                        self.assertRegex(why.exception.problems[0], NOT_COMPLETED)
                         self.assertEqual(tree(self.home.root), before)
                 finally:
                     there.rename(self.product)
@@ -551,6 +611,32 @@ class Import(Genesis):
                 self.limits()
                 if not ref:
                     self.starts_afresh(signature)
+
+    def test_the_free_space_must_hold_both_estimates(self) -> None:
+        """Each estimate alone fits above the floor, and both do not."""
+
+        self.fresh()
+        signature, asked = self.ready(), []
+        real = resources.DiskGate.check
+
+        def check(gate, estimate, what):
+            asked.append((what, estimate))
+            return real(gate, estimate, what)
+
+        with mock.patch.object(resources.DiskGate, "check", check):
+            self.before_ref(signature)
+        (_, own), (_, both) = asked
+        self.assertGreater(both, own)
+        before = tree(self.home.root)
+        floor = 1 << 20
+        with mock.patch.dict(os.environ, {"SSDS_DISK_FLOOR": str(floor)}), \
+                mock.patch("ssds.ledger.resources.free_space", return_value=floor + both - 1):
+            self.limits()
+            with self.assertRaisesRegex(resources.ResourceExhausted, "the import of the genesis needs"):
+                self.admit(signature)
+            self.assertEqual(tree(self.home.root), before)
+        self.limits()
+        self.starts_afresh(signature)
 
     def limits(self) -> None:
         """As a new command finds them."""
@@ -669,6 +755,42 @@ class Lost(Genesis):
                         self.only(first)
                         self.assertIsNotNone(self.start())
                         self.finishes(self.signature) if ref == "at genesis" else self.starts_afresh(self.signature)
+
+    def test_a_pack_that_git_leaves_out(self) -> None:
+        """Four entries in a pack without a usable index: Git lists none of them and reports no failure."""
+
+        for ref in ("deleted", "a loose genesis"):
+            for how in ("no index", "a torn index", "an index of another pack", "not readable"):
+                if how == "not readable" and os.geteuid() == 0:
+                    continue
+                with self.subTest(ref=ref, how=how):
+                    first = self.grown()
+                    self.emptied()
+                    loose = self.root / "loose"
+                    shutil.rmtree(loose, ignore_errors=True)
+                    shutil.copytree(self.ledger / "objects", loose)
+                    git(self.ledger, "repack", "-adq")
+                    index, = (self.ledger / "objects" / "pack").glob("*.idx")
+                    self.rewound(None if ref == "deleted" else first)
+                    if ref != "deleted":  # the genesis alone stands loose beside the pack
+                        shutil.copytree(loose, self.ledger / "objects", dirs_exist_ok=True)
+                        self.only(first)
+                    index.chmod(0o600)
+                    if how == "no index":
+                        index.unlink()
+                    elif how == "a torn index":
+                        index.write_bytes(index.read_bytes()[:-30])
+                    elif how == "an index of another pack":
+                        data = bytearray(index.read_bytes())
+                        data[-41] ^= 1
+                        index.write_bytes(data)
+                    else:
+                        index.chmod(0)
+                    before = listing(self.home.root)
+                    with self.assertRaises(GenesisRefused) as why:
+                        self.admit(self.signature)
+                    self.assertTrue(why.exception.problems[0].startswith(self.exists()), why.exception.problems)
+                    self.assertEqual(listing(self.home.root), before)
 
     def test_a_halt_over_a_later_entry_names_no_genesis_command(self) -> None:
         self.grown()

@@ -697,9 +697,6 @@ def _digest(data: bytes) -> str:
 # -- admitting a prepared genesis ------------------------------------------------------------------
 
 
-_REPEAT = "Once that is resolved, repeat this command with the same signature."
-
-
 class GenesisRefused(ValueError):
     """This command did not admit the genesis, or could not finish; its problems say what is true."""
 
@@ -789,8 +786,7 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str, *,
         # The gate for all but the import, before that write (Phase G GR58, RB3). The import's stands before the first
         # change to the repository, where one is made (H4R2); it takes none of its own and has no post-import stop
         # (SN1). The entry counts again for the copy the home pins, a JSON string of it (HR10).
-        resources.check_disk(home.root, 3 * len(canonical_json(entry)) + len(policy) + len(analyzers)
-                             + resources.APPEND_MARGIN, "the genesis")
+        resources.check_disk(home.root, _own_growth(entry, policy, analyzers), "the genesis")
         with home.writer(ledger_id) as writer:  # the first writer of this ledger (Phase H HR6)
             # both locks before the first question, so that no answer is older than a wait (Phase H H4R2)
             with home.high_water(ledger_id).moving(writer) as locks:
@@ -804,10 +800,22 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str, *,
                                           f"`ssds status --ledger {ledger_id}` whether the ledger exists now, before anyone "
                                           "signs again."])
                 _genesis_key(home, ledger_id, {key.key_id})
-                _append_genesis(home, ledger_id, record, entry, key, source, policy, analyzers, locks)
+                try:
+                    _append_genesis(home, ledger_id, record, entry, key, source, policy, analyzers, locks)
+                except (OSError, AppendFailed, AppendRefused) as why:  # the ref, or the checkpoint, may be there or not
+                    reason = str(why) or "Git gave no reason"  # one that was killed gives none
+                    raise GenesisRefused([f"The genesis of {ledger_id} was not completed: {reason}. Once that is resolved, "
+                                          "repeat this command with the same signature: it looks first at what is there."
+                                          ]) from None
             return _settle_genesis(home, ledger_id, record)
     except HomeRefused as refused:
         raise GenesisRefused([str(refused)]) from None
+
+
+def _own_growth(entry: Mapping[str, Any], policy: bytes, analyzers: bytes) -> int:
+    """What a genesis writes besides its import."""
+
+    return 3 * len(canonical_json(entry)) + len(policy) + len(analyzers) + resources.APPEND_MARGIN
 
 
 def _prepared_files(home: "AdmissionHome", ledger_id: str) -> dict[str, bytes]:
@@ -886,36 +894,22 @@ def _append_genesis(home: "AdmissionHome", ledger_id: str, record: dict[str, Any
     unfit = _folder_problem(home, ledger_id, checkpoint)
     if unfit is not None:
         raise GenesisRefused([unfit])
-    witness = FileWitness(home.witness_root)
     if checkpoint is not None:
-        if checkpoint.name not in (witness.names(ledger_id) or ()):
-            _first_checkpoint(witness, checkpoint)
+        if not (home.witness_directory(ledger_id) / checkpoint.name).exists():  # one that is there is the right one
+            write_checkpoint(FileWitness(home.witness_root), checkpoint)
         return
     repository, product = home.ledger_repository(ledger_id), Path(source["product_repository"])
     baseline = record["fields"]["baseline_commit"]
-    try:
-        resources.check_disk(home.root, import_estimate(None, product, [baseline]), "the import of the genesis")
-        if repository.exists():  # kept whole, for nobody can tell what else is in it
-            repository.rename(repository.with_name(f"{repository.name}.unfinished-{secrets.token_hex(8)}"))
-        create_ledger_repository(repository)
-        import_commits(repository, product, [baseline])
-        appended = append_entry(repository, entry, key, None, objects={_digest(policy): policy, _digest(analyzers): analyzers},
-                                referenced=[baseline], moving=lambda: contextlib.nullcontext(locks))
-    except AppendFailed as why:  # the ref has not moved
-        raise GenesisRefused([f"Git could not write the genesis of {ledger_id}, which is not in the ledger: {why}. "
-                              f"{_REPEAT}"]) from None
-    except AppendRefused:
-        raise GenesisRefused([f"Git reported a failure while it wrote the ref of ledger {ledger_id}, but the ref is there. "
-                              "Repeat this command with the same signature: it looks at what is there first."]) from None
-    _first_checkpoint(witness, appended.checkpoint)
-
-
-def _first_checkpoint(witness: FileWitness, checkpoint: Checkpoint) -> None:
-    try:
-        write_checkpoint(witness, checkpoint)
-    except (OSError, AppendFailed) as why:
-        raise GenesisRefused([f"The genesis of {checkpoint.ledger_id} is in the ledger, and its checkpoint is not kept yet: "
-                              f"{why}. {_REPEAT}"]) from None
+    resources.disk_gate(home.root).forget()  # both estimates at once, against the cap and the free space
+    resources.check_disk(home.root, _own_growth(entry, policy, analyzers) + import_estimate(None, product, [baseline]),
+                         "the import of the genesis")
+    if repository.exists():  # kept whole, for nobody can tell what else is in it
+        repository.rename(repository.with_name(f"{repository.name}.unfinished-{secrets.token_hex(8)}"))
+    create_ledger_repository(repository)
+    import_commits(repository, product, [baseline])
+    appended = append_entry(repository, entry, key, None, objects={_digest(policy): policy, _digest(analyzers): analyzers},
+                            referenced=[baseline], moving=lambda: contextlib.nullcontext(locks))
+    write_checkpoint(FileWitness(home.witness_root), appended.checkpoint)
 
 
 def _settle_genesis(home: "AdmissionHome", ledger_id: str, record: Mapping[str, Any]) -> Admitted:

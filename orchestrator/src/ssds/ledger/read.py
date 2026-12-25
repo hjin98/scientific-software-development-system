@@ -438,9 +438,11 @@ def read_raw(repo: Path, head: str) -> list[RawEntry]:
 
 
 def entry_commits(repo: Path, ledger_id: str) -> list[str]:
-    """Every entry commit of ``ledger_id`` among the objects that ``repo`` holds, whether a ref reaches it or not, by the
-    message each has (Phase H H4R2). A listing or a commit that cannot be read rejects. Where no file stands under
-    ``objects/`` there is none, and Git is not asked: the folder may not be a repository yet."""
+    """Every entry commit of ``ledger_id`` among the objects that ``repo`` holds, whether a ref reaches it or not: its
+    message is an entry's, and its tree names an entry's files (Phase H H4R2); a product may have a commit of that message.
+    A listing or an object that cannot be read rejects, and so does a pack that Git cannot verify by its index: the
+    listing leaves out a pack without a usable one and says nothing. Where no file stands under ``objects/`` there is
+    none, and Git is not asked: the folder may not be a repository yet."""
 
     def unlisted(why: OSError) -> None:
         if not isinstance(why, FileNotFoundError):
@@ -448,6 +450,9 @@ def entry_commits(repo: Path, ledger_id: str) -> list[str]:
 
     if not any(names for _, _, names in os.walk(repo / "objects", onerror=unlisted)):
         return []
+    packs = repo.resolve() / "objects" / "pack"
+    for pack in sorted({path.with_suffix(".pack") for kind in ("*.pack", "*.idx") for path in packs.glob(kind)}):
+        _git(repo, ["verify-pack", str(pack)])
     listed = [line.split() for line in _git(repo, ["cat-file", "--batch-all-objects", "--batch-check"]).stdout.splitlines()]
     if any(len(fields) != 3 for fields in listed):
         raise ChainRejected("an object of the repository cannot be read")
@@ -455,8 +460,14 @@ def entry_commits(repo: Path, ledger_id: str) -> list[str]:
     objects = _Objects(repo)
     try:
         for name in (oid.decode("ascii") for oid, kind, _ in listed if kind == b"commit"):
-            if message.fullmatch(objects.read(name, "commit")[1].partition(b"\n\n")[2]):
-                found.append(name)
+            header, _, said = objects.read(name, "commit")[1].partition(b"\n\n")
+            if message.fullmatch(said):
+                tree = re.match(rb"tree ([0-9a-f]+)\n", header)
+                if tree is None:
+                    raise ChainRejected(f"commit {name} names no tree")
+                names = {path for _, path, _ in objects._entries(tree[1].decode("ascii"), b"")}
+                if names & {b"entry.json", b"entry.sig"}:
+                    found.append(name)
     finally:
         objects.close()
     return found
