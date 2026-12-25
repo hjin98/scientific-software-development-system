@@ -413,19 +413,22 @@ def _existing(home: "AdmissionHome", ledger_id: str) -> str | None:
 
 def _folder_problem(home: "AdmissionHome", ledger_id: str) -> str | None:
     """Why the witness of a genesis is not taken for one that holds nothing, or None (Phase H H3R8). Only the folder that
-    the first preparation made shows that, and only by listing as empty: a missing one means that its medium is away, or
-    that it is lost."""
+    the first preparation made shows that, and only by listing as empty: a missing one means that its medium is away, that
+    it is lost, or that the preparation ended before it was made. One that cannot be written is refused here, before the
+    ledger is there: a genesis whose checkpoint then fails is not finished by a repeat."""
 
     folder = home.witness_directory(ledger_id)
     held = FileWitness(home.witness_root).names(ledger_id)
     if held:
         return f"The witness's folder {folder} is not empty, it holds {held[0]!r}. Use another ledger id."
     if held is not None:
-        return None
+        return None if os.access(folder, os.W_OK | os.X_OK) else (
+            f"The witness's folder {folder} cannot be written. Give yourself that right (chmod 700) and repeat the command.")
     if os.path.lexists(folder):
         return f"The witness's folder {folder} cannot be listed."
-    return (f"The witness's folder that the preparation made is not there. If a medium belongs at `{home.witness_root}`, "
-            "mount it and repeat the command. Do not make the folder. If it cannot be brought back, use another ledger id.")
+    return (f"The witness's folder {folder} is not there: its medium is away, or a preparation ended before it made the "
+            f"folder. If a medium belongs at `{home.witness_root}`, mount it and repeat the command. Do not make the "
+            "folder. If it is still not there then, use another ledger id.")
 
 
 def _make_folder(folder: Path) -> None:

@@ -33,8 +33,9 @@ NO_FOLDER = ("The new witness '{0}' at `{1}` has no folder for this ledger, so i
              "this place may have kept this ledger. Choose a new place. Mount the medium, and see that `findmnt -T <a "
              "folder on it>` names it. There run `mkdir \"NEW\" && mkdir \"NEW/{2}\"`, where NEW is a folder that does not "
              "exist yet. If the first `mkdir` fails, choose another name. Then name NEW as the witness's location.")
-GONE = ("The witness's folder that the preparation made is not there. If a medium belongs at `{}`, mount it and repeat the "
-        "command. Do not make the folder. If it cannot be brought back, use another ledger id.")
+GONE = ("The witness's folder {0}/{1} is not there: its medium is away, or a preparation ended before it made the folder. "
+        "If a medium belongs at `{0}`, mount it and repeat the command. Do not make the folder. If it is still not there "
+        "then, use another ledger id.")
 SIGNER = ("The witness is the folder `{0}/{1}`. Sign only if this ledger id was never used before, and if a medium that "
           "belongs at `{0}` is mounted now. If you cannot tell, do not sign: use another ledger id.")
 ELSEWHERE = ("This genesis was prepared in another place: its witness is at {0}/witness, and this home's is at {1}/witness. "
@@ -373,7 +374,7 @@ class Genesis(h7a.Genesis):
         return self.home.root / "witness"
 
     def gone(self) -> str:
-        return GONE.format(self.witness)
+        return GONE.format(self.witness, "demo")
 
     def again(self, why: str) -> None:
         """A preparation that is refused for ``why`` alone and leaves key and witness as they are."""
@@ -543,6 +544,21 @@ class Admit(Genesis):
                     elif lost is None:  # what an earlier SSDS had prepared looks the same
                         self.another_id()
 
+    def test_the_folder_cannot_be_written(self) -> None:
+        """Seen before the ledger is there, so the same signature is still good once it can be."""
+
+        signed, folder = self.ready(), self.witness / "demo"
+        folder.chmod(0o500)
+        self.addCleanup(folder.chmod, 0o700)
+        before = tree(self.home.root)
+        why = f"The witness's folder {folder} cannot be written. "
+        self.assertTrue(self.prepared().problems[0].startswith(why))
+        with self.assertRaisesRegex(GenesisRefused, re.escape(why)):
+            admit_genesis(self.home, "demo", signed)
+        self.assertEqual(tree(self.home.root), before)
+        folder.chmod(0o700)
+        admit_genesis(self.home, "demo", signed)
+
     def test_the_folder_holds_something(self) -> None:
         for name in ("a file", f"{0:012d}-{'0' * 64}.notice", "RETIREMENT", ".hidden"):
             with self.subTest(holds=name):
@@ -674,7 +690,7 @@ class PilotScript(pilot.Pilot):
                 if key.exists() and not (self.witness / pilot.LEDGER).exists():
                     refused += 1
                     self.assertEqual(self.prepare(), 1, self.err)
-                    self.assertIn(GONE.format(self.witness), self.out)
+                    self.assertIn(GONE.format(self.witness, pilot.LEDGER), self.out)
                     self.assertFalse((self.witness / pilot.LEDGER).exists())
                 else:
                     self.assertEqual(self.prepare(), 0, self.err + self.out)
