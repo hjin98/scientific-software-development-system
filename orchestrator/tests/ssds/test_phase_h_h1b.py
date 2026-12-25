@@ -1295,7 +1295,7 @@ class Interrupted(Restart):
         self.nothing_follows(led)
         self.assertEqual(len(led.admission().reading(led.chain()).named), 1)
         led.home.high_water(led.name).path.write_bytes(mark)
-        self.assertEqual(led.admission().prepare_loss()["abandoned"], [])
+        self.assertEqual(led.admission().reading(led.chain()).named, [])
         self.settled(led, led.admit(led.redesignation(new)))
 
     @each(*QUORUMS)
@@ -1506,7 +1506,7 @@ class Judged(Restart):
         shutil.rmtree(led.home.root)
         shutil.copytree(saved, led.home.root)
         self.assertEqual(led.admission().reading(led.chain()).status(y.position, y.digest), "POSSIBLY_ADMITTED")
-        with self.assertRaises(EntryInvalid):
+        with self.assertRaisesRegex(AdmissionHalted, "changes no witness set, and the chain's own is not in force"):
             led.admit(led.resolution())
 
     @each(*QUORUMS)
@@ -1595,13 +1595,13 @@ class OpenChange(Fixture):
         led.forget_mark(), led.silence(*ids)
         self.kill(lambda: led.admit(led.redesignation(led.witnesses(led.cls, "b"))), 0)
         led.answer(*ids)
-        self.assertEqual(led.admission().reading(led.chain()).open_change, 1)
+        self.assertEqual(led.admission().reading(led.chain()).unfinished.position, 1)
         before = led.ref
-        with self.assertRaisesRegex(AdmissionHalted, "H1d"):
+        with self.assertRaisesRegex(AdmissionHalted, "follows an unfinished recovery record.*step back"):
             led.admission().prepare_loss()
         for kind, rec in self.requests(led):
             if kind in ("LEDGER_LOSS", "FORK_RESOLUTION"):
-                with self.subTest(kind=kind), self.assertRaisesRegex(AdmissionHalted, "H1d|reading F50"):
+                with self.subTest(kind=kind), self.assertRaisesRegex(AdmissionHalted, "step back|reading F50"):
                     led.admit(rec)
         self.assertEqual((led.ref, y.position), (before, 1))
 
@@ -1622,7 +1622,8 @@ class OpenChange(Fixture):
                     led.forget_mark()
                 before = led.ref
                 reading = led.admission().reading(led.chain())
-                self.assertEqual((reading.open_change, [n["digest"] for n in reading.named]), (2, [x.digest]))
+                self.assertFalse(reading.shown(2))
+                self.assertEqual([n["digest"] for n in reading.named], [x.digest])
                 with self.assertRaises((AdmissionHalted, EntryInvalid)):
                     led.admit(led.redesignation(led.witnesses(led.cls, "c")))
                 self.assertEqual((led.ref, led.holders(1), led.holders(2)), (before, [], []))

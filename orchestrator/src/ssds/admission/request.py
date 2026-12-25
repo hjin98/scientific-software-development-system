@@ -63,7 +63,8 @@ def observe_only(home_root: Any, ledger_id: str, trees: Any, product: Any, ances
 
 
 def recovery_source(path: Any, head: str | None) -> Any:
-    """Another chain of the ledger to continue from, as the operator names it (Phase H HR13): ``engine.Source``."""
+    """Another chain of the ledger to continue from, as the operator names it (Phase H HR13), or with no ``path`` the
+    replica's own up to ``head`` (HR25): ``engine.Source``."""
 
     from .engine import Source
 

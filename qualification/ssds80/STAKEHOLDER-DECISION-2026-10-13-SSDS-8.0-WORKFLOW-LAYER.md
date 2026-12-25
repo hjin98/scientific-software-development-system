@@ -3393,6 +3393,16 @@ only on throwaway test ledgers, with checks by both model families before I ask 
 - **SD-402:** part H1d-1 (HR17 to HR21 of the Phase H plan, §3.3) is authorized to build on its own branch (`claude/h1d1-build`), tested on fixture ledgers only, with
   checks by both model families. It authorizes no merge, no push of the build, no use of a real ledger and no work on H1d-2.
 
+**210. H1d-1 is integrated and pushed, and part H1d-2 is authorized to build (2026-12-24).** Claude Opus 5.6 reported H1d-1 as built and checked, said that the
+second family's confirmation of its repairs came from Gemini Helium, since Codex's was stopped by its provider's safety filter, and asked about merging it into the working branch and
+pushing it to GitHub. The stakeholder answered "Merge and push". It is integrated as `988e5d754` and pushed. Claude then described H1d-2 as the part that is still needed before
+witnesses may be changed on a real ledger, and asked: "Do you want me to build H1d-2 now on that basis, or hold off?", the basis being its own branch, only throwaway test ledgers, and
+checks by both model families before the stakeholder is asked about merging. The stakeholder answered "Build H1d-2".
+
+- **SD-403:** the integration `988e5d754` and its push are authorized and done. No use of a real ledger.
+- **SD-404:** part H1d-2 (HR22 to HR26 of the Phase H plan, §3.3) is authorized to build on its own branch (`claude/h1d2-build`), tested on fixture ledgers only, with
+  checks by both model families. It authorizes no merge, no push of the build and no use of a real ledger.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

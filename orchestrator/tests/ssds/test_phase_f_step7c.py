@@ -289,17 +289,21 @@ class TeamLoss(TeamLedger):
             self.loss(admission)
 
     def test_a_loss_under_unqualified_cannot_be_held_without_a_redesignation(self) -> None:
-        """§23.8's witness-loss row: the gate admits the loss, but the unchanged witness set cannot hold it (F46,
-        F51); a redesignation carrying the loss is 7e's."""
+        """§23.8's witness-loss row: the unchanged witness set cannot hold the loss (F46, F51), so none is prepared or
+        admitted unless the set is stated lost (Phase H HR22, HR24); a redesignation carrying the loss is 7e's."""
 
         one = self.append(self.genesis, 1, "1")
         self.checkpoint(one, "w0", "w1", "w2")
         self.rewind_to_genesis()
         admission = self.team({"w0": self.roots["w0"]})  # two of three witnesses lost
         self.assertEqual(admission.qualification(admission.chain()).state, "UNQUALIFIED")
-        self.assertEqual([a["status"] for a in admission.prepare_loss()["abandoned"]], ["POSSIBLY_ADMITTED"])
-        with self.assertRaisesRegex(AdmissionHalted, "reading F51"):
-            self.loss(admission)
+        fields, _ = admission.reading(admission.chain()).fields(self.trees)
+        self.assertEqual([a["status"] for a in fields["abandoned"]], ["POSSIBLY_ADMITTED"])
+        rec = record("LEDGER_LOSS", target=None, actor=self.human(), fields=fields)
+        for attempt in (admission.prepare_loss, lambda: admission.admit_lifecycle(
+                rec, sshsig(self.private, admission.lifecycle_message(rec)), None)):
+            with self.assertRaisesRegex(AdmissionHalted, "gives 1 of the 2 answers"):
+                attempt()
         self.assertEqual(len(admission.chain().entries), 1)
 
     def test_a_mark_no_witness_reports_is_named(self) -> None:
@@ -313,9 +317,9 @@ class TeamLoss(TeamLedger):
     def test_nothing_abandoned_is_refused(self) -> None:
         admission = self.team({"w0": self.roots["w0"]})
         self.assertEqual(admission.qualification(admission.chain()).state, "UNQUALIFIED")
-        self.assertEqual(admission.prepare_loss()["abandoned"], [])
-        with self.assertRaisesRegex(EntryInvalid, "redesignation"):
-            self.loss(admission)
+        self.assertEqual(admission.reading(admission.chain()).named, [])
+        with self.assertRaisesRegex(EntryInvalid, "redesignation"):  # its set stated lost, for it does not answer (HR24)
+            admission.prepare_recovery("LEDGER_LOSS", self.human(), lost=[self.genesis.digest])
 
 
 if __name__ == "__main__":

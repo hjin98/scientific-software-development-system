@@ -52,7 +52,7 @@ class WitnessModel:
     f: int
     witnesses: tuple[WitnessSpec, ...]
 
-    def _set(self) -> tuple[Any, ...]:
+    def _set(self) -> tuple[Any, ...]:  # by ``repr``: a member of another's bytes may be no text, and still compares
         return (self.deployment_class, self.n, self.q_a, self.r, self.f, *sorted(map(repr, self.witnesses)))
 
     def __eq__(self, other: object) -> bool:
@@ -109,7 +109,7 @@ def is_recovery(entry: LedgerEntry) -> bool:
     return (entry.lifecycle or {}).get("kind") in RECOVERY_RECORDS
 
 
-def _scope_refs(record: Mapping[str, Any]) -> list[str | None]:
+def scope_refs(record: Mapping[str, Any]) -> list[str | None]:
     """The digests of the scopes ``record`` references: every reference of a loss or a resolution is one, and so is each
     after a redesignation's first, which is its report (HR17, HR24). A record has at most one."""
 
@@ -161,7 +161,7 @@ class Notice:
     @classmethod
     def of(cls, entry: LedgerEntry) -> Notice:
         return cls(entry.entry_json, entry.signature,
-                   next((entry.objects[d] for d in _scope_refs(entry.lifecycle) if d in entry.objects), None))
+                   next((entry.objects[d] for d in scope_refs(entry.lifecycle) if d in entry.objects), None))
 
     def encode(self) -> bytes:
         return canonical_json({"entry": self.entry_json.decode("utf-8"), "signature": self.signature.hex(),
@@ -191,7 +191,7 @@ class Notice:
             if key is None or (entry["ledger_id"], entry["position"]) != (checkpoint.ledger_id, checkpoint.position) \
                     or record["kind"] not in RECOVERY_RECORDS:
                 return None
-            if _scope_refs(record) != ([] if self.scope is None else ["sha256:" + hashlib.sha256(self.scope).hexdigest()]):
+            if scope_refs(record) != ([] if self.scope is None else ["sha256:" + hashlib.sha256(self.scope).hexdigest()]):
                 return None
             if record["kind"] == "FORK_RESOLUTION" and self.scope is None or record["kind"] != "FORK_RESOLUTION" \
                     and named_set(record) is None:
@@ -639,8 +639,24 @@ class Qualification:
         return self.state == "QUALIFIED"
 
 
+def abandonments(entry: LedgerEntry) -> list[Mapping[str, Any]]:
+    """The heads a recovery ``entry`` abandons. A loss and a resolution list them; a redesignation that leaves heads
+    behind names them in the report its record references (§23.4, §23.8; A24; Phase H HR22)."""
+
+    record = entry.lifecycle or {}
+    if record.get("kind") in ("FORK_RESOLUTION", "LEDGER_LOSS"):
+        return [a for a in record["fields"]["abandoned"] if isinstance(a, Mapping)]
+    if record.get("kind") != "WITNESS_SET_REDESIGNATION":
+        return []
+    try:
+        named = json.loads(entry.objects[record["refs"][0]["digest"]])["abandoned"]
+        return [a for a in named if isinstance(a["digest"], str) and type(a["position"]) is int]
+    except (IndexError, KeyError, TypeError, ValueError, RecursionError):
+        return []
+
+
 def _abandoned(chain: Chain, through: int) -> frozenset[str]:
-    """Entry digests the human-gated resolutions in the chain's first ``through + 1`` entries name as abandoned.
+    """Entry digests the human-gated recovery records in the chain's first ``through + 1`` entries name as abandoned.
 
     Admission of those records is the caller's to establish: ``qualify`` reads them only inside a
     quorum-held prefix.
@@ -648,9 +664,7 @@ def _abandoned(chain: Chain, through: int) -> frozenset[str]:
 
     out = set()
     for entry in chain.entries[: through + 1]:
-        lifecycle = entry.lifecycle
-        if lifecycle and lifecycle["kind"] in ("FORK_RESOLUTION", "LEDGER_LOSS"):
-            out.update(a.get("digest", "") for a in lifecycle["fields"]["abandoned"])
+        out.update(a.get("digest", "") for a in abandonments(entry))
     return frozenset(out)
 
 
@@ -771,7 +785,7 @@ def noticed(chain: Chain) -> frozenset[int]:
     found = segments(chain)
     out = {start for start, _ in found[1:]}
     for entry in chain.entries[: chain.readable_through + 1]:
-        if is_recovery(entry) and entry.position not in out and _scope_refs(entry.lifecycle):
+        if is_recovery(entry) and entry.position not in out and scope_refs(entry.lifecycle):
             own = next(model for start, model in reversed(found) if start <= entry.position)
             scope = scope_of(entry)
             if scope is None or any(model != own for model in scope.stages):
@@ -782,7 +796,7 @@ def noticed(chain: Chain) -> frozenset[int]:
 def scope_of(entry: LedgerEntry) -> Scope | None:
     """The scope a recovery ``entry`` references, or None: it references none, or not one that can be read."""
 
-    refs = _scope_refs(entry.lifecycle)
+    refs = scope_refs(entry.lifecycle)
     return Scope.decode(entry.objects[refs[0]]) if len(refs) == 1 and refs[0] in entry.objects else None
 
 
@@ -806,7 +820,7 @@ def stages(chain: Chain, position: int) -> tuple[Stage, ...]:
         return ()
     changes = at > 0 and found[at][0] == position
     models, lost, excused = [m for _, m in found[at - 1 if changes else at: at + 1]], (), ()
-    if is_recovery(entry) and _scope_refs(entry.lifecycle):
+    if is_recovery(entry) and scope_refs(entry.lifecycle):
         scope = scope_of(entry)
         if scope is None:
             return ()
@@ -986,6 +1000,7 @@ __all__ = [
     "STATES", "WitnessModel", "WitnessSpec", "checkpoint_body", "checkpoint_message", "loss_status",
     "asked", "currentness", "host_keys", "lineage_witnesses", "publish_private", "qualify", "qualify_segments",
     "PinnedGenesis", "readable_ledger", "retirement_held", "retires", "same_ledger",
+    "abandonments", "scope_refs",
     "Notice", "RECOVERY_RECORDS", "SCOPE_FORMAT", "Scope", "Stage", "enclosing_repository", "is_recovery", "named_set",
     "noticed", "scope_of", "segments", "stages", "retirement_message",
     "retirement_verified", "write_all",

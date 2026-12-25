@@ -425,8 +425,8 @@ class TeamRedesign(TeamLedger):
 
     def test_a_loss_re_establishes_the_witness_set(self) -> None:
         """§23.8's witness-loss row with a later head (F62): the loss carries the redesignation. With the old set below
-        its read quorum the loss has to say so (Phase H HR20, HR24), which none does before H1d-2: it is refused until
-        the old set answers."""
+        its read quorum it has to state that set lost (Phase H HR22, HR24), and none is prepared without until that set
+        answers."""
 
         one = self.append(self.genesis, 1, "1")
         self.checkpoint(one, "w0", "w1", "w2")
@@ -436,17 +436,12 @@ class TeamRedesign(TeamLedger):
             folder.mkdir()
         admission = self.team({"w0": self.roots["w0"], **new})  # two of the old three lost
         self.assertEqual(admission.qualification(admission.chain()).state, "UNQUALIFIED")
-        fields = admission.prepare_loss()
-        self.assertEqual([a["status"] for a in fields["abandoned"]], ["POSSIBLY_ADMITTED"])
-        with self.assertRaisesRegex(AdmissionHalted, "reading F51"):
-            self.loss(admission)  # under the lost set, as 7c found
+        for witnesses in (None, TEAM_NEW):
+            with self.assertRaisesRegex(AdmissionHalted, "gives 1 of the 2 answers"):
+                admission.prepare_loss(witnesses)
         with self.assertRaisesRegex(EntryInvalid, "a later head is in evidence"):
             prepared, refs = admission.prepare_redesignation(TEAM_NEW)
             rec = redesignation(self.human(), prepared, refs)
-            admission.admit_lifecycle(rec, sshsig(self.private, admission.lifecycle_message(rec)), None)
-        carried = {**fields, "controls": {**fields["controls"], "witnesses": TEAM_NEW}}
-        rec = record("LEDGER_LOSS", target=None, actor=self.human(), fields=carried)
-        with self.assertRaisesRegex(AdmissionHalted, "gives 1 of the 2 answers"):
             admission.admit_lifecycle(rec, sshsig(self.private, admission.lifecycle_message(rec)), None)
         self.assertEqual(len(admission.chain().entries), 1)
         admission = self.team({**self.roots, **new})
@@ -461,6 +456,22 @@ class TeamRedesign(TeamLedger):
 
         bad = {**fields["controls"], "witnesses": {**TEAM_NEW, "q_a": 1}}
         self.assertTrue(any("not sound" in p for p in controls_problems(bad, fields["controls"], (), self.home.root)))
+
+    def test_a_loss_out_of_a_set_that_is_stated_lost(self) -> None:
+        one = self.append(self.genesis, 1, "1")
+        self.checkpoint(one, "w0", "w1", "w2")
+        self.rewind_to_genesis()
+        new = {f"n{i}": self.root / f"team-n{i}" for i in range(3)}
+        for folder in new.values():
+            folder.mkdir()
+        admission = self.team({"w0": self.roots["w0"], **new})
+        stated = admission.prepare_recovery("LEDGER_LOSS", self.human(), witnesses=TEAM_NEW, lost=[self.genesis.digest])
+        self.assertEqual([a["status"] for a in stated.record["fields"]["abandoned"]], ["POSSIBLY_ADMITTED"])
+        self.assertEqual(admission.admit_lifecycle(stated.record, sshsig(self.private, stated.message), None,
+                                                   objects={"scope": stated.scope}), 1)
+        held = admission.qualification(admission.chain())
+        self.assertEqual((held.state, held.head), ("QUALIFIED", 1))
+        self.assertEqual([s for s, _ in segments(admission.chain())], [0, 1])
 
     def test_a_loss_changing_the_set_is_held_by_the_reachable_old_set_too(self) -> None:
         # S5 deployment_classes_sound at redesignation (G2 §5.3 group 4)
