@@ -1199,7 +1199,10 @@ class Admission:
         back = ""
         if is_recovery(chain.entries[-1]) and chain.unreadable is None:
             reading = self.reading(chain)
-            back = f". {self._way_back(reading)}" if reading.unfinished is not None else ""
+            if reading.unjudged:  # no step back is taken before these are readable (H7R3)
+                back = f". {_UNREAD.format('; '.join(reading.unjudged))}"
+            elif reading.unfinished is not None:
+                back = f". {self._way_back(reading)}"
         files = self._files(w for stage in stages(chain, chain.readable_through) if not stage.excused
                             for w in stage.model.witnesses if w.kind == "FILE")
         names = [file.names(self.ledger_id) for file in files.values()] if len(chain.entries) == 1 else []

@@ -505,7 +505,7 @@ class Recovery(Fixture):
         """One old witness is left, and it holds an admitted change of set with its notice (B1). Taken as silent, the copy
         would name a set of its own over that change, and two copies would read ``QUALIFIED``."""
 
-        for name in ("checkpoint", "statement"):
+        for name in ("checkpoint", "statement", "folder that cannot be listed"):
             with self.subTest(file=name):
                 led = self.settled(led.cls)
                 led.admit(led.redesignation(led.witnesses(led.cls, "b"))), led.read()
@@ -515,7 +515,7 @@ class Recovery(Fixture):
                 led.silence("a0")
                 change = led.redesignation(new)
                 led.answer("a0")
-                path, cause = self.bad(led, name)
+                path, cause = (self.closed(self.folder(led), 0o300), DENIED) if "folder" in name else self.bad(led, name)
                 said = self.lost_word(led, path, cause)
                 asked = {**dict(self.requests(led)), CHANGE: change}
                 del asked["REPLICA_REDESIGNATION"]
@@ -564,9 +564,11 @@ class Recovery(Fixture):
                             led.stray(*(["a0"] if kind == "resolution" else []))
                             rec = getattr(led, kind)()
                         self.kill(lambda: led.admit(rec), writes)  # noqa: B023
-                        path, _ = self.bad(led, name)
-                        with self.refusing(led):
+                        path, cause = self.bad(led, name)
+                        with self.refusing(led) as caught:
                             led.admission().held_head()
+                        self.assertIn(self.lost_word(led, path, cause), str(caught.exception))
+                        self.assertNotIn("step back", str(caught.exception))
                         self.mended(path) if name == "checkpoint" else path.unlink()
                         led.admission().held_head()
                         self.assertEqual((led.read().state, led.read().head), ("QUALIFIED", 1))

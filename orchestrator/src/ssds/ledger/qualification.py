@@ -293,8 +293,8 @@ def read_whole(path: Path, bound: int) -> bytes:
 
 @dataclass(frozen=True)
 class Unjudged:
-    """A file that a witness keeps, or may keep, and that cannot be read whole: what it says is not known, and is never
-    taken as nothing (Phase H H7R3)."""
+    """A file that a witness keeps, or may keep, and that cannot be read whole, or its folder, which cannot be listed: what
+    it says is not known, and is never taken as nothing (Phase H H7R3)."""
 
     file: Path
     cause: str
@@ -326,16 +326,23 @@ class FileWitness:
 
     def read(self, ledger_id: str) -> list[Checkpoint] | None:
         """Every checkpoint the witness holds for the ledger, each with its notice, or None when it gives no report: it
-        is unreachable, or a checkpoint or the notice beside it is there and cannot be read whole (Phase H H7R3). Such a
-        file may hide a higher checkpoint, so it is not passed over; ``unread`` then names each. A notice is written
+        is unreachable, or its folder is there and cannot be listed, or a checkpoint or the notice beside it is there and
+        cannot be read whole (Phase H H7R3). Such a file or folder may hide a higher checkpoint, so it is not passed
+        over; ``unread`` then names each. A notice is written
         first (HR17), so a checkpoint read here was written with the one read after it. A notice without its checkpoint
         is never looked at."""
 
         self.unread = ()
-        names = self.names(ledger_id)
+        folder, names = self.directory(ledger_id), self.names(ledger_id)
         if names is None:
+            try:
+                os.listdir(folder)
+            except (FileNotFoundError, NotADirectoryError, ValueError):
+                pass
+            except OSError as why:
+                self.unread = (Unjudged.of(folder, why),)
             return None
-        folder, listed, out, unread = self.directory(ledger_id), set(names), [], []
+        listed, out, unread = set(names), [], []
         for name in names:
             if not name.endswith(".json"):
                 continue
