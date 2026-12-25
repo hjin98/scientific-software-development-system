@@ -35,7 +35,7 @@ from ssds.derivation import unit_rollback_codes  # 7b-iii-R7: native unit exits 
 from ssds.derivation import (Enactment, F, Support, Workflow, collateral, derive, enactment_preflight, frame_state, integration_frame_at,
                              integration_target, integration_trial, transformation_of)
 
-from .schedule import NotIssuable, Task, ready
+from .schedule import NotIssuable, Task, ready, uncorrupted
 
 
 def integration_request(issued: Any, candidate: str, base_position: int, base_commit: str) -> dict[str, Any]:
@@ -194,7 +194,7 @@ def reissues(chain: Any, trees: Any, held: Any, ancestry: Any = None,
     prefix = dataclasses.replace(chain, entries=chain.entries[: held.head + 1])
     objects = {d: o for e in prefix.entries for d, o in e.objects.items()}
     out = []
-    for o in Workflow(derive(prefix, trees, ancestry=ancestry, parents=parents)).obligations:
+    for o in Workflow(uncorrupted(derive(prefix, trees, ancestry=ancestry, parents=parents))).obligations:
         if o.kind == "REISSUE":
             original = json.loads(objects[o.target["envelope"]])["envelope"]
             out.append((original, {rid: json.loads(objects[rid]) for rid in o.params["records"]}))

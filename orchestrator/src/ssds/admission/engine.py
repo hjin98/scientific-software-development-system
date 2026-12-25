@@ -923,8 +923,14 @@ class Admission:
 
     def _continues(self, reading: Reading) -> None:
         """Nothing follows an unfinished recovery record (§23.8; Phase H HR21): the next one would settle it without the
-        sets it had to reach."""
+        sets it had to reach. And none is made on a chain with an entry whose version is not read, past a halt included
+        (§3.6; F50; HR27): it would sign away what another SSDS reads."""
 
+        chain = reading.chain
+        unread = chain.newer if chain.newer is not None else chain.unreadable
+        if unread is not None:
+            raise AdmissionHalted(f"this SSDS does not read the schema version of entry {unread}: no recovery record is "
+                                  "made on this chain (§3.6; HR27)")
         last = reading.unfinished
         if last is not None:
             raise AdmissionHalted(f"the {last.lifecycle['kind']} at {last.position} is not shown admitted, and nothing "

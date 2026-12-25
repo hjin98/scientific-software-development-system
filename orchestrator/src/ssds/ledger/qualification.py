@@ -106,7 +106,8 @@ SCOPE_FORMAT = "ssds.recovery-scope/1"
 
 
 def is_recovery(entry: LedgerEntry) -> bool:
-    return (entry.lifecycle or {}).get("kind") in RECOVERY_RECORDS
+    kind = (entry.lifecycle or {}).get("kind")
+    return isinstance(kind, str) and kind in RECOVERY_RECORDS
 
 
 def scope_refs(record: Mapping[str, Any]) -> list[str | None]:
@@ -632,7 +633,7 @@ class Qualification:
     head_digest: str | None = None
     provisional: int | None = None  # the replica's single provisional successor of H*
     critical: tuple[str, ...] = ()  # integrity obligations with CRITICAL attention
-    missing: tuple[str, ...] = ()  # with no chain of this ledger to read, what a reader still lacks (Phase H HR10)
+    missing: tuple[str, ...] = ()  # what a reader lacks: a chain of this ledger, or a version it reads (HR10, HR27)
 
     @property
     def current(self) -> bool:
@@ -645,7 +646,8 @@ def abandonments(entry: LedgerEntry) -> list[Mapping[str, Any]]:
 
     record = entry.lifecycle or {}
     if record.get("kind") in ("FORK_RESOLUTION", "LEDGER_LOSS"):
-        return [a for a in record["fields"]["abandoned"] if isinstance(a, Mapping)]
+        return [a for a in record["fields"]["abandoned"]
+                if isinstance(a, Mapping) and isinstance(a.get("digest", ""), str)]
     if record.get("kind") != "WITNESS_SET_REDESIGNATION":
         return []
     try:
@@ -770,6 +772,10 @@ def segments(chain: Chain) -> list[tuple[int, WitnessModel | None]]:
             else:
                 continue
             model = WitnessModel.from_json(raw)
+            if not all(isinstance(v, int) for v in (model.n, model.q_a, model.r, model.f)) or not all(
+                    isinstance(v, str) for v in (model.deployment_class, *(
+                        v for w in model.witnesses for v in (w.id, w.kind, w.location)))):
+                model = None
         except (KeyError, TypeError, ValueError, AttributeError):
             model = None
         if kind == "LEDGER_LOSS" and model is not None and model == out[-1][1]:
@@ -956,7 +962,8 @@ def currentness(chain: Chain, reports: Mapping[WitnessSpec, Sequence[Checkpoint]
     """The ledger's qualification, composed once for every reader (Phase F step 8a, reading F65; Phase H HR9): from
     what the witnesses of :func:`asked` report and hold, the mark and the pinned genesis. In order: ``INTEGRITY_HALT``
     for any halt, genesis included; ``RETIRED`` when any response holds a statement that retires this ledger; then the
-    checkpoint rules (:func:`qualify_segments`). Admission, the Interface and the Dispatcher all call it.
+    checkpoint rules (:func:`qualify_segments`), under which no head at or past an entry of an unreadable version is
+    current (HR27). Admission, the Interface and the Dispatcher all call it.
 
     With no chain of this ledger to read (none, no readable genesis, or one that begins with another genesis than the
     pinned one), the statement test runs from the pin alone, and ``UNQUALIFIED`` names what is missing (HR10)."""
@@ -969,7 +976,11 @@ def currentness(chain: Chain, reports: Mapping[WitnessSpec, Sequence[Checkpoint]
         keys = host_keys(chain)
         if any(retires(s, chain.ledger_id, keys) for s in held):
             return Qualification("RETIRED")
-        return qualify_segments(chain, reports, keys, high_water, authoritative)
+        held = qualify_segments(chain, reports, keys, high_water, authoritative)
+        if held.current and held.head > chain.readable_through:  # §3.6: it ends current assertion at that position
+            return Qualification("UNQUALIFIED", missing=(
+                f"this SSDS does not read the schema version of entry {chain.unreadable}",))
+        return held
     if pin is not None and any(retires(s, chain.ledger_id, pin.keys) for s in held):
         return Qualification("RETIRED")
     missing = ["no genesis is pinned"] if pin is None else list(pin.missing)

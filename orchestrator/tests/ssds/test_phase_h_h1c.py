@@ -390,7 +390,7 @@ class RestoreRefusals(Fixture):
                 ("a relative path", Source(Path("copy.git")), "not an absolute path"),
                 ("no repository", Source(self.root / "nowhere"), "cannot be read"),
                 ("no ledger ref", Source(empty), "holds no ledger ref"),
-                ("another ledger", Source(foreign), "cannot be read"),
+                ("another ledger", Source(foreign), "no readable genesis"),
                 ("another genesis", Source(regenerated := self.regenerated(led)), "no readable genesis"),
                 ("no entry commit", Source(source, self.baseline), "cannot be read"),
                 ("no commit identity", Source(source, "HEAD"), "no entry commit"),

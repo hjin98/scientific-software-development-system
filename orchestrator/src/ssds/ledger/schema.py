@@ -1048,27 +1048,40 @@ _ADMISSION_SECTION = shape(
 _ABSORPTION_SECTION = shape({"fence": optional(shape({"base": is_commit, "fence_commit": is_commit}))})
 
 
-def entry_violations(entry: Any) -> list[str]:
-    """Violations of the entry shape of §21.2 (records are checked separately)."""
+def newer_version(entry: Mapping[str, Any]) -> bool:
+    """Whether ``entry`` is of a schema version above the highest this SSDS reads, whatever members it has (§3.6)."""
+
+    return type(entry.get("schema")) is int and entry["schema"] > max(READABLE_SCHEMAS)
+
+
+def entry_violations(entry: Any, active: int | None = None) -> list[str]:
+    """Violations of the entry shape of §21.2 (records are checked separately), or ``UNREADABLE_SCHEMA`` alone for an
+    entry of a version that is not read (Phase H HR27), one of schema 2 while schema 1 is ``active`` included. A newer
+    version is told before the members are compared, any other after it."""
 
     if not isinstance(entry, dict):
         return ["an entry is an object"]
+    if newer_version(entry):
+        return ["UNREADABLE_SCHEMA"]
     required = {"ledger_id", "position", "schema", "prev", "entry_kind", "host_key_id", "incarnation_id", "obs",
                 "admission", "absorption", "lifecycle", "records"}
     problems = []
     if set(entry) != required:
         problems.append(f"entry fields must be exactly {sorted(required)}")
         return problems
-    if entry["schema"] not in READABLE_SCHEMAS:
+    if isinstance(entry["schema"], (float, list, dict)):
+        problems.append("schema outside its grammar")
+        return problems
+    if entry["schema"] not in READABLE_SCHEMAS or active == 1 and entry["schema"] == 2:
         problems.append("UNREADABLE_SCHEMA")
         return problems
     if not is_unit(entry["ledger_id"]) or not is_int(entry["position"]):
         problems.append("ledger_id or position outside its grammar")
     if entry["position"] == 0 and entry["prev"] is not None:
         problems.append("genesis has no prev")
-    if entry["position"] > 0 and not is_digest(entry["prev"]):
+    if is_int(entry["position"]) and entry["position"] > 0 and not is_digest(entry["prev"]):
         problems.append("prev is the previous entry digest")
-    if entry["entry_kind"] not in ENTRY_KINDS:
+    if not one_of(*ENTRY_KINDS)(entry["entry_kind"]):
         problems.append("entry_kind outside its grammar")
     if not is_token(entry["host_key_id"]) or not is_token(entry["incarnation_id"]):
         problems.append("host key or incarnation outside its grammar")
@@ -1082,7 +1095,7 @@ def entry_violations(entry: Any) -> list[str]:
         problems.append("an absorption entry carries its absorption section and no submitted records")
     if kind == "LIFECYCLE":
         lifecycle = entry["lifecycle"]
-        if not (isinstance(lifecycle, dict) and lifecycle.get("kind") in LIFECYCLE_TIER and entry["admission"] is None
+        if not (isinstance(lifecycle, dict) and one_of(*LIFECYCLE_TIER)(lifecycle.get("kind")) and entry["admission"] is None
                 and entry["absorption"] is None):
             problems.append("a lifecycle entry carries one lifecycle record")
         elif entry["obs"] is None and lifecycle.get("kind") not in RECOVERY_LIFECYCLE | {"GENESIS"}:

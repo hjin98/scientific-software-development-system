@@ -6,7 +6,8 @@ rejected (:class:`ChainRejected`); derivation never sees it. An authenticated
 entry that violates the closed schema, the entry tree layout or the agreement
 of the Git commit chain puts that position and every later one into
 ``INTEGRITY_HALT``. An entry of an unreadable schema version ends current
-assertion without being corruption.
+assertion without being corruption. Every other fault of an authenticated entry
+is a halt at its place in the chain: no value in it makes a reader raise.
 """
 
 from __future__ import annotations
@@ -60,6 +61,7 @@ from .schema import (
     is_digest,
     is_mode,
     is_token,
+    newer_version,
     record_id,
     submits,
     transformation_id,
@@ -129,6 +131,12 @@ class Chain:
         return (min(stops) if stops else len(self.entries)) - 1
 
     @property
+    def newer(self) -> int | None:
+        """The first entry of a newer schema version than this SSDS reads, past a halt included (Phase H HR27)."""
+
+        return next((e.position for e in self.entries if newer_version(e.entry)), None)
+
+    @property
     def genesis(self) -> dict[str, Any] | None:
         if not self.entries or self.readable_through < 0:
             return None
@@ -169,7 +177,8 @@ def _keys_in_force(chain_so_far: Sequence[LedgerEntry]) -> tuple[dict[str, str],
             continue
         if lifecycle.get("kind") == "GENESIS":
             roots = fields.get("trust_roots")
-            for key in (roots.get("admission_keys") if isinstance(roots, Mapping) else None) or []:
+            listed = roots.get("admission_keys") if isinstance(roots, Mapping) else None
+            for key in listed if isinstance(listed, list) else []:
                 if isinstance(key, Mapping) and isinstance(key.get("id"), str) and isinstance(key.get("public_key"), str):
                     keys[key["id"]] = key["public_key"]
             continue
@@ -193,8 +202,8 @@ def _genesis_keys(raw: RawEntry) -> dict[str, str]:
     try:
         entry = json.loads(raw.files["entry.json"])
         roots = entry["lifecycle"]["fields"]["trust_roots"]
-        return {k["id"]: k["public_key"] for k in roots.get("admission_keys", [])}
-    except (KeyError, TypeError, ValueError):
+        return {k["id"]: k["public_key"] for k in roots.get("admission_keys", []) if isinstance(k["public_key"], str)}
+    except (AttributeError, KeyError, TypeError, ValueError):
         return {}
 
 
@@ -219,7 +228,7 @@ def verify_chain(ledger_id: str, raws: Sequence[RawEntry]) -> Chain:
         if not isinstance(entry, dict):
             raise ChainRejected(f"position {position}: entry is not an object")
         trusted = accepted if halt is None else accepted[:halt]
-        keys, compromised = _keys_in_force(trusted) if trusted else (_genesis_keys(raw), {})
+        keys, compromised = _keys_in_force(trusted) if trusted else (_genesis_keys(raws[0]), {})
         key_id = entry.get("host_key_id")
         if not isinstance(key_id, str) or key_id not in keys:  # an unhashable value is no key (Phase G 8d re-check)
             raise ChainRejected(f"position {position}: key not in force")
@@ -244,18 +253,13 @@ def verify_chain(ledger_id: str, raws: Sequence[RawEntry]) -> Chain:
         previous_commit = raw.commit
         if halt is not None or unreadable is not None:
             continue
-        problems = entry_violations(entry)
-        if problems == ["UNREADABLE_SCHEMA"]:
-            unreadable = position
-            continue
         schema = active_schema(accepted[:-1])
-        if schema == 1 and entry.get('schema') == 2:
+        problems = entry_violations(entry, schema)
+        if problems == ["UNREADABLE_SCHEMA"]:
             unreadable = position
             continue
         if entry.get('schema') != schema:
             problems.append('entry schema differs from the in-force reader')
-        if canonical_json(entry) != entry_json:
-            problems.append("entry.json is not canonical")
         if entry.get("ledger_id") != ledger_id or entry.get("position") != position:
             problems.append("ledger id or position does not match the chain")
         if not layout_ok:
@@ -264,17 +268,21 @@ def verify_chain(ledger_id: str, raws: Sequence[RawEntry]) -> Chain:
             problems.append("the Git commit chain disagrees with the prev chain")
         if key_id in compromised and position >= compromised[key_id]:
             problems.append("signed by a key declared compromised")
-        records = list(entry.get("records", [])) if isinstance(entry.get("records"), list) else []
-        if isinstance(entry.get("lifecycle"), dict):
-            records.append(entry["lifecycle"])
-        for record in records:
-            problems.extend(f"record: {p}" for p in entry_record_problems(record, schema, accepted[:-1]))
-        life = item.lifecycle
-        if life is not None and life.get('kind') == 'SCHEMA_MIGRATION':
-            system = next((e.lifecycle['fields']['system'] if e.lifecycle['kind'] == 'RULESET_ADOPTION'
-                           else e.lifecycle['ruleset']['system'] for e in reversed(accepted[:-1])
-                           if e.lifecycle and e.lifecycle['kind'] in ('GENESIS', 'RULESET_ADOPTION')), None)
-            problems.extend(migration_problems(life, schema, system))
+        records, life = item.records, item.lifecycle
+        if life is not None:
+            records.append(life)
+        try:
+            if canonical_json(entry) != entry_json:
+                problems.append("entry.json is not canonical")
+            for record in records:
+                problems.extend(f"record: {p}" for p in entry_record_problems(record, schema, accepted[:-1]))
+            if life is not None and life.get('kind') == 'SCHEMA_MIGRATION':
+                system = next((e.lifecycle['fields']['system'] if e.lifecycle['kind'] == 'RULESET_ADOPTION'
+                               else e.lifecycle['ruleset']['system'] for e in reversed(accepted[:-1])
+                               if e.lifecycle and e.lifecycle['kind'] in ('GENESIS', 'RULESET_ADOPTION')), None)
+                problems.extend(migration_problems(life, schema, system))
+        except (ValueError, RecursionError) as why:  # a number that is no integer, a lone surrogate, deep nesting
+            problems.append(f"no canonical JSON: {why}")
         if problems:
             halt, halt_reasons = position, tuple(problems)
     return Chain(ledger_id, tuple(accepted), halt, halt_reasons, unreadable)
@@ -393,7 +401,7 @@ class _Objects:
             if mode & 0o170000 == 0o040000:
                 stack.append(iter(self._entries(oid, path + b"/")))
             else:  # a submodule's commit is no blob and rejects the chain, as ``cat-file blob`` did
-                files[path.decode("utf-8")] = self.read(oid + "^{blob}", "blob")[1]
+                files[path.decode("utf-8", "surrogateescape")] = self.read(oid + "^{blob}", "blob")[1]
         return files
 
     def _failure(self) -> ChainRejected:
@@ -408,7 +416,8 @@ class _Objects:
 
 
 def read_raw(repo: Path, head: str) -> list[RawEntry]:
-    """The entry chain ending at ``head``, oldest first: each entry's first parent until the genesis entry."""
+    """The entry chain ending at ``head``, oldest first: each entry's first parent until the genesis entry, which has no
+    parent, or ``position`` 0 and a null ``prev``."""
 
     raws: list[RawEntry] = []
     commit: str | None = head
@@ -427,8 +436,8 @@ def read_raw(repo: Path, head: str) -> list[RawEntry]:
                 parsed = json.loads(files.get("entry.json", b"{}"))
             except (ValueError, RecursionError):
                 parsed = None
-            position = parsed.get("position") if isinstance(parsed, dict) else None  # verify_chain refuses the rest
-            if position == 0 or not parents or len(raws) > 10_000_000:
+            first = isinstance(parsed, dict) and parsed.get("position") == 0 and parsed.get("prev") is None
+            if first or not parents or len(raws) > 10_000_000:  # verify_chain refuses the rest
                 break
             commit = parents[0]
     finally:

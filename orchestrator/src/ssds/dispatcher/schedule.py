@@ -13,7 +13,7 @@ import dataclasses
 from dataclasses import dataclass
 from typing import Any
 
-from ssds.derivation import AGENT_ROLES, READY, Workflow, derive
+from ssds.derivation import AGENT_ROLES, READY, Workflow, corrupt_from, derive
 
 
 class NotIssuable(RuntimeError):
@@ -40,6 +40,16 @@ def task_id(obligation_id: str, position: int) -> str:
     return f"task-{position}-{obligation_id.removeprefix('sha256:')[:16]}"
 
 
+def uncorrupted(support: Any) -> Any:
+    """The derived state ``support``, where no entry at or before its head is corrupt: with one, nothing is issued or
+    re-issued (§5.7; R116; Phase H HR27)."""
+
+    corrupt = corrupt_from(support.s.h, support.s.n)
+    if corrupt is not None:
+        raise NotIssuable(f"INTEGRITY_HALT from position {corrupt}: a corrupt entry; nothing is issued (§5.7)")
+    return support
+
+
 def would_issue(chain: Any, trees: Any, held: Any, open_tasks: Any = (), ancestry: Any = None,
                 parents: Any = None) -> tuple[Task, ...]:
     """The tasks the Dispatcher would issue at ``held``'s head, the qualified prefix's workflow read there, after
@@ -64,7 +74,7 @@ def ready(chain: Any, trees: Any, held: Any, ancestry: Any = None, parents: Any 
         raise NotIssuable(f"the ledger is {held.state} at {held.head}, provisional {held.provisional}: "
                           f"nothing is issued (§23.4)")
     prefix = dataclasses.replace(chain, entries=chain.entries[: held.head + 1])
-    admitted = workflow = Workflow(derive(prefix, trees, ancestry=ancestry, parents=parents))
+    admitted = workflow = Workflow(uncorrupted(derive(prefix, trees, ancestry=ancestry, parents=parents)))
     if frame is not None:
         workflow = workflow.request_workflow(frame)
         if workflow is None:
@@ -221,7 +231,7 @@ def observe(chain: Any, trees: Any, held: Any, ancestry: Any = None, parents: An
         report["held"] = [{**t.to_json(), "because": why} for t, why in deferred]
     except NotIssuable as refused:
         report["would_issue"], report["held"], report["withheld"] = [], [], str(refused)
-        if held.missing:  # no chain of this ledger to read: what is missing (Phase H HR10)
+        if held.missing:  # what the reader lacks (Phase H HR10, HR27)
             report["missing"] = list(held.missing)
     return report
 
