@@ -97,13 +97,13 @@ class ReaderVersions(test_ledger.LedgerFixture):
         for version in (2, 3):
             chain = verify_chain('demo', [raws[0], self.resigned(raws[1], {**body, 'schema': version})])
             self.assertEqual((chain.halt, chain.unreadable, chain.readable_through), (None, 1, 0))
-        # The legacy unreadable boundary precedes canonical-body validation.
+        # A number that is no integer is a halt in every member, the version included (Phase H HR27).
         # Sign malformed *wire bytes* rather than asking the JCS emitter to
         # construct a floating-point value outside its record domain.
         from ssds.core.api.v1 import canonical_json
         data = canonical_json({**body, 'schema': 2}).replace(b'"schema":2', b'"schema":2.0')
         chain = verify_chain('demo', [raws[0], self.resigned(raws[1], data)])
-        self.assertEqual((chain.halt, chain.unreadable, chain.readable_through), (None, 1, 0))
+        self.assertEqual((chain.halt, chain.unreadable, chain.readable_through), (1, None, 0))
 
 
 class PredecessorEntries(SchemaFixture):
