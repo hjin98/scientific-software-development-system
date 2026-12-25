@@ -267,7 +267,8 @@ class Repeated(Genesis):
                 self.assertRaises(GenesisRefused) as why:
             self.admit(signature)
         self.assertRegex(why.exception.problems[0], NOT_COMPLETED)
-        self.assertIn("was not completed: it is not known whether ledger demo moved", why.exception.problems[0])
+        self.assertIn("was not completed: git ended with status -9 and no message; ledger demo has no ref, or it "
+                      "cannot be read.", why.exception.problems[0])
         self.finishes(signature)
 
     def test_the_checkpoint_is_there_and_its_write_ended_in_an_error(self) -> None:

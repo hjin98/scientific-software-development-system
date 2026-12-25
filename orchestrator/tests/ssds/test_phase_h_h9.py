@@ -29,7 +29,7 @@ from ssds.admission.engine import AdmissionHalted, EntryInvalid, Source
 from ssds.admission.publish import Publisher
 from ssds.dispatcher.home import DispatcherHome
 from ssds.ledger import read, resources
-from ssds.ledger.append import AppendFailed, AppendRefused, move_ref
+from ssds.ledger.append import AppendRefused, move_ref
 from ssds.ledger.qualification import ResourceExhausted, home_size
 from ssds.ledger.read import ledger_ref, read_chain
 
@@ -399,12 +399,13 @@ class CutRequest(Cuts):
 
 class CutGenesis(Cuts):
     def test_a_genesis_has_no_old_head(self) -> None:
-        """No ref is then where the move began; one that stands and is not read leaves it unknown."""
+        """Git answers for a ref that it cannot read as for none, and that is what is said, moved or not."""
 
-        for cut, answers, error, said in (("K1", (), AppendFailed, KILLED.format(-9)), ("K3", (), None, None),
-                                          ("K1", (128,), AppendFailed, KILLED.format(-9)),
+        neither = f"{KILLED.format(-9)}; ledger .* has no ref, or it cannot be read"
+        for cut, answers, error, said in (("K1", (), AppendRefused, neither), ("K3", (), None, None),
+                                          ("K1", (128,), AppendRefused, neither),
                                           ("K1", (NO_START,), AppendRefused, "it is not known whether"),
-                                          ("K3", (128,), AppendRefused, "it is not known whether"),
+                                          ("K3", (128,), AppendRefused, neither),
                                           ("K3", (NO_START,), AppendRefused, "it is not known whether")):
             with self.subTest(cut=cut, answers=answers):
                 led = self.ledger()
@@ -418,8 +419,8 @@ class CutGenesis(Cuts):
 
 class HomeGone(h7a.Keys):
     def test_a_home_that_cannot_be_made_keeps_the_request(self) -> None:
-        """The home is away while the writer's lock is asked for, or the lock is a link: a refusal, nothing written, and
-        the request waits."""
+        """The home is away or cannot be reached while the writer's lock is asked for, or the lock is a link: a refusal,
+        nothing written, and the request waits."""
 
         led = self.of("LOCAL_TRUST")
         request, before = self.request("later"), self.state(led)
@@ -436,6 +437,18 @@ class HomeGone(h7a.Keys):
             admission.process(self.baseline)
         led.home.root.unlink()
         away.rename(led.home.root)
+        self.assertEqual((admission.queue, self.state(led)), ([request], before))
+
+        def closed(home: Any, ledger_id: str) -> Any:
+            home.root.parent.chmod(0)
+            return real(home, ledger_id)
+
+        try:
+            with mock.patch.object(type(led.home), "writer", closed), \
+                    self.assertRaisesRegex(AdmissionHalted, "no writer's lock: .*Permission denied"):
+                admission.process(self.baseline)
+        finally:
+            led.home.root.parent.chmod(0o700)
         self.assertEqual((admission.queue, self.state(led)), ([request], before))
         lock = led.home.root / "state" / led.name / "writer.lock"  # nothing has written here yet
         lock.symlink_to(self.root / "elsewhere")

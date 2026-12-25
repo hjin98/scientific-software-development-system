@@ -30,7 +30,7 @@ from ssds.core.api.v1 import canonical_json
 
 from .qualification import (RETIREMENT_FILE, Checkpoint, FileWitness, RetirementStatement, checkpoint_body,
                             checkpoint_message, retirement_message, write_all)
-from .read import HARDENED, entry_digest, git_environment, ledger_head, ledger_ref, names_a_ref
+from .read import HARDENED, entry_digest, git_environment, ledger_head, ledger_ref
 from .signatures import HostKey, entry_message
 
 _ZERO = "0" * 40
@@ -269,7 +269,7 @@ def move_ref(repo: Path, ledger_id: str, commit: str, expected: str | None, *,
     it names ``commit``. That this call moved it follows only for a caller that has read ``expected`` under the
     writer's lock: equal entries make equal commits, so after an ordinary refusal the ref may have named ``commit``
     before; after a kill it is taken as this call's. ``AppendFailed``: it still names ``expected``.
-    ``AppendRefused``: it names another commit, or cannot be read."""
+    ``AppendRefused``: it names another commit, or none, or cannot be read."""
 
     with moving() as locks:
         result = _git(repo, ["update-ref", ledger_ref(ledger_id), commit, expected or _ZERO], check=False,
@@ -279,12 +279,10 @@ def move_ref(repo: Path, ledger_id: str, commit: str, expected: str | None, *,
     unknown = f"it is not known whether ledger {ledger_id} moved from {expected} to {commit}: its ref cannot be read"
     try:
         found = ledger_head(repo, ledger_id)
-        # Git answers for a ref it cannot read as for none, so without an old head the ref's file is looked for
-        unread = found is None and (expected is not None or names_a_ref(repo))
     except OSError as exc:
         raise AppendRefused(f"{unknown}: {exc}") from None
-    if unread:
-        raise AppendRefused(unknown)
+    if found is None:  # Git answers for a ref that it cannot read as for none: a genesis cannot tell them apart
+        raise AppendRefused(unknown if expected else f"{_said(result)}; ledger {ledger_id} has no ref, or it cannot be read")
     if found == expected:
         raise AppendFailed(_said(result))
     if found != commit or result.returncode > 0:
