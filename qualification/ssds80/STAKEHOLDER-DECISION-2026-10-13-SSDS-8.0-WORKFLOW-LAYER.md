@@ -3445,6 +3445,16 @@ text again first?" The first was recommended. The stakeholder answered "Yes, bui
 
 It authorizes no merge, no push and no use of a real ledger.
 
+**216. The damaged copy, shared logs, and three more parts (2026-12-25).** Claude Opus 5.6 asked: "Should I go with my recommendation on all three: repair the damaged-copy rule once more, document the shared-log limit without adding a
+check, and build H7d, H7e and H4's second part once their Claude check passes?" Each had been put with its alternative: to leave the damaged-copy rule out of Phase H; to refuse a scratch repository whose log files are shared; one more
+Codex round on the three plans first. The stakeholder answered "Yes to all three".
+
+- **SD-413 (H2c, HR31):** the rule for a lost or damaged replica is repaired once more, in the sentence that the check of revision 87 found (its B2), and then checked by Claude. SD-409's order stands: it is built last and separately.
+- **SD-414 (Q-H6-2):** option (a). A scratch repository made with hard links shares the product's log files, and a write to it can append lines to the product's Git log; no file, commit or ref of the product changes. This is disclosed as a limit. No check is added.
+- **SD-415:** parts H7d, H7e and H4a-2 count as cleared to build once their repaired text has passed Claude's check. Codex then checks the built code. SD-407's limits stand.
+
+They authorize no merge, no push and no use of a real ledger.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
