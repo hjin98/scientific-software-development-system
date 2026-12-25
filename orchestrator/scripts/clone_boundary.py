@@ -41,10 +41,11 @@ ENV = {
     **{name: value for name, value in os.environ.items() if name in ("PATH", "SYSTEMROOT")},
     "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
     "GIT_NO_REPLACE_OBJECTS": "1", "GIT_GRAFT_FILE": _ABSENT, "GIT_SHALLOW_FILE": _ABSENT,
-    "GIT_OPTIONAL_LOCKS": "0",
+    "GIT_ALLOW_PROTOCOL": "", "GIT_OPTIONAL_LOCKS": "0",
 }
 #: GR41's command-line values, the same as ``ssds.content.git``'s: no transport, so a partial-clone configuration
-#: cannot start a lazy fetch that runs a program.
+#: cannot start a lazy fetch that runs a program. The empty ``GIT_ALLOW_PROTOCOL`` above holds that also where the
+#: repository allows a transport by name (Phase H H6R1).
 HARDENED = ["-c", "core.useReplaceRefs=false", "-c", "core.hooksPath=" + os.devnull, "-c", "core.fsmonitor=",
             "-c", "core.commitGraph=false", "-c", "protocol.allow=never"]
 

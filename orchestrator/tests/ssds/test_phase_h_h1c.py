@@ -999,8 +999,8 @@ class Foreign(Fixture):
         object once the import has been sized, so that the fetch itself meets the gap. Git is told to fetch missing objects
         from ``upload-pack`` too, as versions without the repair of CVE-2024-32004 do unasked."""
 
-        plain = append._environment
-        self.enterContext(mock.patch.object(append, "_environment", lambda extra=None: {
+        plain = append.git_environment
+        self.enterContext(mock.patch.object(append, "git_environment", lambda extra=None: {
             **plain(extra), "GIT_NO_LAZY_FETCH": "0"}))
 
         led = self.ledger()

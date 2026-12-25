@@ -72,8 +72,9 @@ def git(repository: Path, *args: str, data: bytes | None = None, local_fetch: bo
     just created (``build``'s pilot or ``verify``'s scratch rebuild), and nothing else."""
 
     allow = ["-c", "protocol.file.allow=always"] if local_fetch else []
+    env = {**ENV, "GIT_ALLOW_PROTOCOL": "file"} if local_fetch else ENV
     result = subprocess.run(["git", "-C", str(repository), *HARDENED, *allow, *args],  # noqa: S603 - fixed argv
-                            input=data, capture_output=True, check=False, env=ENV)
+                            input=data, capture_output=True, check=False, env=env)
     if result.returncode != 0:
         raise Refused(f"git {args[0]} failed in {repository}: {result.stderr.decode('utf-8', 'replace').strip()}")
     return result.stdout

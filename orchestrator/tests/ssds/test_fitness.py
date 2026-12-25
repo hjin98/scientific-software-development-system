@@ -48,9 +48,9 @@ CLEAN: dict[str, str] = {
     f"{S}/api/v1.py": "from ssds.derivation import *\n",
     f"{S}/spi/__init__.py": "",
     f"{S}/spi/v1.py": "",
-    f"{S}/ledger/read.py": "import subprocess\nsubprocess.run(['git', 'cat-file', '--batch'])\n",
+    f"{S}/ledger/read.py": "import subprocess\nsubprocess.run(['git', *HARDENED, 'cat-file', '--batch'])\n",
     f"{S}/ledger/qualification.py": "",
-    f"{S}/ledger/append.py": "import subprocess\nsubprocess.run(['git', 'update-ref', 'refs/ssds/ledger/x'])\n",
+    f"{S}/ledger/append.py": "import subprocess\nsubprocess.run(['git', *HARDENED, 'update-ref', 'refs/ssds/ledger/x'])\n",
     f"{S}/ledger/restore.py": "",
     f"{S}/admission/request.py": "",
     f"{S}/admission/genesis.py": (
@@ -351,10 +351,10 @@ class ShadowBoundarySensorTests(_Discriminator):
 
     def test_writing_git_subcommands_appear_only_in_the_append(self) -> None:
         path = f"{S}/ledger/read.py"
-        self.assertViolations({path: "ARGS = ['git', 'push']\n"}, {("B1", path)})
+        self.assertViolations({path: "ARGS = ['git', *HARDENED, 'push']\n"}, {("B1", path)})
         path = f"{S}/content/git.py"
-        self.assertViolations({path: "ARGS = ['git', 'update-ref']\n"}, {("B1", path)})
-        self.assertViolations({path: "ARGS = ['git', '-C', 'repo', 'push']\n"}, {("B1", path)})
+        self.assertViolations({path: "ARGS = ['git', *HARDENED, 'update-ref']\n"}, {("B1", path)})
+        self.assertViolations({path: "ARGS = ['git', *HARDENED, '-C', 'repo', 'push']\n"}, {("B1", path)})
         self.assertViolations({path: "run(repo, ['hash-object', '-w'])\n"}, {("B1", path)})
         self.assertViolations({path: "run(repo, ['cat-file', '--batch'])\n"}, set())
 
@@ -375,13 +375,35 @@ class ShadowBoundarySensorTests(_Discriminator):
                        "dispatcher/effects.py"):
             self.assertViolations({f"{S}/{module}": "import subprocess\n"}, set())
         for module in ("admission/publish.py", "interface/envelope.py", "dispatcher/effects.py"):
-            self.assertViolations({f"{S}/{module}": "import subprocess\nARGS = ['git', 'update-ref']\n"}, set())
+            self.assertViolations({f"{S}/{module}": "import subprocess\nARGS = ['git', *HARDENED, 'update-ref']\n"}, set())
         for module in ("dispatcher/runner.py", "dispatcher/harness.py"):
             path = f"{S}/{module}"
-            self.assertViolations({path: "import subprocess\nARGS = ['git', 'push']\n"}, {("B1", path)})
+            self.assertViolations({path: "import subprocess\nARGS = ['git', *HARDENED, 'push']\n"}, {("B1", path)})
         for module in ("admission/publisher.py", "admission/request.py", "interface/commands.py", "dispatcher/issue.py"):
             path = f"{S}/{module}"
             self.assertViolations({path: "import subprocess\n"}, {("B1", path)})
+
+    def test_a_writing_subcommand_after_an_expanded_argument(self) -> None:
+        """Phase H H6R2: the shared options, which are expanded, do not hide the subcommand from B1."""
+
+        path = f"{S}/content/git.py"
+        for options in ("'-c', 'core.hooksPath=/dev/null'", "*HARDENED"):
+            with self.subTest(options=options):
+                found = _run({path: f"ARGS = ['git', '-C', repo, {options}, 'update-ref', r]\n"})
+                self.assertEqual({v for v in found if v[0] == "B1"}, {("B1", path)})
+
+    def test_every_git_command_holds_the_shared_options(self) -> None:
+        """Phase H H6R2: outside Core, a runner cannot start Git without H6R1's options."""
+
+        for module in ("ledger/read.py", "content/git.py", "admission/publish.py", "interface/envelope.py"):
+            path = f"{S}/{module}"
+            with self.subTest(module=module):
+                self.assertViolations({path: "ARGS = ['git', 'cat-file', '--batch']\n"}, {("B2", path)})
+                self.assertViolations({path: "ARGS = ('git', '-C', repo, *options, 'cat-file')\n"}, {("B2", path)})
+                for shared in ("HARDENED", "_NO_REPLACE"):
+                    self.assertViolations({path: f"ARGS = ['git', '-C', repo, *{shared}, 'cat-file']\n"}, set())
+        self.assertViolations({f"{C}/records.py": "ARGS = ['git', 'cat-file']\n"}, set())
+
 
 if __name__ == "__main__":
     unittest.main()

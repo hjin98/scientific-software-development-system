@@ -27,12 +27,16 @@ import subprocess
 import sys
 from pathlib import Path
 
-ENV = {**os.environ, "GIT_OPTIONAL_LOCKS": "0", "LC_ALL": "C"}
+sys.dont_write_bytecode = True  # this file may lie in the repository it certifies
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from clone_boundary import ENV, HARDENED  # noqa: E402
+
 SCHEMA = 2
 
 
 def git(repository: Path, *args: str) -> bytes:
-    return subprocess.run(["git", "--no-optional-locks", "-C", str(repository), *args], check=True,
+    return subprocess.run(["git", *HARDENED, "--no-optional-locks", "-C", str(repository), *args], check=True,
                           capture_output=True, stdin=subprocess.DEVNULL, env=ENV, timeout=600).stdout
 
 

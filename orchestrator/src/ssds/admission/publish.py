@@ -21,7 +21,6 @@ Its writer is its own: Admission may not import the Dispatcher, so it does not r
 from __future__ import annotations
 
 import hashlib
-import os
 import re
 import subprocess
 import time
@@ -29,6 +28,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from ssds.derivation import IntegrationCommit
+from ssds.ledger.qualification import HARDENED, git_environment, scratch_refusal
 
 _SHA1 = re.compile(r"[0-9a-f]{40}")
 
@@ -44,14 +44,9 @@ class PublicationFailed(RuntimeError):
 
 
 def _git(repo: Path, args: list[str], data: bytes | None = None, *, check: bool = True) -> subprocess.CompletedProcess:
-    # No inherited Git redirection, user/system configuration, replace objects, prompts or hooks.
-    env = {k: v for k, v in os.environ.items() if k in ("PATH", "SYSTEMROOT")}
-    env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull, GIT_NO_REPLACE_OBJECTS="1",
-               GIT_TERMINAL_PROMPT="0", LC_ALL="C")
     try:
-        result = subprocess.run(["git", "-C", str(repo), "-c", "core.hooksPath=/dev/null",
-                                 "-c", "core.useReplaceRefs=false", *args],
-                                input=data, capture_output=True, env=env, check=False, timeout=60)
+        result = subprocess.run(["git", *HARDENED, "-C", str(repo), *args], input=data, capture_output=True,
+                                env=git_environment(), check=False, timeout=60)
     except (subprocess.SubprocessError, OSError) as why:
         # an unresponsive or unreachable host, or no Git at all: an operational failure, never an attempt or a lost
         # compare-and-swap (§22.4: appends stop, fail closed; R101; L7c's checks, K4)
@@ -82,19 +77,16 @@ class Publisher:
 
     # -- guards ---------------------------------------------------------------------------------------------------
 
-    def _guard(self, *refs: str) -> None:
-        """Refuse the governed product repository (its common directory, work tree, or an object or ref path
-        redirected into either) and any non-SHA-1 scratch repository, before any write."""
+    def _guard(self) -> None:
+        """Refuse a repository whose writes could reach the governed product repository
+        (:func:`ssds.ledger.qualification.scratch_refusal`) and any non-SHA-1 scratch repository, before any write."""
 
-        common = _path(self.scratch, ["--git-common-dir"])
-        product_common = _path(self.governed_product, ["--git-common-dir"])
-        top = _git(self.governed_product, ["rev-parse", "--show-toplevel"], check=False)
-        protected = (product_common,) + ((Path(top.stdout.decode().strip()).resolve(),) if top.returncode == 0 else ())
-        paths = [common, _path(self.scratch, ["--git-path", "objects"])]
-        for ref in refs:
-            paths += [_path(self.scratch, ["--git-path", ref]), _path(self.scratch, ["--git-path", "logs/" + ref])]
-        if any(path.is_relative_to(root) for path in paths for root in protected):
-            raise PublishRefused("the publisher refuses the governed product repository")
+        try:
+            refused = scratch_refusal(self.scratch, self.governed_product)
+        except (subprocess.SubprocessError, OSError) as why:  # as in ``_git``
+            raise PublicationFailed(f"git rev-parse did not complete: {why}") from None
+        if refused is not None:
+            raise PublishRefused(f"the publisher refuses {refused}")
         if _git(self.scratch, ["rev-parse", "--show-object-format=storage"]).stdout.strip() != b"sha1":
             raise PublishRefused("the publisher requires a SHA-1 product repository (R42, R115)")
 
@@ -127,7 +119,7 @@ class Publisher:
         from .request import BoundaryRefused
 
         try:
-            self._guard(self.ref)
+            self._guard()
             return {"repository": str(_path(self.scratch, ["--git-common-dir"])), "ref": self.ref}
         except (PublicationFailed, PublishRefused) as exc:
             raise BoundaryRefused(str(exc)) from None
@@ -137,7 +129,7 @@ class Publisher:
         attempted. ``True`` when it moved; ``False`` when the ref held another commit (a lost compare-and-swap,
         still an attempt). A Git failure raises :class:`PublicationFailed` and is never an attempt (R101)."""
 
-        self._guard(self.ref)
+        self._guard()
         if not (_SHA1.fullmatch(old) and _SHA1.fullmatch(new)):
             raise PublishRefused("a compare-and-swap needs two commit identities")
         moved = _git(self.scratch, ["update-ref", "--no-deref", self.ref, new, old], check=False)
@@ -184,7 +176,7 @@ class Publisher:
         if not re.fullmatch(namespace + r"/[0-9a-f]{40,64}", isolated):
             raise PublishRefused("the isolated ref must match the spec's namespace")
         ref = "refs/ssds/" + isolated
-        self._guard(ref)
+        self._guard()
         old = _git(self.scratch, ["rev-parse", "--verify", "--quiet", ref], check=False)
         if old.returncode not in (0, 1) or old.returncode == 0 and old.stdout.strip().decode() != spec.commit:
             raise PublishRefused("the isolated ref is already bound to another commit or cannot be read")

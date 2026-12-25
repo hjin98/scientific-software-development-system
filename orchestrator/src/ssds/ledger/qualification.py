@@ -15,6 +15,7 @@ import json
 import os
 import secrets
 import stat
+import subprocess
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -23,7 +24,8 @@ from typing import Any
 
 from ssds.core.api.v1 import canonical_json
 
-from .read import Chain, ChainRejected, LedgerEntry, entry_digest, is_digest, is_unit, ledger_head
+from .read import (HARDENED, Chain, ChainRejected, LedgerEntry, entry_digest, git_environment, is_digest, is_unit,
+                   ledger_head)
 from .signatures import CHECKPOINT_DOMAIN, entry_message, verify_host
 
 DEPLOYMENT_CLASSES = {"LOCAL_TRUST": (1, 1, 1, 0), "TEAM": (3, 2, 2, 0), "HARDENED": (4, 3, 3, 1)}
@@ -1005,6 +1007,7 @@ __all__ = [
     "noticed", "scope_of", "segments", "stages", "retirement_message",
     "retirement_verified", "write_all",
     "quorum_sound",
+    "HARDENED", "git_environment", "scratch_refusal",  # for every Git runner outside the ledger (H6R1, H6R3)
     # the home's resource limits (Phase G GR57, GR58)
     "APPEND_MARGIN", "OBJECT_MARGIN", "DEFAULT_CEILING_FRACTION", "DEFAULT_DISK_CAP", "DEFAULT_DISK_FLOOR", "DiskGate",
     "ResourceExhausted", "Settings", "blob_budget", "cgroup_limit", "check_disk", "check_memory", "configured_ceiling",
@@ -1236,6 +1239,49 @@ def _is_repository(directory: Path) -> bool:
     head, objects, refs = (_mode(directory / name) for name in ("HEAD", "objects", "refs"))
     return (head is not None and not stat.S_ISDIR(head)
             and all(m is not None and (stat.S_ISDIR(m) or stat.S_ISLNK(m)) for m in (objects, refs)))
+
+
+def scratch_refusal(scratch: Path, governed: Path) -> str | None:
+    """What a writer into the ``scratch`` repository must refuse, or None: a write there could land in the ``governed``
+    product repository (Phase F F70; gate-lift R64, R109; Phase H H6R3).
+
+    Git writes objects, refs and reflogs, all in a repository's common directory, and a linked worktree's own reflog in
+    its Git directory. Those folders may hold no symbolic link, the structural rule of :class:`Home`, and the common
+    directory and every place of the product lie apart. A mount is not seen. A Git process that cannot run raises."""
+
+    def asked(repo: Path, *args: str) -> Path | None:
+        found = subprocess.run(["git", *HARDENED, "-C", str(repo), "rev-parse", "--path-format=absolute",  # noqa: S603
+                                *args], capture_output=True, check=False, env=git_environment(), timeout=60)
+        path = os.fsdecode(found.stdout.removesuffix(b"\n"))
+        return Path(path).resolve() if found.returncode == 0 and path else None
+
+    common, git_dir = asked(scratch, "--git-common-dir"), asked(scratch, "--git-dir")
+    product = asked(governed, "--git-common-dir")
+    if common is None or git_dir is None or product is None:
+        return f"{governed if product is None else scratch}: no Git repository"
+    written = ("objects", "refs", "logs")
+    for place in (product, asked(governed, "--show-toplevel"), *((product / name).resolve() for name in written)):
+        if place is not None and (common.is_relative_to(place) or place.is_relative_to(common)):
+            return f"the governed product repository: {common} is not apart from {place}"
+    into = "a scratch repository whose writes could reach the governed product repository"
+    if not git_dir.is_relative_to(common):
+        return f"{into}: {git_dir} lies outside its common directory {common}"
+    pending = [path for path in (*(common / name for name in written), git_dir / "logs") if os.path.lexists(path)]
+    for path in pending:
+        if path.is_symlink():
+            return f"{into}: {path} is a symbolic link"
+    while pending:
+        folder = pending.pop()
+        try:
+            with os.scandir(folder) as entries:
+                for entry in entries:
+                    if entry.is_symlink():
+                        return f"{into}: {entry.path} is a symbolic link"
+                    if entry.is_dir(follow_symlinks=False):
+                        pending.append(Path(entry.path))
+        except OSError as why:
+            return f"{into}: {folder} cannot be listed ({why.strerror})"
+    return None
 
 
 class HomeRefused(ValueError):

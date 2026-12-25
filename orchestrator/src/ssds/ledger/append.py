@@ -29,7 +29,7 @@ from ssds.core.api.v1 import canonical_json
 
 from .qualification import (RETIREMENT_FILE, Checkpoint, FileWitness, RetirementStatement, checkpoint_body,
                             checkpoint_message, retirement_message, write_all)
-from .read import _HARDENED, _environment, entry_digest, ledger_head, ledger_ref
+from .read import HARDENED, entry_digest, git_environment, ledger_head, ledger_ref
 from .signatures import HostKey, entry_message
 
 _ZERO = "0" * 40
@@ -63,8 +63,8 @@ def _git(repo: Path, args: list[str], data: bytes | None = None, extra: Mapping[
 
     try:
         result = subprocess.run(  # noqa: S603 - fixed argv
-            ["git", *_DURABLE, *_HARDENED, "-C", str(repo), *args], input=data, capture_output=True, check=False,
-            env=_environment(extra), pass_fds=tuple(locks),
+            ["git", *_DURABLE, *HARDENED, "-C", str(repo), *args], input=data, capture_output=True, check=False,
+            env=git_environment(extra), pass_fds=tuple(locks),
         )
     except OSError as exc:  # Git could not be started: operational, never an answer (L7c's re-check, Codex M1)
         raise AppendUnavailable(f"git could not run: {exc}") from None
@@ -147,8 +147,8 @@ def _product_git(repo: Path, args: list[str], data: bytes | None = None) -> subp
     fsmonitor's empty value, no replace objects, grafts, shallow file or commit-graph, and no transport."""
 
     try:
-        return subprocess.run(["git", *_HARDENED, "-C", str(Path(repo).absolute()), *args],  # noqa: S603
-                              input=data, capture_output=True, check=False, env=_environment())
+        return subprocess.run(["git", *HARDENED, "-C", str(Path(repo).absolute()), *args],  # noqa: S603
+                              input=data, capture_output=True, check=False, env=git_environment())
     except OSError as exc:  # Git could not be started: operational, never an answer
         raise AppendUnavailable(f"git could not run: {exc}") from None
 
