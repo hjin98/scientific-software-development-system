@@ -331,10 +331,9 @@ class Executor:
                   workspace: str | None = None) -> tuple[dict[str, Any], str]:
         """The request journaled, then the execution ended (B1's order); the caller then sends it. These writes
         complete the run, so no disk gate refuses them and no memory check fires. The run's workspace goes after
-        ``exec_ended`` and before the request is sent, in a ``finally`` so no stop can skip it, and the home is
-        measured again: a task that wrote past the cap is then stopped at Admission's append gate, its request
-        undecided and resubmitted unchanged by ``recover`` (Phase G GR58, VB1; ``recover`` alike, the build check's
-        B2)."""
+        ``exec_ended`` and before the request is sent, in a ``finally`` so no stop can skip it: a task that wrote past
+        the cap is then stopped at Admission's append gate, its request undecided and resubmitted unchanged by
+        ``recover`` (Phase G GR58, VB1; ``recover`` alike, the build check's B2)."""
 
         with resources.suppressed():
             signed, rid = self._request(record, objects, gated=False)
@@ -343,7 +342,6 @@ class Executor:
             finally:
                 if workspace is not None:
                     self.workspaces.remove_run(self.ledger_id, workspace)
-                    resources.disk_gate(self.home.root).remeasure()
         return signed, rid
 
     def _finish(self, run_id: str, incomplete: str | None, record: dict[str, Any], objects: dict[str, str],

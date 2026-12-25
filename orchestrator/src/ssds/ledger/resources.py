@@ -109,11 +109,10 @@ def settings(home: Path | None = None) -> Settings:
 
 
 def reset() -> None:
-    """Forget loaded settings and measured homes (tests; a new command in this process). The ceiling is computed
-    at each check, so nothing else is cached."""
+    """Forget loaded settings (tests; a new command in this process). The ceiling is computed at each check, and the
+    home measured at each gate, so nothing else is cached."""
 
     _SETTINGS.clear()
-    _GATES.clear()
 
 
 # -- the memory ceiling -----------------------------------------------------------------------------------------------
@@ -315,12 +314,11 @@ def free_space(root: Path) -> int:
 
 
 class DiskGate:
-    """One SSDS home's disk accounting for this command: measured by one walk at the first gate, then advanced by
-    each gated write's estimate."""
+    """One SSDS home's disk accounting. Every gate walks the home and keeps nothing, so it sees what other commands
+    have written since the last one (Phase H H9R4)."""
 
     def __init__(self, root: Path) -> None:
         self.root = Path(root)
-        self.size: int | None = None
 
     def _refuse(self, what: str, estimate: int, size: int, free: int) -> None:
         limits = settings(self.root)
@@ -332,37 +330,18 @@ class DiskGate:
                                     f"{limits.disk_floor}-byte floor")
 
     def check(self, estimate: int, what: str) -> None:
-        """Refuse before writing when ``estimate`` more bytes would pass the cap or the floor; else count them."""
+        """Refuse before writing when ``estimate`` more bytes would pass the cap or the floor."""
 
-        if self.size is None:
-            self.size = home_size(self.root)
-        self._refuse(what, estimate, self.size, free_space(self.root))
-        self.size += estimate
-
-    def forget(self) -> None:
-        """A new command: the next gate walks the home again."""
-
-        self.size = None
-
-    def remeasure(self) -> int:
-        self.size = home_size(self.root)
-        return self.size
+        self._refuse(what, estimate, home_size(self.root), free_space(self.root))
 
     def verify(self, what: str) -> None:
-        """After a write whose estimate may undershoot (an import): measured again, an overrun stops here."""
+        """After a write whose estimate may undershoot (an import): an overrun stops here."""
 
-        self._refuse(what, 0, self.remeasure(), free_space(self.root))
-
-
-_GATES: dict[Path, DiskGate] = {}
+        self._refuse(what, 0, home_size(self.root), free_space(self.root))
 
 
 def disk_gate(root: Path) -> DiskGate:
-    key = Path(root)
-    found = _GATES.get(key)
-    if found is None:
-        found = _GATES[key] = DiskGate(key)
-    return found
+    return DiskGate(root)
 
 
 def check_disk(root: Path, estimate: int, what: str) -> None:
