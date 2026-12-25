@@ -1011,9 +1011,10 @@ class PilotScript(pilot.Pilot):
                                    modes=pilot.UNGOVERNED)
         self.assertEqual(len(prepare_genesis(spec, home, lambda commit_id: {}[commit_id]).problems), 2)
         self.assertEqual(files(folder), before)
+        self.assertEqual(self.admit(signature=signature), 0, self.err + self.out)  # H4a-1 finishes it
         self.assertEqual(self.admit(signature=signature), 1)
         self.assertEqual(self.out.splitlines()[0], "genesis refused:")
-        self.assertIn("already exists", self.out)
+        self.assertIn("already keeps a high-water mark", self.out)
         self.assertNotIn("report", self.out + self.err)
 
 

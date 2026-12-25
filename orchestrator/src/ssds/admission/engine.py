@@ -55,7 +55,7 @@ from ssds.derivation import rollback_exits, unit_rollback_codes  # 7b-iii-R5/R7:
 from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, HostKey, append_entry, import_commits,
                                 retirement_body, retirement_statement, seal, write_checkpoint, write_retirement)
 from ssds.ledger.restore import append_on_side, restore_head, source_view
-from ssds.ledger.qualification import (RECOVERY_RECORDS, RETIREMENT_FILE, SETTLE_ATTEMPTS, Checkpoint, FileWitness,
+from ssds.ledger.qualification import (RECOVERY_RECORDS, SETTLE_ATTEMPTS, Checkpoint, FileWitness,
                                        HighWaterMark, HomeRefused, Notice, PinnedGenesis, Qualification, Scope,
                                        StateRefused, WitnessModel, WitnessSpec, asked, checkpoint_body,
                                        checkpoint_message, currentness, host_keys, is_recovery, lineage_witnesses,
@@ -69,7 +69,7 @@ from .authorize import authorize
 from .checks import (changes_content, content_identity, gate_reference_diagnostics, guarded_member, is_reattestation, on_merits, over_bounds, producing_context, record_problems,
                      referenced_objects, referenced_records, referenced_revisions, request_problems, target_references,
                      transformation_named, unread_core, verified_objects)
-from .genesis import NOTHING_SIGNED, AdmissionHome, KeyUnusable, signing_key
+from .genesis import NOTHING_SIGNED, AdmissionHome, KeyUnusable, kept_for_ledger, signing_key
 from .lifecycle import (IDENTITY_KINDS, identity_problems, lifecycle_message, lifecycle_problems, migration_problems,
                         redaction_problems, retirement_problems)
 from .loss import Choice, Reading, entries_shown, in_force as loss_in_force, new_model, controls_problems, misplaced, \
@@ -90,6 +90,10 @@ _CAS_ATTEMPTS = 3
 #: What a refusal for the key begins with, for an entry that is already there (Phase H H7R1).
 _UNHELD = ("Entry {} is in the ledger, and its checkpoint is not yet at enough witnesses. This start signed nothing and "
            "wrote nothing.")
+#: What a halt adds at a genesis that its witness, which answers, does not hold: no start finishes it (Phase H H4R2).
+_UNWRITTEN = ("Its first receipt was never written, or the witness has lost what it held. If this home and its witness were "
+              "never put back from a copy, and nothing was lost from the witness, repeat the genesis command with the same "
+              "signature. If you do not know that, change nothing, keep every copy, and ask.")
 #: ``qualification``'s default: the mark is read there.
 _STORED: Any = object()
 
@@ -1103,7 +1107,7 @@ class Admission:
                 problems.append(_NO_FOLDER.format(w.id, w.location, self.ledger_id))
             elif names is None:
                 problems.append(f"the new witness {w.id!r} does not answer (§23.8)")
-            elif any(name.endswith((".json", ".notice")) or name == RETIREMENT_FILE for name in names):
+            elif kept_for_ledger(names):
                 problems.append(f"the new witness {w.id!r} already holds something for this ledger (§23.8)")
         return problems
 
@@ -1163,9 +1167,10 @@ class Admission:
         return ""
 
     def _stopped(self, chain) -> str:
-        """What a halted start adds: each ``FILE`` witness that must hold the chain's last entry and may not be mounted
-        (H3R8), and the step back where the chain ends in a recovery record that it could not complete (HR26). With a
-        step back it names no new set, which is refused there."""
+        """What a halted start adds: for a genesis whose witness answers and holds nothing, when its command may be given
+        again (H4R2); each ``FILE`` witness that must hold the chain's last entry and may not be mounted (H3R8), and the
+        step back where the chain ends in a recovery record that it could not complete (HR26). With a step back it names
+        no new set, which is refused there."""
 
         if not chain.entries or chain.halt is not None or not readable_ledger(chain, self._pinned()):
             return ""
@@ -1175,7 +1180,10 @@ class Admission:
             back = f". {self._way_back(reading)}" if reading.unfinished is not None else ""
         files = self._files(w for stage in stages(chain, chain.readable_through) if not stage.excused
                             for w in stage.model.witnesses if w.kind == "FILE")
-        return "".join(f". The witness {w.id!r} has no folder {file.directory(self.ledger_id)}: its medium may not be "
+        names = [file.names(self.ledger_id) for file in files.values()] if len(chain.entries) == 1 else []
+        unheld = bool(names) and all(found is not None and not kept_for_ledger(found) for found in names)
+        return (f". {_UNWRITTEN}" if unheld else "") + "".join(
+                       f". The witness {w.id!r} has no folder {file.directory(self.ledger_id)}: its medium may not be "
                        "mounted: mount it and start again. Do not make this folder"
                        + ("" if back else ". If the witness is lost, a person names a new set with `recover`")
                        for w, file in files.items() if file.unmounted(self.ledger_id)) + back

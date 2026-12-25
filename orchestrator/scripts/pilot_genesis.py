@@ -178,7 +178,8 @@ def check_only_this_ledger(root: Path, ledger_id: str) -> None:
             continue
         if directory.is_symlink() or not directory.is_dir():
             raise Refused(f"{directory} is not a plain directory")
-        own = re.compile(rf"{re.escape(allowed)}|\.{re.escape(allowed)}\.[0-9a-f]+\.tmp")  # a killed key write leaves one
+        own = re.compile(rf"{re.escape(allowed)}|\.{re.escape(allowed)}\.[0-9a-f]+\.tmp"  # a killed key write leaves one
+                         + (rf"|{re.escape(allowed)}\.unfinished-[0-9a-f]{{16}}" if parts == ("ledgers",) else ""))
         others = sorted(name for name in os.listdir(directory) if not own.fullmatch(name))
         if others:
             raise Refused(f"{directory} holds another ledger's entries ({', '.join(others)}); the pilot home holds "
