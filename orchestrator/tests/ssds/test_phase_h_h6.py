@@ -33,7 +33,7 @@ from ssds.core import git as core_git
 from ssds.derivation import IntegrationCommit
 from ssds.dispatcher import effects
 from ssds.interface import envelope
-from ssds.ledger import append
+from ssds.ledger import append, qualification
 from ssds.ledger.read import HARDENED, git_environment
 
 from . import test_gate_lift_l8l_admission as l8l
@@ -194,6 +194,20 @@ class HostileConfiguration(Repositories):
             with self.subTest(writer=name), self.hostile():
                 self.assertEqual(WRITERS[name][1](self.scratch(), self.product), SPEC.commit)
         self.assertEqual(self.left(), [])
+
+    def test_the_ledgers_import_asks_no_program_for_an_alternates_refs(self) -> None:
+        ledger, real = self.root / "ledger.git", append._git
+        git(self.root, "clone", "--quiet", "--bare", "--shared", str(self.scratch()), str(ledger))
+        git(ledger, "config", "core.alternateRefsCommand", str(self.program("alternate")))
+
+        def without(repo, args, *more, **options):
+            return real(repo, ["gc.auto=0" if a == "core.alternateRefsCommand=:" else a for a in args], *more, **options)
+
+        append._fetch_product(ledger, self.product, [self.head])
+        self.assertEqual((git(ledger, "cat-file", "-t", self.head), self.left()), ("commit", []))
+        with mock.patch.object(append, "_git", without):
+            append._fetch_product(ledger, self.product, [self.head])
+        self.assertEqual(self.left(), ["ran-alternate"], "control")
 
 
 class PartialClone(Repositories):
@@ -467,6 +481,23 @@ class Containment(Repositories):
                     self.assertRaises(publish.PublicationFailed):
                 materialize(scratch, self.product)
 
+    def test_a_folder_that_ends_while_it_is_looked_at_refuses_nothing(self) -> None:
+        """An agent's push makes and removes its own folder under ``objects``; the walk may meet it between the two."""
+
+        scratch, scan, met = self.scratch(), os.scandir, []
+        passing = scratch / ".git/objects/incoming-1"
+        passing.mkdir()
+
+        def scandir(folder):
+            if Path(folder) == passing:
+                passing.rmdir()
+                met.append(folder)
+            return scan(folder)
+
+        with mock.patch("ssds.ledger.qualification.os.scandir", scandir):
+            self.assertIsNone(qualification.scratch_refusal(scratch, self.product))
+        self.assertEqual(met, [passing])
+
     # -- what stays allowed ------------------------------------------------------------------------------------------
 
     def cloned(self, how: str):
@@ -543,7 +574,7 @@ def extras(runner: tuple[str, str], subcommand: str, argv: list[str]) -> tuple[l
     if runner == ("ledger.append", "_git"):
         if subcommand == "fetch":
             return ([*append._DURABLE, "-c", "protocol.file.allow=always", "-c", "gc.auto=0", "-c",
-                     "maintenance.auto=false"], {"GIT_ALLOW_PROTOCOL": "file"})
+                     "maintenance.auto=false", "-c", "core.alternateRefsCommand=:"], {"GIT_ALLOW_PROTOCOL": "file"})
         return append._DURABLE, append._FIXED_IDENTITY if subcommand == "commit-tree" else {}
     if runner in {("content.git", "_start"), ("content.git", "_auxiliaries")} or \
             runner == ("content.git", "_git") and "-l" in argv:  # the persistent reader's own listing

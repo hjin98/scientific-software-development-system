@@ -1279,6 +1279,8 @@ def scratch_refusal(scratch: Path, governed: Path) -> str | None:
                         return f"{into}: {entry.path} is a symbolic link"
                     if entry.is_dir(follow_symlinks=False):
                         pending.append(Path(entry.path))
+        except FileNotFoundError:  # gone since it was listed, as a push's own folder is when it ends
+            continue
         except OSError as why:
             return f"{into}: {folder} cannot be listed ({why.strerror})"
     return None

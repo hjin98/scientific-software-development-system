@@ -13,7 +13,8 @@ A snapshot holds refs, reflogs, objects and status, plus filesystem fingerprints
 (ignored files included) and Git storage. Symlinks are recorded without following them. Submodules and special
 files refuse the comparison. ``compare`` exits 1 on an endpoint difference. A write reverted between snapshots
 cannot be excluded by this sensor; the read-only execution paths also need review. Reads may update access times,
-which are excluded. Git optional locks are off, so ``status`` never refreshes the index.
+which are excluded. Git optional locks are off, so ``status`` never refreshes the index. ``status`` runs a content
+filter that the repository's own configuration names, where a file must be read again.
 """
 
 from __future__ import annotations

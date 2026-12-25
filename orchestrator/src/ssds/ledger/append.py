@@ -162,7 +162,7 @@ def _fetch_product(ledger_repo: Path, source_repo: Path, commits: Sequence[str])
     those files rewrite. After the fetch, every fetched commit's history must be complete in the ledger, read under
     the ledger's own hardened environment; otherwise the fetch fails (revision 61's re-check, R-B1). The product
     path is absolute and follows ``--``, so it is never read as an option or a ``host:path`` transport. The ledger
-    side keeps the durable object writes."""
+    side keeps the durable object writes, and runs no program its own configuration names for an alternate's refs."""
 
     source = Path(source_repo).absolute()
     found = _product_git(source, ["rev-parse", "--path-format=absolute", "--git-common-dir"])
@@ -175,7 +175,7 @@ def _fetch_product(ledger_repo: Path, source_repo: Path, commits: Sequence[str])
     # No auto-gc in the ledger: Git's ``gc --auto`` after a fetch could briefly double pack space with no gate; 13c
     # owns the controlled repack (Phase G GR58, RN5).
     result = _git(ledger_repo, ["-c", "protocol.file.allow=always", "-c", "gc.auto=0", "-c", "maintenance.auto=false",
-                                "fetch", "--quiet", "--no-tags", "--", str(source), *commits],
+                                "-c", "core.alternateRefsCommand=:", "fetch", "--quiet", "--no-tags", "--", str(source), *commits],
                   extra={"GIT_ALLOW_PROTOCOL": "file"}, check=False)
     if result.returncode != 0:
         raise AppendFailed(result.stderr.decode("utf-8", "replace").strip())
