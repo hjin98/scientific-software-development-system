@@ -1266,7 +1266,8 @@ def scratch_refusal(scratch: Path, governed: Path) -> str | None:
     into = "a scratch repository whose writes could reach the governed product repository"
     if not git_dir.is_relative_to(common):
         return f"{into}: {git_dir} lies outside its common directory {common}"
-    pending = [path for path in (*(common / name for name in written), git_dir / "logs") if os.path.lexists(path)]
+    looked = dict.fromkeys((*(common / name for name in written), git_dir / "logs"))  # ``logs`` once where they are one
+    pending = [path for path in looked if os.path.lexists(path)]
     for path in pending:
         if path.is_symlink():
             return f"{into}: {path} is a symbolic link"
