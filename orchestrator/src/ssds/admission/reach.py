@@ -19,8 +19,7 @@ from ssds.core.api.v1 import canonical_json
 from ssds.derivation import TreeSource, trust_roots
 from ssds.ledger.qualification import (SCOPE_FORMAT, WitnessModel, abandonments, is_recovery, named_set, scope_of,
                                        scope_refs)
-from ssds.ledger.read import lifecycle_message
-from ssds.ledger.signatures import verify_sshsig
+from ssds.ledger.read import lifecycle_message, verify_sshsig
 
 from .loss import Reading, in_force, loss_problems, redesignation_problems, report_ref, resolution_problems
 
