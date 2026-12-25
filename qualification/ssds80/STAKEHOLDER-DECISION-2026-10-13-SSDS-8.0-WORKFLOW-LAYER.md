@@ -3417,6 +3417,13 @@ advantage of this boosted period."
 - **SD-406:** step H2 of the Phase H plan is detailed and checked. Until 2027-01-03 independent work may run in parallel agents. Claude reads this as covering drafts of the plans of steps H3 to H9, as documents only.
   It authorizes no build, no merge, no push and no use of a real ledger; how builds are authorized (SD-372) is unchanged.
 
+**213. Phase H steps may be built once their plans are checked, until 2027-01-03 (2026-12-25).** Claude asked, as the first of five open decisions: "Building until January 3: 'yes, build after checks' or 'ask me each time'. Either
+way, I'd still ask before every merge, every push and any use of a real ledger.", and in several earlier messages: "may I build each Phase H step on its own branch until January 3 once its plan passes both the Claude and Codex
+checks". The stakeholder answered "Yes, build after checks". Earlier the same night the stakeholder had said: "Continue once the 5-hr window refreshes and keep the use rate just below the 5-hr limit."
+
+- **SD-407:** until 2027-01-03 each part of the Phase H plan may be built on its own branch, on fixture ledgers only, once its detailed plan has passed the checks of both model families. This takes the place of SD-372's separate
+  authorization of each step for that time. It authorizes no merge, no push and no use of a real ledger. The other four decisions asked for in the same message are open.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
