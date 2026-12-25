@@ -990,7 +990,7 @@ class UnitPresentation(TestCase):
             self.assertEqual(governs["mode"], "NATIVE")
             text = brief_for(chain, f.trees, held, task, "HARNESS", lambda *_: None, f.graph, f.admission.parents)
             self.assertTrue(text)
-            issued = issue(journal, f.issuer, task, held, governs=governs, route="HARNESS", brief=text)
+            issued = issue(journal, f.issuer, task, held, governs=governs, route="HARNESS", brief=text, workflow=w)
             self.assertEqual(issued.envelope["governs"]["mode"], "NATIVE")
             self.assertEqual(issued.envelope["obligation_id"], task.obligation_id)
             s = f.state()

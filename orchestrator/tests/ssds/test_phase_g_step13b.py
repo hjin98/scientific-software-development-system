@@ -1051,7 +1051,8 @@ class HarnessRoute(l8l.DispatcherCollection):
                     if task.obligation_id == self.o.id)
         journal = Journal(self.home, "demo")
         workspaces = Workspaces(journal.home)
-        issue(journal, self.issuer, task, held, governs={"mode": "NATIVE", "ruleset": L8KN_RULESET}, route="HARNESS")
+        issue(journal, self.issuer, task, held, governs={"mode": "NATIVE", "ruleset": L8KN_RULESET}, route="HARNESS",
+              workflow=self.wf())
         collector = Collector(journal, self.issuer, admission.publisher, workspaces)
         before = files_of(self.home.root)
         with limits(cap=home_size(self.home.root) + 10), self.assertRaises(ResourceExhausted):

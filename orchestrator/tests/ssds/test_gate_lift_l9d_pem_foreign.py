@@ -136,7 +136,8 @@ class Foreign(MemoryLedger):
         found = [t for t in ready(self.chain(), self.trees, held) if t.obligation_id == o.id]
         self.assertEqual(len(found), 1, f"{o.kind} is not ready at the held head")
         text = brief_for(self.chain(), self.trees, held, found[0], "HARNESS", lambda source, path: None)
-        issued = issue(self.journal(), self.issuer, found[0], held, governs=NATIVE_GOVERNS, route="HARNESS", brief=text)
+        issued = issue(self.journal(), self.issuer, found[0], held, governs=NATIVE_GOVERNS, route="HARNESS", brief=text,
+                       workflow=Workflow(derive(self.chain(), self.trees)))
         self.issued = [*getattr(self, "issued", []), issued]
         return issued, text
 

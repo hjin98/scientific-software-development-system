@@ -14,13 +14,16 @@ import tempfile
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from unittest import mock
 
 from ssds.admission.engine import AdmissionHalted
 from ssds.admission.genesis import host_key
+from ssds.admission.request import EntryInvalid
 from ssds.cli import RECOVERY_REFUSALS, HomeAccess
 from ssds.dispatcher.consult import consultation
-from ssds.dispatcher.requests import reissues
-from ssds.dispatcher.schedule import NotIssuable, observe, ready
+from ssds.dispatcher.journal import Journal
+from ssds.dispatcher.requests import reissue, reissues
+from ssds.dispatcher.schedule import NotIssuable, issue, observe, ready, task_id
 from ssds.interface.operations import Session
 from ssds.ledger.append import append_entry, create_ledger_repository, write_checkpoint, write_retirement
 from ssds.ledger.evolution import read_declarations
@@ -32,6 +35,7 @@ from ssds.ledger.schema import CUTOVER_RULESET, KINDS
 from ssds.ledger.signatures import HostKey, entry_message
 
 from . import test_phase_f_step8a as schedule
+from . import test_phase_f_step8g_ii as retained
 from . import test_phase_h_h1b as ledgers
 from ._fixtures import RULESET, entry, genesis_record, git, human_key, record, sshsig
 from .test_phase_g_step8d import PRODUCER_GIT, Consultation, ProducerMixin
@@ -561,6 +565,21 @@ class Stored(Chains):
                 found = read_chain(self.repository, "demo")
                 self.assertEqual((len(found.entries), found.halt), (1, halt))
 
+    def test_a_missing_link_is_no_null_one(self) -> None:
+        """An entry at position 0 with a null ``prev`` ends the walk, whatever its commit's parent is. One without a
+        ``prev`` names nothing: it hides no entry beneath it, and is no part of a chain."""
+
+        genesis = self.after([], lifecycle=self.genesis)
+        body = json.loads(genesis.files["entry.json"])
+        del body["prev"]
+        without = self.raw(0, body)
+        self.assertEqual([(len(c.entries), c.halt) for c in (
+            read_chain(self.store(raws), "demo") for raws in ([genesis], [genesis, genesis]))], [(1, None), (1, None)])
+        for name, raws, place in (("the root", [without], 0), ("with a parent", [genesis, without], 1),
+                                  ("followed", [without, self.after([without])], 0)):
+            with self.subTest(name), self.assertRaisesRegex(ChainRejected, f"position {place}: prev does not name"):
+                read_chain(self.store(raws), "demo")
+
     def test_a_halted_genesis_alone_and_followed(self) -> None:
         """§5.7: a halt at 0 whatever follows it, and every reader says so."""
 
@@ -712,6 +731,62 @@ class Heads(ledgers.Fixture):
                 prepared = led.admission().prepare_recovery("LEDGER_LOSS", self.human())
                 self.assertEqual([(a["position"], a["digest"]) for a in prepared.showing["abandoned"]], [(2, appended.digest)])
                 led.empty("a0")
+
+    def test_a_notice_with_what_its_kind_does_not_have(self) -> None:
+        """Only a notice shows the record. A member that its kind does not have says nothing: the answer is the one for
+        the same record without it. A scope that cannot be read refuses, as it does on a chain (HR22)."""
+
+        led = self.ledger("TEAM")
+        led.hold(led.append())
+        led.read()
+        new, last = led.witnesses("TEAM", "b"), led.chain().entries[-1]
+        head = {"position": 1, "digest": last.digest, "status": "POSSIBLY_ADMITTED"}
+        scope = text({"format": SCOPE_FORMAT, "stages": [led.model], "lost": [], "changes": [], "statement": None})
+        left = {"witnesses": new, "continues_from": last.digest}
+
+        def put(kind: str, fields: dict, scope: bytes | None = None) -> str:
+            refs = [] if scope is None else [{"store": "LEDGER", "digest": "sha256:" + hashlib.sha256(scope).hexdigest(),
+                                              "media_type": "application/json"}]
+            if kind == "WITNESS_SET_REDESIGNATION" and refs:
+                refs.insert(0, {**refs[0], "digest": D})  # its report's place
+            made = led.append(with_id({**record(kind, target=None, actor=self.human(), fields=fields), "refs": refs}))
+            stored = led.chain().entries[-1]
+            led.rewind()
+            body = checkpoint_body(led.name, 2, made.digest, "c" * 40, led.key.key_id)
+            write_checkpoint(led.at("a0"), Checkpoint(**body, signature=led.key.sign(checkpoint_message(body)).hex(),
+                                                      notice=Notice(stored.entry_json, stored.signature, scope)))
+            return made.digest
+
+        def shown(kind: str, fields: dict, scope: bytes | None = None) -> list:
+            digest = put(kind, fields, scope)
+            try:
+                for asked in ("LEDGER_LOSS", "FORK_RESOLUTION"):
+                    with contextlib.suppress(EntryInvalid):  # its heads' statuses ask for the other record
+                        found = led.admission().prepare_recovery(asked, self.human()).showing["abandoned"]
+                        self.assertEqual([(a["position"], a["digest"]) for a in found], [(2, digest)])
+                        return [asked, *(a["status"] for a in found)]
+                self.fail("neither record is prepared")
+            finally:
+                led.empty("a0")
+
+        for kind, fields, scoped, others, expected in (
+                ("WITNESS_SET_REDESIGNATION", left, None, [{"abandoned": v} for v in (5, None, [5], [head])],
+                 ["FORK_RESOLUTION", "PROVED_NEVER_ADMITTED"]),
+                ("FORK_RESOLUTION", {"abandoned": []}, scope, [{"controls": v} for v in (5, {"witnesses": new})],
+                 ["LEDGER_LOSS", "POSSIBLY_ADMITTED"])):
+            for other in ({}, *others):
+                with self.subTest(kind, other=other):
+                    self.assertEqual(shown(kind, {**fields, **other}, scoped), expected)
+        for kind, fields in (("WITNESS_SET_REDESIGNATION", left), ("FORK_RESOLUTION", {"abandoned": []}),
+                             ("LEDGER_LOSS", {**SOUND["LEDGER_LOSS"][2], "controls": {
+                                 "witnesses": new, "trust_roots": {}, "ruleset": {}}})):
+            with self.subTest(kind, scope="unreadable"), self.assertRaisesRegex(AdmissionHalted, "cannot be read"):
+                shown(kind, fields, b"{}")
+        led.silence("b0", "b1", "b2")
+        with self.subTest("beside a change that may have been admitted"):
+            put("WITNESS_SET_REDESIGNATION", left)
+            with self.assertRaisesRegex(AdmissionHalted, "cannot be read"):
+                shown("FORK_RESOLUTION", {"abandoned": []}, b"{}")
 
     def test_a_notice_of_an_entry_that_follows_none(self) -> None:
         """Signed like any other, but it names no entry before it, which a recovery reads."""
@@ -894,6 +969,49 @@ class Answers(Consultation):
         write_retirement(self.witness, RetirementStatement(body, (
             (self.key.key_id, self.key.sign(retirement_message(body)).hex()),)))
         self.answers("INTEGRITY_HALT", "UNQUALIFIED")
+
+
+class Signings(retained.Retained):
+    """HR27, *nothing issued or reissued*, at the two calls that sign: a qualification alone reads ``QUALIFIED`` at a
+    corrupt entry."""
+
+    add, corrupt = Answers.add, Answers.corrupt
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.producer, self.ledger = self, self.home.ledger_repository("demo")
+        self.key, self.witness = host_key(self.home, "demo"), FileWitness(self.home.witness_root)
+
+    def signing(self, held, workflow, task, original):
+        """Both calls, with the key in force; the journal is the fixture's own."""
+
+        governs = {"mode": "LEGACY", "protocol": "7.2.1"}
+        return (lambda: reissue(self.in_force, original, held, workflow),
+                lambda: issue(Journal(self.home, "demo"), self.in_force, replace(task, task_id=task_id(
+                    task.obligation_id, held.head)), held, governs=governs, route="MANUAL", workflow=workflow))
+
+    def test_nothing_is_signed_at_or_past_a_corrupt_entry(self) -> None:
+        (original, _), good = self.pending(), self.workflow()
+        task = ready(self.chain(), self.trees, self.held())[0]
+        for more, why in ((self.corrupt(), "INTEGRITY_HALT from position 5"), ({}, "INTEGRITY_HALT from position 5")):
+            self.add(**more)
+            held = self.held()
+            self.assertEqual((held.state, held.provisional), ("QUALIFIED", None))
+            for workflow, reason in ((self.workflow(), why), (good, "not at the named head")):
+                for sign in self.signing(held, workflow, task, original):
+                    with self.subTest(head=held.head, reason=reason), \
+                            mock.patch.object(self.in_force, "issue", wraps=self.in_force.issue) as signed:
+                        with self.assertRaisesRegex(NotIssuable, reason):
+                            sign()
+                        signed.assert_not_called()
+                        self.assertEqual(Journal(self.home, "demo").entries(), [])
+
+    def test_both_are_signed_at_a_sound_head(self) -> None:
+        (original, _), held = self.pending(), self.held()
+        task = ready(self.chain(), self.trees, held)[0]
+        for sign in self.signing(held, self.workflow(), task, original):
+            self.assertEqual(sign().envelope["issued_at_position"], held.head)
+        self.assertEqual([e["kind"] for e in Journal(self.home, "demo").entries()], ["INTENT", "ISSUED", "HANDED"])
 
 
 class Undeclared(Answers):

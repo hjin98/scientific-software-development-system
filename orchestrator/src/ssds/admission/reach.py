@@ -45,7 +45,7 @@ class Left:
     named: tuple[Mapping[str, Any], ...]  # the heads it abandons, as far as that can be read
     model: WitnessModel | None  # the set it names
     sets: tuple[WitnessModel, ...]  # those its scope names, in its order, and that one
-    home: WitnessModel | None  # the set it is in force at, over which it is counted
+    home: WitnessModel | None  # the set it is in force at, over which it is counted; none where that cannot be read
     change: bool  # whether it puts a set in force that its chain did not; of a notice alone, whether it may
     side: Any = None  # the chain at hand it lies on
     leaves: WitnessModel | None = None  # the set that chain has in force before it
@@ -98,10 +98,11 @@ class Reach:
                         before.get(e.position), change and model is None or scope is None and bool(scope_refs(e.lifecycle)))
         for n in reading.notices:
             if n.at not in out and reading.off_chain(*n.at):
-                heads = n.record["fields"].get("abandoned", ())
                 # a new set is entirely new (HR19), so no entry off the chain can have put the chain's own set in force
-                out[n.at] = Left(*n.at, n.prev, n.record, tuple(heads), n.model,
-                                 _sets(n.scope, n.model), n.model or n.scope.stages[-1], n.model not in (None, self.own))
+                out[n.at] = Left(*n.at, n.prev, n.record, tuple(abandonments(n)), n.model, _sets(n.scope, n.model),
+                                 n.model or (n.scope.stages[-1] if n.scope is not None else None),
+                                 n.model not in (None, self.own),
+                                 unread=n.scope is None and bool(scope_refs(n.record)))
         return [out[at] for at in sorted(out)]
 
     @cached_property
@@ -138,7 +139,8 @@ class Reach:
 
         if left.side is not None:
             return self.reading.admitted_on(left.side, left.position)
-        return len(self.reading.having(left.at, True) & set(left.home.witnesses)) >= left.home.q_a
+        return left.home is not None \
+            and len(self.reading.having(left.at, True) & set(left.home.witnesses)) >= left.home.q_a
 
     def _abandons(self, by: Left, digest: str) -> bool:
         """Whether ``by`` names the entry, or a head over it that may have been admitted (HR13)."""

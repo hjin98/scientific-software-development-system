@@ -234,7 +234,7 @@ def verify_chain(ledger_id: str, raws: Sequence[RawEntry]) -> Chain:
             raise ChainRejected(f"position {position}: key not in force")
         if not verify_host(keys[key_id], entry_message(entry_json), signature):
             raise ChainRejected(f"position {position}: invalid signature")
-        if entry.get("prev") != previous_digest:
+        if "prev" not in entry or entry["prev"] != previous_digest:  # a missing link is no null one (Phase H HR27)
             raise ChainRejected(f"position {position}: prev does not name the previous entry")
         digest = entry_digest(entry_json, signature)
         objects = {}
@@ -417,7 +417,7 @@ class _Objects:
 
 def read_raw(repo: Path, head: str) -> list[RawEntry]:
     """The entry chain ending at ``head``, oldest first: each entry's first parent until the genesis entry, which has no
-    parent, or ``position`` 0 and a null ``prev``."""
+    parent, or ``position`` 0 and a null ``prev``; one without a ``prev`` ends no walk (Phase H HR27)."""
 
     raws: list[RawEntry] = []
     commit: str | None = head
@@ -436,7 +436,7 @@ def read_raw(repo: Path, head: str) -> list[RawEntry]:
                 parsed = json.loads(files.get("entry.json", b"{}"))
             except (ValueError, RecursionError):
                 parsed = None
-            first = isinstance(parsed, dict) and parsed.get("position") == 0 and parsed.get("prev") is None
+            first = isinstance(parsed, dict) and parsed.get("position") == 0 and parsed.get("prev", ...) is None
             if first or not parents or len(raws) > 10_000_000:  # verify_chain refuses the rest
                 break
             commit = parents[0]

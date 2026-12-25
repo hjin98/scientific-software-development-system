@@ -156,7 +156,8 @@ class Dispatch:
         self.assertEqual([(t.kind, t.holder, t.contract_revision) for t in tasks],
                          [(o.kind, o.holder, {"system": o.kind, "version": CUTOVER_RULESET})])
         issued = issue(Journal(self.home, "demo"), self.issuer, tasks[0], held,
-                       governs={"mode": "NATIVE", "ruleset": self.SYSTEM}, route="HARNESS")
+                       governs={"mode": "NATIVE", "ruleset": self.SYSTEM}, route="HARNESS",
+                       workflow=self.w())
         self.issued = [*getattr(self, "issued", []), issued]
         return issued
 

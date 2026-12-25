@@ -34,9 +34,6 @@ class Retained(Fixture):
         self.in_force = self.issuer_at("other")
         self.lifecycle("REGISTER", self.in_force.trust_root())
 
-    def workflow(self) -> Workflow:
-        return Workflow(derive(self.chain(), self.trees))
-
     def open_reissues(self):
         return [o for o in self.workflow().obligations if o.kind == "REISSUE"]
 
@@ -46,7 +43,7 @@ class Retained(Fixture):
 
     def resubmit(self, original=None, kept=None, issuer=None):
         o, k = self.pending()
-        issued = reissue(issuer or self.in_force, original or o, self.held())
+        issued = reissue(issuer or self.in_force, original or o, self.held(), self.workflow())
         return issued, resubmission(issued, kept or k, len(self.entries()) - 1, self.baseline)
 
 
@@ -80,7 +77,7 @@ class Resubmission(Retained):
         for other in (Qualification("UNQUALIFIED"), Qualification("QUALIFIED", held.head, held.head_digest, held.head)):
             with self.subTest(state=other.state, provisional=other.provisional):
                 with self.assertRaises(NotIssuable):
-                    reissue(self.in_force, self.original.envelope, other)
+                    reissue(self.in_force, self.original.envelope, other, self.workflow())
                 with self.assertRaises(NotIssuable):
                     reissues(self.chain(), self.trees, other)
 
@@ -96,7 +93,7 @@ class Resubmission(Retained):
     def test_a_second_resubmission_is_not_listed(self) -> None:
         _, req = self.resubmit()
         self.admit(req)
-        issued = reissue(self.in_force, self.original.envelope, self.held())
+        issued = reissue(self.in_force, self.original.envelope, self.held(), self.workflow())
         again = resubmission(issued, {self.orphan["id"]: {k: v for k, v in self.orphan.items() if k != "id"}},
                              len(self.entries()) - 1, self.baseline)
         decision = self.admit(again)
@@ -202,7 +199,7 @@ class Attested(Fixture):
         in_force = self.issuer_at("other")
         self.lifecycle("REGISTER", in_force.trust_root())
         ((envelope, kept),) = reissues(self.chain(), self.trees, self.held())
-        return attestation, reissue(in_force, envelope, self.held()), kept
+        return attestation, reissue(in_force, envelope, self.held(), self.workflow()), kept
 
     def reissue_open(self) -> bool:
         return bool([o for o in Workflow(derive(self.chain(), self.trees)).obligations if o.kind == "REISSUE"])

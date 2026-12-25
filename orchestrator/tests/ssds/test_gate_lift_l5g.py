@@ -178,7 +178,7 @@ class Assembled(execution.FrameFixture):
         tasks = would_issue(self.chain(), self.trees, self.held())
         task = next(t for t in tasks if t.obligation_id == o.id)
         text = brief_for(self.chain(), self.trees, self.held(), task, "HARNESS", lambda source, path: None)
-        issued = issue(Journal(self.home, "demo"), self.issuer, task, self.held(),
+        issued = issue(Journal(self.home, "demo"), self.issuer, task, self.held(), workflow=w,
                        governs={"mode": "LEGACY", "protocol": "7.2.1"}, route="HARNESS", brief=text)
         self.assertEqual(issued.envelope["obligation_id"], o.id)
         self.assertEqual(issued.envelope["brief"], brief_digest(text))

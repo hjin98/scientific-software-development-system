@@ -296,7 +296,7 @@ class LocalMemoryScenarios:
         text = brief_for(chain, self.trees, held, task, "HARNESS", DOCTRINE, ancestry=self.graph,
                          parents=commit_parents(self.product))
         issue(Journal(self.home, "demo"), self.issuer, task, held, governs={"mode": "NATIVE", "ruleset": self.SYSTEM},
-              route="HARNESS", brief=text)
+              route="HARNESS", brief=text, workflow=self.workflow())
         opened = self.session().open_task(task.task_id, Journal(self.home, "demo"))
         self.assertEqual(opened["answer"]["text"], text.decode("utf-8"), "open(task) reproduces the issued brief")
         return text.decode("utf-8")

@@ -235,7 +235,7 @@ class AssessmentReissue(unittest.TestCase):
         chain = f.chain()
         held = f.admission.qualification(chain)
         ((original, kept),) = reissues(chain, f.trees, held)
-        issued = reissue(current, original, held)
+        issued = reissue(current, original, held, Workflow(f.derive()))
         req = resubmission(issued, kept, len(f.entries()) - 1, f.head())
         got = f.admission.admit(req, f.head())
         self.assertEqual(set(got.admitted), {r['id'] for r in req['records']}, got)

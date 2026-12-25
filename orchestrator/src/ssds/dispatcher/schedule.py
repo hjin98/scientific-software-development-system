@@ -50,6 +50,18 @@ def uncorrupted(support: Any) -> Any:
     return support
 
 
+def signable(workflow: Any, held: Any) -> None:
+    """What both signings, ``issue`` and ``requests.reissue``, ask before anything is journaled or signed (Phase H
+    HR27): ``held`` alone also reads ``QUALIFIED`` at a corrupt entry, so ``workflow`` must be the state derived at that
+    very head, and uncorrupted. Their caller has it already; nothing is derived again here."""
+
+    n, digest = workflow.s.n, workflow.s.h.chain.entries[workflow.s.n].digest
+    if (n, digest) != (held.head, held.head_digest):
+        raise NotIssuable(f"the workflow is read at {n} ({digest}), not at the named head {held.head} "
+                          f"({held.head_digest}): nothing is issued (§23.4)")
+    uncorrupted(workflow)
+
+
 def would_issue(chain: Any, trees: Any, held: Any, open_tasks: Any = (), ancestry: Any = None,
                 parents: Any = None) -> tuple[Task, ...]:
     """The tasks the Dispatcher would issue at ``held``'s head, the qualified prefix's workflow read there, after
@@ -125,26 +137,27 @@ def issuable(tasks: Any, open_tasks: Any, closed: frozenset[str] = frozenset()) 
     return tuple(out), tuple(held)
 
 
-def issue(journal: Any, issuer: Any, task: Task, held: Any, *, governs: Any, route: str,
-          brief: bytes | None = None, workflow: Any = None, input_sessions: Any = ()) -> Any:
+def issue(journal: Any, issuer: Any, task: Task, held: Any, *, governs: Any, route: str, workflow: Any,
+          brief: bytes | None = None, input_sessions: Any = ()) -> Any:
     """Issue ``task`` at ``held``'s head, written ahead (reading F65): the intent, then the signed envelope, then
     its hand-out. A crash before the hand-out leaves an intent that ``Journal.recover`` abandons. The envelope carries
-    the task's contract revision, which each record bound to it copies (step 8b, reading F66; SD-77)."""
+    the task's contract revision, which each record bound to it copies (step 8b, reading F66; SD-77). ``workflow`` is
+    the one read at that head, in the task's frame where it has one: ``signable`` judges it before the intent."""
 
     if not held.current or held.provisional is not None or task.task_id != task_id(task.obligation_id, held.head):
         raise NotIssuable(f"{task.task_id} is not issued at the named head {held.head} (§23.4)")
     allowed, refused = issuable((task,), journal.open_tasks(), journal.closed_readings())
     if not allowed:
         raise NotIssuable(f"{task.task_id} is held: {refused[0][1]} (review 546cc86 N2; reading F67)")
+    signable(workflow, held)
     journal.intent(task.task_id, task.obligation_id, held.head, held.head_digest, task.surfaces, task.plan)
     issued = issuer.issue(task_id=task.task_id, obligation_id=task.obligation_id, role=task.holder,
                           contract_revision=task.contract_revision, governs=governs, route=route,
                           issued_at_position=held.head, brief=brief, input_sessions=input_sessions)
     if task.kind == 'INVESTIGATE' and task.contract_revision.get('system') == 'INVESTIGATE':
-        o = next((o for o in workflow.obligations if o.id == task.obligation_id), None) if workflow else None
-        if workflow is None or workflow.s.n != held.head or o is None \
-                or workflow.s.h.chain.entries[held.head].digest != held.head_digest:
-            raise NotIssuable('coverage investigation needs its held workflow for reader verification')
+        o = next((o for o in workflow.obligations if o.id == task.obligation_id), None)
+        if o is None:
+            raise NotIssuable('the workflow does not derive the coverage investigation to be issued')
         check = workflow.coverage_requests.launch_reader(o, issued.binding())
         if not check['eligible']:
             raise NotIssuable('ineligible coverage reader: ' + '; '.join(check['reasons']))

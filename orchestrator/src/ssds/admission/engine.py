@@ -927,7 +927,7 @@ class Admission:
         (§3.6; F50; HR27): it would sign away what another SSDS reads."""
 
         chain = reading.chain
-        unread = chain.newer if chain.newer is not None else chain.unreadable
+        unread = newer if (newer := chain.newer) is not None else chain.unreadable
         if unread is not None:
             raise AdmissionHalted(f"this SSDS does not read the schema version of entry {unread}: no recovery record is "
                                   "made on this chain (§3.6; HR27)")

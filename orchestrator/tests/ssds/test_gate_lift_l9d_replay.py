@@ -528,13 +528,15 @@ class WholeLedgerReplay(unittest.TestCase):
         if not held.current or held.provisional is not None:
             return 0
         journal = Journal(composed.home, composed.ledger_id)
-        system = derive(chain, trees, ancestry=graph, parents=parents).s
+        workflow = Workflow(derive(chain, trees, ancestry=graph, parents=parents))
+        system = workflow.s
         governs = {"mode": "NATIVE", "ruleset": system.h.ruleset(system.n)["system"]}
         count = 0
         for task in ready(chain, trees, held, ancestry=graph, parents=parents):
             text = brief_for(chain, trees, held, task, "HARNESS", DOCTRINE, ancestry=graph, parents=parents)
             try:
-                issue(journal, fixture.issuer, task, held, governs=governs, route="HARNESS", brief=text)
+                issue(journal, fixture.issuer, task, held, governs=governs, route="HARNESS", brief=text,
+                      workflow=workflow)
             except NotIssuable:
                 continue
             count += 1

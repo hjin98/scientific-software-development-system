@@ -531,7 +531,7 @@ class Consumers(TestCase):
         text = brief_for(chain, f.trees, held, task, "HARNESS", lambda *_: None, f.graph, f.admission.parents,
                          frame=frame)
         self.assertTrue(text)
-        issued = issue(journal, f.issuer, task, held, governs=governs, route="HARNESS", brief=text)
+        issued = issue(journal, f.issuer, task, held, governs=governs, route="HARNESS", brief=text, workflow=w)
         self.assertEqual(issued.envelope["obligation_id"], task.obligation_id)
         return tasks, issued, w
 

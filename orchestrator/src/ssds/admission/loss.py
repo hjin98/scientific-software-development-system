@@ -116,6 +116,17 @@ class Noted:
         return self.checkpoint.position, self.checkpoint.entry_digest
 
     @property
+    def lifecycle(self) -> Mapping[str, Any]:
+        """With ``objects``, what ``abandonments`` reads of an entry. A notice keeps no report: the heads a
+        redesignation leaves behind are not known from it."""
+
+        return self.record
+
+    @property
+    def objects(self) -> Mapping[str, bytes]:
+        return {}
+
+    @property
     def model(self) -> WitnessModel | None:
         """The set it names, if it is a change or may be one: a loss's notice alone does not say whether it is (HR17)."""
 

@@ -186,7 +186,7 @@ class RerunBuild:
         surfaces, plan = w.serialization(o)
         t = Task(task_id(o.id, held.head), o.id, o.kind, o.holder,
                  contract or w.contract_revision(o), surfaces, plan)
-        issued = issue(journal, self.issuer, t, held,
+        issued = issue(journal, self.issuer, t, held, workflow=w,
                        governs={"mode": "NATIVE", "ruleset": getattr(self, "SYSTEM", "ssds-rules/1")}, route=route)
         self.r8_issued[t.task_id] = issued
         self.issued = [*getattr(self, "issued", []), issued]

@@ -68,7 +68,8 @@ class Journaled:
             (task,) = found
             if contract is not None:
                 task = dataclasses.replace(task, contract_revision=contract)
-            issued = schedule_issue(self.journal(), self.issuer, task, held, governs=self.GOVERNS, route=route)
+            issued = schedule_issue(self.journal(), self.issuer, task, held, governs=self.GOVERNS, route=route,
+                                    workflow=Workflow(derive(chain, self.trees)))
         self.issued = [*getattr(self, "issued", []), issued]
         return issued
 

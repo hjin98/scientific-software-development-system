@@ -205,8 +205,10 @@ class Notice:
 
 
 def named_set(record: Mapping[str, Any]) -> WitnessModel | None:
-    """The set a redesignation or a loss names, or None where it does not parse."""
+    """The set a redesignation or a loss names, or None where it does not parse. A resolution names none."""
 
+    if record["kind"] == "FORK_RESOLUTION":
+        return None
     try:
         fields = record["fields"]
         return WitnessModel.from_json(fields["witnesses"] if record["kind"] == "WITNESS_SET_REDESIGNATION"
