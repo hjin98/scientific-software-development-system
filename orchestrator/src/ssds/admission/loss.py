@@ -99,16 +99,15 @@ def _sound(model: WitnessModel | None) -> bool:
 
 class _Side:
     """One authenticated chain that is read, with the witness sets it declares. The entries from its first faulty place on
-    are evidence (Phase H HR28, HR29): what they name is read as far as it can be. A chain that only a checkpoint leads to
-    and that shares none of them is not read ``whole``: there they are heads, and what they name says nothing."""
+    are evidence (Phase H HR28, HR29): what they name is read as far as it can be, whatever led to the chain."""
 
-    def __init__(self, chain: Any, whole: bool = True) -> None:
+    def __init__(self, chain: Any) -> None:
         self.chain = chain
         self.through = chain.readable_through
-        self.last = len(chain.entries) - 1 if whole else self.through
-        self.entries = chain.entries[: self.last + 1]
+        self.last = len(chain.entries) - 1
+        self.entries = chain.entries
         self.past = self.entries[self.through + 1:]
-        chain = replace(chain, halt=None, unreadable=None) if whole else chain
+        chain = replace(chain, halt=None, unreadable=None)
         #: None where an entry may have put another set in force and does not say which, readably
         self.found = [(start, model if start <= self.through or _sound(model) else None) for start, model in segments(chain)]
         self.changes = frozenset(start for start, _ in self.found[1:])
@@ -172,9 +171,10 @@ class Reading:
     None where the witness does not respond; ``side`` reads the chain of this ledger that ends at a commit, or None;
     ``judged`` says whether this host's gate noted that it judged a ``FORK_RESOLUTION`` entry (HR11). ``beside`` are the
     other chains of this ledger that were read whole (HR13, HR14): each of their entries off ``chain`` is a head it would
-    abandon, and an entry they share with it is shown admitted where any of them shows it. The unfinished recovery
-    records at the end of one of them, before its first faulty place, and each from that place on are ``dropped``:
-    whatever is continued from ``chain`` replaces them, and all they had left behind stays in evidence (HR25, HR29).
+    abandon, and an entry they share with it is shown admitted where any of them shows it. ``sides`` are these and the
+    chains that the heads in evidence lie on. The unfinished recovery records at the end of one read whole, before its
+    first faulty place, and those of every side from that place on are ``dropped``: whatever is continued from ``chain``
+    replaces them, and all they had left behind stays in evidence (HR25, HR29).
 
     Silence never loosens: whatever relaxes a check needs *shown admitted* or *proved never admitted*, and everything
     between them keeps the stricter side."""
@@ -200,33 +200,55 @@ class Reading:
         self._followed: set[str] = set()
         #: a dropped record whose second parent cannot be read: what it left behind is not known
         self.unread: list[Any] = []
-        self.beside = tuple(self._with_what_they_left([_Side(c) for c in beside]))
+        self.beside = [_Side(c) for c in beside]
+        self.sides = self._at_hand()
         self._statuses: dict[tuple[int, str], str] = {}
 
-    def _with_what_they_left(self, sides: list[_Side]) -> list[_Side]:
-        """``sides``, and the chain of each dropped record's second parent (HR14), and so on until one has none."""
+    def _at_hand(self) -> tuple[_Side, ...]:
+        """The chains read whole, and each that a checkpoint's commit leads to, where a repository at hand holds it and it
+        reads as this ledger's; with the chain of each dropped record's second parent (HR14), which is read whole too, and
+        so on until nothing leads to another. The highest head first, so that a head another's chain contains costs no
+        second read."""
 
-        for side in sides:  # it grows
-            entries = side.chain.entries
-            self.past |= {e.digest for e in side.past if self.off_chain(e.position, e.digest)}
-            behind = [e for e in side.past if is_recovery(e) and self.off_chain(e.position, e.digest)]
-            for e in reversed(entries[1: side.through + 1]):
-                if not is_recovery(e) or not self.off_chain(e.position, e.digest) or self.admitted_on(side, e.position):
-                    break
-                behind.append(e)
-            for e in behind:
-                if e.digest in {d.digest for d in self.dropped}:
+        led: list[_Side] = []
+        while True:
+            known = len(self.beside), len(self.dropped)
+            for side in self.beside:  # it grows
+                self._drop(side, whole=True)
+            for (position, digest), commits in sorted(self._shown().items(), reverse=True):
+                if any(side.holds(position, digest) for side in (*self.beside, *led)):
                     continue
-                self.dropped.append(e)
-                if e.position < side.end(e.position) and is_recovery(entries[e.position + 1]):
-                    self._followed.add(e.digest)
-                if len(e.parents) > 1 and all(s.chain.entries[-1].commit != e.parents[1] for s in sides):
-                    chain = self._read(e.parents[1])
-                    if chain is None:
-                        self.unread.append(e)
-                    else:
-                        sides.append(_Side(chain))
-        return sides
+                for commit in sorted(commits):
+                    chain = self._read(commit)
+                    if chain is not None and (side := _Side(chain)).holds(position, digest):
+                        led.append(side)
+                        self._drop(side)
+                        break
+            if known == (len(self.beside), len(self.dropped)):
+                return *self.beside, *led
+
+    def _drop(self, side: _Side, whole: bool = False) -> None:
+        """Take the records of ``side`` that are dropped, and what each was appended over."""
+
+        entries = side.chain.entries
+        self.past |= {e.digest for e in side.past if self.off_chain(e.position, e.digest)}
+        behind = [e for e in side.past if is_recovery(e) and self.off_chain(e.position, e.digest)]
+        for e in reversed(entries[1: side.through + 1] if whole else ()):
+            if not is_recovery(e) or not self.off_chain(e.position, e.digest) or self.admitted_on(side, e.position):
+                break
+            behind.append(e)
+        for e in behind:
+            if e.digest in {d.digest for d in self.dropped}:
+                continue
+            self.dropped.append(e)
+            if e.position < side.end(e.position) and is_recovery(entries[e.position + 1]):
+                self._followed.add(e.digest)
+            if len(e.parents) > 1 and all(s.chain.entries[-1].commit != e.parents[1] for s in self.beside):
+                chain = self._read(e.parents[1])
+                if chain is None:
+                    self.unread.append(e)
+                else:
+                    self.beside.append(_Side(chain))
 
     def before_last(self, beside: Iterable[Any] = ()) -> Reading:
         """The same look on the chain before its last entry, that entry's own checkpoints left out: what the gate that
@@ -342,9 +364,8 @@ class Reading:
         beneath = [(n.at[0] - 1, n.prev) for n in self.notices if n.model is not None and self.off_chain(*n.at)]
         beneath += [(start - 1, side.chain.entries[start - 1].digest) for side in self.sides for start in side.changes
                     if self.having((start, side.chain.entries[start].digest))]
-        return {**{at: set() for at in beneath if self.off_chain(*at)}, **self._shown}
+        return {**{at: set() for at in beneath if self.off_chain(*at)}, **self._shown()}
 
-    @cached_property
     def _shown(self) -> dict[tuple[int, str], set[str]]:
         """Every head off the replica's chain that a response, the mark or a chain read whole shows, or that a dropped
         record names, with the commits that name it."""
@@ -367,23 +388,6 @@ class Reading:
     def off_chain(self, position: int, digest: str) -> bool:
         return position >= len(self.entries) or self.entries[position].digest != digest
 
-    @cached_property
-    def sides(self) -> tuple[_Side, ...]:
-        """The chains those heads lie on: the ones read whole, and each a checkpoint's commit leads to, where a
-        repository at hand holds it and it reads as this ledger's. The highest head first, so that a head another's
-        chain contains costs no second read."""
-
-        out: list[_Side] = list(self.beside)
-        for (position, digest), commits in sorted(self._shown.items(), reverse=True):
-            if any(side.holds(position, digest) for side in out):
-                continue
-            for commit in sorted(commits):
-                chain = self._read(commit)
-                if chain is not None and _Side(chain).holds(position, digest):
-                    out.append(_Side(chain, any(e.digest in self.past for e in chain.entries)))
-                    break
-        return tuple(out)
-
     def status(self, position: int, digest: str) -> str:
         """The admission status of a head off the replica's chain (HR13 *Statuses*). On the chain it lies on it is
         *known* admitted when it or a later entry is, and *proved never* only when all of them are; the mark at it or
@@ -399,12 +403,12 @@ class Reading:
 
     def _status(self, position: int, digest: str) -> str:
         ranks = [1 if self._under_a_possible_head(position, digest) else 0]
-        chains = [side for side in self.sides if side.holds(position, digest) and position <= side.last]
+        chains = [side for side in self.sides if side.holds(position, digest)]
         for side in chains:
             counted = [_STATUSES.index(self._count(side, p)) for p in range(position, side.last + 1)]
             own = side.end(position) + 1 - position
             ranks += [*counted[:own], *(min(rank, 1) for rank in counted[own:])]
-            if side.last < len(side.chain.entries) - 1 or self.mark is not None and self.mark.position >= position \
+            if self.mark is not None and self.mark.position >= position \
                     and side.holds(self.mark.position, self.mark.entry_digest):
                 ranks.append(1)
         if not chains:
@@ -737,9 +741,10 @@ class Choice:
         """Why no route is open at all, whatever the named set is."""
 
         if self.back:
-            unfinished, through = {e.digest for e in self.reading.dropped}, self.replica.readable_through
-            return [] if self.dropped and not self.gained and unfinished.issuperset(
-                e.digest for e in self.dropped if e.position <= through) else [
+            through, own = self.replica.readable_through, self.reading.beside[0]
+            return [] if self.dropped and not self.gained and all(
+                e.position > through or is_recovery(e) and not self.reading.admitted_on(own, e.position)
+                for e in self.dropped) else [
                 "a step back drops the unfinished recovery records at the replica's end, or beneath its first faulty entry, "
                 "with that one and what follows it, and nothing else: --head names the entry before them (HR25, HR28)"]
         if not self.gained:
@@ -750,7 +755,7 @@ class Choice:
         # fault on, says nothing against it (HR29)
         recovered = {a["digest"] for a in abandoned_by(first)} if self.reading.shown(first.position) else set()
         for e in self.dropped:
-            past, abandoned = e.digest in self.reading.past, abandoned_by(e)
+            past, abandoned = e.position > self.replica.readable_through, abandoned_by(e)
             if not (abandoned or past and is_recovery(e)) or past and e.digest in recovered \
                     or self.reading.status(e.position, e.digest) == "PROVED_NEVER_ADMITTED":
                 continue

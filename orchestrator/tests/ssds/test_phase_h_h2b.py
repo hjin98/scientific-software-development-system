@@ -18,9 +18,10 @@ from ssds.admission.engine import Admission, AdmissionHalted, EntryInvalid, Reti
 from ssds.admission.genesis import host_key
 from ssds.admission.reach import LOST
 from ssds.core.api.v1 import canonical_json
-from ssds.ledger.append import append_entry, import_commits, write_retirement
-from ssds.ledger.qualification import SCOPE_FORMAT, UNREADABLE, Notice, Scope, lineage_witnesses, scope_of
-from ssds.ledger.read import read_chain, with_id
+from ssds.ledger.append import append_entry, import_commits, write_checkpoint, write_retirement
+from ssds.ledger.qualification import (SCOPE_FORMAT, UNREADABLE, Checkpoint, FileWitness, Notice, Scope,
+                                       checkpoint_body, checkpoint_message, lineage_witnesses, scope_of)
+from ssds.ledger.read import ledger_ref, read_chain, with_id
 
 from ._fixtures import entry, git, plant_mark, record, sshsig
 from . import test_gate_lift_l7c as l7c
@@ -158,6 +159,36 @@ class Kinds(Halts):
                                  {e.digest for e in read_chain(led.repository, led.name, later.commit).entries[2:]})
 
     @each()
+    def test_nothing_before_the_fault_is_known_by_it(self, led: Ledger) -> None:
+        """Who holds the faulty entry says of the one before it that it may have been admitted, and no more."""
+
+        led.read()
+        self.grow(led)
+        source = self.clone(led)
+        led.rewind()
+        led.append()
+        self.fault(led, None, *self.all(led))
+        led.forget_mark()
+        prepared = self.prepared(led, LOSS, source)
+        self.assertEqual(self.named(prepared), {1: POSSIBLY, 2: KNOWN})
+        self.admitted(led, prepared)
+        self.goes_on(led)
+
+    @each()
+    def test_a_kind_that_is_no_text(self, led: Ledger) -> None:
+        """It may have been a change of the witnesses, so nothing proves that it was never admitted; nor what follows."""
+
+        cls = led.cls
+        for kind in (5, None, ["x"]):
+            with self.subTest(kind=kind):
+                led = self.ledger(cls)
+                kept = self.grown(led)
+                self.fault(led, with_id({**led.register(), "kind": kind}))
+                led.append()
+                prepared = self.step(led, LOSS, kept)
+                self.assertEqual((self.named(prepared), prepared.showing["unreadable"]), ({2: POSSIBLY, 3: POSSIBLY}, []))
+
+    @each()
     def test_two_faults(self, led: Ledger) -> None:
         kept = self.grown(led)
         self.fault(led)
@@ -292,16 +323,16 @@ class Beneath(Halts):
 
     @each()
     def test_a_loss(self, led: Ledger) -> None:
-        """Held by nobody, or by one witness where that is no quorum."""
+        """Held by nobody, or by one witness where that is no quorum; or beneath a faulty entry that all of them hold."""
 
         cls = led.cls
-        for held in (False, True) if cls != "LOCAL_TRUST" else (False,):
+        for held in ("nobody", "one", "the faulty entry") if cls != "LOCAL_TRUST" else ("nobody", "the faulty entry"):
             with self.subTest(held=held):
                 led = self.ledger(cls)
                 kept, loss = self.lossy(led)
-                if held:
+                if held == "one":
                     led.hold(loss, "a0")
-                faulty = self.fault(led)
+                faulty = self.fault(led, None, *(self.all(led) if held == "the faulty entry" else ()))
                 self.start(led)
                 self.assertEqual(led.state(), "INTEGRITY_HALT")
                 with self.unmoved(led, f"[Ss]tep back.*--head {kept.commit}"):
@@ -312,6 +343,22 @@ class Beneath(Halts):
                 prepared = self.step(led, LOSS, kept)
                 self.assertEqual({a["digest"] for a in prepared.showing["abandoned"]},
                                  {self.x.digest, loss.digest, faulty.digest})
+
+    @each(*QUORUMS)
+    def test_an_admitted_one_that_is_damaged_in_another_copy(self, led: Ledger) -> None:
+        """That copy's fault says nothing of the record here: it stays."""
+
+        kept, loss = self.lossy(led)
+        led.hold(loss)
+        there = self.second(led)
+        self.damaged(there, 2)
+        there.hold(there.append(), "a0")
+        self.at_hand(led, there)
+        led.forget_mark()
+        self.fault(led)
+        with self.unmoved(led, "a step back drops"):
+            self.prepared(led, LOSS, head=kept.commit)
+        self.assertEqual(self.prepared(led, RESOLUTION, head=loss.commit).showing["follows"]["digest"], loss.digest)
 
     @each()
     def test_with_an_ordinary_entry_between(self, led: Ledger) -> None:
@@ -522,6 +569,59 @@ class Copies(Halts):
                 self.assertEqual({a["digest"] for a in prepared.showing["abandoned"]}, {y.digest, loss.digest})
                 self.admitted(led, prepared)
                 self.goes_on(led)
+
+
+    @each()
+    def test_a_source_that_has_recovered_from_a_loss_it_cannot_read(self, led: Ledger) -> None:
+        """The loss may abandon any side, the source's too. The source's own record abandons it: once that is admitted
+        this is a copy that has recovered, and before that it is not."""
+
+        led.read()
+        genesis = led.chain().entries[0]
+        led.stray()
+        led.forget_mark()
+        rec = led.loss()
+        bad = self.fault(led, with_id({**rec, "fields": {**rec["fields"], "abandoned": "x"}}), *self.all(led))
+        copy, more = self.second(led), self.second(led)
+        later = more.append()
+        prepared = self.prepared(led, LOSS, head=genesis.commit, lost=[bad.digest])
+        with Moves(1)(), self.assertRaises(Killed):
+            self.admitted(led, prepared)
+        with self.unmoved(copy, "the heads it names cannot be read"):
+            copy.admission().restore(Source(self.clone(led, "unfinished")))
+        self.start(led)
+        source = self.clone(led)
+        copy.admission().restore(Source(source))
+        self.assertEqual((copy.ref, copy.state()), (led.ref, "QUALIFIED"))
+        prepared = self.prepared(more, RESOLUTION, source)
+        self.assertEqual([a["digest"] for a in prepared.showing["abandoned"]], [later.digest])
+        self.admitted(more, prepared)
+        self.goes_on(more, led, copy)
+
+    @each()
+    def test_what_is_held_from_the_fault_on_admits_no_entry_of_the_source(self, led: Ledger) -> None:
+        """The source ends at an entry nobody holds. This copy of it is damaged and has one more, which all hold; or the
+        source's own next entry is a faulty change, which all hold with its notice. No record follows that entry."""
+
+        cls = led.cls
+        for what, kind in (("damaged here", LOSS), ("a faulty change after it", RESOLUTION)):
+            with self.subTest(what):
+                led = self.ledger(cls)
+                led.read()
+                last = led.append()
+                if what == "damaged here":
+                    source = self.clone(led)
+                    later = led.append()
+                    self.damaged(led, 1)
+                else:
+                    later = self.fault(led, led.changing(led.witnesses(cls, "b")))
+                    source = self.clone(led)
+                    led.rewind(2)
+                    led.append()
+                led.hold(later)
+                led.forget_mark()
+                with self.unmoved(led, "the source's last entry, 1, is not shown admitted"):
+                    self.prepared(led, kind, source, last.commit)
 
 
 # -- HR29: what lies from the fault on -------------------------------------------------------------------------------------
@@ -765,6 +865,24 @@ class Evidence(Halts):
         self.goes_on(led)
 
     @each()
+    def test_a_loss_over_a_side_that_is_not_there(self, led: Ledger) -> None:
+        """Its set and its heads can be read, and the side it left cannot: what else lay there is not known."""
+
+        kept = self.grown(led)
+        loss = self.fault(led, self.changes(led, LOSS))
+        data = git(led.repository, "cat-file", "commit", loss.commit).replace("\n\n", "\n", 1) \
+            .replace(f"parent {kept.commit}\n", f"parent {kept.commit}\nparent {'1' * 40}\n")
+        head, _, text = data.partition("\ncommitter ")
+        line, _, text = text.partition("\n")
+        led.move(git(led.repository, "hash-object", "-t", "commit", "-w", "--stdin",
+                     data=f"{head}\ncommitter {line}\n\n{text}\n".encode()))
+        self.assertEqual(led.chain().entries[-1].parents, (kept.commit, "1" * 40))
+        with self.unmoved(led, f"--lost {loss.digest}"):
+            self.prepared(led, RESOLUTION, head=kept.commit)
+        prepared = self.prepared(led, RESOLUTION, head=kept.commit, lost=[loss.digest])
+        self.assertEqual(Scope.decode(prepared.scope).unreadable, ((2, loss.digest),))
+
+    @each()
     def test_a_retirement(self, led: Ledger) -> None:
         """C-RET case 4: at the fault, sound or not, or after it, whoever holds it. No recovery, and no restore over it."""
 
@@ -854,6 +972,129 @@ def put(value, path: tuple, new):
     changed = dict(value) if isinstance(value, dict) else list(value)
     changed[path[0]] = put(value[path[0]], path[1:], new)
     return changed
+
+
+class Elsewhere(Halts):
+    """The faulty chain is another copy's, and only a checkpoint leads to it: it is judged as from that copy itself."""
+
+    def alike(self, led: Ledger, there: Ledger, kept, prepared, **kw) -> None:
+        """``there``, stepping back, would be given the same answer."""
+
+        own = self.prepared(there, prepared.record["kind"], head=kept.commit, **kw)
+        for name in ("abandoned", "changes", "unreadable", "lifecycle"):
+            self.assertEqual(prepared.showing[name], own.showing[name], name)
+        self.assertEqual((self.stages(prepared), prepared.scope), (self.stages(own), own.scope))
+        self.assertEqual({f["digest"]: f for f in prepared.showing["faults"]},
+                         {f["digest"]: {**f, "of": "another copy"} for f in own.showing["faults"]})
+
+    def killed_and_started(self, led: Ledger, prepared, *homes: Ledger) -> None:
+        """Admitted as far as the append; the next start completes it over the same evidence."""
+
+        with self.watched(*homes, cut=1), self.assertRaises(Killed):
+            self.admitted(led, prepared)
+        with self.watched(*homes):
+            self.start(led)
+        self.assertEqual((led.state(), led.read().provisional), ("QUALIFIED", None))
+
+    @each()
+    def test_a_change_that_its_set_holds(self, led: Ledger) -> None:
+        cls = led.cls
+        for where in ("in this repository", "only in the source"):
+            with self.subTest(where):
+                led = self.ledger(cls)
+                kept, there = self.grown(led), self.second(led)
+                change = self.fault(there, there.changing(there.witnesses(cls, "b")), *self.all(led), *self.ids(led, "b"))
+                source = None
+                if where == "in this repository":
+                    self.at_hand(led, there)
+                else:
+                    source = self.clone(led)
+                    import_commits(source, there.repository, [change.commit])
+                    led.rewind()
+                    led.append()
+                led.forget_mark()
+                prepared = self.prepared(led, LOSS, source)
+                self.assertEqual(self.named(prepared)[2], KNOWN)
+                self.assertEqual((self.judged(prepared), self.stages(prepared)), ({"b": "FROM_A_FAULTY_ENTRY_ON"}, "ba"))
+                self.assertEqual([(f["of"], f["position"], f["digest"], f["status"]) for f in prepared.showing["faults"]],
+                                 [("another copy", 2, change.digest, KNOWN)])
+                if source is None:
+                    self.alike(led, there, kept, prepared)
+                self.killed_and_started(led, prepared, led, there)
+                self.assertEqual({w.id[0] for w in lineage_witnesses(led.chain())}, {"a"})
+                self.goes_on(led, there)
+
+    @each()
+    def test_a_change_whose_set_cannot_be_read(self, led: Ledger) -> None:
+        kept, there = self.grown(led), self.second(led)
+        rec = there.changing(there.witnesses(led.cls, "b"))
+        bad = self.fault(there, with_id({**rec, "fields": {**rec["fields"], "witnesses": {}}}), "a0")
+        self.at_hand(led, there)
+        led.forget_mark()
+        for kind, why in ((LOSS, f"--lost {bad.digest}"), (RESOLUTION, "")):
+            with self.unmoved(led, why, REFUSED):
+                self.prepared(led, kind)
+        prepared = self.prepared(led, LOSS, lost=[bad.digest])
+        self.assertEqual(Scope.decode(prepared.scope).unreadable, ((2, bad.digest),))
+        self.alike(led, there, kept, prepared, lost=[bad.digest])
+        self.admitted(led, prepared)
+        self.goes_on(led, there)
+
+    def faulty_over(self, home: Ledger, kept, left):
+        """``home`` ends in a faulty loss after ``kept`` whose set cannot be read, over ``left``, the last entry of another
+        side."""
+
+        loss = self.fault(home, record(LOSS, target=None, actor=self.human(), fields={
+            "retained": {"position": kept.position, "digest": kept.digest}, "report": NOWHERE, "controls": "x",
+            "abandoned": [{"position": left.position, "digest": left.digest, "status": KNOWN}]}))
+        tree = git(home.repository, "rev-parse", f"{loss.commit}^{{tree}}")  # as HR14 writes it, with the side it left
+        home.move(git(home.repository, "commit-tree", tree, "-m", "x", "-p", kept.commit, "-p", left.commit))
+        return home.chain().entries[-1]
+
+    @each(*QUORUMS)
+    def test_a_loss_over_a_side_that_is_current(self, led: Ledger) -> None:
+        """One copy changed the set to b and is current. A faulty loss over it, or over another such loss over it, is all
+        that is left at the old set, whose other witnesses are gone. The human states each, for their sets cannot be read,
+        and the change is found beneath them."""
+
+        cls = led.cls
+        for home, deep in (("another", 1), ("another", 2), ("its own", 1)):
+            with self.subTest(home, deep=deep):
+                led = self.ledger(cls)
+                kept, genesis = self.grown(led), led.chain().entries[0]
+                led.forget_mark()
+                changed, there = self.second(led), self.second(led)
+                changed.admit(changed.redesignation(changed.witnesses(cls, "b")))
+                changed.read()
+                change = last = changed.chain().entries[-1]
+                self.at_hand(there, changed)
+                losses = []
+                for _ in range(deep):
+                    there.move(kept.commit)
+                    last = self.faulty_over(there, kept, last)
+                    losses.append(last)
+                led.empty("a0")
+                led.hold(kept, "a0")
+                body = checkpoint_body(led.name, last.position, last.digest, last.commit, led.key.key_id)
+                write_checkpoint(led.at("a0"), Checkpoint(**body, signature=led.key.sign(checkpoint_message(body)).hex(),
+                                                          notice=Notice.of(last)))
+                led.silence(*self.all(led)[1:])
+                self.at_hand(led, there)
+                here, where = (led, {}) if home == "another" else (there, {"head": kept.commit})
+                self.assertEqual(self.current(led, changed), {(2, change.digest)})
+                new, stated = led.witnesses(cls, "n"), [genesis.digest]
+                for loss in losses:
+                    with self.unmoved(here, f"--lost {loss.digest}"):
+                        self.prepared(here, LOSS, witnesses=new, lost=stated, **where)
+                    stated.append(loss.digest)
+                prepared = self.prepared(here, LOSS, witnesses=new, lost=stated, **where)
+                self.assertEqual((self.judged(prepared), self.stages(prepared)), ({"b": "LAST"}, "abn"))
+                self.assertEqual({a["digest"] for a in prepared.showing["abandoned"]},
+                                 {change.digest, *(loss.digest for loss in losses)})
+                if here is led:
+                    self.alike(led, there, kept, prepared, witnesses=new, lost=stated)
+                self.killed_and_started(here, prepared, led, changed, there)
+                self.goes_on(here, *(copy for copy in (led, changed, there) if copy is not here))
 
 
 class Approvers(Halts):
@@ -1014,6 +1255,64 @@ class Told(Halts, h1c.Commands):
                                      "entries this record abandons." in said, what == "no set")
                     self.assertEqual(UNREADABLE in said, what == "no set")
 
+    def test_a_fault_in_another_copy(self) -> None:
+        """In place, and only a checkpoint leads to that copy: the fault and its sentences are shown all the same."""
+
+        led = self.ledger()
+        self.grown(led)
+        there = self.second(led)
+        change = self.fault(there, there.changing(there.witnesses(led.cls, "b")), *self.all(led), *self.ids(led, "b"))
+        self.at_hand(led, there)
+        led.forget_mark()
+        said = self.recovered(led, LOSS)
+        self.assertRegex(said, f"another copy has a faulty entry: 2 {change.digest}, .*obs")
+        for sentence in (self.FAULTY, self.UNDONE):
+            self.assertIn(sentence, said)
+        self.assertNotIn("stays in force", said)
+
+    def test_a_change_whose_set_stays_in_force(self) -> None:
+        """An older copy goes on over an admitted change: the set it named is the one in force after the record. Only
+        where another entry's effect is undone is the sentence said, and then what stays is said too."""
+
+        for more in (False, True):
+            with self.subTest(more=more):
+                led = self.ledger()
+                led.read()
+                older = self.second(led)
+                if more:
+                    self.registered(led)
+                position = led.admit(led.redesignation(led.witnesses(led.cls, "b")))
+                led.read()
+                change = led.chain().entries[position]
+                self.at_hand(older, led)
+                said = self.recovered(older, LOSS)
+                self.assertEqual({w.id[0] for w in lineage_witnesses(older.chain())},
+                                 {"a", "b"})
+                self.assertEqual(self.UNDONE in said, more)
+                self.assertEqual(f"The witness set of entry {position} {change.digest} stays in force." in said, more)
+
+    def test_what_is_stated_of_which(self) -> None:
+        """Each statement beside what it is made of: the sets that are marked, and the entries that cannot be read."""
+
+        led = self.ledger()
+        kept = self.grown(led)
+        change = self.fault(led, led.changing(led.witnesses(led.cls, "b")))
+        bad = self.fault(led, Evidence.broken(self, led.changing(led.witnesses(led.cls, "c")), {}))
+        led.silence(*self.ids(led, "b"))
+        said = self.recovered(led, LOSS, "--head", kept.commit, "--lost", change.digest, "--lost", bad.digest)
+        self.assertIn(f"\nYou state, of every set marked STATED LOST: {LOST}\n", said)
+        self.assertIn(f"\nYou state: {UNREADABLE}\n", said)
+
+    def test_a_kind_that_is_no_text(self) -> None:
+        for kind in (5, ["x"]):
+            with self.subTest(kind=kind):
+                led = self.ledger()
+                kept = self.grown(led)
+                bad = self.fault(led, with_id({**led.register(), "kind": kind}))
+                said = self.recovered(led, LOSS, "--head", kept.commit)
+                self.assertIn(f"  2 {bad.digest} {json.dumps(kind)}: this is no kind. The entry may have changed the "
+                              "witness set, so it and every later one there count as possibly admitted.\n", said)
+
     def test_nothing_of_it_without_a_fault(self) -> None:
         led = self.ledger()
         _, _, source = self.forked(led, [])
@@ -1067,6 +1366,31 @@ class CorruptEntry(l7c.Corrupt):
         self.plain().held_head()  # the start reads the side it left again, and that fault with it
         self.assertEqual(self.home.high_water("demo").get().position, self.m)
         self.assertEqual(self.entries()[-1].lifecycle["kind"], LOSS)
+
+    def test_in_another_copy(self) -> None:
+        """Only a checkpoint leads to the chain with the corrupt entry, on which a change of the witnesses follows: the
+        answer is the one that chain itself is given."""
+
+        entries, key = self.entries(), host_key(self.home, "demo")
+        last, kept = entries[-1], entries[self.m - 1]
+        (self.root / "w2" / "demo").mkdir(parents=True)
+        model = {**entries[0].lifecycle["fields"]["witnesses"], "witnesses": [
+            {"id": "w2", "kind": "FILE", "location": str(self.root / "w2")}]}
+        change = append_entry(self.ledger, entry("demo", last.position + 1, last.digest, key, lifecycle=record(
+            CHANGE, target=None, actor=self.human(), fields={"witnesses": model, "continues_from": last.digest})), key,
+            last.commit)
+        checkpoint = replace(change.checkpoint, notice=Notice.of(self.entries()[-1]))
+        for root in (self.home.witness_root, self.root / "w2"):
+            write_checkpoint(FileWitness(root), checkpoint)
+        own = self.plain().prepare_recovery(LOSS, self.human(), Source(None, kept.commit)).showing
+        git(self.ledger, "update-ref", ledger_ref("demo"), kept.commit)
+        self.home.high_water("demo").path.unlink(missing_ok=True)
+        prepared = self.plain().prepare_recovery(LOSS, self.human())
+        for name in ("abandoned", "changes", "sets"):
+            self.assertEqual(prepared.showing[name], own[name], name)
+        self.assertEqual([c["judged"] for c in own["changes"]], ["FROM_A_FAULTY_ENTRY_ON"])
+        self.assertEqual([(f["of"], f["position"], f["reasons"]) for f in prepared.showing["faults"]],
+                         [("another copy", self.m, ["a corrupt entry (R116)"])])
 
 
 for _name in [n for n in dir(l7c.Corrupt) if n.startswith("test_")]:

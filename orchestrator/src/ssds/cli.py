@@ -31,8 +31,8 @@ from ssds.derivation import trust_roots
 from ssds.interface.commands import make_commands
 from ssds.interface.operations import Refused, Session, qualified
 from ssds.dispatcher import CollectionRefused, Collector, DispatcherHome, Issuer, Journal, JournalCorrupt, Workspaces, observe
-from ssds.ledger.qualification import (FileWitness, HighWaterMark, Home, HomeRefused, PinnedGenesis, Qualification,
-                                       WitnessSpec)
+from ssds.ledger.qualification import (UNREADABLE, FileWitness, HighWaterMark, Home, HomeRefused, PinnedGenesis,
+                                       Qualification, WitnessSpec)
 from ssds.ledger.read import ChainRejected, read_chain, with_id
 
 #: What a pass, or a request admitted through one, refuses with: reported as JSON and exit 1, never a traceback
@@ -136,6 +136,9 @@ KEEP_REPLACED = ("Witnesses that are replaced must stay readable and must never 
 #: What the human who signs is told where the entries left behind changed what is in force, where the faulty entry was or
 #: may have been admitted, and of each entry that cannot be read (Phase H HR30).
 CHANGES_UNDONE = "What these entries changed is undone. A key they revoked is in force again until it is revoked anew."
+SET_STAYS = "The witness set of entry {} {} stays in force."
+NO_KIND = (": this is no kind. The entry may have changed the witness set, so it and every later one there count as possibly "
+           "admitted.")
 FAULTY_ADMITTED = ("The faulty entry was or may have been admitted. A release of SSDS that accepts it still reads the chain "
                    "you abandon.")
 CANNOT_BE_READ = ("Entry {} {} names witnesses or heads that cannot be read. A copy of this ledger may still be current "
@@ -164,10 +167,16 @@ def _recovery_summary(ledger_id: str, record: dict, message: bytes, report: byte
     lines += [f"  {a['position']} {a['digest']} {a['status']}" for a in showing["abandoned"]]
     if showing["lifecycle"]:
         lines.append("lifecycle entries among them and beneath them:")
-        lines += [f"  {e['position']} {e['digest']} {json.dumps(e['kind'])}" for e in showing["lifecycle"]]
-    if showing["changes"] or any(e["kind"] in _CONTROLLING for e in showing["lifecycle"]):
+        lines += [f"  {e['position']} {e['digest']} {json.dumps(e['kind'])}"
+                  + ("" if isinstance(e["kind"], str) else NO_KIND) for e in showing["lifecycle"]]
+    in_force = [found["witnesses"] for found in showing["sets"] if found["stage"]][-1]  # after the record
+    staying = {c["digest"]: c["position"] for c in showing["changes"] if c["witnesses"] == in_force}
+    if any(c["digest"] not in staying for c in showing["changes"]) or any(
+            isinstance(e["kind"], str) and e["kind"] in _CONTROLLING and e["digest"] not in staying
+            for e in showing["lifecycle"]):
         lines.append(CHANGES_UNDONE)
-    for fault in showing.get("faults", []):
+        lines += [SET_STAYS.format(position, digest) for digest, position in staying.items()]
+    for fault in showing["faults"]:
         lines.append(f"{fault['of']} has a faulty entry: {fault['position']} {fault['digest']}, "
                      f"{json.dumps(fault['reasons'])}")
         if fault["status"] not in (None, "PROVED_NEVER_ADMITTED"):
@@ -195,8 +204,11 @@ def _recovery_summary(ledger_id: str, record: dict, message: bytes, report: byte
     if any(c["judged"] != "DID_NOT_TAKE_EFFECT" for c in showing["changes"]):
         lines.append("Look for a copy of the ledger that holds such a change, and name it with --from, before you sign.")
     if scope is not None and json.loads(scope)["statement"]:
-        of_sets = ", of every set marked STATED LOST" if json.loads(scope)["lost"] else ""
-        lines.append(f"You state{of_sets}: {json.loads(scope)['statement']}")
+        said = json.loads(scope)["statement"]
+        if json.loads(scope)["lost"]:
+            lines.append(f"You state, of every set marked STATED LOST: {said.removesuffix(f' {UNREADABLE}')}")
+        if said.endswith(UNREADABLE):
+            lines.append(f"You state: {UNREADABLE}")
     if showing["replaces"]:
         lines.append(KEEP_REPLACED)
     silent = record["kind"] == "WITNESS_SET_REDESIGNATION" and any(

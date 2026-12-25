@@ -876,9 +876,10 @@ class Admission:
                 trial: bool = False, follow: bool = False) -> Reading:
         """What the responses of every segment's witnesses, and of ``witnesses`` beside them, and the mark show about
         ``chain``, whose genesis is readable. ``beside`` are other chains of this ledger already read whole. The chain
-        that a checkpoint names is looked up in the ledger's own repository, and in a source while it is open. In a
-        ``trial`` the chain's last entry is no evidence of a retirement: it is the one that is tried. To ``follow`` is to
-        ask the witnesses of every set that this look then leads to as well, until it leads to no other (HR22)."""
+        that a checkpoint names is looked up in the ledger's own repository, and in a source while it is open; like any
+        other it is cut at its first faulty place (HR28). In a ``trial`` the chain's last entry is no evidence of a
+        retirement: it is the one that is tried. To ``follow`` is to ask the witnesses of every set that this look then
+        leads to as well, until it leads to no other (HR22)."""
 
         beside = tuple(beside)
         self._keep(entries_shown([replace(chain, entries=chain.entries[:-1]) if trial else chain, *beside]))
@@ -888,8 +889,12 @@ class Admission:
 
         def side(commit: str) -> Any:
             if commit not in seen:
-                seen[commit] = next((found for place in (self.repository, self._view) if place is not None
-                                     and (found := self._side(chain, commit, place)) is not None), None)
+                found = self._side(chain, commit, self.repository)
+                if found is not None:
+                    found = self._cut("the chain of a head in evidence", found)
+                elif self._view is not None:  # the content it retains is checked once it is imported
+                    found = self._side(chain, commit, self._view)
+                seen[commit] = found
             return seen[commit]
 
         waiting = dict.fromkeys((*lineage_witnesses(chain), *witnesses))
@@ -2299,7 +2304,7 @@ class Admission:
             raise EntryInvalid(f"a {kind} is not prepared here: only a {' or a '.join(sorted(RECOVERY_RECORDS))} is")
         if witnesses is None and kind == "WITNESS_SET_REDESIGNATION" or witnesses is not None and kind == "FORK_RESOLUTION":
             raise EntryInvalid("a new witness set is named by a WITNESS_SET_REDESIGNATION, always, and by a LEDGER_LOSS")
-        replica = None
+        replica = choice = None
         if source is None:
             with self._refusing():
                 chain = self.chain()
@@ -2322,7 +2327,7 @@ class Admission:
             reading, chain, sides, state = choice.reading, choice.chosen, [choice.chosen, choice.replica], choice.state
             source, replica = replace(source, head=chain.entries[-1].commit), choice.replica
             showing = {"source": {"path": None if source.path is None else str(source.path), **_names(chain.entries[-1])},
-                       "left_out": [_names(e) for e in choice.left_out], "faults": _faults(choice)}
+                       "left_out": [_names(e) for e in choice.left_out]}
         reach, models, stated = Reach(reading), [], []
         unreadable = {digest: (position, digest) for position, digest in reach.unreadable}
         for digest in lost:
@@ -2355,6 +2360,7 @@ class Admission:
                 "follows": _names(head), "replica": {**_names(own), "state": state},
                 "abandoned": wanted.evidence["abandoned"], "sets": wanted.sets, "changes": wanted.reach.changes,
                 "replaces": wanted.replaces, "unreadable": wanted.reach.unreadable, "lifecycle": _lifecycles(reading),
+                "faults": _faults(reading, choice),
                 "silent": [{"id": w.id, "kind": w.kind, "location": w.location} for w in reading.silent], **showing},
             source, wanted.scope)
 
@@ -3365,27 +3371,31 @@ def _ends_before(name: str, chain: Any) -> str:
             f"same command with --head {before.commit}")
 
 
-def _faults(choice: Choice) -> list[dict[str, Any]]:
-    """Each chain beside the chosen one that has a faulty entry: its first one with the reasons, and its admission status
-    where the record leaves it behind (Phase H HR30)."""
+def _faults(reading: Reading, choice: Choice | None = None) -> list[dict[str, Any]]:
+    """Each chain at hand that has a faulty entry: its first one with the reasons, and its admission status where the
+    record leaves it behind. Of a chain that is neither the replica nor the source, only such an entry counts (Phase H
+    HR30)."""
 
-    out = []
-    for name, chain in (("the replica", choice.replica), ("the source", choice.own)):
-        if chain is not None and chain.halt is not None:
-            e = chain.entries[chain.halt]
-            left = choice.reading.off_chain(e.position, e.digest)
-            out.append({"of": name, "position": e.position, "digest": e.digest, "reasons": list(chain.halt_reasons),
-                        "status": choice.reading.status(e.position, e.digest) if left else None})
-    return out
+    named = [] if choice is None else [("the replica", choice.replica), ("the source", choice.own)]
+    out, left = {}, {e.digest for e in reading.left_behind}
+    for side in reading.sides:
+        of = next((name for name, chain in named if chain is side.chain), "another copy")
+        if side.past and (of != "another copy" or side.past[0].digest in left):
+            e = side.past[0]
+            out.setdefault((of, e.digest), {
+                "of": of, "position": e.position, "digest": e.digest, "reasons": list(_halted(side.chain).halt_reasons),
+                "status": reading.status(e.position, e.digest) if reading.off_chain(e.position, e.digest) else None})
+    return list(out.values())
 
 
 def _lifecycles(reading: Reading) -> list[dict[str, Any]]:
-    """Each entry that is left behind and has a readable lifecycle kind, by place (Phase H HR30)."""
+    """Each lifecycle entry that is left behind, by place, with its kind, which may be no text from a fault on (Phase H
+    HR30)."""
 
     kinds = {(e.position, e.digest): e.lifecycle.get("kind") for e in reading.left_behind if e.lifecycle is not None}
     kinds |= {n.at: n.record["kind"] for n in reading.notices if reading.off_chain(*n.at) and n.at not in kinds
               and n.at in {(a["position"], a["digest"]) for a in reading.named}}
-    return [{"position": p, "digest": d, "kind": kinds[p, d]} for p, d in sorted(kinds) if isinstance(kinds[p, d], str)]
+    return [{"position": p, "digest": d, "kind": kinds[p, d]} for p, d in sorted(kinds)]
 
 
 def _names(entry: LedgerEntry) -> dict[str, Any]:

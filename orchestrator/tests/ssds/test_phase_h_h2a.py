@@ -658,8 +658,9 @@ class Heads(ledgers.Fixture):
         with self.assertRaisesRegex(AdmissionHalted, "does not read the schema version of entry 2"):
             led.admission().prepare_loss()
 
-    def test_a_loss_beside_a_witness_that_holds_a_faulty_entry(self) -> None:
-        """S-26 (1): the ref was moved back by hand, and one witness still holds the entry that nobody can read."""
+    def test_a_record_beside_a_witness_that_holds_a_faulty_entry(self) -> None:
+        """S-26 (1): the ref was moved back by hand, and one witness still holds the entry that nobody can read. One is
+        no quorum, so it was never admitted (§23.6), as on the chain that ends in it (HR28)."""
 
         led = self.ledger("TEAM")
         good = led.append()
@@ -667,7 +668,7 @@ class Heads(ledgers.Fixture):
         led.hold(self.unread(led, 1, obs=5), "a0")
         led.rewind(1)
         self.assertEqual(led.chain().entries[-1].digest, good.digest)
-        prepared = led.admission().prepare_recovery("LEDGER_LOSS", self.human())
+        prepared = led.admission().prepare_recovery("FORK_RESOLUTION", self.human())
         self.assertEqual([a["position"] for a in prepared.showing["abandoned"]], [2])
 
 
@@ -714,8 +715,9 @@ class Heads(ledgers.Fixture):
             led.empty(*ws)
 
     def test_a_notice_of_such_a_record(self) -> None:
-        """The ref was moved back by hand, and one witness still holds the entry with what would be its notice: a record
-        that its own chain halts at is none, and the loss names the entry as a head like any other."""
+        """The ref was moved back by hand, and one witness still holds the entry with what would be its notice. It is
+        judged as on the chain that halts at it (HR29): what names no set, or no heads, that can be read is stated by the
+        human, and the record is a loss where the entry or a head it names may have been admitted."""
 
         led = self.ledger("TEAM")
         led.hold(led.append())
@@ -728,8 +730,16 @@ class Heads(ledgers.Fixture):
                 notice = Notice.of(led.chain().entries[-1])
                 led.hold(replace(appended, checkpoint=replace(appended.checkpoint, notice=notice)), "a0")
                 led.rewind()
-                prepared = led.admission().prepare_recovery("LEDGER_LOSS", self.human())
-                self.assertEqual([(a["position"], a["digest"]) for a in prepared.showing["abandoned"]], [(2, appended.digest)])
+                no_set = path[0] in ("controls", "witnesses")
+                unread = no_set or path == ("abandoned",)
+                heads = [(2, appended.digest)] + ([(9, D)] if kind == "LEDGER_LOSS" and path != ("abandoned",) else [])
+                wanted, lost = "LEDGER_LOSS" if no_set or len(heads) > 1 else "FORK_RESOLUTION", [appended.digest]
+                if unread:
+                    with self.assertRaisesRegex(AdmissionHalted, f"--lost {appended.digest}"):
+                        led.admission().prepare_recovery(wanted, self.human())
+                prepared = led.admission().prepare_recovery(wanted, self.human(), lost=lost if unread else ())
+                self.assertEqual([(a["position"], a["digest"]) for a in prepared.showing["abandoned"]], heads)
+                self.assertEqual(prepared.showing["unreadable"], [(2, appended.digest)] if unread else [])
                 led.empty("a0")
 
     def test_a_notice_with_what_its_kind_does_not_have(self) -> None:
