@@ -168,8 +168,8 @@ class CheckExecutor(Executor):
             inputs = {"tree": item.tree, "base": x.base, "base_files": files(x.base),
                       "candidate": x.candidate, "candidate_files": files(x.candidate),
                       "template": item.template, "params": record_params(item.params), "seed": item.seed}
-            ws = self.workspaces.materialize(self.ledger_id, tree)
-            self.journal.exec_started(run_id, ws.run_id)
+            ws = self.workspaces.materialize(self.ledger_id, tree,
+                                             made=lambda name: self.journal.exec_started(run_id, name))
             found = self.sandbox.execute(ws, tree, provider.program, cls.bound_seconds, input_data=_json(inputs))
             if found.incomplete is not None:
                 self.journal.exec_ended(run_id, found.incomplete)
@@ -220,23 +220,24 @@ class CheckExecutor(Executor):
         return [e for e in self.journal.entries() if e["kind"] == "CHECK_INTENT" and e["run_id"] not in ended]
 
     def recover(self) -> list[Any]:
-        """Resubmit journalled checks by identity; interrupted attempts produce no observation and consume budget."""
+        """Resubmit journalled checks by identity; interrupted attempts produce no observation and consume budget. No
+        ended check's workspace stays (``_clear``)."""
         from ssds.admission.request import request_id
 
-        out = []
-        for request in self.journal.undecided():
-            if not any(r["kind"] == "CHECK_EXECUTION" for r in request.get("records", [])):
-                continue
-            out.append(self.submit(request))
-            self.journal.decided(request_id(request))
         requested = {(r.get("provenance") or {}).get("run") for e in self.journal.entries() if e["kind"] == "REQUEST"
                      for r in e["request"].get("records", [])}
-        started = {e["run_id"]: e["workspace"] for e in self.journal.entries() if e["kind"] == "EXEC_STARTED"}
         for intent in self._open_checks():
             run_id = intent["run_id"]
             self.journal.exec_ended(run_id, None if run_id in requested else "CRASHED")
-            if run_id in started:
-                self.workspaces.remove_run(self.ledger_id, started[run_id])
+        out = []
+        try:
+            self._clear("CHECK_INTENT")
+        finally:  # a workspace that cannot be removed keeps no request unanswered
+            for request in self.journal.undecided():
+                if not any(r["kind"] == "CHECK_EXECUTION" for r in request.get("records", [])):
+                    continue
+                out.append(self.submit(request))
+                self.journal.decided(request_id(request))
         return out
 
 

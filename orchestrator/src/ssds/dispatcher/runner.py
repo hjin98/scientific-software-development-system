@@ -84,10 +84,13 @@ class Workspaces:
     def __init__(self, home: DispatcherHome) -> None:
         self.home = home
 
-    def materialize(self, ledger_id: str, tree: Mapping[str, Any], *, gated: bool = True) -> Workspace:
+    def materialize(self, ledger_id: str, tree: Mapping[str, Any], *, gated: bool = True,
+                    made: Callable[[str], None] | None = None) -> Workspace:
         """Write ``tree`` into a fresh workspace and verify it; a refusal leaves nothing behind it wrote. Gated, it is
         refused first when the tree's total size would pass the disk cap or floor (Phase G GR58); ``Executor.run``
-        takes that gate before its run begins and passes ``gated=False``."""
+        takes that gate before its run begins and passes ``gated=False``. ``made`` is told the new run directory's name
+        once this call has created it and before anything is in it, so a name it records is never another's workspace
+        (Phase H H4R4)."""
 
         for path, entry in tree.items():
             _admissible(path, entry)
@@ -102,6 +105,8 @@ class Workspaces:
             os.close(runs)
             raise MaterializeRefused(f"run directory {run_id} already exists") from None
         try:
+            if made is not None:
+                made(run_id)
             run = os.open(run_id, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=runs)
             try:
                 os.mkdir("tree", 0o700, dir_fd=run)
@@ -167,7 +172,8 @@ class Workspaces:
         return collection_tree(entries)
 
     def remove(self, workspace: Workspace) -> None:
-        """Remove the run directory through descriptors, never descending through a link (F104)."""
+        """Remove the run directory through descriptors, never descending through a link (F104); one already gone is in
+        order (Phase H H4R4)."""
 
         if not shutil.rmtree.avoids_symlink_attacks:
             raise MaterializeRefused("this platform cannot remove a tree without following links")
@@ -175,6 +181,10 @@ class Workspaces:
         if runs is None:
             return
         try:
+            try:
+                os.stat(workspace.run_id, dir_fd=runs, follow_symlinks=False)
+            except FileNotFoundError:
+                return
             shutil.rmtree(workspace.run_id, dir_fd=runs)
         finally:
             os.close(runs)
