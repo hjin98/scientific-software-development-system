@@ -32,7 +32,7 @@ from ssds.ledger import qualification
 from ssds.ledger.append import (HostKey, append_entry, create_ledger_repository, import_commits,
                                 retirement_statement, write_checkpoint, write_retirement)
 from ssds.ledger.qualification import (FileWitness, HighWaterMark, Notice, RetirementStatement, StateRefused,
-                                       WitnessSpec, currentness, gate_qualification_receipt, lineage_witnesses, noticed,
+                                       Unjudged, WitnessSpec, currentness, gate_qualification_receipt, lineage_witnesses, noticed,
                                        qualify_gate_receipt, retirement_message, stages)
 from ssds.ledger.read import ChainRejected, human_key_id, ledger_ref, read_chain, with_id
 
@@ -568,8 +568,7 @@ class Retirement(Fixture):
                 elif witness == "unreadable":
                     folder.chmod(0)
                     self.addCleanup(folder.chmod, 0o700)
-                    with self.assertRaises(PermissionError):
-                        led.at("a0").statement(led.name)
+                    self.assertIsInstance(led.at("a0").statement(led.name), Unjudged)
                 for command in (("status",), ("dispatcher", "serve")):
                     with self.subTest(position=position, witness=witness, command=command):
                         done = self.command(led, *command)
@@ -1912,8 +1911,7 @@ class Malformed(Fixture):
         folder = led.at("a0").directory(led.name)
         folder.chmod(0)
         self.addCleanup(folder.chmod, 0o700)
-        with self.assertRaises(PermissionError):
-            led.at("a0").statement(led.name)
+        self.assertIsInstance(led.at("a0").statement(led.name), Unjudged)
 
 
 class ByWitness(Fixture):

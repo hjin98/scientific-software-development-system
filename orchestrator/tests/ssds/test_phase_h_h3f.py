@@ -222,11 +222,9 @@ class Away(Mounts):
                             folder.symlink_to(self.root / "nowhere")
                     self.assertIsNone(led.at(w).names(led.name))
                     self.assertIsNone(led.at(w).read(led.name))
-                if name == "not to be looked up":
-                    with self.assertRaises(PermissionError):  # of the retirement it may hold, as before
-                        led.admission().held_head()
-                else:
-                    self.assertEqual("may not be mounted" in halted(led.admission()), name == "missing")
+                said = halted(led.admission())
+                self.assertEqual("may not be mounted" in said, name == "missing")
+                self.assertEqual("RETIREMENT cannot be read" in said, name == "not to be looked up")  # it may hold one
                 why = "; ".join(led.admission()._unfit(genesis.WitnessModel.from_json(new)))
                 self.assertTrue(why)
                 self.assertEqual("has no folder for this ledger" in why, name == "missing")

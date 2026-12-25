@@ -27,9 +27,9 @@ from typing import Any
 
 from ssds.core.api.v1 import canonical_json
 from ssds.derivation import History, TreeSource, trust_roots
-from ssds.ledger.qualification import (Checkpoint, HighWaterMark, Scope, WitnessModel, WitnessSpec, abandonments,
-                                       enclosing_repository, host_keys, is_recovery, loss_status, named_set, noticed,
-                                       qualify_segments, retires, scope_of, segments)
+from ssds.ledger.qualification import (Checkpoint, HighWaterMark, Scope, Unjudged, WitnessModel, WitnessSpec,
+                                       abandonments, enclosing_repository, host_keys, is_recovery, loss_status,
+                                       named_set, noticed, qualify_segments, retires, scope_of, segments)
 from ssds.ledger.read import is_digest
 
 
@@ -146,16 +146,17 @@ class Reading:
     other chains of this ledger that were read whole (HR13, HR14): each of their entries off ``chain`` is a head it would
     abandon, and an entry they share with it is shown admitted where any of them shows it. The unfinished recovery
     records at the end of one of them are ``dropped``: whatever is continued from ``chain`` replaces them, and all they
-    had left behind stays in evidence (HR25).
+    had left behind stays in evidence (HR25). ``unread`` are the files for which a witness gave no report (H7R3).
 
     Silence never loosens: whatever relaxes a check needs *shown admitted* or *proved never admitted*, and everything
     between them keeps the stricter side."""
 
     def __init__(self, chain: Any, reports: Mapping[WitnessSpec, Any], statements: Mapping[WitnessSpec, Any],
                  mark: HighWaterMark | None, side: Callable[[str], Any],
-                 judged: Callable[[Any], bool] = lambda entry: False, beside: Iterable[Any] = ()) -> None:
+                 judged: Callable[[Any], bool] = lambda entry: False, beside: Iterable[Any] = (),
+                 unread: Mapping[WitnessSpec, Iterable[Unjudged]] | None = None) -> None:
         self.chain, self.reports, self.statements, self.mark, self._read = chain, reports, statements, mark, side
-        self._judged = judged
+        self._judged, self._unread = judged, unread or {}
         self.keys = host_keys(chain)
         self.entries = chain.entries[: chain.readable_through + 1]
         self.held = {w: sorted((c for c in cps if c.ledger_id == chain.ledger_id and c.authentic(self.keys)),
@@ -202,7 +203,15 @@ class Reading:
                                                 if (c.position, c.entry_digest) != (last.position, last.digest)]
                    for w, cps in self.reports.items()}
         return Reading(replace(self.chain, entries=self.chain.entries[:-1]), reports, self.statements, self.mark,
-                       self._read, self._judged, beside)
+                       self._read, self._judged, beside, self._unread)
+
+    @property
+    def unjudged(self) -> list[str]:
+        """Each file at a witness of this look that could not be read whole, a retirement statement that could not be
+        judged included, with its witness (Phase H H7R3): what it says may forbid any recovery record."""
+
+        return [f.at(w) for w in sorted(self.reports, key=_order)
+                for f in (*self._unread.get(w, ()), self.statements.get(w)) if isinstance(f, Unjudged)]
 
     # -- counting (§23.6; HR9; HR13 *Statuses*) -------------------------------------------------------------------
 

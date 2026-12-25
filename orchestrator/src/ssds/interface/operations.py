@@ -102,8 +102,8 @@ class LedgerAccess(Protocol):
 
     def witness_reports(self, witnesses: Iterable[WitnessSpec]) -> tuple[dict[str, Any], dict[str, Any]]:
         """Each witness's report (None when it does not respond), and the retirement statement it holds
-        (``FileWitness.statement``; None when it holds none), by its whole ``WitnessSpec`` (Phase H HR8); the witnesses
-        are every segment's (reading F59)."""
+        (``FileWitness.statement``; None when it holds none, and ``Unjudged`` when that cannot be told), by its whole
+        ``WitnessSpec`` (Phase H HR8); the witnesses are every segment's (reading F59)."""
 
     def high_water(self) -> HighWaterMark | None: ...
 
@@ -202,7 +202,8 @@ def present(access: LedgerAccess, trees: Callable[[str], Any],
         withheld = tuple(view.assertion_withheld)
     elif chain.readable_through >= 0:
         view = derivation.consequences(chain, trees, ancestry=access.ancestry(), parents=parents)
-        withheld = (f"qualification {qualification.state}: historical views only", *view.assertion_withheld)
+        withheld = (f"qualification {qualification.state}: historical views only", *qualification.missing,
+                    *view.assertion_withheld)
     else:
         return Presented(access.ledger_id, len(chain.entries), qualification, None, ("no readable entry",))
     return Presented(access.ledger_id, len(chain.entries), qualification, derivation.Workflow(view.support), withheld,
