@@ -418,7 +418,8 @@ class CutGenesis(Cuts):
 
 class HomeGone(h7a.Keys):
     def test_a_home_that_cannot_be_made_keeps_the_request(self) -> None:
-        """The home is away while the writer's lock is asked for: a refusal, nothing written, and the request waits."""
+        """The home is away while the writer's lock is asked for, or the lock is a link: a refusal, nothing written, and
+        the request waits."""
 
         led = self.of("LOCAL_TRUST")
         request, before = self.request("later"), self.state(led)
@@ -435,6 +436,12 @@ class HomeGone(h7a.Keys):
             admission.process(self.baseline)
         led.home.root.unlink()
         away.rename(led.home.root)
+        self.assertEqual((admission.queue, self.state(led)), ([request], before))
+        lock = led.home.root / "state" / led.name / "writer.lock"  # nothing has written here yet
+        lock.symlink_to(self.root / "elsewhere")
+        with self.assertRaises(AdmissionHalted):
+            admission.process(self.baseline)
+        lock.unlink()
         self.assertEqual((admission.queue, self.state(led)), ([request], before))
         self.assertEqual([d.decision for d in admission.process(self.baseline)], ["ACCEPT"])
 

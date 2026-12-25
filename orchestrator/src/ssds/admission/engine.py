@@ -810,7 +810,7 @@ class Admission:
         held = self.home.writer(self.ledger_id)
         try:
             self._writing = held.__enter__()
-        except StateRefused as why:
+        except HomeRefused as why:
             raise AdmissionHalted(f"no writer's lock: {why}") from None
         try:
             yield True
