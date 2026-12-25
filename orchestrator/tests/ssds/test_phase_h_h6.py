@@ -1032,7 +1032,17 @@ class Permissions(GenesisFixture):
                         home.root.mkdir()
                         home.root.chmod(0o775)
                     os.umask(umask)
-                    prepared = prepare_genesis(self.spec(), home, self.trees)
+                    made, real = [], Path.mkdir
+
+                    def mkdir(path, *args, root=home.root, made=made, real=real, **kw):
+                        new = not root.exists()
+                        real(path, *args, **kw)
+                        if new and root.exists():  # its mode at once, not after a later chmod
+                            made.append(mode(root))
+
+                    with mock.patch.object(Path, "mkdir", mkdir):
+                        prepared = prepare_genesis(self.spec(), home, self.trees)
+                    self.assertEqual(made, [] if there else [0o700])
                     self.assertEqual((prepared.problems, mode(home.root)), ((), 0o775 if there else 0o700))
                     admitted = admit_genesis(home, "demo", sshsig(self.private, prepared.message))
                     self.assertEqual((admitted.qualification, mode(home.root)),
