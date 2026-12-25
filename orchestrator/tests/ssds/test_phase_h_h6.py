@@ -78,6 +78,14 @@ def materialize(scratch: Path, product: Path) -> str | None:
         SPEC, "integration/" + "b" * 64)
 
 
+def move(ref: str, scratch: Path, product: Path) -> bool:
+    """The publisher's other write, of ``ref``, from the product's commit to the scratch's own."""
+
+    old, new = (git(repo, "rev-parse", "HEAD") for repo in (product, scratch))
+    git(scratch, "fetch", "--quiet", str(product), old)
+    return publish.Publisher(scratch, ref, governed_product=product).compare_and_swap(1, old, new)
+
+
 def rerun(scratch: Path, product: Path) -> str | None:
     return effects.IntegrationCommitWriter(scratch, governed_product=product).write(SPEC, "sha256:" + "a" * 64)
 
@@ -460,6 +468,25 @@ class Containment(Repositories):
                 with mock.patch.object(module, "scratch_refusal", FORMER_GUARDS[name]):
                     write(scratch, self.product)
                 self.assertNotEqual(held(), before, f"{name}: {case}")
+
+    def test_a_worktrees_own_refs_are_places_too(self) -> None:
+        """``refs/bisect`` and ``refs/worktree`` are each worktree's own, and any worktree can name another's."""
+
+        for ref, own in (("refs/bisect/main", True), ("refs/worktree/main", True), ("worktrees/linked/refs/bisect/main", False)):
+            with self.subTest(ref=ref):
+                Repositories.setUp(self)
+                scratch = self.scratch()
+                writer = self.anothers_worktree(scratch) if own else scratch
+                if not own:
+                    self.anothers_worktree(scratch)
+                self.link(scratch / ".git/worktrees/linked" / "/".join(ref.split("/")[-3:-1]), self.product / ".git/refs/heads")
+                before = state(self.product)
+                with self.assertRaisesRegex(publish.PublishRefused, "refs/(bisect|worktree) is a symbolic link"):
+                    move(ref, writer, self.product)
+                self.assertEqual(state(self.product), before)
+                with mock.patch.object(publish, "scratch_refusal", lambda *_: None):
+                    self.assertTrue(move(ref, writer, self.product), "control")
+                self.assertNotEqual(state(self.product), before, "control: the product's own branch moved")
 
     def test_a_repository_that_is_none_is_refused(self) -> None:
         plain = self.root / "plain"

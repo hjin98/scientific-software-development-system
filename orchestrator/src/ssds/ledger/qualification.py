@@ -1245,9 +1245,10 @@ def scratch_refusal(scratch: Path, governed: Path) -> str | None:
     """What a writer into the ``scratch`` repository must refuse, or None: a write there could land in the ``governed``
     product repository (Phase F F70; gate-lift R64, R109; Phase H H6R3).
 
-    Git writes objects, refs and reflogs, all in a repository's common directory, and a linked worktree's own reflog in
-    its Git directory. Those folders may hold no symbolic link, the structural rule of :class:`Home`, and the common
-    directory and every place of the product lie apart. A mount is not seen. A Git process that cannot run raises."""
+    Git writes objects, refs and reflogs, all in a repository's common directory: the main worktree's in the folders of
+    those names, a linked worktree's own refs and reflog under ``worktrees``, where any worktree can name them. Those
+    folders may hold no symbolic link, the structural rule of :class:`Home`, and the common directory and every place of
+    the product lie apart. A mount is not seen. A Git process that cannot run raises."""
 
     def asked(repo: Path, *args: str) -> Path | None:
         found = subprocess.run(["git", *HARDENED, "-C", str(repo), "rev-parse", "--path-format=absolute",  # noqa: S603
@@ -1259,15 +1260,14 @@ def scratch_refusal(scratch: Path, governed: Path) -> str | None:
     product = asked(governed, "--git-common-dir")
     if common is None or git_dir is None or product is None:
         return f"{governed if product is None else scratch}: no Git repository"
-    written = ("objects", "refs", "logs")
+    written = ("objects", "refs", "logs", "worktrees")
     for place in (product, asked(governed, "--show-toplevel"), *((product / name).resolve() for name in written)):
         if place is not None and (common.is_relative_to(place) or place.is_relative_to(common)):
             return f"the governed product repository: {common} is not apart from {place}"
     into = "a scratch repository whose writes could reach the governed product repository"
-    if not git_dir.is_relative_to(common):
-        return f"{into}: {git_dir} lies outside its common directory {common}"
-    looked = dict.fromkeys((*(common / name for name in written), git_dir / "logs"))  # ``logs`` once where they are one
-    pending = [path for path in looked if os.path.lexists(path)]
+    if git_dir != common and git_dir.parent != common / "worktrees":
+        return f"{into}: {git_dir} is no worktree of its common directory {common}"
+    pending = [path for path in (common / name for name in written) if os.path.lexists(path)]
     for path in pending:
         if path.is_symlink():
             return f"{into}: {path} is a symbolic link"
