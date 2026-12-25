@@ -46,7 +46,7 @@ _DURABLE = ["-c", "core.fsyncObjectFiles=true", "-c", "core.fsync=objects,refere
 
 
 class AppendRefused(RuntimeError):
-    """The compare-and-swap lost: the ledger ref moved from the expected entry."""
+    """The compare-and-swap lost: the ledger ref moved from the expected entry, or cannot be read after a failure."""
 
 
 class AppendFailed(RuntimeError):
@@ -56,6 +56,13 @@ class AppendFailed(RuntimeError):
 class AppendUnavailable(AppendFailed):
     """Git could not be started at all (an operating-system failure): an ``AppendFailed`` for every existing caller,
     which a caller may tell apart as retryable rather than as an answer about the repository's content."""
+
+
+def _said(result: subprocess.CompletedProcess[bytes]) -> str:
+    """What a failed Git says of itself: one that was killed leaves no text."""
+
+    return (result.stderr.decode("utf-8", "replace").strip()
+            or f"git ended with status {result.returncode} and no message")
 
 
 def _git(repo: Path, args: list[str], data: bytes | None = None, extra: Mapping[str, str] | None = None,
@@ -70,7 +77,7 @@ def _git(repo: Path, args: list[str], data: bytes | None = None, extra: Mapping[
     except OSError as exc:  # Git could not be started: operational, never an answer (L7c's re-check, Codex M1)
         raise AppendUnavailable(f"git could not run: {exc}") from None
     if check and result.returncode != 0:
-        raise AppendFailed(result.stderr.decode("utf-8", "replace").strip())
+        raise AppendFailed(_said(result))
     return result
 
 
@@ -256,15 +263,30 @@ def move_ref(repo: Path, ledger_id: str, commit: str, expected: str | None, *,
              moving: Callable[[], contextlib.AbstractContextManager[Any]] = contextlib.nullcontext) -> None:
     """The one compare-and-swap of the ledger ref, from ``expected`` to ``commit``. ``moving()`` is held while the ref
     moves, and only then: Admission passes the mark's lock (Phase H HR6); a repository outside an SSDS home has none.
-    Its value, the descriptors of the locks held, goes to the Git process that moves the ref."""
+    Its value, the descriptors of the locks held, goes to the Git process that moves the ref.
+
+    A Git that does not end well may have moved the ref, so the ref is read once and decides (Phase H H9R5). On return
+    it names ``commit``. That this call moved it follows only for a caller that has read ``expected`` under the
+    writer's lock: equal entries make equal commits, so after an ordinary refusal the ref may have named ``commit``
+    before; after a kill it is taken as this call's. ``AppendFailed``: it still names ``expected``.
+    ``AppendRefused``: it names another commit, or cannot be read."""
 
     with moving() as locks:
         result = _git(repo, ["update-ref", ledger_ref(ledger_id), commit, expected or _ZERO], check=False,
                       locks=locks or ())
-    if result.returncode != 0:
-        if ledger_head(repo, ledger_id) != expected:
-            raise AppendRefused(f"ledger {ledger_id} moved from {expected}")
-        raise AppendFailed(result.stderr.decode("utf-8", "replace").strip())
+    if result.returncode == 0:
+        return
+    unknown = f"it is not known whether ledger {ledger_id} moved from {expected} to {commit}: its ref cannot be read"
+    try:
+        found = ledger_head(repo, ledger_id)
+    except OSError as exc:
+        raise AppendRefused(f"{unknown}: {exc}") from None
+    if found is None and expected is not None:
+        raise AppendRefused(unknown)
+    if found == expected:
+        raise AppendFailed(_said(result))
+    if found != commit or result.returncode > 0:
+        raise AppendRefused(f"ledger {ledger_id} moved from {expected}")
 
 
 def write_checkpoint(witness: FileWitness, checkpoint: Checkpoint) -> None:

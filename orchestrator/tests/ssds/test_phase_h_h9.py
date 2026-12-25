@@ -1,0 +1,610 @@
+"""Phase H part H9a (plan §4; readings H9R4 and H9R5): what is said, and what is on disk, when the Git that moves the
+ledger ref is killed or the ledger cannot be read after it; and a disk gate that measures the home each time. Every claim
+is tested at the real owner, on fixture ledgers. The Git processes are real: a wrapper on ``PATH`` kills the one that moves
+this ledger's ref, and a read that fails, or shows another commit, is answered below ``ssds.ledger.read``."""
+
+from __future__ import annotations
+
+import contextlib
+import errno
+import functools
+import itertools
+import json
+import os
+import shutil
+import subprocess
+import sys
+import unittest
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+from unittest import mock
+
+from typer.testing import CliRunner
+
+from ssds import cli
+from ssds.admission import engine
+from ssds.admission.engine import AdmissionHalted, EntryInvalid, Source
+from ssds.admission.publish import Publisher
+from ssds.dispatcher.home import DispatcherHome
+from ssds.ledger import read, resources
+from ssds.ledger.append import AppendFailed, AppendRefused, move_ref
+from ssds.ledger.qualification import ResourceExhausted, home_size
+from ssds.ledger.read import ledger_ref, read_chain
+
+from ._fixtures import commit, git, sshsig
+from . import test_gate_lift_l7d as l7d, test_phase_f_step9f_ii_iii as runs, test_phase_g_step13b as step13b
+from . import test_phase_h_h7a as h7a
+from .test_phase_h_h1b import Ledger
+from .test_phase_h_h1c import LOSS, RESOLUTION
+
+REAL_GIT = shutil.which("git")
+#: The wrapper: the ledger's own ``update-ref`` leaves ``moved`` for :class:`Reads`, and the cut is made there.
+WRAPPER = """#!/bin/bash
+d={folder}
+if [[ " $* " == *" -C {repository} update-ref {ref} "* ]] && {{ [ ! -e "$d/swaps" ] || [ -e "$d/every" ]; }}; then
+  : > "$d/moved"; echo >> "$d/swaps"
+  case {cut} in
+    K1) kill -9 $$;;
+    K2) ulimit -f 0;;
+    K3) {git} "$@"; kill -9 $$;;
+  esac
+fi
+exec {git} "$@"
+"""
+NO_START = BlockingIOError(errno.EAGAIN, "Resource temporarily unavailable", "git")
+KILLED = "git ended with status {} and no message"
+
+
+class Reads:
+    """``subprocess`` for ``ssds.ledger.read``. After each move of the ref, its next readings get ``answers``: 128 is Git's
+    exit status, an exception is raised in place of a start, a commit is what the ref then names, None the real answer.
+    With ``objects``, the first ``cat-file`` after a move cannot be started either."""
+
+    def __init__(self, folder: Path, repository: Path, name: str, answers: tuple | itertools.repeat, objects: bool) -> None:
+        self.moved, self.repository, self.ref = folder / "moved", str(repository), f"{ledger_ref(name)}^{{commit}}"
+        self.answers, self.objects = answers, objects
+        self.left, self.unstarted = iter(()), False
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(subprocess, name)
+
+    def after(self, argv: list[str]) -> bool:
+        if self.repository not in argv:
+            return False
+        if self.moved.exists():
+            self.moved.unlink()
+            self.left, self.unstarted = iter(self.answers), self.objects
+        return True
+
+    def run(self, argv, **kw):
+        if self.after(argv) and "rev-parse" in argv and self.ref in argv:
+            answer = next(self.left, None)
+            if isinstance(answer, OSError):
+                raise answer
+            if answer is not None:
+                return subprocess.CompletedProcess(argv, *((128, b"", b"fatal: injected") if answer == 128 else
+                                                           (0, f"{answer}\n".encode(), b"")))
+        return subprocess.run(argv, **kw)
+
+    def Popen(self, argv, **kw):  # noqa: N802 - subprocess's name
+        if self.after(argv) and "cat-file" in argv and self.unstarted:
+            self.unstarted = False
+            raise NO_START
+        return subprocess.Popen(argv, **kw)
+
+
+@dataclass
+class Operation:
+    """One operation on one ledger. ``call`` returns what refused it, or None, and what it answered; ``begun`` is what the
+    operation starts from, and ``position`` the entry it appends or restores."""
+
+    led: Ledger
+    call: Callable[[], tuple[str | None, Any]]
+    halts: bool = False  # a start halts until the operation is done
+    restores: bool = False
+    queue: Callable[[], int] = lambda: 0
+    refused_again: bool = True  # sent again once it is done, it is refused
+
+    def __post_init__(self) -> None:
+        self.begun, self.position = self.led.ref, len(self.led.chain().entries)
+
+
+class Cuts(h7a.Keys):
+    def operation(self, name: str) -> Operation:
+        return getattr(self, name)()
+
+    def refusing(self, call: Callable[[], Any]) -> Callable[[], tuple[str | None, Any]]:
+        def called():
+            try:
+                return None, call()
+            except (AdmissionHalted, AppendRefused, EntryInvalid) as why:
+                return str(why), None
+        return called
+
+    def request_(self, led: Ledger | None = None) -> Operation:
+        led = led or self.ledger("TEAM")
+        led.read()
+        request, sent = self.request("h9"), []
+
+        def call():
+            sent.append(led.admission())
+            sent[-1].submit(request)
+            (decision,) = sent[-1].process(self.baseline)
+            return decision
+        return Operation(led, self.refusing(call), queue=lambda: len(sent[-1].queue), refused_again=False)
+
+    def serve(self) -> Operation:
+        led = self.ledger("LOCAL_TRUST")
+        led.read()
+        (self.product / f"{led.name}.py").write_text("n = 1\n")
+        commit(self.product, "observed")
+        argv = ["serve", "--ledger", led.name, "--repository", str(self.product),
+                "--observed-ref", git(self.product, "branch", "--show-current")]
+
+        def call():
+            with mock.patch.dict(os.environ, {"SSDS_HOME": str(self.home.root)}):
+                result = CliRunner().invoke(cli.admission_app, argv)
+            self.assertIsInstance(result.exception, (type(None), SystemExit), f"a traceback: {result.exception!r}")
+            said = json.loads(result.output)
+            self.assertEqual(result.exit_code, 1 if "refused" in said else 0)
+            return said.get("refused"), said
+        return Operation(led, call, refused_again=False)
+
+    def lifecycle(self) -> Operation:
+        led = self.ledger("TEAM")
+        led.read()
+        rec, admission = led.register(), led.admission()
+        signature = sshsig(self.private, admission.lifecycle_message(rec))
+        return Operation(led, self.refusing(lambda: led.admission().admit_lifecycle(rec, signature, self.baseline)))
+
+    def restore(self) -> Operation:
+        led = self.ledger("TEAM")
+        self.grow(led)
+        led.read()
+        source = self.clone(led)
+        led.rewind()
+        return Operation(led, self.refusing(lambda: led.admission().restore(Source(source))["state"]), True, True)
+
+    def loss(self) -> Operation:
+        led = self.ledger("TEAM")
+        self.grow(led)
+        led.read()
+        led.rewind()
+        prepared = self.prepared(led, LOSS)
+        return Operation(led, self.refusing(lambda: self.admitted(led, prepared)), True)
+
+    def side(self) -> Operation:
+        led = self.ledger("TEAM")
+        _, _, source = self.forked(led, [])
+        prepared = self.prepared(led, RESOLUTION, source)
+        return Operation(led, self.refusing(lambda: self.admitted(led, prepared)), True)
+
+    # -- one row of a table --------------------------------------------------------------------------------------------
+
+    @contextlib.contextmanager
+    def cut(self, o: Operation, cut: str, answers: tuple | itertools.repeat = (), *, every: bool = False,
+            objects: bool = False):
+        """The next move of the ledger ref (``every``: each one) is cut as ``cut`` says; ``none`` lets it end well."""
+
+        folder = self.root / f"wrapper-{o.led.name}"
+        folder.mkdir()
+        (folder / "git").write_text(WRAPPER.format(folder=folder, repository=o.led.repository, cut=cut, git=REAL_GIT,
+                                                   ref=ledger_ref(o.led.name)))
+        (folder / "git").chmod(0o755)
+        if every:
+            (folder / "every").touch()
+        reads = Reads(folder, o.led.repository, o.led.name, answers, objects)
+        with mock.patch.dict(os.environ, {"PATH": f"{folder}:{os.environ['PATH']}"}), \
+                mock.patch.object(read, "subprocess", reads):
+            yield lambda: (folder / "swaps").read_text().count("\n")
+        self.assertTrue((folder / "swaps").exists(), "the cut was reached")
+
+    def lock(self, o: Operation) -> Path:
+        return o.led.repository / f"{ledger_ref(o.led.name)}.lock"
+
+    def before(self, o: Operation) -> None:
+        self.held = self.evidence(o.led)[2]
+
+    def old(self, o: Operation) -> None:
+        """The ref where the operation found it, and no witness holds anything new."""
+
+        self.assertEqual((o.led.ref, len(o.led.chain().entries)), (o.begun, o.position))
+        self.assertEqual(self.evidence(o.led)[2], self.held)
+
+    def moved(self, o: Operation) -> None:
+        """The ref at the operation's one entry, and no witness holds anything new."""
+
+        self.assertEqual(len(o.led.chain().entries), o.position + 1)
+        self.assertEqual(self.evidence(o.led)[2], self.held)
+        self.assertEqual(o.led.holders(o.position), self.all(o.led) if o.restores else [])
+
+    def done(self, o: Operation) -> None:
+        """One entry, held by every witness; a restore wrote nothing to any."""
+
+        self.assertEqual((len(o.led.chain().entries), o.led.holders(o.position)), (o.position + 1, self.all(o.led)))
+        if o.restores:
+            self.assertEqual(self.evidence(o.led)[2], self.held)
+        held = o.led.read()
+        self.assertEqual((held.state, held.head, held.provisional), ("QUALIFIED", o.position, None))
+
+    def start(self, o: Operation, halts: bool = False) -> None:
+        if halts:
+            with self.assertRaises(AdmissionHalted):
+                o.led.admission().held_head()
+        else:
+            o.led.admission().held_head()
+
+    def says(self, said: str | None, *parts: str) -> None:
+        self.assertIsNotNone(said)
+        for part in parts:
+            self.assertIn(part, said)
+
+    def then_done_once(self, o: Operation, locked: bool = False) -> None:
+        """The ref did not move. A fresh start changes nothing; the operation sent again is done, once, but not before a
+        leftover lock is removed, which SSDS never does itself."""
+
+        self.old(o)
+        self.assertEqual(self.lock(o).exists(), locked)
+        self.start(o, o.halts)
+        self.old(o)
+        if locked:
+            refusal, _ = o.call()
+            self.says(refusal, "nothing is", str(o.led.repository), f"{ledger_ref(o.led.name)}.lock")
+            self.assertTrue(self.lock(o).exists(), "the lock is not SSDS's to remove")
+            self.old(o)
+            self.lock(o).unlink()
+        refusal, _ = o.call()
+        self.assertIsNone(refusal)
+        self.done(o)
+        self.assertFalse(self.lock(o).exists())
+
+    def then_nothing_more(self, o: Operation) -> None:
+        """The operation is done. Neither a fresh start nor the operation sent again changes anything."""
+
+        self.done(o)
+        self.assertFalse(self.lock(o).exists())
+        self.start(o)
+        self.done(o)
+        refusal, answer = o.call()
+        if o.refused_again:
+            self.assertIsNotNone(refusal)
+        elif isinstance(answer, dict):
+            self.assertEqual((refusal, answer["absorbed"]), (None, False))
+        else:
+            self.assertEqual((refusal, answer.decision, answer.position, answer.appended),
+                             (None, "ACCEPT", o.position, False), "the recorded decision")
+        self.done(o)
+
+    def then_completed(self, o: Operation) -> None:
+        """The entry is there and not held: a fresh start completes it."""
+
+        self.moved(o)
+        self.assertFalse(self.lock(o).exists())
+        self.start(o)
+        self.then_nothing_more(o)
+
+
+# -- the move of the ref is cut ------------------------------------------------------------------------------------------
+
+
+def single(name: str) -> type:
+    """The rows of an operation that does not retry (H9R5: ``serve``, a lifecycle record, a restore, two recoveries)."""
+
+    class Single(Cuts):
+        def cut_here(self, cut: str, *parts: str, answers: tuple | itertools.repeat = ()) -> Operation:
+            o = self.operation(name)
+            self.before(o)
+            with self.cut(o, cut, answers) as swaps:
+                refusal, _ = o.call()
+            self.assertEqual(swaps(), 1, "it does not retry")
+            if parts:
+                self.says(refusal, *parts)
+                self.assertNotIn("nothing is" if "known" in parts[0] else "known", refusal)
+            else:
+                self.assertIsNone(refusal)
+            return o
+
+        def nothing(self, status: int) -> str:
+            return f"nothing is {'restored' if name == 'restore' else 'appended'}: {KILLED.format(status)}"
+
+        def test_killed_before_git_ran(self) -> None:
+            self.then_done_once(self.cut_here("K1", self.nothing(-9)))
+
+        def test_killed_at_the_lock_file(self) -> None:
+            self.then_done_once(self.cut_here("K2", self.nothing(-25)), locked=True)
+
+        def test_killed_after_the_move(self) -> None:
+            self.then_nothing_more(self.cut_here("K3"))
+
+        def test_and_the_ref_cannot_be_read(self) -> None:
+            """Once, and until the command ends; Git ends with 128, and cannot be started."""
+
+            for cut, answers in (("K1", (128,)), ("K1", itertools.repeat(128)), ("K1", itertools.repeat(NO_START)),
+                                 ("K2", (128,)), ("K3", (128,)), ("K3", (NO_START,)), ("K3", itertools.repeat(128)),
+                                 ("K3", itertools.repeat(NO_START))):
+                with self.subTest(cut=cut, answers=answers):
+                    o = self.cut_here(cut, "it is not known whether ledger", "its ref cannot be read", answers=answers)
+                    if cut == "K3":
+                        self.then_completed(o)
+                    else:
+                        self.then_done_once(o, locked=cut == "K2")
+
+    Single.__name__ = Single.__qualname__ = f"Cut{name.capitalize()}"
+    return Single
+
+
+CutServe, CutLifecycle, CutRestore, CutLoss, CutSide = map(single, ("serve", "lifecycle", "restore", "loss", "side"))
+
+
+class CutRequest(Cuts):
+    """``Admission.submit`` and ``process``: a lost swap is tried again, and one that is not known to be lost, too."""
+
+    def cut_here(self, cut: str, answers: tuple | itertools.repeat = (), *parts: str, swaps: int = 1, **kw) -> Operation:
+        """With ``parts`` it halts and stays queued; else it is accepted."""
+
+        o = self.request_()
+        self.before(o)
+        with self.cut(o, cut, answers, **kw) as made:
+            refusal, decision = o.call()
+        self.assertEqual((made(), o.queue()), (swaps, 1 if parts else 0))
+        if parts:
+            self.says(refusal, *parts)
+        else:
+            self.assertEqual((refusal, decision.decision, decision.position), (None, "ACCEPT", o.position))
+        return o
+
+    def test_killed_before_git_ran(self) -> None:
+        self.then_done_once(self.cut_here("K1", (), f"nothing is appended: {KILLED.format(-9)}"))
+
+    def test_killed_at_the_lock_file(self) -> None:
+        self.then_done_once(self.cut_here("K2", (), f"nothing is appended: {KILLED.format(-25)}"), locked=True)
+
+    def test_killed_after_the_move(self) -> None:
+        self.then_nothing_more(self.cut_here("K3"))
+
+    def test_the_ref_cannot_be_read_once(self) -> None:
+        self.then_nothing_more(self.cut_here("K1", (128,)))
+        for answer in (128, NO_START):
+            with self.subTest(answer=answer):
+                self.then_nothing_more(self.cut_here("K3", (answer,)))
+
+    def test_the_retry_meets_the_lock(self) -> None:
+        o = self.cut_here("K2", (128,), "nothing is appended", ".lock")
+        self.then_done_once(o, locked=True)
+
+    def test_git_cannot_start_when_the_retry_keeps_the_mark(self) -> None:
+        """The retry reads the ledger three times, the last time after it gave the entry to the witnesses, and then asks
+        for the ref under the mark's lock."""
+
+        o = self.cut_here("K3", (NO_START, None, None, None, NO_START), "the qualified head cannot be kept")
+        self.assertEqual((len(o.led.chain().entries), o.led.holders(o.position)), (o.position + 1, self.all(o.led)))
+        refusal, decision = o.call()
+        self.assertEqual((refusal, decision.decision, decision.position, decision.appended),
+                         (None, "ACCEPT", o.position, False))
+        self.then_nothing_more(o)
+
+    def test_three_attempts(self) -> None:
+        self.then_done_once(self.cut_here("K1", (128,), "no decision after 3 attempts: it is not known whether",
+                                          swaps=3, every=True))
+
+    def test_the_ledger_cannot_be_read_again(self) -> None:
+        for cut in ("K1", "K3"):
+            for answer, said in ((128, "the ledger is UNQUALIFIED at None"), (NO_START, "the ledger cannot be read")):
+                with self.subTest(cut=cut, answer=answer):
+                    o = self.cut_here(cut, itertools.repeat(answer), said)
+                    self.then_completed(o) if cut == "K3" else self.then_done_once(o)
+
+
+class CutGenesis(Cuts):
+    def test_a_genesis_has_no_old_head(self) -> None:
+        """A ref that is not there is then where the move began, and only a Git that cannot start leaves it unknown."""
+
+        for cut, answers, error, said in (("K1", (), AppendFailed, KILLED.format(-9)), ("K3", (), None, None),
+                                          ("K1", (NO_START,), AppendRefused, "it is not known whether")):
+            with self.subTest(cut=cut, answers=answers):
+                led = self.ledger()
+                o, tip = Operation(led, lambda: (None, None)), led.ref
+                git(led.repository, "update-ref", "-d", ledger_ref(led.name))
+                refused = self.assertRaisesRegex(error, said) if error else contextlib.nullcontext()
+                with self.cut(o, cut, answers), refused:
+                    move_ref(led.repository, led.name, tip, None)
+                self.assertEqual(read.ledger_head(led.repository, led.name), tip if cut == "K3" else None)
+
+
+class CutIntegration(l7d.Integrating):
+    def test_killed_after_the_move(self) -> None:
+        """One entry, one publication; sent again, the recorded decision."""
+
+        self.review()
+        admission, request, n = self.composed(), self.integrating(), len(self.entries())
+        published, real = [], Publisher.compare_and_swap
+
+        def counted(this, position, old, new):
+            published.append((position, new))
+            return real(this, position, old, new)
+
+        led = mock.Mock(repository=self.ledger)
+        led.name = "demo"
+        led.chain = lambda: read_chain(self.ledger, "demo")
+        with l7d.NO_GATE, mock.patch.object(Publisher, "compare_and_swap", counted):
+            with Cuts.cut(self, Operation(led, lambda: None), "K3") as swaps:
+                decision = admission.admit(request)
+            self.assertEqual((decision.decision, decision.position, swaps()), ("ACCEPT", n, 1))
+            self.assertEqual((len(self.entries()), published, self.ref()), (n + 1, [(n, self.cand)], self.cand))
+            again = self.composed(set_ref=False).admit(request)
+        self.assertEqual((again.decision, again.position, again.appended), ("ACCEPT", n, False))
+        self.assertEqual((len(self.entries()), len(published)), (n + 1, 1))
+
+
+# -- the chain read after the move ---------------------------------------------------------------------------------------
+
+
+class ReadAfterTheMove(Cuts):
+    """``update-ref`` ends well, and the next read of the ledger, once, does not give what it left."""
+
+    def other(self, o: Operation) -> str:
+        """Another entry's commit at the operation's position: nobody holds it, and the ledger never kept it."""
+
+        found = o.led.append()
+        o.led.rewind()
+        return found.commit
+
+    def rows(self, o: Operation):
+        yield "no ref", dict(answers=(128,))
+        yield "a chain that ends before", dict(answers=(o.begun,))
+        yield "a rejected object", dict(answers=(self.baseline,))
+        yield "no rev-parse", dict(answers=(NO_START,))
+        yield "no cat-file", dict(objects=True)
+
+    def test_an_append(self) -> None:
+        for name in ("request_", "serve"):
+            forms = [form for form, _ in self.rows(self.operation(name))] + ["another commit"]
+            for form in forms:
+                with self.subTest(operation=name, form=form):
+                    o = self.operation(name)
+                    how = {**dict(self.rows(o)), "another commit": dict(answers=(self.other(o),))}[form]
+                    self.before(o)
+                    with self.cut(o, "none", **how):
+                        refusal, _ = o.call()
+                    self.says(refusal, f"entry {o.position} is appended to the ledger, but ")
+                    if name == "request_":
+                        self.assertEqual(o.queue(), 1)
+                    self.then_completed(o)
+
+    def test_a_restore(self) -> None:
+        """It writes to no witness: where the reading can repeat itself, it does, and the restore succeeds."""
+
+        for form in [form for form, _ in self.rows(self.restore())]:
+            with self.subTest(form=form):
+                o = self.restore()
+                how = dict(self.rows(o))[form]
+                self.before(o)
+                with self.cut(o, "none", **how):
+                    refusal, state = o.call()
+                if form in ("no ref", "a chain that ends before"):
+                    self.assertEqual((refusal, state), (None, "QUALIFIED"))
+                else:
+                    self.says(refusal, f"the ledger is restored to {o.led.ref}, but ")
+                self.then_completed(o)
+
+    def test_no_witness_can_be_written(self) -> None:
+        """The control: the chain is good."""
+
+        for name in ("request_", "serve"):
+            with self.subTest(operation=name):
+                o = self.operation(name)
+                self.before(o)
+                folders = [o.led.at(w).directory(o.led.name) for w in self.all(o.led)]
+                for folder in folders:
+                    folder.chmod(0o500)
+                try:
+                    with self.cut(o, "none"):
+                        refusal, _ = o.call()
+                finally:
+                    for folder in folders:
+                        folder.chmod(0o700)
+                self.says(refusal, f"entry {o.position} is appended but not yet held by a witness quorum")
+                self.then_completed(o)
+
+
+# -- every gate measures the home (H9R4) ---------------------------------------------------------------------------------
+
+
+def another_command_writes(root: Path, leaving: int) -> None:
+    """Another process ends a write that leaves ``leaving`` bytes under the cap in force."""
+
+    size = resources.settings(root).disk_cap - home_size(root) - leaving
+    subprocess.run([sys.executable, "-c", "import sys; open(sys.argv[1], 'wb').truncate(int(sys.argv[2]))",
+                    str(root / "another-command.bin"), str(size)], check=True)
+
+
+def after(owner: Any, name: str, act: Callable[[], None]):
+    """``act`` runs right after each call of ``owner``'s ``name``."""
+
+    real = getattr(owner, name)
+
+    @functools.wraps(real)
+    def call(*args, **kwargs):
+        result = real(*args, **kwargs)
+        act()
+        return result
+    return mock.patch.object(owner, name, call)
+
+
+class GateFixture:
+    def setUp(self) -> None:
+        super().setUp()
+        resources.reset()
+        self.addCleanup(resources.reset)
+
+
+class Gate(GateFixture, h7a.Keys):
+    def test_another_command_wrote_between_two_private_files(self) -> None:
+        led = self.ledger()
+        led.read()
+        home, root, before = DispatcherHome(self.home.root), self.home.root, led.ref
+        with step13b.limits(cap=home_size(root) + (1 << 20)):
+            self.assertTrue(home.create_private(("state", led.name, "first"), b"x" * 1000))
+            another_command_writes(root, 500)
+            with self.assertRaisesRegex(ResourceExhausted, "cap"):
+                home.create_private(("state", led.name, "second"), b"x" * 1000)
+        self.assertFalse((root / "state" / led.name / "second").exists())
+        self.assertEqual(led.ref, before)
+
+    def test_another_command_wrote_after_an_import(self) -> None:
+        """After the import's own check, and before the gate of the append it is for."""
+
+        led = self.ledger()
+        led.read()
+        (self.product / "n.py").write_text("n = 1\n")
+        observed, before = commit(self.product, "observed"), self.evidence(led)
+        admission = led.admission(product=self.product)
+        with step13b.limits(cap=home_size(self.home.root) + (1 << 20)), \
+                after(engine, "import_commits", lambda: another_command_writes(self.home.root, 1000)), \
+                self.assertRaisesRegex(ResourceExhausted, "appending entry 1 .*cap"):
+            admission.absorb(list(led.chain().entries), observed)
+        self.assertEqual(self.evidence(led), before)
+        git(led.repository, "cat-file", "-e", observed)  # it was imported
+
+    def test_the_floor(self) -> None:
+        home, root, floor = DispatcherHome(self.home.root), self.home.root, 1 << 30
+        data, parts = b"x" * 1000, ("state", "demo", "private")
+        with step13b.limits(floor=floor, free=floor + 999), self.assertRaisesRegex(ResourceExhausted, "floor"):
+            home.create_private(parts, data)
+        self.assertFalse(root.joinpath(*parts).exists())
+        with step13b.limits(floor=floor, free=floor + 1000):
+            self.assertTrue(home.create_private(parts, data))
+
+    def test_a_home_over_its_cap(self) -> None:
+        led, other = self.ledger(), self.ledger()
+        led.read(), other.read()
+        before = self.evidence(led), self.evidence(other)
+        with step13b.limits(cap=home_size(self.home.root) - 1):
+            for one in (led, other):
+                with self.assertRaisesRegex(ResourceExhausted, "cap"):
+                    one.ordinary()
+                self.assertEqual(one.state(), "QUALIFIED")
+        self.assertEqual((self.evidence(led), self.evidence(other)), before)
+        with step13b.limits(cap=home_size(self.home.root) + (1 << 20)):
+            self.assertEqual(led.ordinary(), 1)
+
+
+class GateAfterARun(GateFixture, runs.Fixture):
+    def test_another_command_wrote_after_the_runs_cleanup(self) -> None:
+        """After the run's workspace is removed, and before the gate of the append of its record."""
+
+        ex = self.executor(runs.GOOD)
+        item = next(r for r in ex.runs(self.derive()) if r.obligation.kind == "REALIZE")
+        n = len(self.entries())
+        with step13b.limits(cap=home_size(self.home.root) + (1 << 20)), \
+                after(ex, "_complete", lambda: another_command_writes(self.home.root, 1000)), \
+                self.assertRaisesRegex(ResourceExhausted, f"appending entry {n} .*cap"):
+            ex.run(self.derive(), item)
+        self.assertEqual(len(self.entries()), n)
+        self.assertEqual(len(ex.journal.undecided()), 1, "the request waits for room")
+
+
+if __name__ == "__main__":
+    unittest.main()
