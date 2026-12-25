@@ -425,7 +425,7 @@ class Prepare(Genesis):
                 else:
                     self.assertEqual(admit_genesis(self.home, "demo", self.ready()).qualification, "QUALIFIED")
             cut += 1
-        self.assertGreater(refused, 0)
+        self.assertEqual(refused, 3, "the key's temporary name removed, the root made, the folder made: nothing between")
         self.assertGreater(cut - refused, 20)
 
     def test_ended_while_the_medium_was_away(self) -> None:
