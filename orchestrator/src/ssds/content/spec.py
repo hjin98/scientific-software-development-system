@@ -38,6 +38,8 @@ from decimal import ROUND_HALF_EVEN, Context, Decimal, localcontext
 from fractions import Fraction
 from typing import Any
 
+from ssds.analyzers import total
+
 from .plan import fenced_blocks
 from .view import TreeView
 
@@ -210,6 +212,7 @@ def spec_declaration(view: TreeView, uid: str) -> SpecDeclaration | SpecFailure:
     return parse_spec(found[0])
 
 
+@total(lambda error, _data: SpecFailure("TOML", type(error).__name__))
 def parse_spec(data: bytes) -> SpecDeclaration | SpecFailure:
     try:
         raw = tomllib.loads(data.decode("utf-8"))

@@ -20,6 +20,8 @@ from typing import Any
 
 import yaml
 
+from .reading import total
+
 ANALYZER_ID = "ssds.analyzer.pem/1"
 #: The default discovery root at the repository root (the PEM schema owner; Manual §16.11 (a)).
 ROOT_PATH = "PROJECT-ENGINEERING-MEMORY.md"
@@ -284,6 +286,10 @@ def _schema(facts: dict[str, Any]) -> None:
         raise _Unreadable(UNSUPPORTED_SCHEMA, f"memory_schema_version {version!r}; supported {SCHEMA_VERSION}")
 
 
+def _unparseable(error: Exception, _data: bytes) -> Document:
+    return Document(UNPARSEABLE, type(error).__name__)
+
+
 def _decode(data: bytes) -> str:
     try:
         return data.decode("utf-8")
@@ -291,6 +297,7 @@ def _decode(data: bytes) -> str:
         raise _Unreadable(UNPARSEABLE, f"not UTF-8: {exc}") from None
 
 
+@total(_unparseable)
 def read_root(data: bytes) -> Document:
     """The root file's facts (S-10 item 1). Stage 3 (``UNPARSEABLE``: front matter, blocks, a heading/id mismatch,
     a duplicate id, a read fact missing or outside its enumeration) runs before stage 4 (``UNSUPPORTED_SCHEMA``),
@@ -319,6 +326,7 @@ def read_root(data: bytes) -> Document:
     return Document(None, "", facts, entries, details)
 
 
+@total(_unparseable)
 def read_partition(data: bytes) -> Document:
     """A detail file: ``pem_partition: true``, schema 1, its basis members, and its entries."""
 

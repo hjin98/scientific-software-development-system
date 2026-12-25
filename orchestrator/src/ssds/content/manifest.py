@@ -14,6 +14,8 @@ import tomllib
 from dataclasses import dataclass, field
 from typing import Any
 
+from ssds.analyzers import total
+
 from .tree import check_path
 
 MANIFEST_SCHEMA = 1
@@ -218,6 +220,7 @@ def _semantic(raw: Any) -> tuple[dict[str, Any], ...]:
     return tuple(out)
 
 
+@total(lambda error, _data: ManifestFailure("PARSE", type(error).__name__))
 def parse_manifest(data: bytes) -> Manifest | ManifestFailure:
     try:
         raw = tomllib.loads(data.decode("utf-8"))

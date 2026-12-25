@@ -18,6 +18,8 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import Any
 
+from ssds.analyzers import total
+
 from .lines import directives, split_lines
 from .manifest import ID_RE, SEGMENT_RE
 from .resolve import ATX_HEADING, FENCE_OPEN, Span
@@ -321,6 +323,7 @@ def named_spans(path: str, data: bytes, within: Span, name: str) -> list[Span]:
 # -- the closed item schema (§11.1, §13.1) ---------------------------------------------------------
 
 
+@total(lambda error, _body: ItemFailure("PARSE", type(error).__name__))
 def parse_item(body: bytes) -> Item | ItemFailure:
     try:
         raw = tomllib.loads(body.decode("utf-8"))
