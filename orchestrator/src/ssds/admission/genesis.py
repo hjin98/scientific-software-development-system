@@ -26,7 +26,7 @@ import os
 import secrets
 import stat
 import tomllib
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -35,8 +35,8 @@ from typing import Any
 from ssds.ledger import qualification as resources  # the home's resource limits (GR57, GR58)
 from ssds.core.api.v1 import canonical_json
 from ssds.derivation import Policy, baseline_structure, genesis_structure_problems, pem_root_problems
-from ssds.ledger.append import (HostKey, append_entry, create_ledger_repository, import_commits, import_estimate,
-                               write_checkpoint)
+from ssds.ledger.append import (AppendFailed, HostKey, append_entry, create_ledger_repository, import_commits,
+                               import_estimate, retain, write_checkpoint)
 from ssds.ledger.qualification import (
     FileWitness,
     HighWaterStore,
@@ -60,6 +60,7 @@ from ssds.ledger.read import (
     with_id,
 )
 from .checks import CREDENTIAL_PATTERNS, ENTROPY_BITS, _TOKEN, _entropy, guarded_member, secret_detected
+from .request import AdmissionHalted
 
 SHADOW_MODES = ("LEGACY", "UNGOVERNED")
 DEFAULT_POLICY = b"schema = 1\n"
@@ -276,10 +277,6 @@ def genesis_approval_message(genesis: Mapping[str, Any]) -> bytes:
 # -- the SSDS home layout ------------------------------------------------------------------------------
 
 
-def _write_private(path: Path, data: bytes) -> None:
-    publish_private(path, data)  # never through an existing file: a fresh file renamed over the name
-
-
 class AdmissionHome(Home):
     """The SSDS home as Admission uses it: the ledger store's operator tree, plus Admission's own files, its
     admission key and a ledger's genesis workspace, which only Admission and the operator script reach."""
@@ -323,17 +320,93 @@ class AdmissionHome(Home):
             self.workspace_file(ledger_id, name)
 
 
+#: What a refusal for the key begins with while the ledger ref has not moved (Phase H H7R1).
+NOTHING_SIGNED = "Nothing was signed or appended."
+_NOT_EXTENDED = "No other key is accepted. Without it the ledger can be read and restored, but not extended."
+
+
+class KeyUnusable(AdmissionHalted):
+    """The Admission key cannot sign now (Phase H H7R1). The message begins with ``told``, what is true at that moment;
+    ``case`` is the rest: what is wrong, the ledger, the file and the key ids that are known."""
+
+    def __init__(self, case: str, told: str = NOTHING_SIGNED) -> None:
+        super().__init__(f"{told} {case}")
+        self.case = case
+
+
 def host_key(home: "AdmissionHome", ledger_id: str) -> HostKey:
-    """The project's Admission host key, held only in private operator state (catalogue §23.2)."""
+    """The project's Admission host key, held only in private operator state (catalogue §23.2): the one that is there,
+    or a new one. Only the preparation of a genesis makes it, under the writer's lock (Phase H H7R1); everything else
+    loads it (:func:`signing_key`). A file that is there is never replaced."""
 
     path = home.admission_key(ledger_id)
-    if path.is_file():
-        return HostKey.from_private_bytes(path.read_bytes())
-    key = HostKey.generate()
-    data = key.private_bytes()
-    resources.check_disk(home.root, len(data), "writing the Admission host key")  # GR58: a retry reuses it
-    _write_private(path, data)
+    if not os.path.lexists(path):
+        data = HostKey.generate().private_bytes()
+        resources.check_disk(home.root, len(data), "writing the Admission host key")  # GR58: a retry reuses it
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        with contextlib.suppress(AppendFailed):  # another file came first: it is the one that is loaded
+            retain(path.parent, path.name, data)
+    return signing_key(home, ledger_id)
+
+
+def signing_key(home: "AdmissionHome", ledger_id: str, known: Iterable[str] | None = None,
+                missing: str = _NOT_EXTENDED) -> HostKey:
+    """The Admission host key, read from its file and never made (Phase H H7R1): a regular file of this user, private to
+    them, that holds one of the keys ``known`` from the genesis. Without ``known`` there is no genesis yet, and any key
+    is taken. ``missing`` ends the message for a file that is not there."""
+
+    path, known = home.root / "keys" / "admission" / f"{ledger_id}.ed25519", None if known is None else set(known)
+
+    def unusable(case: str) -> KeyUnusable:
+        ids = f"key {', '.join(sorted(known))}" if known else "no id of its key is known"
+        return KeyUnusable(f"{case} (Ledger {ledger_id}, file {path}, {ids})")
+
+    try:
+        descriptor = os.open(home.admission_key(ledger_id), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        raise unusable("The Admission key of this ledger is not in this home. Put the original file back from your "
+                       f"backup. {missing}") from None
+    except (HomeRefused, OSError) as why:
+        raise unusable(f"The Admission key cannot be opened: {why}.") from None
+    try:
+        info = os.fstat(descriptor)
+        if not stat.S_ISREG(info.st_mode):
+            raise unusable("The Admission key is not a regular file.")
+        if info.st_uid != os.geteuid():
+            raise unusable("The file of the Admission key belongs to another user.")
+        if stat.S_IMODE(info.st_mode) & 0o077:
+            raise unusable(f"The file of the Admission key is open to others ({oct(stat.S_IMODE(info.st_mode))}): "
+                           f"chmod 600 {path}. If this file system keeps no modes, move the home to one that does.")
+        data = os.read(descriptor, 33)
+    finally:
+        os.close(descriptor)
+    try:
+        key = HostKey.from_private_bytes(data)
+    except ValueError:
+        raise unusable("The file of the Admission key holds no Ed25519 key.") from None
+    if known is not None and key.key_id not in known:
+        raise unusable(f"This file holds key {key.key_id}, which this ledger does not know. Move it aside, do not delete "
+                       "it, and put the original back.")
     return key
+
+
+def _existing(home: "AdmissionHome", ledger_id: str) -> str | None:
+    """What this home shows of a ledger ``ledger_id`` that was already there: its repository, a high-water mark or a
+    pinned genesis, or that one of these cannot be read; None when it shows nothing. It says so only for as long as the
+    writer's lock is held."""
+
+    repository = home.ledger_repository(ledger_id)
+    if repository.exists() or repository.is_symlink():
+        return (f"ledger {ledger_id} already exists at {repository}: a genesis creates its own ledger repository and "
+                "never writes into an existing one")
+    try:
+        if home.high_water(ledger_id).get() is not None:
+            return f"this host already keeps a high-water mark for {ledger_id}: that ledger existed here"
+        if home.pinned(ledger_id) is not None:  # nor a pin, which would make a new chain another ledger's (HR10)
+            return f"this host already pins a genesis for {ledger_id}: that ledger existed here"
+    except HomeRefused as why:
+        return str(why)
+    return None
 
 
 # -- preparing a genesis -------------------------------------------------------------------------------
@@ -372,7 +445,7 @@ class Prepared:
     problems: tuple[str, ...]
     findings: tuple[str, ...]
     workspace: Path | None  # None when the ledger id itself was refused: nothing was written
-    report: Path | None
+    report: Path | None  # None when none was written: a report that was there still stands
 
     @property
     def valid(self) -> bool:
@@ -383,7 +456,11 @@ def prepare_genesis(spec: GenesisSpec, home: "AdmissionHome", trees: TreeSource)
     """Build and validate the genesis in its isolated workspace; publishes nothing.
 
     The workspace holds the proposal, the approval message and a validation
-    report. Nothing is appended; the ledger repository is not created.
+    report. Nothing is appended; the ledger repository is not created. From the
+    last look for a ledger of this id until the last file is written it holds the
+    writer's lock, as the admission does, so no genesis is admitted between that
+    look and the key (Phase H H7R1). Where the look finds one, or the lock is not
+    had, nothing is written: the files of a signed attempt may still be needed.
     """
 
     try:
@@ -395,10 +472,6 @@ def prepare_genesis(spec: GenesisSpec, home: "AdmissionHome", trees: TreeSource)
     findings: list[str] = []
     if spec.system not in SUPPORTED_SYSTEMS:
         problems.append("genesis needs a supported system ruleset")
-    repository = home.ledger_repository(spec.ledger_id)
-    if repository.exists() or repository.is_symlink():
-        problems.append(f"ledger {spec.ledger_id} already exists at {repository}: a genesis creates its own ledger "
-                        "repository and never writes into an existing one")
     try:
         tree = trees(spec.baseline_commit)
     except (KeyError, ValueError, OSError, RuntimeError) as exc:
@@ -462,50 +535,65 @@ def prepare_genesis(spec: GenesisSpec, home: "AdmissionHome", trees: TreeSource)
     elif held:
         problems.append(f"the witness already holds checkpoints for {spec.ledger_id}")
 
+    # One gate for all that is written here, before the lock's own file (GR58); each write below still takes its own.
+    resources.check_disk(home.root, len(canonical_json(None if problems else structure)) + len(policy) + len(analyzers)
+                         + resources.APPEND_MARGIN, "preparing the genesis")
     genesis = digest = message = None
-    if not problems:
-        key = host_key(home, spec.ledger_id)
-        ruleset = {"system": spec.system, "policy": _digest(policy), "analyzers": _digest(analyzers)}
-        fields = {
-            "project": spec.project,
-            "ledger_id": spec.ledger_id,
-            "location": {"repository": f"ssds-home:ledgers/{spec.ledger_id}.git", "ref": ledger_ref(spec.ledger_id)},
-            "trust_roots": {"admission_keys": [{"id": key.key_id, "public_key": key.public_hex}],
-                            "dispatcher_keys": [], "human_mechanism": "SSHSIG", "human_keys": humans},
-            "witnesses": model.to_json(),
-            "structure": structure,
-            "modes": {s: dict(m) for s, m in sorted(spec.modes.items())},
-            "baseline_commit": spec.baseline_commit,
-            "deployment_class": spec.deployment_class,
-            "manifest_path": spec.manifest_path,
-            "policy_path": spec.policy_path,
-        }
-        if spec.repositories is not None:
-            fields["repositories"] = list(spec.repositories)
-        genesis = {
-            "kind": "GENESIS", "schema": 1, "ruleset": ruleset, "actor": f"admission:{key.key_id}",
-            "actor_class": "ADMISSION", "frame": "ADMITTED", "target": None, "basis": [], "outcome": None,
-            "reason": [], "supersedes": [], "binding": None, "governs": {"mode": "LEGACY", "protocol": spec.protocol}, "provenance": None, "refs": [],
-            "recorded_at": spec.recorded_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "fields": fields,
-        }
-        problems.extend(f"record: {p}" for p in record_violations(with_id({**genesis, "fields": {**fields, "approval": {}}})))
-    if not problems and genesis is not None:
-        digest = genesis_digest(genesis)
-        message = genesis_approval_message(genesis)
-        home.write_workspace(spec.ledger_id, "proposal.json", canonical_json(genesis))
-        home.write_workspace(spec.ledger_id, "objects.json", canonical_json(
-            {"policy": policy.decode("utf-8"), "analyzers": list(SYSTEM_ANALYZERS)}))
-        home.write_workspace(spec.ledger_id, "approval-message.txt", message)
-        home.write_workspace(spec.ledger_id, "source.json", canonical_json(
-            {"product_repository": str(spec.product_repository), "baseline_commit": spec.baseline_commit}))
-    report = home.write_workspace(spec.ledger_id, "report.json", json.dumps({
-        "ledger_id": spec.ledger_id, "valid": not problems, "genesis_digest": digest, "problems": problems,
-        "findings": findings, "subjects": sorted((structure or {}).get("units", {})) if structure else [],
-        "modes": {s: dict(m) for s, m in sorted(spec.modes.items())}, "baseline_commit": spec.baseline_commit,
-        "approval_message": message.decode("ascii") if message else None,
-    }, indent=2, sort_keys=True).encode("utf-8") + b"\n")
-    return Prepared(spec.ledger_id, genesis, digest, message, tuple(problems), tuple(findings), workspace, report)
+    try:
+        with home.writer(spec.ledger_id):
+            existing = _existing(home, spec.ledger_id)
+            if existing is not None:
+                raise HomeRefused(existing)
+            if not problems:
+                try:
+                    key = host_key(home, spec.ledger_id)
+                except KeyUnusable as why:
+                    problems.append(str(why))
+            if not problems:
+                ruleset = {"system": spec.system, "policy": _digest(policy), "analyzers": _digest(analyzers)}
+                fields = {
+                    "project": spec.project,
+                    "ledger_id": spec.ledger_id,
+                    "location": {"repository": f"ssds-home:ledgers/{spec.ledger_id}.git", "ref": ledger_ref(spec.ledger_id)},
+                    "trust_roots": {"admission_keys": [{"id": key.key_id, "public_key": key.public_hex}],
+                                    "dispatcher_keys": [], "human_mechanism": "SSHSIG", "human_keys": humans},
+                    "witnesses": model.to_json(),
+                    "structure": structure,
+                    "modes": {s: dict(m) for s, m in sorted(spec.modes.items())},
+                    "baseline_commit": spec.baseline_commit,
+                    "deployment_class": spec.deployment_class,
+                    "manifest_path": spec.manifest_path,
+                    "policy_path": spec.policy_path,
+                }
+                if spec.repositories is not None:
+                    fields["repositories"] = list(spec.repositories)
+                genesis = {
+                    "kind": "GENESIS", "schema": 1, "ruleset": ruleset, "actor": f"admission:{key.key_id}",
+                    "actor_class": "ADMISSION", "frame": "ADMITTED", "target": None, "basis": [], "outcome": None,
+                    "reason": [], "supersedes": [], "binding": None, "governs": {"mode": "LEGACY", "protocol": spec.protocol}, "provenance": None, "refs": [],
+                    "recorded_at": spec.recorded_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "fields": fields,
+                }
+                problems.extend(f"record: {p}" for p in record_violations(with_id({**genesis, "fields": {**fields, "approval": {}}})))
+            if not problems and genesis is not None:
+                digest = genesis_digest(genesis)
+                message = genesis_approval_message(genesis)
+                home.write_workspace(spec.ledger_id, "proposal.json", canonical_json(genesis))
+                home.write_workspace(spec.ledger_id, "objects.json", canonical_json(
+                    {"policy": policy.decode("utf-8"), "analyzers": list(SYSTEM_ANALYZERS)}))
+                home.write_workspace(spec.ledger_id, "approval-message.txt", message)
+                home.write_workspace(spec.ledger_id, "source.json", canonical_json(
+                    {"product_repository": str(spec.product_repository), "baseline_commit": spec.baseline_commit}))
+            report = home.write_workspace(spec.ledger_id, "report.json", json.dumps({
+                "ledger_id": spec.ledger_id, "valid": not problems, "genesis_digest": digest, "problems": problems,
+                "findings": findings, "subjects": sorted((structure or {}).get("units", {})) if structure else [],
+                "modes": {s: dict(m) for s, m in sorted(spec.modes.items())}, "baseline_commit": spec.baseline_commit,
+                "approval_message": message.decode("ascii") if message else None,
+            }, indent=2, sort_keys=True).encode("utf-8") + b"\n")
+            return Prepared(spec.ledger_id, genesis, digest, message, tuple(problems), tuple(findings), workspace, report)
+    except HomeRefused as refused:  # the lock was not had, or this home already shows the ledger: nothing is written
+        problems.append(str(refused))
+        return Prepared(spec.ledger_id, None, None, None, tuple(problems), tuple(findings), workspace, None)
 
 
 def _digest(data: bytes) -> str:
@@ -516,7 +604,7 @@ def _digest(data: bytes) -> str:
 
 
 class GenesisRefused(ValueError):
-    """The genesis was not admitted; nothing was published."""
+    """This command did not admit the genesis, or could not finish; its problems say what is true."""
 
     def __init__(self, problems: Sequence[str]) -> None:
         super().__init__("; ".join(problems))
@@ -549,15 +637,13 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str, *,
         home.check(ledger_id)
     except HomeRefused as refused:
         raise GenesisRefused([str(refused)]) from None
-    workspace = home.workspace(ledger_id)
     try:
-        genesis = json.loads((workspace / "proposal.json").read_bytes())
-        objects = json.loads((workspace / "objects.json").read_bytes())
-        source = json.loads((workspace / "source.json").read_bytes())
-        message = (workspace / "approval-message.txt").read_bytes()
+        files = _prepared_files(home, ledger_id)
+        genesis, objects, source = (json.loads(files[n]) for n in ("proposal.json", "objects.json", "source.json"))
     except (OSError, ValueError) as exc:
         raise GenesisRefused([f"no prepared genesis for {ledger_id}: {exc}"]) from None
-    if canonical_json(genesis) != (workspace / "proposal.json").read_bytes() or genesis_approval_message(genesis) != message:
+    message = files["approval-message.txt"]
+    if canonical_json(genesis) != files["proposal.json"] or genesis_approval_message(genesis) != message:
         raise GenesisRefused(["the prepared proposal changed after it was prepared"])
     repository = home.ledger_repository(ledger_id)
     if repository.exists() or repository.is_symlink():
@@ -577,7 +663,7 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str, *,
     signed = dict(genesis)
     signed["fields"] = {**genesis["fields"], "approval": {"key_id": human_key_id(signer), "signature": signature}}
     record = with_id(signed)
-    key = host_key(home, ledger_id)
+    key = _genesis_key(home, ledger_id, {k["id"] for k in genesis["fields"]["trust_roots"]["admission_keys"]})
     entry = {"ledger_id": ledger_id, "position": 0, "schema": 1, "prev": None, "entry_kind": "LIFECYCLE",
              "host_key_id": key.key_id, "incarnation_id": secrets.token_hex(16), "obs": None, "admission": None,
              "absorption": None, "lifecycle": record, "records": []}
@@ -587,8 +673,6 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str, *,
         problems += list(pem_root_problems(genesis["fields"]["structure"], Policy.parse(policy, system=genesis["ruleset"]["system"])))
     except (ValueError, UnicodeDecodeError, KeyError, TypeError) as exc:
         problems.append(f"policy: {exc}")
-    if key.key_id not in {k["id"] for k in genesis["fields"]["trust_roots"]["admission_keys"]}:
-        problems.append("the Admission host key is not the genesis trust root")
     if problems:
         raise GenesisRefused(problems)
 
@@ -602,9 +686,35 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str, *,
                                                                          [record["fields"]["baseline_commit"]]),
                              "the genesis")
         with home.writer(ledger_id) as writer:  # the first writer of this ledger (Phase H HR6)
+            # a preparation may have written since: what was verified before the wait must still be there (Phase H H7R1)
+            try:
+                unchanged = _prepared_files(home, ledger_id) == files
+            except OSError:
+                unchanged = False
+            if not unchanged:
+                raise GenesisRefused(["This command changed nothing: the prepared files changed while it waited. Ask "
+                                      f"`ssds status --ledger {ledger_id}` whether the ledger exists now, before anyone "
+                                      "signs again."])
+            _genesis_key(home, ledger_id, {key.key_id})
             return _append_genesis(home, ledger_id, record, entry, key, source, policy, analyzers, writer)
     except HomeRefused as refused:
         raise GenesisRefused([str(refused)]) from None
+
+
+def _prepared_files(home: "AdmissionHome", ledger_id: str) -> dict[str, bytes]:
+    return {name: home.workspace_file(ledger_id, name).read_bytes()
+            for name in ("proposal.json", "objects.json", "source.json", "approval-message.txt")}
+
+
+def _genesis_key(home: "AdmissionHome", ledger_id: str, known: Iterable[str]) -> HostKey:
+    """The key the prepared genesis names. Where nothing of the ledger is there yet, a lost one can be given up."""
+
+    lost = {} if _existing(home, ledger_id) is not None else {
+        "missing": "If it is lost, prepare the genesis again and sign the new one."}
+    try:
+        return signing_key(home, ledger_id, known, **lost)
+    except KeyUnusable as why:
+        raise GenesisRefused([str(why)]) from None
 
 
 def _append_genesis(home: "AdmissionHome", ledger_id: str, record: dict[str, Any], entry: dict[str, Any], key: HostKey,
@@ -612,17 +722,12 @@ def _append_genesis(home: "AdmissionHome", ledger_id: str, record: dict[str, Any
     """Append, witness and qualify the verified genesis ``entry``, under the writer's lock."""
 
     home.check(ledger_id)  # once more, immediately before the first Git write
+    existing = _existing(home, ledger_id)
+    if existing is not None:  # another genesis was first while this one waited, or this home kept one
+        raise GenesisRefused([existing])
     repository, fields = home.ledger_repository(ledger_id), record["fields"]
-    if repository.exists() or repository.is_symlink():  # another genesis was first while this one waited
-        raise GenesisRefused([f"ledger {ledger_id} already exists at {repository}: a genesis creates its own "
-                              "ledger repository"])
-    store = home.high_water(ledger_id)
-    if store.get() is not None:
-        raise GenesisRefused([f"this host already keeps a high-water mark for {ledger_id}: that ledger existed here"])
-    if home.pinned(ledger_id) is not None:  # nor a pin, which would make the new chain another ledger's (HR10)
-        raise GenesisRefused([f"this host already pins a genesis for {ledger_id}: that ledger existed here"])
     baseline = fields["baseline_commit"]
-    with store.moving(writer) as locks:  # taken first: a wait that ends refuses with no repository left behind
+    with home.high_water(ledger_id).moving(writer) as locks:  # taken first: a wait that ends refuses with no repository left behind
         create_ledger_repository(repository)
         import_commits(repository, Path(source["product_repository"]), [baseline])
         appended = append_entry(repository, entry, key, None,
@@ -647,6 +752,7 @@ def _append_genesis(home: "AdmissionHome", ledger_id: str, record: dict[str, Any
     return Admitted(ledger_id, repository, appended.commit, appended.digest, genesis_digest(record), qualification.state)
 
 
-__all__ = ["AdmissionHome", "Admitted", "GenesisRefused", "GenesisSpec", "Prepared", "admit_genesis", "host_key", "genesis_approval_message",
+__all__ = ["AdmissionHome", "Admitted", "GenesisRefused", "GenesisSpec", "KeyUnusable", "NOTHING_SIGNED", "Prepared", "admit_genesis",
+           "host_key", "signing_key", "genesis_approval_message",
            "analyzers_object_hit", "genesis_digest", "genesis_object_check", "genesis_proposal", "genesis_violations",
            "policy_object_hit", "prepare_genesis"]

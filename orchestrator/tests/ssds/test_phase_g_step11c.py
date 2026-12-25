@@ -746,9 +746,9 @@ class Mutants(Pilot):
                     lambda: self.prepare(home, summary=self.root / "s-other.json"))
         self.assertEqual(self.prepare(summary=self.root / "first.json"), 0, self.err)
         self.assertEqual(self.admit(), 0, self.err + self.out)
-        self.changes_home("the existing-ledger scan", self.pilot_home,
-                                mock.patch.object(pilot_genesis, "check_no_ledger_yet", lambda *a: None),
-                                summary=self.root / "again.json")
+        # the genesis owner refuses it then, and writes nothing over the signed attempt's files (Phase H H7R1)
+        self.killed("the existing-ledger scan", mock.patch.object(pilot_genesis, "check_no_ledger_yet", lambda *a: None),
+                    lambda: self.prepare(summary=self.root / "again.json"))
 
     def test_the_pilot_and_input_mutants(self) -> None:
         inner = self.fresh("inner-mutant")

@@ -281,14 +281,19 @@ def write_checkpoint(witness: FileWitness, checkpoint: Checkpoint) -> None:
     retain(folder, checkpoint.name, canonical_json(checkpoint.to_json()))
 
 
-def retirement_statement(key: HostKey, ledger_id: str, last: Any) -> RetirementStatement:
-    """The statement retiring ``ledger_id`` at ``last``, the chain's ``LINEAGE_RETIREMENT`` entry, signed by the
-    Admission host key ``key`` (§24.2; reading F45)."""
+def retirement_body(ledger_id: str, last: Any) -> dict[str, Any]:
+    """What the statement retiring ``ledger_id`` at ``last``, the chain's ``LINEAGE_RETIREMENT`` entry, says (§24.2)."""
 
     successor = last.lifecycle["fields"]["successor"]
-    body = {"ledger_id": ledger_id, "kind": "RETIREMENT", "last_position": last.position,
+    return {"ledger_id": ledger_id, "kind": "RETIREMENT", "last_position": last.position,
             "last_entry_digest": last.digest, "successor_ledger_id": successor["ledger_id"],
             "successor_genesis_digest": successor["genesis_digest"]}
+
+
+def retirement_statement(key: HostKey, ledger_id: str, last: Any) -> RetirementStatement:
+    """The statement of ``retirement_body``, signed by the Admission host key ``key`` (reading F45)."""
+
+    body = retirement_body(ledger_id, last)
     return RetirementStatement(body, ((key.key_id, key.sign(retirement_message(body)).hex()),))
 
 
@@ -329,4 +334,4 @@ def retain(folder: Path, name: str, data: bytes) -> None:
 
 
 __all__ = ["AppendFailed", "AppendRefused", "AppendUnavailable", "Appended", "HostKey", "append_entry", "build_entry",
-           "create_ledger_repository", "import_estimate", "import_commits", "move_ref", "retain", "retirement_statement", "seal", "write_checkpoint", "write_retirement"]
+           "create_ledger_repository", "import_estimate", "import_commits", "move_ref", "retain", "retirement_body", "retirement_statement", "seal", "write_checkpoint", "write_retirement"]

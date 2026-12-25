@@ -1657,7 +1657,11 @@ class Pinned(Fixture):
         led = self.ledger(name="demo")
         led.read()
         shutil.rmtree(led.repository), led.home.high_water("demo").path.unlink()
+        self.assertRegex(prepare_genesis(self.spec(), self.home, self.trees).problems[0], "already pins a genesis")
+        pin = self.pin(led).read_bytes()
+        self.pin(led).unlink()  # as when it was prepared: the preparation looks too (Phase H H7R1)
         prepared = prepare_genesis(self.spec(), self.home, self.trees)
+        self.pin(led).write_bytes(pin)
         with self.assertRaisesRegex(GenesisRefused, "already pins a genesis"):
             admit_genesis(self.home, "demo", sshsig(self.private, prepared.message))
         self.assertFalse(led.repository.exists())

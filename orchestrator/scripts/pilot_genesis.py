@@ -431,7 +431,7 @@ def admit(args: argparse.Namespace) -> int:
     try:
         admitted = admit_genesis(home, args.ledger_id, signature)
     except GenesisRefused as refused:
-        print("genesis refused; nothing was admitted:")
+        print("genesis refused:")
         for problem in refused.problems:
             print(f"  - {problem}")
         return 1
