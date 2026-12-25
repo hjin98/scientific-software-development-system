@@ -2164,7 +2164,7 @@ class Admission:
         self._proposed(reading, wanted, problems if wanted.new is not None else [])
         if any(actor not in trust_roots(c.entries[: c.readable_through + 1]).humans for c in sides):
             problems.append(f"{actor!r} is not a human key in force" + (" on both sides (HR14)" if source else ""))
-        problems += record_violations(record)
+        problems += reading.revoked(actor) + record_violations(record)
         if problems:
             raise EntryInvalid(f"the {kind} cannot be prepared: {problems}")
         head, own = entries[-1], sides[-1].entries[sides[-1].readable_through]
@@ -2210,13 +2210,14 @@ class Admission:
 
     def _matched(self, record: Mapping[str, Any], reading: Reading, objects: Mapping[str, bytes] | None,
                  replica: Any = None) -> tuple[Wanted, list[str]]:
-        """What the signed ``record`` must be, computed again over ``reading``, and why it is not that. ``objects`` may
-        hold its scope: it says which sets the human states lost, and the record's ``refs`` must name the scope that is
-        computed from them (HR24)."""
+        """What the signed ``record`` must be, computed again over ``reading``, and why it is not that or its actor may
+        not approve it (HR29). ``objects`` may hold its scope: it says which sets the human states lost, and the
+        record's ``refs`` must name the scope that is computed from them (HR24)."""
 
         scope = next(filter(None, map(Scope.decode, (objects or {}).values())), None)
         wanted = self._wanted(record["kind"], reading, scope.lost if scope is not None else (), _set_in(record), replica)
-        return wanted, record_violations(record) + wanted.problems(record, self.home.root)
+        problems = record_violations(record) + wanted.problems(record, self.home.root) + reading.revoked(record["actor"])
+        return wanted, problems
 
     def _tried(self, kind: str, extended, fresh: WitnessModel | None, reading: Reading | None = None) -> None:
         """The trial of a recovery entry, the last of ``extended`` (F51; HR20). A retirement is asked for once more after

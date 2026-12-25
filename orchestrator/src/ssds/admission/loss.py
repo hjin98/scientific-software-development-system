@@ -477,6 +477,17 @@ class Reading:
         return [{"position": p, "digest": d, "status": self.status(p, d)}
                 for p, d in sorted(self._claimed.union(self.heads)) if d not in self._gone]
 
+    def revoked(self, actor: str) -> list[str]:
+        """Why ``actor`` approves no record that continues this chain: an entry it would leave behind revokes that key
+        (HR29, *Keys*). Left behind are the heads of the named set and the entries beneath them on their side, except
+        those the chain has too and those a record of the chain already abandons."""
+
+        left = {e.digest: e for n in self.named for e in self.beneath(n["position"], n["digest"]) or ()
+                if self.off_chain(e.position, e.digest) and e.digest not in self._gone}
+        return [f"{actor!r} may not approve this: the KEY_LIFECYCLE at {e.position} ({e.digest}), which it would leave "
+                "behind, retires or replaces that key or calls it compromised (HR29)"
+                for e in left.values() if _revokes(e, actor)]
+
     def settles(self, digest: str) -> bool:
         """Whether a finished record of the chain abandons the entry, or a head that lies over it (HR22)."""
 
@@ -704,6 +715,20 @@ def _abandonments(entries: Iterable[Any]) -> list[tuple[Any, Mapping[str, Any]]]
     """Each head a recovery record among ``entries`` names, with the record's entry."""
 
     return [(e, a) for e in entries for a in abandonments(e)]
+
+
+def _revokes(entry: Any, key: str) -> bool:
+    """Whether ``entry`` retires the ``key``, replaces it by another or calls it compromised (§25.2). It may lie past a
+    halt, so a member it lacks, or has with another type, says nothing."""
+
+    record = entry.lifecycle or {}
+    fields = record.get("fields")
+    named = fields.get("key") if record.get("kind") == "KEY_LIFECYCLE" and isinstance(fields, Mapping) else None
+    if not isinstance(named, Mapping):
+        return False
+    action = fields.get("action")
+    return action in ("RETIRE", "COMPROMISED") and named.get("id") == key \
+        or action == "ROTATE" and named.get("retires") == key
 
 
 def _order(witness: WitnessSpec) -> tuple[str, str, str]:
