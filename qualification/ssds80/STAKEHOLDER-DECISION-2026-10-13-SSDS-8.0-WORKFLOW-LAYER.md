@@ -3403,6 +3403,20 @@ checks by both model families before the stakeholder is asked about merging. The
 - **SD-404:** part H1d-2 (HR22 to HR26 of the Phase H plan, §3.3) is authorized to build on its own branch (`claude/h1d2-build`), tested on fixture ledgers only, with
   checks by both model families. It authorizes no merge, no push of the build and no use of a real ledger.
 
+**211. H1d-2 is integrated and pushed (2026-12-24).** Claude Opus 5.6 reported H1d-2 as built and checked by both model families, said that the full suite had one failure, an import against the
+structure rules, that its one-line repair came after both reviews, and that only the affected tests were run again after it, and asked: "Do you want me to merge H1d-2 into the working branch
+`ssds-8.0-graph-native-architecture` (and move your local `codex/l8-next` to match), then push the working branch to the public GitHub repository?" The stakeholder answered "Merge and push".
+
+- **SD-405:** the integration `5c03a09f2` and its push are authorized and done. No use of a real ledger.
+
+**212. Step H2 is authorized to be detailed, and work to run in parallel until 2027-01-03 (2026-12-24).** Claude described step H2 as recovery when the ledger's own history contains a faulty entry, with the
+main copy being lost and abandoned entries turning up again as two related cases, said that the detailed plan would be written and checked first, with no code until its build is approved, and asked: "Do you want me to
+start writing the detailed plan for H2?" The stakeholder answered: "Detail H2. We have doubled usage until Jan 3. Maximize the workload until said date. Use sub-agents to parallelize the workload. We want to take
+advantage of this boosted period."
+
+- **SD-406:** step H2 of the Phase H plan is detailed and checked. Until 2027-01-03 independent work may run in parallel agents. Claude reads this as covering drafts of the plans of steps H3 to H9, as documents only.
+  It authorizes no build, no merge, no push and no use of a real ledger; how builds are authorized (SD-372) is unchanged.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
