@@ -470,23 +470,45 @@ class Containment(Repositories):
                 self.assertNotEqual(held(), before, f"{name}: {case}")
 
     def test_a_worktrees_own_refs_are_places_too(self) -> None:
-        """``refs/bisect`` and ``refs/worktree`` are each worktree's own, and any worktree can name another's."""
+        """``refs/bisect`` and ``refs/worktree`` lie in the worktree's own Git directory."""
 
-        for ref, own in (("refs/bisect/main", True), ("refs/worktree/main", True), ("worktrees/linked/refs/bisect/main", False)):
-            with self.subTest(ref=ref):
+        for own in ("refs/bisect", "refs/worktree"):
+            with self.subTest(refs=own):
                 Repositories.setUp(self)
                 scratch = self.scratch()
-                writer = self.anothers_worktree(scratch) if own else scratch
-                if not own:
-                    self.anothers_worktree(scratch)
-                self.link(scratch / ".git/worktrees/linked" / "/".join(ref.split("/")[-3:-1]), self.product / ".git/refs/heads")
+                writer = self.anothers_worktree(scratch)
+                self.link(scratch / ".git/worktrees/linked" / own, self.product / ".git/refs/heads")
                 before = state(self.product)
-                with self.assertRaisesRegex(publish.PublishRefused, "refs/(bisect|worktree) is a symbolic link"):
-                    move(ref, writer, self.product)
+                with self.assertRaisesRegex(publish.PublishRefused, f"{own} is a symbolic link"):
+                    move(own + "/main", writer, self.product)
                 self.assertEqual(state(self.product), before)
                 with mock.patch.object(publish, "scratch_refusal", lambda *_: None):
-                    self.assertTrue(move(ref, writer, self.product), "control")
+                    self.assertTrue(move(own + "/main", writer, self.product), "control")
                 self.assertNotEqual(state(self.product), before, "control: the product's own branch moved")
+
+    def test_no_ref_is_written_outside_refs(self) -> None:
+        """Git would make ``foo/main`` beside ``refs``, through a link there or in another worktree's folder."""
+
+        scratch = self.scratch()
+        self.link(scratch / ".git/foo", self.product / ".git/refs/heads")
+        before = state(self.product)
+        for ref in ("foo/main", "worktrees/linked/refs/bisect/main", "ORIG_HEAD"):
+            with self.subTest(ref=ref), self.assertRaisesRegex(publish.PublishRefused, "lies under refs/"):
+                move(ref, scratch, self.product)
+        self.assertEqual(state(self.product), before)
+
+    def test_a_run_ref_is_never_followed(self) -> None:
+        """A symbolic ref is a regular file, so the walk lets it pass."""
+
+        scratch = self.scratch()
+        self.link(scratch / ".git/foo", self.product / ".git/refs/heads")
+        (scratch / ".git" / RUN).parent.mkdir(parents=True)
+        (scratch / ".git" / RUN).write_text("ref: foo/new\n")
+        before = state(self.product)
+        made = send(scratch, self.product)
+        self.assertEqual((git(scratch, "rev-parse", RUN), state(self.product)), (made, before))
+        with self.assertRaisesRegex(envelope.TransportRefused, "already exists"):
+            send(scratch, self.product)
 
     def test_a_repository_that_is_none_is_refused(self) -> None:
         plain = self.root / "plain"

@@ -78,9 +78,11 @@ class Publisher:
     # -- guards ---------------------------------------------------------------------------------------------------
 
     def _guard(self) -> None:
-        """Refuse a repository whose writes could reach the governed product repository
+        """Refuse a ref outside ``refs/``, a repository whose writes could reach the governed product repository
         (:func:`ssds.ledger.qualification.scratch_refusal`) and any non-SHA-1 scratch repository, before any write."""
 
+        if not self.ref.startswith("refs/"):  # Git would write it beside the folders that are looked at
+            raise PublishRefused(f"the publisher refuses {self.ref}: the integration ref lies under refs/")
         try:
             refused = scratch_refusal(self.scratch, self.governed_product)
         except (subprocess.SubprocessError, OSError) as why:  # as in ``_git``

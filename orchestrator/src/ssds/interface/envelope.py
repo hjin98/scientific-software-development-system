@@ -69,7 +69,8 @@ def publish(scratch: Path, product: Path, binding: Mapping[str, Any], brief: byt
     tree = _git(scratch, ["mktree"], listing).stdout.decode().strip()
     commit = _git(scratch, ["commit-tree", tree, "-m", f"ssds task {binding['envelope']['task_id']}"]).stdout \
         .decode().strip()
-    created = _git(scratch, ["update-ref", ref, commit, ""], check=False)  # create only, whatever the hash function
+    # create only, whatever the hash function, and never the ref that a symbolic one there names
+    created = _git(scratch, ["update-ref", "--no-deref", ref, commit, ""], check=False)
     if created.returncode != 0:
         if _git(scratch, ["rev-parse", "--verify", "--quiet", ref], check=False).returncode == 0:
             raise TransportRefused(f"{ref} already exists: a task envelope is written once")

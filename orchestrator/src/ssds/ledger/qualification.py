@@ -1245,9 +1245,8 @@ def scratch_refusal(scratch: Path, governed: Path) -> str | None:
     """What a writer into the ``scratch`` repository must refuse, or None: a write there could land in the ``governed``
     product repository (Phase F F70; gate-lift R64, R109; Phase H H6R3).
 
-    Git writes objects, refs and reflogs, all in a repository's common directory: the main worktree's in the folders of
-    those names, a linked worktree's own refs and reflog under ``worktrees``, where any worktree can name them. Those
-    folders may hold no symbolic link, the structural rule of :class:`Home`, and the common directory and every place of
+    The writers write objects, refs under ``refs/`` and their reflogs, all in a repository's common directory: the main
+    worktree's in the folders of those names, a linked worktree's own refs and reflog under ``worktrees``. Those folders may hold no symbolic link, the structural rule of :class:`Home`, and the common directory and every place of
     the product lie apart. A mount is not seen. A Git process that cannot run raises."""
 
     def asked(repo: Path, *args: str) -> Path | None:
