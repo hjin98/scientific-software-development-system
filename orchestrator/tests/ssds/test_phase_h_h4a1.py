@@ -258,17 +258,16 @@ class Repeated(Genesis):
 
     def test_a_ref_that_moved_and_was_reported_as_not_moved(self) -> None:
         signature = self.ready()
-        with moved_and_failed(), self.assertRaises(GenesisRefused) as why:
+        with moved_and_failed():
             self.admit(signature)
-        self.assertIn("was not completed: ledger demo moved", why.exception.problems[0])
-        self.finishes(signature)
+        self.finished()
         self.fresh()  # and the read that asks whether it moved fails too
         signature = self.ready()
         with moved_and_failed(), mock.patch.object(append, "ledger_head", return_value=None), \
                 self.assertRaises(GenesisRefused) as why:
             self.admit(signature)
         self.assertRegex(why.exception.problems[0], NOT_COMPLETED)
-        self.assertIn("was not completed: Git gave no reason.", why.exception.problems[0])
+        self.assertIn("was not completed: git ended with status -9 and no message.", why.exception.problems[0])
         self.finishes(signature)
 
     def test_the_checkpoint_is_there_and_its_write_ended_in_an_error(self) -> None:
@@ -642,7 +641,6 @@ class Import(Genesis):
         """As a new command finds them."""
 
         resources.reset()
-        resources.disk_gate(self.home.root).forget()
 
 
 # -- a ledger that has lost something -------------------------------------------------------------------------------------
@@ -884,14 +882,14 @@ class LateDeath(Fixture):
 
         led = self.ledger()
         led.ordinary()
-        with moved_and_failed(), self.assertRaises(AppendRefused):
-            led.ordinary()
+        with moved_and_failed():
+            self.assertEqual(led.ordinary(), 2)
         led.admission().held_head()
         self.assertEqual((led.read().state, led.read().head, len(led.chain().entries)), ("QUALIFIED", 2, 3))
         led = self.ledger("TEAM")
         _, _, source = self.forked(led, ["a0"])
         prepared = self.prepared(led, RESOLUTION, source)
-        with moved_and_failed(), self.assertRaises(AdmissionHalted):
+        with moved_and_failed():
             self.admitted(led, prepared)
         led.admission().held_head()
         held = led.read()

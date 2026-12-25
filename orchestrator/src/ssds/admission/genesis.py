@@ -900,7 +900,6 @@ def _append_genesis(home: "AdmissionHome", ledger_id: str, record: dict[str, Any
         return
     repository, product = home.ledger_repository(ledger_id), Path(source["product_repository"])
     baseline = record["fields"]["baseline_commit"]
-    resources.disk_gate(home.root).forget()  # both estimates at once, against the cap and the free space
     resources.check_disk(home.root, _own_growth(entry, policy, analyzers) + import_estimate(None, product, [baseline]),
                          "the import of the genesis")
     if repository.exists():  # kept whole, for nobody can tell what else is in it

@@ -444,7 +444,10 @@ class Admission:
     # -- the held head ------------------------------------------------------------------------------------------
 
     def chain(self):
-        return read_chain(self.repository, self.ledger_id)
+        try:
+            return read_chain(self.repository, self.ledger_id)
+        except OSError as why:
+            raise AdmissionHalted(f"the ledger cannot be read: {why}") from None
 
     @staticmethod
     def expected_head(entries: Iterable[LedgerEntry], trees: TreeSource | None = None,
@@ -849,7 +852,7 @@ class Admission:
             try:
                 if self.home.settle(self.ledger_id, chain, seen, held):
                     return chain, held, HighWaterMark(held.head, held.head_digest) if held.current else seen
-            except StateRefused as why:
+            except (StateRefused, OSError) as why:
                 raise AdmissionHalted(f"the qualified head cannot be kept: {why}") from None
             chain = None
         raise AdmissionHalted("the ledger kept moving while it was read (§23.4)")
@@ -1515,6 +1518,10 @@ class Admission:
         was read with it: if that mark moved, nothing is appended (``_MarkMoved``). ``observed`` is the integration head
         the entry records: if the live one is another by then, nothing is appended (``_ObservationMoved``).
 
+        A failed Git that left the ref where it was halts with nothing appended. Once the ref has moved, the chain is
+        read again and must hold this very entry before any witness is written, and whatever fails until this returns
+        halts and says that the entry is appended (H9R5).
+
         ``judged`` is a ``FORK_RESOLUTION`` this gate has just judged: its note is written before the append (HR11).
         ``replaced`` is the replica's head where ``head`` ends another side: the ref moves from it (HR14). ``fresh`` is
         the new set the entry puts in force: it is asked again after the last wait, whether it answers and holds nothing
@@ -1546,13 +1553,16 @@ class Admission:
                     else:
                         appended = append_on_side(self.repository, entry, self.key, head.commit, replaced, objects,
                                                   moving=moving)
-                except StateRefused as why:
+                except (StateRefused, AppendFailed) as why:
                     raise AdmissionHalted(f"nothing is appended: {why}") from None
                 try:
                     chain = self.chain()
+                    if len(chain.entries) <= appended.position \
+                            or chain.entries[appended.position].commit != appended.commit:
+                        raise AdmissionHalted("the chain read after it does not hold it")
                     self.distribute(chain.entries[appended.position], chain)
                     chain, held, _ = self._settled(chain)
-                except AdmissionHalted as why:
+                except (AdmissionHalted, ChainRejected, OSError) as why:
                     raise AdmissionHalted(f"entry {appended.position} is appended to the ledger, but {why}") from None
                 # held at its own position, or under a later entry of the very chain that contains it: a higher head on
                 # another branch proves nothing about this entry
@@ -1619,8 +1629,10 @@ class Admission:
         while lost < _CAS_ATTEMPTS and absorbed < _CAS_ATTEMPTS and moved < _CAS_ATTEMPTS:
             try:
                 decision = self._admit_once(request, obs)
-            except AppendRefused:
+            except AppendRefused as why:  # also one not known to have moved the ref: reading again tells (§22.4)
                 lost += 1
+                if lost == _CAS_ATTEMPTS:
+                    raise AdmissionHalted(f"no decision after {lost} attempts: {why}") from None
                 continue
             except _ObservationMoved:
                 moved += 1
@@ -2176,7 +2188,9 @@ class Admission:
                     break
                 except _MarkMoved:
                     continue
-                except (StateRefused, AppendRefused, AppendFailed) as why:
+                except AppendRefused as why:
+                    raise AdmissionHalted(str(why)) from None
+                except (StateRefused, AppendFailed) as why:
                     raise AdmissionHalted(f"nothing is restored: {why}") from None
             else:
                 raise AdmissionHalted("the high-water mark kept moving under this restore (§23.4)")
@@ -2185,7 +2199,7 @@ class Admission:
                       "dropped": [_names(e) for e in choice.dropped], "left_out": [_names(e) for e in choice.left_out]}
             try:
                 _, held, _ = self._settled()
-            except AdmissionHalted as why:
+            except (AdmissionHalted, ChainRejected, OSError) as why:
                 raise AdmissionHalted(f"the ledger is restored to {source.head}, but {why}") from None
         return {**report, "state": held.state, "head": held.head, "provisional": held.provisional}
 
@@ -2322,10 +2336,10 @@ class Admission:
             return self.commit(entry, entries[-1], objects=wanted.objects, observed=None, evidence=choice.reading.mark,
                                replaced=replaced, fresh=wanted.new, notices=self._notice_bytes(extended),
                                judged=entry["lifecycle"] if kind == "FORK_RESOLUTION" else None).position
-        except (AppendRefused, AppendFailed) as why:
-            if isinstance(why, _MarkMoved):
-                raise
-            raise AdmissionHalted(f"nothing is appended: {why}") from None
+        except _MarkMoved:
+            raise
+        except AppendRefused as why:
+            raise AdmissionHalted(str(why)) from None
 
     def _matched(self, record: Mapping[str, Any], reading: Reading, objects: Mapping[str, bytes] | None,
                  replica: Any = None) -> tuple[Wanted, list[str]]:

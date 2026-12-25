@@ -243,7 +243,6 @@ class Composition:
         home = self.access.home.root
         STORE.budget = resources.blob_budget(home)
         resources.on_pressure(empty_store)
-        resources.disk_gate(home).forget()  # one walk per command, at its first gate (GR58)
         resources.check_memory(home)  # at command start (GR57)
         self.repository = repository.resolve()
         self._baseline_checked = False
