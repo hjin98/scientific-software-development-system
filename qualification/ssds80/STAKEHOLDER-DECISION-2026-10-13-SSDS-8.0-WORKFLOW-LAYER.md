@@ -3437,6 +3437,14 @@ once, on Phase H's final version". The stakeholder answered "Yes to all four".
 
 They authorize no merge, no push and no use of a real ledger.
 
+**215. The three early repairs are built after Claude's check (2026-12-25).** Codex's one check and one confirmation of the plans of H7a (the Admission key), H3f (a witness medium that is not mounted) and H4a-1 (finishing a genesis) were both
+NO-PASS, the second on new cases. Claude Opus 5.6 reported this, with the repairs, and asked: "May I build the three early safety fixes once Claude's check of their plans passes, with Codex then checking the code, or should Codex check the
+text again first?" The first was recommended. The stakeholder answered "Yes, build them".
+
+- **SD-412:** parts H7a, H3f and H4a-1 count as cleared to build once their repaired text has passed Claude's check. Codex then checks the built code. SD-407's limits stand: a branch of its own, fixture ledgers only, until 2027-01-03.
+
+It authorizes no merge, no push and no use of a real ledger.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
