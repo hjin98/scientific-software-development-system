@@ -261,7 +261,8 @@ class Reach:
             excused = model in self.lost or model == self.own and kind == "WITNESS_SET_REDESIGNATION"
             if not excused and reading.answers(model) < model.r:
                 out.append(f"the set {named(model)} ({_digest(model)}), which {why} put in force or led to, gives "
-                           f"{reading.answers(model)} of the {model.r} answers it needs. {_WAYS_ON}")
+                           f"{reading.answers(model)} of the {model.r} answers it needs. {_WAYS_ON}; where "
+                           f"it is lost for good, state that (--lost {_digest(model)})")
         return out
 
     # -- what the record says of it (HR24) ---------------------------------------------------------------------------

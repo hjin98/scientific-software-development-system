@@ -499,7 +499,8 @@ def prepare_genesis(spec: GenesisSpec, home: "AdmissionHome", trees: TreeSource)
     last look for a ledger of this id until the last file is written it holds the
     writer's lock, as the admission does, so no genesis is admitted between that
     look and the key (Phase H H7R1). Where the look finds one, or the lock is not
-    had, nothing is written: the files of a signed attempt may still be needed.
+    had, or the witness's folder is not there, nothing is written: the files of a
+    signed attempt may still be needed.
 
     The first preparation of this id in this home, and nothing else, makes the witness's folder for it (H3R8):
     directly after the key, so one that was cut while the witness's medium was away is not taken for complete once
@@ -616,7 +617,8 @@ def prepare_genesis(spec: GenesisSpec, home: "AdmissionHome", trees: TreeSource)
                     problems.append(f"the witness's folder {folder} cannot be made: {place} cannot be written")
             else:
                 unfit = _folder_problem(home, spec.ledger_id)
-                problems += [unfit] if unfit is not None else []
+                if unfit is not None:
+                    raise HomeRefused(unfit)
             if not problems:
                 try:
                     key = host_key(home, spec.ledger_id)
@@ -645,7 +647,7 @@ def prepare_genesis(spec: GenesisSpec, home: "AdmissionHome", trees: TreeSource)
                 "before_signing": signing_conditions(home, spec.ledger_id) if message else None,
             }, indent=2, sort_keys=True).encode("utf-8") + b"\n")
             return Prepared(spec.ledger_id, genesis, digest, message, tuple(problems), tuple(findings), workspace, report)
-    except HomeRefused as refused:  # the lock was not had, or this home already shows the ledger: nothing is written
+    except HomeRefused as refused:  # no lock, a ledger already shown, or no folder: nothing is written
         problems.append(str(refused))
         return Prepared(spec.ledger_id, None, None, None, tuple(problems), tuple(findings), workspace, None)
 

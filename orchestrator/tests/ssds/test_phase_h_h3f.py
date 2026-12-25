@@ -306,7 +306,7 @@ class Earlier(Mounts):
                     led.admission().held_head()
                     self.assertEqual((led.read().state, led.read().head), ("QUALIFIED", 2))
                     continue
-                with self.assertRaises((AdmissionHalted, EntryInvalid)):
+                with self.assertRaisesRegex((AdmissionHalted, EntryInvalid), r"lost for good, state that \(--lost sha256:"):
                     self.prepared(led, LOSS, head=kept.commit)
                 self.recover(led, LOSS, head=kept.commit, lost=[change.digest])
                 self.assertEqual(tree(led.at("b0").root), {})
@@ -462,6 +462,14 @@ class Prepare(Genesis):
                     self.assertEqual(prepared.problems, (self.gone(),))
             cut = None if cut is None else cut + 1
         self.assertGreater(went_on, 0)
+
+    def test_a_signed_preparation_outlives_one_given_while_the_medium_is_away(self) -> None:
+        signed, before = self.ready(), tree(self.home.root)
+        self.witness.rename(self.witness.with_name("witness-medium"))
+        self.assertEqual(self.prepared().problems, (self.gone(),))
+        self.witness.with_name("witness-medium").rename(self.witness)
+        self.assertEqual(tree(self.home.root), before)
+        admit_genesis(self.home, "demo", signed)
 
     def test_a_problem_that_is_mended(self) -> None:
         """A record that is refused; a root, or the home that will hold it, that cannot be written."""
