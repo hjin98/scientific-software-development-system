@@ -390,6 +390,7 @@ def prepare_genesis(spec: GenesisSpec, home: "AdmissionHome", trees: TreeSource)
         home.check(spec.ledger_id)
     except HomeRefused as refused:
         return Prepared(spec.ledger_id, None, None, None, (str(refused),), (), None, None)
+    home.root.mkdir(parents=True, exist_ok=True, mode=0o700)  # private from the start; one that is there keeps its mode
     workspace = home.workspace(spec.ledger_id)
     problems: list[str] = []
     findings: list[str] = []

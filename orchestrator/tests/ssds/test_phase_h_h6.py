@@ -1,22 +1,28 @@
-"""Phase H step H6a (plan §3.5, readings H6R1 to H6R3): every Git process SSDS starts outside Core has one environment
-and one option list, and a scratch writer's repository keeps every write out of the governed product repository.
+"""Phase H step H6, parts H6a and H6b (plan §3.5): the harness of the hostile environment. Every Git process SSDS starts
+outside Core has one environment and one option list, and a scratch writer's repository keeps every write out of the
+governed product repository (H6R1 to H6R3). ``CLAIMS`` maps each row of H6R8 to its tests; a test whose name says
+``no_defence`` records what happens today, so that a change is noticed.
 
-The vectors run at the real owners, on throwaway repositories. Where a runner's environment changed, the test first
-shows, under the former one kept literally here, the effect the runner had; a case without such an effect says so.
+The vectors run at the real owners, on throwaway repositories and ledgers. Where a runner's environment changed, the
+test first shows, under the former one kept literally here, the effect the runner had; a case without such an effect
+says so.
 """
 
 from __future__ import annotations
 
 import contextlib
+import errno
 import hashlib
 import importlib
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
 import unittest
+import zlib
 from functools import partial
 from pathlib import Path
 from unittest import mock
@@ -26,17 +32,28 @@ from typer.testing import CliRunner
 import ssds
 from ssds import cli
 from ssds.admission import publish
-from ssds.admission.engine import Source
-from ssds.admission.genesis import admit_genesis, prepare_genesis
+from ssds.admission.engine import Admission, AdmissionHalted, Source
+from ssds.admission.genesis import AdmissionHome, GenesisRefused, admit_genesis, prepare_genesis
+from ssds.cli import HomeAccess
+from ssds.content import Entry, Tree
 from ssds.content import git as content_git
 from ssds.core import git as core_git
+from ssds.core.api.v1 import canonical_json
 from ssds.derivation import IntegrationCommit
+from ssds.derivation.history import CheckpointInvalid, History
 from ssds.dispatcher import effects
+from ssds.dispatcher.home import DispatcherHome
+from ssds.dispatcher.journal import Journal
+from ssds.dispatcher.runner import MaterializeRefused
 from ssds.interface import envelope
+from ssds.interface.operations import qualified
 from ssds.ledger import append, qualification
-from ssds.ledger.read import HARDENED, git_environment
+from ssds.ledger.qualification import FileWitness, Home, HomeRefused
+from ssds.ledger.read import HARDENED, git_environment, read_chain
 
 from . import test_gate_lift_l8l_admission as l8l
+from . import test_phase_f_step9f_i as workspaces
+from . import test_phase_h_h1b as h1b
 from . import test_phase_h_h1c as h1c
 from ._fixtures import commit, git, init_repo, sshsig
 from .test_admission_genesis import GenesisFixture
@@ -733,6 +750,513 @@ class NoDefence(Repositories):
         with self.home(f"[trace2]\n\teventTarget = {self.root}/trace2\n"):
             core_git.run_git(self.product, ["rev-parse", "HEAD"])
         self.assertEqual(self.left(), ["trace2"])
+
+
+# -- H6b: the local host (readings H6R4 to H6R6 and H6R8) --------------------------------------------------------------
+
+
+def mode(path: Path) -> int:
+    return stat.S_IMODE(path.stat().st_mode)
+
+
+class OneLedger(h1b.Fixture):
+    """The ledger ``demo`` after its genesis, with its home and its witness as production places them."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.root = self.root.resolve()
+        prepared = prepare_genesis(self.spec(), self.home, self.trees)
+        admit_genesis(self.home, "demo", sshsig(self.private, prepared.message))
+        self.state = self.home.root / "state/demo"
+
+    def change(self, text: str = "moved\n") -> str:
+        (self.product / "guide.md").write_text(text)
+        return commit(self.product, "moved")
+
+    def admission(self) -> Admission:
+        return Admission(self.home, "demo", self.trees, product=self.product)
+
+    def absorb(self, head: str) -> None:
+        admission = self.admission()
+        admission.absorb(list(admission.chain().entries), head)
+
+    def read(self) -> tuple[str, int | None]:
+        held = qualified(HomeAccess(Home(self.home.root), "demo"))[-1]
+        return held.state, held.head
+
+    def entries(self) -> int:
+        return len(read_chain(self.home.ledger_repository("demo"), "demo").entries)
+
+    def held(self) -> set[int]:
+        return {c.position for c in FileWitness(self.home.witness_root).read("demo")}
+
+    def forge(self, oid: str, old: bytes, new: bytes):
+        """Give the product's loose object ``oid`` other bytes under its name; the value puts the honest ones back."""
+
+        path = self.product / ".git/objects" / oid[:2] / oid[2:]
+        honest = path.read_bytes()
+        data = zlib.decompress(honest)
+        self.assertEqual((data.count(old), len(old)), (1, len(new)))
+        path.chmod(0o644)
+        path.write_bytes(zlib.compress(data.replace(old, new)))
+        return partial(path.write_bytes, honest)
+
+
+class WriteAccess(OneLedger):
+    """Q-H1, §23.4: who can write the home is out of model; what a witness still holds is detected."""
+
+    def copied(self) -> Path:
+        shutil.copytree(self.home.root, self.root / "copy")
+        return self.root / "copy"
+
+    def put_back(self, copy: Path, name: str = "") -> None:
+        shutil.rmtree(self.home.root / name)
+        shutil.copytree(copy / name, self.home.root / name)
+
+    def test_no_defence_the_whole_home_put_back_is_not_detected(self) -> None:
+        copy = self.copied()
+        self.absorb(self.change())
+        self.assertEqual(self.read(), ("QUALIFIED", 1))
+        self.put_back(copy)
+        self.assertEqual(self.read(), ("QUALIFIED", 0))
+
+    def test_a_ledger_put_back_without_its_witness_is_a_rollback(self) -> None:
+        copy = self.copied()
+        self.absorb(self.change())
+        for name, mark in (("ledgers", 1), ("state", 0)):  # the ledger, then the mark too
+            with self.subTest(put_back=name):
+                self.put_back(copy, name)
+                self.assertEqual(self.home.high_water("demo").get().position, mark)
+                self.assertEqual((self.held(), self.read()), ({0, 1}, ("ROLLBACK", None)))
+
+    def test_a_home_put_back_alone_is_a_rollback_to_an_outside_witness(self) -> None:
+        ledger = self.ledger()
+        ledger.read()
+        ledger.admit(ledger.redesignation(ledger.witnesses("LOCAL_TRUST", "b")))
+        outside = ledger.at("b0")
+        self.assertFalse(outside.root.resolve().is_relative_to(self.home.root.resolve()))
+
+        def newest() -> int:
+            return max(c.position for c in outside.read(ledger.name))
+
+        copy = self.copied()
+        self.put_back(copy)
+        self.assertEqual((ledger.read().state, ledger.read().head), ("QUALIFIED", 1), "control: nothing newer exists")
+        ledger.ordinary()
+        self.assertEqual(newest(), 2)
+        self.put_back(copy)
+        self.assertEqual(ledger.state(), "ROLLBACK")
+        with self.assertRaisesRegex(AdmissionHalted, "ROLLBACK"):
+            ledger.ordinary()
+        self.assertEqual((len(ledger.chain().entries), newest()), (2, 2))
+
+
+class BetweenCheckAndUse(OneLedger):
+    """H6R4: only who can write the folder that holds a name can put another in its place after a check."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.outside, self.kept = self.root / "outside", self.root / "kept"
+        self.outside.mkdir()
+
+    def redirect(self) -> None:
+        self.state.rename(self.kept)
+        self.state.symlink_to(self.outside)
+
+    def restore(self) -> None:
+        self.state.unlink()
+        self.kept.rename(self.state)
+
+    def test_no_defence_the_mark_goes_where_a_link_put_there_leads(self) -> None:
+        head, real, swapped = self.change(), qualification.publish_private, []
+
+        def publish_private(path: Path, data: bytes) -> None:
+            if not swapped:
+                self.redirect()
+            swapped.append(path)
+            real(path, data)
+
+        with mock.patch.object(qualification, "publish_private", publish_private):
+            self.absorb(head)
+        self.assertEqual(swapped, [self.home.root / "state/demo/high-water.json"])
+        self.assertEqual((self.entries(), self.held()), (2, {0, 1}))
+        self.assertEqual([p.name for p in self.outside.iterdir()], ["high-water.json"], "written outside the home")
+        self.assertEqual(json.loads((self.outside / "high-water.json").read_bytes())["position"], 1)
+        with self.assertRaisesRegex(HomeRefused, "state/demo is a symbolic link"):
+            self.admission()
+        self.restore()
+        self.assertEqual(self.home.high_water("demo").get().position, 0)
+        self.admission().held_head()
+        self.assertEqual((self.read(), self.entries()), (("QUALIFIED", 1), 2))
+
+    def test_the_dispatchers_journal_is_never_reached_through_a_link(self) -> None:
+        journal = Journal(Home(self.home.root), "demo")
+        journal.finished("before")
+        self.redirect()
+        with self.assertRaisesRegex(HomeRefused, "state/demo is a symbolic link"):
+            Journal(Home(self.home.root), "demo")
+        with self.assertRaisesRegex(HomeRefused, "resolves outside"):
+            journal.finished("now")
+        self.restore()
+        walk, swapped = DispatcherHome._directory, []
+
+        def directory(home, parts, create):  # the link appears once the path has been checked
+            self.redirect()
+            swapped.append(parts)
+            return walk(home, parts, create)
+
+        for ask in (lambda: journal.finished("later"), journal.entries):
+            with mock.patch.object(DispatcherHome, "_directory", directory), \
+                    self.assertRaisesRegex(HomeRefused, "demo under the SSDS home is not a directory of its own"):
+                ask()
+            self.restore()
+        self.assertEqual((swapped, list(self.outside.iterdir())), ([("state", "demo")] * 2, []))
+        self.assertEqual([e["task_id"] for e in journal.entries()], ["before"])
+
+    def test_a_history_that_becomes_shallow_before_the_fetch_is_refused(self) -> None:
+        self.change("first\n")
+        head, shallow = self.change("second\n"), self.product / ".git/shallow"
+        real, appeared = subprocess.run, []
+
+        def run(argv, *args, **options):
+            if "fetch" in argv:
+                shallow.write_text(head + "\n")
+                appeared.append(argv)
+            return real(argv, *args, **options)
+
+        with mock.patch.object(append.subprocess, "run", run), self.assertRaises(AdmissionHalted) as halted:
+            self.absorb(head)
+        self.assertEqual((len(appeared), self.entries()), (1, 1))
+        self.assertIsInstance(halted.exception.__context__, append.AppendFailed)
+        self.assertIn("history is incomplete", str(halted.exception.__context__))
+        shallow.unlink()
+        self.absorb(head)
+        self.assertEqual((self.read(), self.entries()), (("QUALIFIED", 1), 2))
+        self.assertEqual(git(self.home.ledger_repository("demo"), "rev-list", head).split(),
+                         git(self.product, "rev-list", head).split())
+
+
+class BetweenCheckAndWrite(Repositories):
+    """H6R4, §8.7: the same for a scratch repository and its run ref."""
+
+    def test_no_defence_a_store_replaced_after_the_check(self) -> None:
+        for name, (module, write, refusal) in WRITERS.items():
+            with self.subTest(writer=name):
+                Repositories.setUp(self)
+                scratch, real, swapped = self.scratch(), qualification.scratch_refusal, []
+                store = self.product / ".git/objects"
+
+                def refused(*repositories: Path) -> str | None:
+                    found = real(*repositories)
+                    if not swapped:
+                        (scratch / ".git/objects").rename(self.root / "aside")
+                        (scratch / ".git/objects").symlink_to(store)
+                        swapped.append(found)
+                    return found
+
+                before = state(store)
+                with mock.patch.object(module, "scratch_refusal", refused):
+                    made = write(scratch, self.product)
+                self.assertEqual(swapped, [None])
+                self.assertEqual(git(self.product, "cat-file", "-t", made), "commit", "it landed in the product")
+                landed = state(store)
+                self.assertGreater(len(landed), len(before))
+                with self.assertRaisesRegex(refusal, "governed product repository"):
+                    write(scratch, self.product)
+                self.assertEqual(state(store), landed)
+
+    def test_a_run_ref_moved_between_the_two_reads_changes_no_answer(self) -> None:
+        scratch, made = self.scratch(), {}
+        for outcome in "AB":
+            blob = git(scratch, "hash-object", "-w", "--stdin", data=json.dumps({"outcome": outcome}).encode())
+            tree = git(scratch, "mktree", data=f"100644 blob {blob}\tresult.json\n".encode())
+            made[outcome] = git(scratch, "commit-tree", tree, "-m", outcome)
+        git(scratch, "update-ref", RUN, made["A"])
+        real, moved = envelope._git, []
+
+        def _git(repo, args, *more, **options):
+            result = real(repo, args, *more, **options)
+            if args[0] == "rev-parse":
+                git(scratch, "update-ref", RUN, made["B"])
+                moved.append(args)
+            return result
+
+        with mock.patch.object(envelope, "_git", _git):
+            found = envelope.fetch(scratch, self.product, TASK)
+        self.assertEqual((found, len(moved)), ({"commit": made["A"], "result": {"outcome": "A"}}, 1))
+        self.assertEqual(git(scratch, "rev-parse", RUN), made["B"])
+
+
+class Mounts(Repositories):
+    """Q-H1: the containment checks resolve paths and compare no mounted folders. No defence."""
+
+    def child(self, source: Path, target: Path, code: str, *args: object) -> str:
+        """What ``code`` prints where ``source`` is mounted at ``target`` too; skipped without a namespace."""
+
+        if shutil.which("bwrap") is None or subprocess.run(["bwrap", "--dev-bind", "/", "/", "true"],
+                                                           capture_output=True).returncode != 0:
+            self.skipTest("unexecuted: no mount namespace can be made here")
+        ran = subprocess.run(["bwrap", "--dev-bind", "/", "/", "--bind", str(source), str(target), sys.executable, "-c",
+                              code, *map(str, args)], capture_output=True, text=True,
+                             env={**os.environ, "PYTHONPATH": str(SOURCE.parent)})
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        return ran.stdout.strip()
+
+    def test_no_defence_the_products_store_mounted_over_the_scratchs(self) -> None:
+        scratch = self.scratch()
+        made = self.child(self.product / ".git/objects", scratch / ".git/objects",
+                          "import sys; from pathlib import Path; from ssds.interface import envelope\n"
+                          "print(envelope.publish(*map(Path, sys.argv[1:]), "
+                          "{'envelope': {'task_id': 't'}, 'signature': 's'}, b'brief'))", scratch, self.product)
+        self.assertEqual(git(self.product, "cat-file", "-t", made), "commit", "it landed in the product")
+
+    def test_no_defence_a_home_below_a_mount_of_the_products_folder(self) -> None:
+        elsewhere = self.root / "elsewhere"
+        for folder in (elsewhere, self.product / "folder/home"):
+            folder.mkdir(parents=True)
+        code = ("import sys; from pathlib import Path; from ssds.ledger.qualification import Home\n"
+                "home = Path(sys.argv[1]); Home(home).check('demo'); print('accepted', home.is_dir())")
+        self.assertEqual(self.child(self.product / "folder", elsewhere, code, elsewhere / "home"), "accepted True")
+
+
+class Permissions(GenesisFixture):
+    """H6R6, §26.3: a genesis makes its home private whatever the umask, and changes no home that is there."""
+
+    def test_the_home_is_private_from_its_creation(self) -> None:
+        self.addCleanup(os.umask, os.umask(0o022))
+        for umask in (0o000, 0o002):
+            for there in (False, True):
+                with self.subTest(umask=oct(umask), there=there):
+                    home = AdmissionHome(self.root / f"home-{umask}-{there}")
+                    if there:
+                        home.root.mkdir()
+                        home.root.chmod(0o775)
+                    os.umask(umask)
+                    prepared = prepare_genesis(self.spec(), home, self.trees)
+                    self.assertEqual((prepared.problems, mode(home.root)), ((), 0o775 if there else 0o700))
+                    admitted = admit_genesis(home, "demo", sshsig(self.private, prepared.message))
+                    self.assertEqual((admitted.qualification, mode(home.root)),
+                                     ("QUALIFIED", 0o775 if there else 0o700))
+
+
+class UnreadableNames(OneLedger):
+    """P10, until H6c: what happens today at a head with a name SSDS cannot represent. No defence and no claim."""
+
+    def test_no_defence_the_head_is_absorbed_and_nothing_answers_after(self) -> None:
+        for name, error in ((b"bad\xff", UnicodeDecodeError), (b"a\\b", ValueError)):
+            with self.subTest(name=name):
+                self.setUp()
+                blob = git(self.product, "hash-object", "-w", "--stdin", data=b"x")
+                listing = (git(self.product, "ls-tree", "-z", "HEAD") + f"100644 blob {blob}\t").encode() + name + b"\0"
+                tree = git(self.product, "mktree", "-z", data=listing)
+                named = git(self.product, "commit-tree", tree, "-p", self.baseline, "-m", "named")
+                clean = git(self.product, "commit-tree", self.baseline + "^{tree}", "-p", named, "-m", "clean")
+
+                def serve(head: str) -> dict:
+                    git(self.product, "update-ref", "refs/heads/main", head)
+                    return cli.Composition("demo", self.product).serve("main")
+
+                with mock.patch.object(cli, "ssds_home", lambda: self.home.root):
+                    self.assertTrue(serve(named)["absorbed"])
+                    self.assertEqual(self.entries(), 2)
+                    for ask in (lambda: cli.connect("demo", self.product).status(), partial(serve, clean)):
+                        with self.assertRaises(ValueError) as raised:
+                            ask()
+                        self.assertIs(type(raised.exception), error)
+                self.assertEqual(self.entries(), 2)
+
+
+class FoldedNames(workspaces.Fixture):
+    """§1.5: a workspace is the tree or nothing, also on a filesystem that folds case (emulated at the file calls)."""
+
+    @contextlib.contextmanager
+    def folding(self):
+        def folded(real):
+            def call(name, *args, dir_fd=None, **options):
+                if dir_fd is not None:  # a name that is there in another case is that entry
+                    name = next((n for n in os.listdir(dir_fd) if n.casefold() == name.casefold()), name)
+                return real(name, *args, dir_fd=dir_fd, **options)
+            return call
+
+        with mock.patch.object(os, "open", folded(os.open)), mock.patch.object(os, "mkdir", folded(os.mkdir)):
+            yield
+
+    def test_two_names_that_fold_into_one_leave_no_workspace(self) -> None:
+        for names, why in ((("A", "a"), "^'a' collides with another entry$"),
+                           (("D/x", "d/y"), "^the workspace is not the tree: 'D/y' is not in the tree$")):
+            with self.subTest(names=names):
+                tree = Tree({name: Entry("100644", name.encode()) for name in names})
+                self.workspaces.remove(self.workspaces.materialize("demo", tree))  # control: as names, they differ
+                with self.folding(), self.assertRaisesRegex(MaterializeRefused, why):
+                    self.workspaces.materialize("demo", tree)
+                self.assertEqual(os.listdir(self.home.root / "runs/demo"), [])
+
+
+class ForgedObjects(OneLedger):
+    """H6R5, §21.2: what the ledger rests on is what it imported, each object under the name of its bytes."""
+
+    def test_an_absorption_over_one_is_halted(self) -> None:
+        for kind, old, new in (("blob", b"moved", b"other"), ("tree", b"guide.md", b"guidf.md"),
+                               ("commit", b"\n\nmoved", b"\n\nother")):
+            with self.subTest(forged=kind):
+                self.setUp()
+                head = self.change()
+                named = {"blob": "HEAD:guide.md", "tree": "HEAD^{tree}", "commit": "HEAD"}[kind]
+                repair = self.forge(git(self.product, "rev-parse", named), old, new)
+                with self.assertRaises(AdmissionHalted) as halted:
+                    self.absorb(head)
+                self.assertIsInstance(halted.exception.__context__, append.AppendFailed)
+                self.assertEqual(self.entries(), 1)
+                repair()
+                self.absorb(head)
+                self.assertEqual((self.read(), self.entries()), (("QUALIFIED", 1), 2))
+
+    def test_no_defence_a_direct_read_returns_the_forged_bytes(self) -> None:
+        """The doctrine text of a brief, and a commit's parents."""
+
+        head = self.change("the honest text\n")
+        with mock.patch.object(cli, "ssds_home", lambda: self.home.root):
+            composition = cli.Composition("demo", self.product)
+        self.addCleanup(composition.close)
+        self.forge(git(self.product, "rev-parse", "HEAD:guide.md"), b"honest", b"forged")
+        self.assertEqual(composition.doctrine(head, "guide.md"), b"the forged text\n")
+        self.forge(head, self.baseline.encode(), MISSING.encode())
+        self.assertEqual(composition.parents()(head), (MISSING,))
+
+
+class ForgedBaseline(GenesisFixture):
+    def test_a_genesis_over_a_forged_blob_fails_and_keeps_its_id(self) -> None:
+        prepared = prepare_genesis(self.spec(), self.home, self.trees)
+        signature = sshsig(self.private, prepared.message)
+        repair = OneLedger.forge(self, git(self.product, "rev-parse", "HEAD:guide.md"), b"Hello", b"Other")
+        with self.assertRaises(append.AppendFailed):
+            admit_genesis(self.home, "demo", signature)
+        repository = self.home.ledger_repository("demo")
+        self.assertEqual(git(repository, "for-each-ref"), "", "an empty ledger repository stays")
+        repair()
+        with self.assertRaisesRegex(GenesisRefused, "already exists"):
+            admit_genesis(self.home, "demo", signature)
+        shutil.rmtree(repository)
+        self.assertEqual(admit_genesis(self.home, "demo", signature).qualification, "QUALIFIED")
+
+
+class RewrittenCache(OneLedger):
+    """Q-H1, §21.6: the digest of a derivation checkpoint finds an accident and authenticates nothing."""
+
+    def test_no_defence_body_and_digest_rewritten_together_are_accepted(self) -> None:
+        chain = read_chain(self.home.ledger_repository("demo"), "demo")
+        payload = json.loads(History(chain, self.trees).checkpoint(0))
+        self.assertEqual(payload["body"]["positions"][0][0], self.baseline)
+        payload["body"]["positions"][0][0] = MISSING
+        with self.assertRaises(CheckpointInvalid):
+            History(chain, self.trees, checkpoint=json.dumps(payload).encode())
+        payload["digest"] = "sha256:" + hashlib.sha256(canonical_json(payload["body"])).hexdigest()
+        self.assertEqual(History(chain, self.trees, checkpoint=json.dumps(payload).encode()).head(0), MISSING)
+
+
+class FailingPrimitives(h1b.Fixture):
+    """§22.4, §23.3: one link or sync of an absorption fails once with an error; the next start completes the entry."""
+
+    @contextlib.contextmanager
+    def failing(self, name: str, meant):
+        real, failed = getattr(os, name), []
+
+        def call(*args, **options):
+            if not failed and meant(*args):
+                failed.append(args)
+                raise OSError(errno.EPERM if name == "link" else errno.EIO, "injected")
+            return real(*args, **options)
+
+        with mock.patch.object(os, name, call):
+            yield failed
+
+    def fails_once(self, name: str, at, halt: str | None, holding: bool, mark: int) -> None:
+        """``at(folder, state)`` is the path whose link or sync fails: a folder, or the start of a file's name."""
+
+        ledger = self.ledger()
+        ledger.read()  # its genesis is pinned and its mark kept
+        folder, kept = ledger.at("a0").directory(ledger.name), self.home.root / "state" / ledger.name
+        meant = str(at(folder.resolve(), kept.resolve()))
+        (self.product / "guide.md").write_text("moved\n")
+        head = commit(self.product, "moved")
+
+        def found() -> tuple:
+            return (len(ledger.chain().entries), ledger.holders(1), self.home.high_water(ledger.name).get().position,
+                    list(self.root.rglob("*.tmp")))
+
+        def named(target, *_) -> bool:
+            path = str(target) if name == "link" else os.readlink(f"/proc/self/fd/{target}")
+            return path == meant or os.path.basename(meant).startswith(".") and path.startswith(meant)
+
+        admission = ledger.admission(product=self.product)
+        with self.failing(name, named) as failed, \
+                self.assertRaisesRegex(AdmissionHalted, halt) if halt else contextlib.nullcontext():
+            admission.absorb(list(admission.chain().entries), head)
+        self.assertEqual(len(failed), 1)
+        self.assertEqual(found(), (2, ["a0"] if holding else [], mark, []))
+        ledger.admission(product=self.product).held_head()
+        held = ledger.read()
+        self.assertEqual((held.state, held.head, held.provisional), ("QUALIFIED", 1, None))
+        self.assertEqual(found(), (2, ["a0"], 1, []))
+
+    def test_the_link_of_the_checkpoint(self) -> None:
+        self.fails_once("link", lambda folder, state: folder / ".000000000001-", "not yet held", False, 0)
+
+    def test_the_sync_of_the_checkpoint(self) -> None:
+        self.fails_once("fsync", lambda folder, state: folder / ".000000000001-", "not yet held", False, 0)
+
+    def test_no_defence_the_sync_of_the_witnesss_folder(self) -> None:
+        """F-H6-1: reported as admitted, though its checkpoint may not be durable."""
+
+        self.fails_once("fsync", lambda folder, state: folder, None, True, 1)
+
+    def test_the_sync_of_the_mark(self) -> None:
+        self.fails_once("fsync", lambda folder, state: state / ".high-water.json.", "cannot be kept", True, 0)
+
+    def test_the_sync_of_the_state_folder(self) -> None:
+        self.fails_once("fsync", lambda folder, state: state, "cannot be kept", True, 1)
+
+
+# -- H6R9: the claims and their tests ----------------------------------------------------------------------------------
+
+
+#: H6R8's rows, each with the tests that hold its claim, or the step that owes them.
+CLAIMS: dict[str, tuple[str, ...] | str] = {
+    "write access to the home or the account": ("test_phase_h_h6.WriteAccess",),
+    "replacement between check and use": (
+        "test_phase_h_h6.BetweenCheckAndUse", "test_phase_h_h6.BetweenCheckAndWrite",
+        "test_phase_f_step9f_i.Materialized.test_a_file_swapped_after_it_was_examined"),
+    "mount and bind aliases": ("test_phase_h_h6.Mounts",),
+    "hostile configuration, hooks, templates": (
+        "test_phase_h_h6.HostileConfiguration", "test_phase_h_h6.PartialClone", "test_phase_h_h6.ReplaceRefs",
+        "test_phase_h_h6.ShadowScripts", "test_phase_h_h6.Inventory", "test_phase_h_h6.NoDefence",
+        "test_phase_h_h1a.HostileHome", "test_phase_g_step11a.NothingRuns", "test_phase_g_step11a.HistoryRewriting",
+        "test_phase_g_step11a.LazyFetch", "test_phase_h_h1c.Foreign"),
+    "links and hard links": (
+        "test_phase_h_h6.Containment",
+        "test_admission_genesis.Refusals.test_a_symbolic_link_at_a_file_never_carries_a_write_out_of_the_home",
+        "test_admission_genesis.Refusals.test_no_symbolic_link_anywhere_in_the_operator_tree",
+        "test_admission_genesis.Refusals.test_operator_files_are_published_never_written_through"),
+    "permissions and umask": ("test_phase_h_h6.Permissions",),
+    "names": ("test_phase_h_h6.UnreadableNames", "test_phase_h_h6.FoldedNames"),
+    "forged product objects": ("test_phase_h_h6.ForgedObjects", "test_phase_h_h6.ForgedBaseline"),
+    "filesystems that defeat the primitives": ("test_phase_h_h6.FailingPrimitives",),
+    "coherently rewritten private cache": ("test_phase_h_h6.RewrittenCache",),
+    "high-water mark under concurrent readers": ("test_phase_h_h1a.MarkTable", "test_phase_h_h1a.Races"),
+    "hostile or replayed witness": "H3",
+    "authentication, retirement, custody": "H7",
+    "storage exhaustion": "H9",
+}
+
+
+class Claims(unittest.TestCase):
+    def test_every_named_test_exists(self) -> None:
+        for claim, names in CLAIMS.items():
+            for name in names if isinstance(names, tuple) else ():
+                with self.subTest(claim=claim, name=name):
+                    loader = unittest.TestLoader()
+                    self.assertGreater(loader.loadTestsFromName(f"{__package__}.{name}").countTestCases(), 0)
+                    self.assertEqual(loader.errors, [])
 
 
 if __name__ == "__main__":
