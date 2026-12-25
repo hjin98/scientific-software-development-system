@@ -19,6 +19,7 @@ from __future__ import annotations
 import contextlib
 import os
 import secrets
+import stat
 import subprocess
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -281,14 +282,19 @@ def write_checkpoint(witness: FileWitness, checkpoint: Checkpoint) -> None:
     retain(folder, checkpoint.name, canonical_json(checkpoint.to_json()))
 
 
-def retirement_statement(key: HostKey, ledger_id: str, last: Any) -> RetirementStatement:
-    """The statement retiring ``ledger_id`` at ``last``, the chain's ``LINEAGE_RETIREMENT`` entry, signed by the
-    Admission host key ``key`` (§24.2; reading F45)."""
+def retirement_body(ledger_id: str, last: Any) -> dict[str, Any]:
+    """What the statement retiring ``ledger_id`` at ``last``, the chain's ``LINEAGE_RETIREMENT`` entry, says (§24.2)."""
 
     successor = last.lifecycle["fields"]["successor"]
-    body = {"ledger_id": ledger_id, "kind": "RETIREMENT", "last_position": last.position,
+    return {"ledger_id": ledger_id, "kind": "RETIREMENT", "last_position": last.position,
             "last_entry_digest": last.digest, "successor_ledger_id": successor["ledger_id"],
             "successor_genesis_digest": successor["genesis_digest"]}
+
+
+def retirement_statement(key: HostKey, ledger_id: str, last: Any) -> RetirementStatement:
+    """The statement of ``retirement_body``, signed by the Admission host key ``key`` (reading F45)."""
+
+    body = retirement_body(ledger_id, last)
     return RetirementStatement(body, ((key.key_id, key.sign(retirement_message(body)).hex()),))
 
 
@@ -299,12 +305,21 @@ def write_retirement(witness: FileWitness, statement: RetirementStatement) -> No
     retain(witness.directory(statement.body["ledger_id"]), RETIREMENT_FILE, canonical_json(statement.to_json()))
 
 
+def _holds(path: Path, data: bytes) -> bool:
+    """Whether ``path`` is a regular file of exactly ``data``: opened once, and never waited for, as a pipe would be."""
+
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        return stat.S_ISREG(os.fstat(descriptor).st_mode) and os.read(descriptor, len(data) + 1) == data
+    finally:
+        os.close(descriptor)
+
+
 def retain(folder: Path, name: str, data: bytes) -> None:
     """Durably retain ``data`` at ``folder/name``, append-only (``write_checkpoint``'s discipline): an existing file
-    of that name must hold exactly ``data``. ``folder`` is the ledger's own at a witness, made on the first write; the
-    witness's root never is: a lost witness that a write brought back would deny what it held (Phase H HR20)."""
+    of that name must hold exactly ``data``. ``folder`` is never made here, nor is a witness's root: a lost witness that a
+    write brought back would deny what it held (Phase H HR20, H3R8)."""
 
-    folder.mkdir(exist_ok=True)
     path = folder / name
     temporary = folder / f".{name}.{secrets.token_hex(8)}.tmp"
     descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)  # a new file only
@@ -317,7 +332,7 @@ def retain(folder: Path, name: str, data: bytes) -> None:
         try:
             os.link(temporary, path)
         except FileExistsError:
-            if path.is_symlink() or path.read_bytes() != data:
+            if path.is_symlink() or not _holds(path, data):
                 raise AppendFailed(f"the witness holds a different file at {path}") from None
     finally:
         temporary.unlink(missing_ok=True)
@@ -329,4 +344,4 @@ def retain(folder: Path, name: str, data: bytes) -> None:
 
 
 __all__ = ["AppendFailed", "AppendRefused", "AppendUnavailable", "Appended", "HostKey", "append_entry", "build_entry",
-           "create_ledger_repository", "import_estimate", "import_commits", "move_ref", "retain", "retirement_statement", "seal", "write_checkpoint", "write_retirement"]
+           "create_ledger_repository", "import_estimate", "import_commits", "move_ref", "retain", "retirement_body", "retirement_statement", "seal", "write_checkpoint", "write_retirement"]

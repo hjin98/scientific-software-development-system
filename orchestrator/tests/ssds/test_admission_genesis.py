@@ -521,7 +521,9 @@ class Refusals(GenesisFixture):
         with self.assertRaises(GenesisRefused) as refused:
             admit_genesis(self.home, "demo", signature)
         self.assertTrue(any("cannot be listed" in p for p in refused.exception.problems), refused.exception.problems)
-        self.assertNoOperatorEffect("state", "ledgers")
+        self.assertNoOperatorEffect("ledgers")
+        self.assertEqual([p.name for p in (self.home.root / "state" / "demo").iterdir()], ["writer.lock"],
+                         "of the preparation; the refused admission left nothing (Phase H H7R1)")
         self.assertEqual(product_state(nested), before, "no checkpoint entered the nested product")
 
         witness.chmod(0o700)
@@ -535,10 +537,13 @@ class Refusals(GenesisFixture):
         witness.chmod(0o300)
         with self.assertRaises(GenesisRefused):
             admit_genesis(self.home, "demo", signature)
-        self.assertNoOperatorEffect("state", "ledgers")
+        self.assertNoOperatorEffect("ledgers")
+        self.assertEqual([p.name for p in (self.home.root / "state" / "demo").iterdir()], ["writer.lock"],
+                         "of the preparation; the refused admission left nothing (Phase H H7R1)")
         self.assertEqual(product_state(other), before)
         witness.chmod(0o700)
         (witness / "demo").unlink()
+        (witness / "demo").mkdir()  # as the preparation left it: an admission never makes it (Phase H H3R8)
         self.assertEqual(admit_genesis(self.home, "demo", signature).qualification, "QUALIFIED", "the clean control")
         self.assertEqual(product_state(other), before)
 

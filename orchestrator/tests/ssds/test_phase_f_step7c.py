@@ -228,7 +228,7 @@ class TeamLedger(RequestFixture):
         import_commits(self.repository, self.product, [self.baseline])
         self.roots = {f"w{i}": self.root / f"team-w{i}" for i in range(3)}
         for folder in self.roots.values():
-            folder.mkdir()
+            (folder / "team").mkdir(parents=True)
         genesis = genesis_record(self.key, self.public, self.root, self.baseline, ledger_id="team")
         genesis["fields"]["witnesses"] = {"class": "TEAM", "N": 3, "q_a": 2, "r": 2, "f": 0,
                                           "witnesses": [{"id": w, "kind": "GIT", "location": f"git:{w}"} for w in self.roots]}

@@ -190,7 +190,7 @@ class Readers(RequestFixture):
 
         key = host_key(self.home, "demo")
         new_root = self.root / "new-witness"
-        new_root.mkdir()
+        (new_root / "demo").mkdir(parents=True)
         model = {"class": "LOCAL_TRUST", "N": 1, "q_a": 1, "r": 1, "f": 0,
                  "witnesses": [{"id": "fresh", "kind": "FILE", "location": str(new_root)}]}
         head = self.entries()[-1]
@@ -235,7 +235,7 @@ class LocalRedesign(RequestFixture):
         super().setUp()
         self.new = {f"n{i}": self.root / f"new-n{i}" for i in range(3)}
         for folder in self.new.values():
-            folder.mkdir()
+            (folder / "demo").mkdir(parents=True)
         from ssds.admission.engine import Admission
 
         self.engine = Admission(self.home, "demo", self.trees, fixture_witnesses=self.new)
@@ -393,6 +393,7 @@ class TeamRedesign(TeamLedger):
         first = append_entry(repository, entry("pair", 0, None, key, lifecycle=approve(with_id(genesis), self.private)),
                              key, None, referenced=[self.baseline])
         for folder in self.roots.values():
+            (folder / "pair").mkdir()
             write_checkpoint(FileWitness(folder), first.checkpoint)
         return repository, other, first
 
@@ -409,7 +410,7 @@ class TeamRedesign(TeamLedger):
                      first.commit)  # the other host crashed before distributing it: provisional, no checkpoint
         new = {f"n{i}": self.root / f"pair-n{i}" for i in range(3)}
         for folder in new.values():
-            folder.mkdir()
+            (folder / "pair").mkdir(parents=True)
         engine = Admission(self.home, "pair", self.trees, fixture_witnesses={**self.roots, **new})
         held = engine.qualification(engine.chain())
         self.assertEqual((held.state, held.head, held.provisional), ("QUALIFIED", 0, 1))
@@ -433,7 +434,7 @@ class TeamRedesign(TeamLedger):
         self.rewind_to_genesis()
         new = {f"n{i}": self.root / f"team-n{i}" for i in range(3)}
         for folder in new.values():
-            folder.mkdir()
+            (folder / "team").mkdir(parents=True)
         admission = self.team({"w0": self.roots["w0"], **new})  # two of the old three lost
         self.assertEqual(admission.qualification(admission.chain()).state, "UNQUALIFIED")
         for witnesses in (None, TEAM_NEW):
@@ -463,7 +464,7 @@ class TeamRedesign(TeamLedger):
         self.rewind_to_genesis()
         new = {f"n{i}": self.root / f"team-n{i}" for i in range(3)}
         for folder in new.values():
-            folder.mkdir()
+            (folder / "team").mkdir(parents=True)
         admission = self.team({"w0": self.roots["w0"], **new})
         stated = admission.prepare_recovery("LEDGER_LOSS", self.human(), witnesses=TEAM_NEW, lost=[self.genesis.digest])
         self.assertEqual([a["status"] for a in stated.record["fields"]["abandoned"]], ["POSSIBLY_ADMITTED"])
@@ -484,7 +485,7 @@ class TeamRedesign(TeamLedger):
         self.rewind_to_genesis()
         new = {f"n{i}": self.root / f"team-n{i}" for i in range(3)}
         for folder in new.values():
-            folder.mkdir()
+            (folder / "team").mkdir(parents=True)
         admission = self.team({**self.roots, **new})
         self.assertEqual(admission.qualification(admission.chain()).state, "ROLLBACK")
         for w in ("w1", "w2"):

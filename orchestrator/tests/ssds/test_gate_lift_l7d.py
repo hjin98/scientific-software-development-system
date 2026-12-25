@@ -1078,7 +1078,7 @@ class FlowDue(unittest.TestCase):
         req["binding"] = {"human": {"actor": case.f.human(), "signature": sshsig(case.f.private, request_message(req))}}
         chain = chain_of("demo", f.sc.entries, f.sc.objects)
         adm = l4b._bare_admission(f.sc.trees.__getitem__)
-        adm.key, adm.incarnation_id = SimpleNamespace(key_id="ed25519:test"), "i"
+        adm._key, adm.incarnation_id = SimpleNamespace(key_id="ed25519:test"), "i"
         with NO_GATE:
             reasons, refused, _, auth, _, _, _ = adm.validate(req, chain, list(chain.entries))
         self.assertTrue(auth.ok)

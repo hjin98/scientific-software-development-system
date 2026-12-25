@@ -437,6 +437,10 @@ class Replaying(Admission):
                     raise ReplayDiverged(f"{c} is not retained by the ledger repository (R95)")
         return commits
 
+    def signer(self, *args, **kwargs):
+        with self.inputs.paused():  # who signs is this host's, loaded where it signs (Phase H H7R1): no input of a decision
+            return super().signer(*args, **kwargs)
+
     def _integration_commit(self, request, support, obs):
         return []  # C_n's materializing is the publication step's (L9d-R17 (a)); its identity is the frame's
 

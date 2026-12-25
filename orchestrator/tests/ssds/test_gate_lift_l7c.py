@@ -571,7 +571,7 @@ class NullObsRecovery(Publishing):
 
         new = {f"n{i}": self.root / f"new-n{i}" for i in range(3)}
         for folder in new.values():
-            folder.mkdir()
+            (folder / "demo").mkdir(parents=True)
         n, base, _ = self.effect()
         lifecycle = Admission(self.home, "demo", self.trees, ancestry=self.ancestry, fixture_witnesses=new)
         fields, refs = lifecycle.prepare_redesignation(TEAM_NEW)

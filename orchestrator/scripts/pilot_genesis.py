@@ -23,9 +23,9 @@ the signed genesis (``admit_genesis``) and writes the derivation report; ``deriv
 
 GR48, the dedicated home: ``SSDS_HOME`` set and non-empty; the home neither equal to, inside nor containing the
 default ``~/.ssds`` (from ``Path.home()`` and from the password database), by resolved path and by device and inode;
-every entry of its operator directories named for this ledger id; for ``prepare``, no ledger repository or witness
-directory of this id yet; every input outside the home. ``admit`` and ``derive`` then run ``Home.check`` before
-reading the workspace. GR49, a verified pilot at its baseline: ``clone_boundary``'s ``check_bare`` and
+every entry of its operator directories named for this ledger id; for ``prepare``, no ledger repository of this id
+yet, and a witness directory of it only where it lists as empty; every input outside the home. ``admit`` and
+``derive`` then run ``Home.check`` before reading the workspace. GR49, a verified pilot at its baseline: ``clone_boundary``'s ``check_bare`` and
 ``fingerprint`` on the pilot; for ``prepare``, ``pilot_replay.verify`` against ``--source`` (so on a real copy
 ``prepare`` runs only inside an authorized window), ``refs/heads/pilot`` at the map's row 0, the line equal to the
 map, ``--ssds`` built to the map's ``ssds_tree`` and the baseline's root ``.ssds`` equal to it; for ``admit`` and
@@ -47,6 +47,7 @@ import argparse
 import json
 import os
 import pwd
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -79,11 +80,12 @@ from ssds.admission.genesis import (  # noqa: E402
     admit_genesis,
     genesis_digest,
     prepare_genesis,
+    signing_conditions,
 )
 from ssds.content import DEFAULT_MANIFEST_PATH, read_tree  # noqa: E402
 from ssds.core.config import DEFAULT_SSDS_HOME_NAME, SSDS_HOME_ENV  # noqa: E402
 from ssds.derivation.baseline import baseline_structure  # noqa: E402
-from ssds.ledger.qualification import HomeRefused, ResourceExhausted  # noqa: E402
+from ssds.ledger.qualification import FileWitness, HomeRefused, ResourceExhausted  # noqa: E402
 from ssds.ledger.read import human_key_id  # noqa: E402
 
 SUMMARY_SCHEMA = "ssds-pilot-genesis-summary/1"
@@ -176,16 +178,20 @@ def check_only_this_ledger(root: Path, ledger_id: str) -> None:
             continue
         if directory.is_symlink() or not directory.is_dir():
             raise Refused(f"{directory} is not a plain directory")
-        others = sorted(name for name in os.listdir(directory) if name != allowed)
+        own = re.compile(rf"{re.escape(allowed)}|\.{re.escape(allowed)}\.[0-9a-f]+\.tmp"  # a killed key write leaves one
+                         + (rf"|{re.escape(allowed)}\.unfinished-[0-9a-f]{{16}}" if parts == ("ledgers",) else ""))
+        others = sorted(name for name in os.listdir(directory) if not own.fullmatch(name))
         if others:
             raise Refused(f"{directory} holds another ledger's entries ({', '.join(others)}); the pilot home holds "
                           f"only {ledger_id}")
 
 
 def check_no_ledger_yet(root: Path, ledger_id: str) -> None:
-    for path in (root / "ledgers" / f"{ledger_id}.git", root / "witness" / ledger_id):
-        if os.path.lexists(path):
-            raise Refused(f"{path} exists: {ledger_id} already has a ledger or witness, and a genesis makes its own")
+    repository, folder = root / "ledgers" / f"{ledger_id}.git", root / "witness" / ledger_id
+    if os.path.lexists(repository):
+        raise Refused(f"{repository} exists: {ledger_id} already has a ledger, and a genesis makes its own")
+    if os.path.lexists(folder) and FileWitness(root / "witness").names(ledger_id) != []:
+        raise Refused(f"{folder} exists and does not list as empty: a genesis starts with an empty witness")
 
 
 def check_outside(root: Path, path: Path, label: str, where: str) -> None:
@@ -291,7 +297,7 @@ def check_protocol(stated: str) -> str:
 
 def check_summary_place(summary: Path, places: dict[str, Path]) -> None:
     if os.path.lexists(summary):
-        raise Refused(f"--summary {summary} exists; the summary is never overwritten")
+        raise Refused(f"--summary {summary} exists; the summary is never overwritten: give another --summary")
     if not summary.parent.is_dir():
         raise Refused(f"--summary {summary}'s directory does not exist")
     for where, root in places.items():
@@ -382,7 +388,8 @@ def prepare(args: argparse.Namespace) -> int:
     spec = GenesisSpec(project=args.project, ledger_id=args.ledger_id, product_repository=pilot,
                        baseline_commit=checked["baseline"], human_keys=(checked["public"],),
                        protocol=checked["protocol"], modes=MODES)
-    prepared = prepare_genesis(spec, AdmissionHome(checked["root"]), lambda commit: read_tree(pilot, commit))
+    home = AdmissionHome(checked["root"])
+    prepared = prepare_genesis(spec, home, lambda commit: read_tree(pilot, commit))
     if not prepared.valid:
         print("genesis refused; nothing was published:")
         for problem in prepared.problems:
@@ -393,6 +400,7 @@ def prepare(args: argparse.Namespace) -> int:
         handle.write(content)
     print(content, end="")
     print(f"summary:          {args.summary}")
+    print(signing_conditions(home, args.ledger_id))
     print(f"sign it with:     ssh-keygen -Y sign -f <your private key> -n ssds "
           f"{prepared.workspace / 'approval-message.txt'}")
     return 0
@@ -431,7 +439,7 @@ def admit(args: argparse.Namespace) -> int:
     try:
         admitted = admit_genesis(home, args.ledger_id, signature)
     except GenesisRefused as refused:
-        print("genesis refused; nothing was admitted:")
+        print("genesis refused:")
         for problem in refused.problems:
             print(f"  - {problem}")
         return 1
