@@ -18,9 +18,10 @@ from ssds.admission.engine import EntryInvalid, Source
 from ssds.ledger.read import human_key_id
 
 from ._fixtures import human_key, record, sshsig
-from .test_phase_h_h1b import Ledger, each
+from .test_phase_h_h1b import SHAPE, Killed, Ledger, each
 from .test_phase_h_h1c import LOSS, RESOLUTION
-from .test_phase_h_h1d2 import Homes
+from .test_phase_h_h1d1 import Durable
+from .test_phase_h_h1d2 import CHANGE, Homes
 
 ACTIONS = ("RETIRE", "ROTATE", "COMPROMISED")
 
@@ -69,7 +70,7 @@ class Keys(Homes):
         return second
 
     def only_the_second(self, led: Ledger, kind: str, second: tuple[Path, str], revoked, source: Path | None = None,
-                        head: str | None = None) -> None:
+                        head: str | None = None, **more) -> None:
         """The entry ``revoked`` stops H1 at preparation, and at the gate over a record that was prepared for another;
         ``second`` is admitted, and the ledger goes on."""
 
@@ -77,13 +78,14 @@ class Keys(Homes):
         why = re.escape(f"{self.human()}' may not approve this: the KEY_LIFECYCLE at {revoked.position} "
                         f"({revoked.digest})")
         with self.unmoved(led, why, EntryInvalid):
-            self.prepared(led, kind, source, head)
+            self.prepared(led, kind, source, head, **more)
         with self.signing(second):
-            prepared = self.prepared(led, kind, source, head)
+            prepared = self.prepared(led, kind, source, head, **more)
         follows, rec = prepared.showing["follows"], engine.with_id({**prepared.record, "actor": self.human()})
         message = engine.lifecycle_message(led.name, follows["position"] + 1, follows["digest"], rec)
         with self.unmoved(led, why, EntryInvalid):
-            led.admission().admit_lifecycle(rec, sshsig(self.private, message), None, source=prepared.source)
+            led.admission().admit_lifecycle(rec, sshsig(self.private, message), None, source=prepared.source,
+                                            objects={} if prepared.scope is None else {"scope": prepared.scope})
         with self.signing(second):
             position = self.admitted(led, prepared)
         held = led.read()
@@ -192,6 +194,26 @@ class LeftBehind(Keys):
         led.move(shared)
         led.hold(revoked)
         self.only_the_second(led, LOSS, second, revoked)
+
+    @each("TEAM", "HARDENED")
+    def test_above_a_change_of_set_that_is_stepped_back(self, led: Ledger) -> None:
+        """A change of set stops before the new set holds it; the entry that revokes H1 lies above it, at one witness of
+        that set. The change that steps back over both is not H1's to approve."""
+
+        for action, led in self.every(led):
+            second = self.registered(led)
+            led.admit(led.redesignation(led.witnesses(led.cls, "b")))
+            led.read()
+            led.silence(*self.ids(led, "b"))
+            change = self.prepared(led, CHANGE, witnesses=led.witnesses(led.cls, "c"))
+            with Durable(1 + 2 * SHAPE[led.cls][0])(), self.assertRaises(Killed):
+                self.admitted(led, change)
+            genesis, *_, kept, _ = led.chain().entries
+            led.silence(*self.ids(led, "a"))
+            revoked = self.changed(led, self.revoking(action), "c0")
+            led.rewind()
+            self.only_the_second(led, CHANGE, second, revoked, head=kept.commit, lost=[genesis.digest],
+                                 witnesses=led.witnesses(led.cls, "m"))
 
 
 class NotCounted(Keys):
