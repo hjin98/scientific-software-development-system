@@ -562,6 +562,31 @@ class Published(l7c.Publishing):
         self.assert_fence(n + 1, n, base)
 
 
+    def test_nothing_is_imported_without_the_key(self) -> None:
+        """The observed head is an equivalent publication, which both routes import before they validate."""
+
+        _, base, candidate = self.effect()
+        equivalent = self.same_tree(candidate, base, "an equivalent publication")
+        admission = Admission(self.home, "demo", self.trees, ancestry=self.ancestry, product=self.product)
+        change = record("KEY_LIFECYCLE", target=None, actor=self.human(),
+                        fields={"action": "REGISTER", "key": self.issuer_at("second").trust_root()})
+        signature = sshsig(self.private, admission.lifecycle_message(change))
+        key = self.home.admission_key("demo")
+        raw = key.read_bytes()
+        key.unlink()
+        before = git(self.ledger, "count-objects", "-v"), len(self.entries())
+        routes = {"a request": lambda: admission.admit(self.human_request(), equivalent),
+                  "a lifecycle record": lambda: admission.admit_lifecycle(change, signature, equivalent)}
+        for name, route in routes.items():
+            with self.subTest(route=name), self.assertRaisesRegex(KeyUnusable, re.escape(f"{NOTHING} {MISSING}")):
+                route()
+            self.assertEqual((git(self.ledger, "count-objects", "-v"), len(self.entries())), before, name)
+        key.write_bytes(raw)
+        key.chmod(0o600)
+        self.assertEqual(admission.admit(self.human_request(), equivalent).decision, "ACCEPT")
+        self.assertNotEqual(git(self.ledger, "count-objects", "-v"), before[0])
+
+
 class Genesis(Said, GenesisFixture):
     """The genesis: preparation makes the key, admission does not."""
 

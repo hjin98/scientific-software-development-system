@@ -1868,7 +1868,8 @@ class Admission:
                     with contextlib.suppress(AdmissionHalted):  # the refusal follows either way
                         self.publish_retirement(chain)
             reading = self._unretired(chain)
-            unsigned = self._unsigned(chain, held)
+            with self._refusing():
+                unsigned = self._unsigned(chain, held)
             if not admissible(kind, held):
                 raise AdmissionHalted(f"a {kind} is not admitted while the ledger is {held.state}"
                                       f"{' with a provisional entry' if held.provisional is not None else ''} "
@@ -1903,6 +1904,7 @@ class Admission:
                 # not absorbed here: the human approval names the ledger head it was signed after, which an
                 # absorption would move; the lifecycle waits until an admission has absorbed obs (review c06f5be N2).
                 # An accepted equivalent publication is acceptable as it is (§22.2; gate-lift plan R100), retained (R95)
+                self.signer()  # before anything is imported (Phase H H7R1)
                 if not self._observation(history, obs):
                     raise AdmissionHalted(f"the observed head {obs} is not the expected head {expected}")
                 referenced = self._retain([obs])
