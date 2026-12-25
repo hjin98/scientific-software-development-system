@@ -42,9 +42,7 @@ class Collector:
     def handoff(self, state: Any, task_id: str) -> TaskWorkspace:
         """Materialize and bind the held issue base to the actual workspace handed to the task."""
 
-        entries = self.journal.entries()
-        issued = next((e for e in entries if e["kind"] == "ISSUED" and e["task_id"] == task_id), None)
-        intent = next((e for e in entries if e["kind"] == "INTENT" and e["task_id"] == task_id), None)
+        intent, issued = self.journal.handed_out().get(task_id, (None, None))
         trust = trust_roots(state.h.chain.entries[:state.n + 1])
         if not collection_system(state) or issued is None or intent is None \
                 or task_id not in {e["task_id"] for e in self.journal.open_tasks()} \

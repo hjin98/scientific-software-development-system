@@ -375,8 +375,9 @@ class Composition:
         if head is None:
             raise Refused(f"{name!r} is not a branch of {self.repository} resolving to a commit")
         parts = ("state", self.access.ledger_id, "observed-ref.jsonl")
-        recorded = self.state().read_private(parts)
-        last = json.loads(recorded.splitlines()[-1])["ref"] if recorded else None
+        # What follows the last line feed was never finished, so it is no line (Phase H H4R3), as in the journal.
+        lines = (self.state().read_private(parts) or b"").split(b"\n")[:-1]
+        last = json.loads(lines[-1])["ref"] if lines else None
         if last is not None and last != name and not rebind:
             raise Refused(f"the ledger observes {last}; observing {name} needs --rebind-observed-ref, which is "
                           f"recorded (Q-F2)")

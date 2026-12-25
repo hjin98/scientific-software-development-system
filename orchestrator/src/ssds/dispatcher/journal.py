@@ -134,26 +134,38 @@ class Journal:
                 state[e["task_id"]] = e["kind"] == "SUSPENDED"
         return frozenset(t for t, waiting in state.items() if waiting)
 
-    def open_tasks(self) -> list[dict[str, Any]]:
-        """The intents of tasks handed out and not finished, suspended ones included (reading F67)."""
+    def handed_out(self) -> dict[str, tuple[dict[str, Any] | None, dict[str, Any] | None]]:
+        """For each task handed out, its last ``INTENT`` and its last ``ISSUED`` entry: what its route got. Earlier ones
+        are of attempts a crash cut before their hand-out, at the same head and so under the same id; none follows the
+        hand-out while the task is open (``schedule.issuable``; Phase H H4R5)."""
 
         entries = self.entries()
-        handed = {e["task_id"] for e in entries if e["kind"] == "HANDED"}
-        finished = {e["task_id"] for e in entries if e["kind"] == "FINISHED"}
-        return [e for e in entries if e["kind"] == "INTENT" and e["task_id"] in handed - finished]
+        last = {(e["kind"], e["task_id"]): e for e in entries if e["kind"] in ("INTENT", "ISSUED")}
+        return {t: (last.get(("INTENT", t)), last.get(("ISSUED", t)))
+                for t in (e["task_id"] for e in entries if e["kind"] == "HANDED")}
+
+    def open_tasks(self) -> list[dict[str, Any]]:
+        """The intent of each task handed out and not finished, suspended ones included (reading F67)."""
+
+        finished = {e["task_id"] for e in self.entries() if e["kind"] == "FINISHED"}
+        return [intent for t, (intent, _) in self.handed_out().items() if intent is not None and t not in finished]
 
     def handed(self, task_id: str) -> None:
         self._append({"kind": "HANDED", "task_id": task_id})
 
     def recover(self) -> list[str]:
-        """Abandon every intent never handed out: a crash between intent and outcome (reading F65)."""
+        """Abandon every intent never handed out: a crash between intent and outcome (reading F65). An intent is closed
+        only by a later entry, so each attempt at one task is abandoned once (Phase H H4R5)."""
 
-        entries = self.entries()
-        closed = {e["task_id"] for e in entries if e["kind"] in ("HANDED", "ABANDONED")}
-        lost = sorted({e["task_id"] for e in entries if e["kind"] == "INTENT"} - closed)
-        for task in lost:
+        lost: set[str] = set()
+        for e in self.entries():
+            if e["kind"] == "INTENT":
+                lost.add(e["task_id"])
+            elif e["kind"] in ("HANDED", "ABANDONED"):
+                lost.discard(e["task_id"])
+        for task in sorted(lost):
             self._append({"kind": "ABANDONED", "task_id": task})
-        return lost
+        return sorted(lost)
 
     def open_obligations(self) -> frozenset[str]:
         """Obligations with a task handed out: none is issued a second task (review 546cc86 N2). ``recover`` never
@@ -169,11 +181,8 @@ class Journal:
     def envelope(self, task_id: str) -> dict[str, Any] | None:
         """The envelope issued for ``task_id`` and handed out, or None (reading F69)."""
 
-        entries = self.entries()
-        if task_id not in {e["task_id"] for e in entries if e["kind"] == "HANDED"}:
-            return None
-        return next((e.get("envelope_object") for e in entries if e["kind"] == "ISSUED" and e["task_id"] == task_id),
-                    None)
+        _, issued = self.handed_out().get(task_id, (None, None))
+        return issued.get("envelope_object") if issued is not None else None
 
     def record_read(self, task_id: str, read: Mapping[str, Any]) -> None:
         """A read through ``read`` during the task: its basis, as §16.4 records it."""
@@ -200,7 +209,8 @@ class Journal:
                       "tree": tree, "frame": dict(frame)})
 
     def exec_started(self, run_id: str, workspace: str) -> None:
-        """The run's workspace exists: a restart finds its outputs there (review of cc7abfed, B2)."""
+        """The run's workspace was just made and is still empty (Phase H H4R4): a restart finds its outputs there
+        (review of cc7abfed, B2) and removes it."""
 
         # inside a run, counted by its gate, so never refused (Phase G GR58; the build check's B1)
         self._append({"kind": "EXEC_STARTED", "run_id": run_id, "workspace": workspace}, gated=False)
