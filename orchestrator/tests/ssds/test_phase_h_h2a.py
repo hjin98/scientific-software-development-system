@@ -713,6 +713,37 @@ class Heads(ledgers.Fixture):
                 self.assertEqual([(a["position"], a["digest"]) for a in prepared.showing["abandoned"]], [(2, appended.digest)])
                 led.empty("a0")
 
+    def test_a_notice_of_an_entry_that_follows_none(self) -> None:
+        """Signed like any other, but it names no entry before it, which a recovery reads."""
+
+        led = self.ledger("TEAM")
+        led.hold(led.append())
+        led.read()
+        led.append(led.changing(led.witnesses("TEAM", "b")))
+        sound = led.chain().entries[-1].entry
+        led.rewind()
+        for prev in (..., [], 5, None):
+            with self.subTest(prev=prev):
+                data = text({k: v for k, v in {**sound, "prev": prev}.items() if v is not ...})
+                signature = led.key.sign(entry_message(data))
+                body = checkpoint_body(led.name, 2, entry_digest(data, signature), "c" * 40, led.key.key_id)
+                made = Checkpoint(**body, signature=led.key.sign(checkpoint_message(body)).hex(), notice=Notice(data, signature))
+                write_checkpoint(led.at("a0"), made)
+                prepared = led.admission().prepare_recovery("LEDGER_LOSS", self.human())
+                self.assertEqual([a["digest"] for a in prepared.showing["abandoned"]], [made.entry_digest])
+                led.empty("a0")
+
+    def test_a_set_at_a_location_that_no_path_can_have(self) -> None:
+        led = self.ledger("LOCAL_TRUST")
+        led.read()
+        new = led.witnesses("LOCAL_TRUST", "b")
+        new["witnesses"][0]["location"] = "a\0b"
+        led.append(led.changing(new))
+        self.assertIsNone(led.chain().halt)
+        self.assertEqual(led.state(), "UNQUALIFIED")
+        with self.assertRaises(RECOVERY_REFUSALS):
+            led.admission().held_head()
+
 
 class Answers(Consultation):
     """HR27's table over ready work, asked at each of its columns."""

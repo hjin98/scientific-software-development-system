@@ -329,7 +329,7 @@ class FileWitness:
         try:
             if not stat.S_ISREG(os.lstat(path).st_mode):
                 return None
-        except (FileNotFoundError, NotADirectoryError):
+        except (FileNotFoundError, NotADirectoryError, ValueError):  # ValueError: a location that no path can have
             return None
         try:
             found = RetirementStatement.from_json(json.loads(path.read_bytes()))

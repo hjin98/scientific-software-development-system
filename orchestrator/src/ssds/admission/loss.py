@@ -30,6 +30,7 @@ from ssds.derivation import History, TreeSource, trust_roots
 from ssds.ledger.qualification import (Checkpoint, HighWaterMark, Scope, WitnessModel, WitnessSpec, abandonments,
                                        enclosing_repository, host_keys, is_recovery, loss_status, named_set, noticed,
                                        qualify_segments, retires, scope_of, segments)
+from ssds.ledger.read import is_digest
 
 
 def _sorted_keys(keys: Mapping[str, str]) -> list[dict[str, str]]:
@@ -523,9 +524,10 @@ class Reading:
         out: dict[tuple[int, str], Noted] = {}
         for c in (c for cps in self.held.values() for c in cps if c.notice is not None):
             record = c.notice.record(c, self.keys) if (c.position, c.entry_digest) not in out else None
-            if record is not None:
+            prev = json.loads(c.notice.entry_json).get("prev") if record is not None else None
+            if is_digest(prev):  # its chain was not verified: an entry that follows none is no change of one
                 scope = Scope.decode(c.notice.scope) if c.notice.scope is not None else None
-                out[c.position, c.entry_digest] = Noted(c, record, json.loads(c.notice.entry_json)["prev"], scope)
+                out[c.position, c.entry_digest] = Noted(c, record, prev, scope)
         return [out[at] for at in sorted(out)]
 
     @cached_property

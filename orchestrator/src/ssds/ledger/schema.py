@@ -750,7 +750,8 @@ _TAKEN: dict[str, dict[str, Check]] = {
 
 def nested_violations(record: Mapping[str, Any]) -> list[str]:
     """What is missing, or of another type, inside a stored lifecycle ``record`` where its readers take it (Phase H
-    HR27). Admission recomputes these objects whole, so no record it admitted has such a fault."""
+    HR27). Admission recomputes these objects whole, so no record it admits has such a fault; an earlier build of
+    H1d took a witness ``id`` that is no text from the person who named the set."""
 
     taken = _TAKEN.get(record["kind"], {})
     return [f"kind field {name} does not hold what is read in it" for name, check in taken.items()
