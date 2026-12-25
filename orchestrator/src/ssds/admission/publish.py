@@ -45,7 +45,7 @@ class PublicationFailed(RuntimeError):
 
 def _git(repo: Path, args: list[str], data: bytes | None = None, *, check: bool = True) -> subprocess.CompletedProcess:
     try:
-        result = subprocess.run(["git", *HARDENED, "-C", str(repo), *args], input=data, capture_output=True,
+        result = subprocess.run(["git", "-C", str(repo), *HARDENED, *args], input=data, capture_output=True,
                                 env=git_environment(), check=False, timeout=60)
     except (subprocess.SubprocessError, OSError) as why:
         # an unresponsive or unreachable host, or no Git at all: an operational failure, never an attempt or a lost

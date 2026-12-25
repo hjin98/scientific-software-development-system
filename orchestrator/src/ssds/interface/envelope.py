@@ -34,7 +34,7 @@ class TransportRefused(RuntimeError):
 
 
 def _git(repo: Path, args: list[str], data: bytes | None = None, check: bool = True) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", *HARDENED, "-C", str(repo), *args], input=data, capture_output=True,
+    return subprocess.run(["git", "-C", str(repo), *HARDENED, *args], input=data, capture_output=True,
                           env=git_environment(_IDENTITY), check=check, timeout=60)
 
 

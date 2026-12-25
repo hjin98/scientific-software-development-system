@@ -457,6 +457,16 @@ class Containment(Repositories):
                 with self.assertRaisesRegex(refusal, f"{plain}: no Git repository"):
                     write(self.scratch(), plain)
 
+    def test_a_question_git_does_not_answer_halts_the_publisher(self) -> None:
+        """R101, §22.4: a Git process that does not complete is an operational failure, never a refusal."""
+
+        scratch = self.scratch()
+        for failure in (subprocess.TimeoutExpired("git", 60), FileNotFoundError("git")):
+            with self.subTest(failure=type(failure).__name__), \
+                    mock.patch("ssds.ledger.qualification.subprocess.run", side_effect=failure), \
+                    self.assertRaises(publish.PublicationFailed):
+                materialize(scratch, self.product)
+
     # -- what stays allowed ------------------------------------------------------------------------------------------
 
     def cloned(self, how: str):

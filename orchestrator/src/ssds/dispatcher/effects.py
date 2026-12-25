@@ -20,7 +20,7 @@ class CommitWriteRefused(RuntimeError):
 
 
 def _git(repo: Path, args: list[str], data: bytes | None = None, *, check: bool = True) -> subprocess.CompletedProcess:
-    result = subprocess.run(["git", *HARDENED, "-C", str(repo), *args], input=data, capture_output=True,
+    result = subprocess.run(["git", "-C", str(repo), *HARDENED, *args], input=data, capture_output=True,
                             env=git_environment(), check=False, timeout=60)
     if check and result.returncode:
         raise CommitWriteRefused(result.stderr.decode("utf-8", "replace").strip())
