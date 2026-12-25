@@ -333,13 +333,10 @@ class FileWitness:
         is never looked at."""
 
         self.unread = ()
-        folder, names = self.directory(ledger_id), self.names(ledger_id)
+        folder = self.directory(ledger_id)
+        names, why = self.listing(ledger_id)
         if names is None:
-            try:
-                os.listdir(folder)
-            except (FileNotFoundError, NotADirectoryError, ValueError):
-                pass
-            except OSError as why:
+            if why is not None and not isinstance(why, (FileNotFoundError, NotADirectoryError)):
                 self.unread = (Unjudged.of(folder, why),)
             return None
         listed, out, unread = set(names), [], []
@@ -373,12 +370,19 @@ class FileWitness:
         """The files the witness keeps for the ledger, or None when it does not answer. One whose folder cannot be listed
         does not: that it holds nothing is said only by a listing (Phase H H3R8)."""
 
-        if not self._reachable():
-            return None
+        return self.listing(ledger_id)[0]
+
+    def listing(self, ledger_id: str) -> tuple[list[str] | None, OSError | None]:
+        """:meth:`names`, and why there are none, from one look."""
+
         try:
-            return sorted(os.listdir(self.directory(ledger_id)))
-        except OSError:
-            return None
+            if not stat.S_ISDIR(os.stat(self.root).st_mode):
+                return None, None
+            return sorted(os.listdir(self.directory(ledger_id))), None
+        except ValueError:  # a location that no path can have
+            return None, None
+        except OSError as why:
+            return None, why
 
     def unmounted(self, ledger_id: str) -> bool:
         """Whether the root is there without the ledger's folder, as an empty mount point is while its medium is away

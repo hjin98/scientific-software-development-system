@@ -6,6 +6,7 @@ each deployment class; the expected values are the reading's."""
 from __future__ import annotations
 
 import contextlib
+import errno
 import json
 import os
 import signal
@@ -158,6 +159,19 @@ class OneFile(unittest.TestCase):
                 else:
                     self.path.unlink(missing_ok=True)
 
+    def test_a_folder_that_is_listed_once(self) -> None:
+        """What a second look says, once the folder has changed, is no answer for the first."""
+
+        folder = self.path.with_name("l")
+        folder.mkdir()
+        for second in (lambda path: [], mock.Mock(side_effect=FileNotFoundError(errno.ENOENT, "gone"))):
+            with self.subTest(second=second):
+                looks = iter((mock.Mock(side_effect=PermissionError(errno.EACCES, DENIED)), second, second))
+                witness = FileWitness(folder.parent)
+                with mock.patch.object(os, "listdir", lambda path: next(looks)(path)):  # noqa: B023
+                    self.assertIsNone(witness.read("l"))
+                self.assertEqual(witness.unread, (Unjudged(folder, DENIED),))
+
     def test_a_file_that_nobody_could_sign_is_no_statement_at_any_depth(self) -> None:
         key, folder = HostKey.generate(), self.path.parent / "l"
         folder.mkdir()
@@ -181,13 +195,13 @@ class SilentWitness(Fixture):
     def vanishing(self, led: Ledger, name: str, *ws: str):
         """``name`` is listed at ``ws`` and gone when it is opened."""
 
-        real, roots = FileWitness.names, {led.at(w).root for w in ws}
+        real, roots = FileWitness.listing, {led.at(w).root for w in ws}
 
-        def names(witness, ledger_id):
-            found = real(witness, ledger_id)
-            return sorted({*found, name}) if witness.root in roots and found is not None else found
+        def listing(witness, ledger_id):
+            found, why = real(witness, ledger_id)
+            return (sorted({*found, name}) if witness.root in roots and found is not None else found), why
 
-        with mock.patch.object(FileWitness, "names", names):
+        with mock.patch.object(FileWitness, "listing", listing):
             yield
 
     @contextlib.contextmanager

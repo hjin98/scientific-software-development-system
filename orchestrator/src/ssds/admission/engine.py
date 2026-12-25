@@ -95,9 +95,9 @@ _UNWRITTEN = ("Its first receipt was never written, or the witness has lost what
               "never put back from a copy, and nothing was lost from the witness, repeat the genesis command with the same "
               "signature. If you do not know that, change nothing, keep every copy, and ask.")
 #: Why no recovery kind is judged beside a witness's file that cannot be read, and the way on (Phase H H7R3).
-_UNREAD = ("a file at a witness cannot be read, and it may forbid this: {}. Make the file readable, put a verified copy "
-           "of it from another witness in its place, or take that witness away, which is a deliberate act: it is then "
-           "silent")
+_UNREAD = ("a file or folder at a witness cannot be read, and it may forbid this: {}. Make the file readable, put a "
+           "verified copy of it from another witness in its place, or take that witness away, which is a deliberate act: "
+           "it is then silent")
 #: ``qualification``'s default: the mark is read there.
 _STORED: Any = object()
 
@@ -1004,10 +1004,13 @@ class Admission:
         then refuses instead: no recovery is open (HR12)."""
 
         chain = reading.chain
-        kind = self.reading(replace(chain, entries=chain.entries[: reading.kept.position + 1]), lineage_witnesses(chain),
-                            (chain,), follow=True).takes
+        look = self.reading(replace(chain, entries=chain.entries[: reading.kept.position + 1]), lineage_witnesses(chain),
+                            (chain,), follow=True)
+        kind = look.takes
         if self._retirement:
             raise RetirementRefused(tuple(self._retirement.values()))
+        if look.unjudged:
+            return _UNREAD.format("; ".join(look.unjudged))
         return ("Otherwise step back from it: ssds admission recover "
                 f"{kind} --ledger {self.ledger_id} --head {reading.kept.commit} --actor <the human who signs>"
                 + (" --witnesses <the new set>" if kind == "WITNESS_SET_REDESIGNATION" else ""))
