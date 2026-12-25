@@ -133,11 +133,23 @@ KEEP_REPLACED = ("Witnesses that are replaced must stay readable and must never 
                  "an older copy of the ledger finds the change there.")
 
 
+#: What the human who signs is told where the entries left behind changed what is in force, where the faulty entry was or
+#: may have been admitted, and of each entry that cannot be read (Phase H HR30).
+CHANGES_UNDONE = "What these entries changed is undone. A key they revoked is in force again until it is revoked anew."
+FAULTY_ADMITTED = ("The faulty entry was or may have been admitted. A release of SSDS that accepts it still reads the chain "
+                   "you abandon.")
+CANNOT_BE_READ = ("Entry {} {} names witnesses or heads that cannot be read. A copy of this ledger may still be current "
+                  "there. You state that none continues it, except for the entries this record abandons.")
+#: The kinds whose effect on the ledger's controls is undone with them; a change of the witnesses is one too.
+_CONTROLLING = {"KEY_LIFECYCLE", "RULESET_ADOPTION", "SCHEMA_MIGRATION", "WITNESS_SET_REDESIGNATION"}
+
+
 def _recovery_summary(ledger_id: str, record: dict, message: bytes, report: bytes, showing: dict,
                       scope: bytes | None) -> str:
     """A readable account of a prepared recovery record: what it follows, every head it abandons with its admission
     status, every witness that did not answer, what the report says of a retirement (C-RET, case (7)), the sets that must
-    hold it, every change of the witness set that was found, and what the human states (Phase H HR26)."""
+    hold it, every change of the witness set that was found, and what the human states (Phase H HR26); and each faulty
+    entry, what the abandoned entries changed, and each entry that cannot be read (HR30)."""
 
     def named(entry: dict) -> str:
         return f"{entry['position']} {entry['digest']} (commit {entry['commit']})"
@@ -150,9 +162,20 @@ def _recovery_summary(ledger_id: str, record: dict, message: bytes, report: byte
              f"the replica reads {replica['state']}; its last entry is {named(replica)}",
              "abandons for good:" if showing["abandoned"] else "abandons for good: nothing"]
     lines += [f"  {a['position']} {a['digest']} {a['status']}" for a in showing["abandoned"]]
+    if showing["lifecycle"]:
+        lines.append("lifecycle entries among them and beneath them:")
+        lines += [f"  {e['position']} {e['digest']} {json.dumps(e['kind'])}" for e in showing["lifecycle"]]
+    if showing["changes"] or any(e["kind"] in _CONTROLLING for e in showing["lifecycle"]):
+        lines.append(CHANGES_UNDONE)
+    for fault in showing.get("faults", []):
+        lines.append(f"{fault['of']} has a faulty entry: {fault['position']} {fault['digest']}, "
+                     f"{json.dumps(fault['reasons'])}")
+        if fault["status"] not in (None, "PROVED_NEVER_ADMITTED"):
+            lines.append(FAULTY_ADMITTED)
+    lines += [CANNOT_BE_READ.format(position, digest) for position, digest in showing["unreadable"]]
     if source and source["path"]:
-        lines.append("entries of the source this record leaves there (they stay only in the source):"
-                     if showing["left_out"] else "entries of the source this record leaves there: none")
+        lines.append("entries of the source this record leaves behind (they are imported as evidence):"
+                     if showing["left_out"] else "entries of the source this record leaves behind: none")
         lines += [f"  {named(e)}" for e in showing["left_out"]]
         lines.append("Nothing of the source is imported yet: its retained content is checked at the admission.")
     lines.append("witnesses that did not answer:" if showing["silent"] else "witnesses that did not answer: none")
@@ -172,7 +195,8 @@ def _recovery_summary(ledger_id: str, record: dict, message: bytes, report: byte
     if any(c["judged"] != "DID_NOT_TAKE_EFFECT" for c in showing["changes"]):
         lines.append("Look for a copy of the ledger that holds such a change, and name it with --from, before you sign.")
     if scope is not None and json.loads(scope)["statement"]:
-        lines.append(f"You state, of every set marked STATED LOST: {json.loads(scope)['statement']}")
+        of_sets = ", of every set marked STATED LOST" if json.loads(scope)["lost"] else ""
+        lines.append(f"You state{of_sets}: {json.loads(scope)['statement']}")
     if showing["replaces"]:
         lines.append(KEEP_REPLACED)
     silent = record["kind"] == "WITNESS_SET_REDESIGNATION" and any(
@@ -830,13 +854,17 @@ def admission_recover(kind: str | None = typer.Argument(None, help=" or ".join(R
                                                                               "absolute path), not from the replica"),
                       head: str | None = typer.Option(None, "--head", help="the entry commit of --from to continue from; "
                                                                          "without --from, the replica's entry before the "
-                                                                         "unfinished recovery records to drop"),
+                                                                         "unfinished recovery records to drop, or "
+                                                                         "before its first faulty entry"),
                       witnesses: Path | None = typer.Option(None, "--witnesses", help="a new witness set, as JSON: for a "
                                                                                       "redesignation, or a loss"),
                       lost: list[str] | None = typer.Option(None, "--lost", help="state that a witness set is lost for "
                                                                                  "good: the digest of the entry that put "
                                                                                  "it in force, or of the set itself, as a "
-                                                                                 "refusal shows it; may be repeated"),
+                                                                                 "refusal shows it; or that no copy of the "
+                                                                                 "ledger continues after an entry that "
+                                                                                 "cannot be read, by its digest; may be "
+                                                                                 "repeated"),
                       actor: str | None = typer.Option(None, "--actor", help="the human (human:SHA256:...) who signs"),
                       admit: Path | None = typer.Option(None, "--admit", help="a prepared recovery's directory, signed")
                       ) -> None:

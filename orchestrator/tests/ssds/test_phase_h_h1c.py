@@ -427,13 +427,17 @@ class RestoreRefusals(Fixture):
             self.assertEqual((chain.halt, chain.unreadable), (2, None) if schema == 1 else (None, 2))
             source = self.clone(led, f"bad{schema}")
             led.move(genesis)
-            for name, at in (("the source's end", Source(source)), ("beyond the chosen entry", Source(source, good.commit))):
-                with self.subTest(name, schema=schema), self.unmoved(led, "halted or unreadable from 2"):
+            halted = schema == 1  # it leaves something behind, so it is no restore (Phase H part H2b, HR28)
+            for name, at, why in (
+                    ("the source's end", Source(source), "is halted from entry 2 on.*--head"),
+                    ("beyond the chosen entry", Source(source, good.commit), "abandons 1 head")):
+                with self.subTest(name, schema=schema), self.unmoved(led, why if halted else "halted or unreadable from 2"):
                     led.admission().restore(at)
             other = self.grow(led)
             fine = self.clone(led, f"fine{schema}")
             led.move(bad.commit)
-            with self.subTest("the replica", schema=schema), self.unmoved(led, "halted or unreadable from 2"):
+            with self.subTest("the replica", schema=schema), \
+                    self.unmoved(led, "abandons 2 head" if halted else "halted or unreadable from 2"):
                 led.admission().restore(Source(fine))
             led.move(good.commit)
             led.at("a0").directory(led.name).joinpath(f"{1:012d}-{other.digest[7:]}.json").unlink(missing_ok=True)
@@ -1828,7 +1832,7 @@ class CorruptSource(l7c.Corrupt):
             RESOLUTION, target=None, actor=self.human(), fields={"abandoned": []}))
         more = append_entry(source, body, host_key(self.home, "demo"), tip)
         write_checkpoint(FileWitness(self.home.witness_root), more.checkpoint)
-        with self.assertRaisesRegex(AdmissionHalted, "the replica holds a corrupt entry"):
+        with self.assertRaisesRegex(AdmissionHalted, "the source holds a corrupt entry"):  # it has that entry too
             plain().restore(Source(source))
         self.assertEqual(git(self.ledger, "rev-parse", ref), tip)
         self.assertEqual(self.home.high_water("demo").get(), held[1])
