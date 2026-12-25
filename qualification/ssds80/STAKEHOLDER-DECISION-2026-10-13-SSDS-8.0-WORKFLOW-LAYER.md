@@ -3424,6 +3424,27 @@ checks". The stakeholder answered "Yes, build after checks". Earlier the same ni
 - **SD-407:** until 2027-01-03 each part of the Phase H plan may be built on its own branch, on fixture ledgers only, once its detailed plan has passed the checks of both model families. This takes the place of SD-372's separate
   authorization of each step for that time. It authorizes no merge, no push and no use of a real ledger. The other four decisions asked for in the same message are open.
 
+**214. Four open points of the Phase H plans are decided (2026-12-25).** Claude Opus 5.6 put four decisions, each with a recommendation, and asked: "Do you accept my recommendation on all four, or would you change any of them?" The
+recommendations were, in the words shown: (1) for "Plans with only small faults left (H9 and two parts of H2): fix the text, have Claude check it, and let Codex check the built code"; (2) for "H2's damaged-copy rule: one last repair, built
+last and separately"; (3) for "File names SSDS can't represent: (a) stop before recording and name the file, which I recommend, and I'd draft the Manual amendment for your approval"; (4) for "Internet test of the installed program: (a)
+once, on Phase H's final version". The stakeholder answered "Yes to all four".
+
+- **SD-408:** parts H2a and H2b of step H2, and step H9, count as cleared to build after their repaired text has passed Claude's check. Codex then checks the built code.
+- **SD-409:** HR31 (part H2c, a lost or damaged replica) is repaired once more and is built last in step H2, apart from the others. The stakeholder was told that the alternative is to leave it out and to accept the gap in writing.
+- **SD-410 (Q-H6-1, SC-H6-PATH):** option (a). An attempt that would absorb or use a commit with a file name that SSDS cannot represent stops before anything is recorded, and names the commit and the file. An amendment of the Manual is
+  drafted for the stakeholder's approval; part H6c waits for that approval.
+- **SD-411 (Q-H8-1):** option (a). The test of the installed product in a fresh environment, with downloads from `pypi.org` and `files.pythonhosted.org` only, is run once, on Phase H's final version. Until then each step reports it as not run.
+
+They authorize no merge, no push and no use of a real ledger.
+
+**215. The three early repairs are built after Claude's check (2026-12-25).** Codex's one check and one confirmation of the plans of H7a (the Admission key), H3f (a witness medium that is not mounted) and H4a-1 (finishing a genesis) were both
+NO-PASS, the second on new cases. Claude Opus 5.6 reported this, with the repairs, and asked: "May I build the three early safety fixes once Claude's check of their plans passes, with Codex then checking the code, or should Codex check the
+text again first?" The first was recommended. The stakeholder answered "Yes, build them".
+
+- **SD-412:** parts H7a, H3f and H4a-1 count as cleared to build once their repaired text has passed Claude's check. Codex then checks the built code. SD-407's limits stand: a branch of its own, fixture ledgers only, until 2027-01-03.
+
+It authorizes no merge, no push and no use of a real ledger.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
