@@ -9,13 +9,18 @@ from __future__ import annotations
 
 import hashlib
 import json
+import subprocess
 import sys
 import threading
 import unittest
+from fractions import Fraction
 
 from ssds.analyzers import classify, pem, python
 from ssds.cli import HomeAccess
-from ssds.content import Item, ItemFailure, Manifest, ManifestFailure, SpecFailure, parse_item, parse_manifest, parse_spec
+from ssds.content import (
+    Entry, Item, ItemFailure, Manifest, ManifestFailure, SpecDeclaration, SpecFailure, Structure, Tree, TreeView,
+    merge3, parse_item, parse_manifest, parse_spec, static_errors,
+)
 from ssds.derivation import Workflow
 from ssds.derivation.conformance import CLEAN, VIOLATION
 from ssds.derivation.state import Policy
@@ -205,7 +210,8 @@ class TheSameAtEveryDepth(unittest.TestCase):
                 root = swap(memory(), "\n---\n", f"\nextra: {deep}\n---\n")
                 self.assertIsNone(self.both(lambda: pem.read_root(root)).cause)
                 manifest = (MANIFEST + f"semantic = {{ relations = [{{ type = 'T', object = {deep} }}] }}\n").encode()
-                self.assertIsInstance(self.both(lambda: parse_manifest(manifest)), Manifest)
+                self.assertEqual(self.both(lambda: parse_manifest(manifest)),
+                                 ManifestFailure("GRAMMAR", "relation object is a string"))
                 item = test_lint.item_block(o1_verifier=f'{{ check = "A.b", params = {{ x = {deep} }} }}').encode()
                 self.assertIsInstance(self.both(lambda: parse_item(item)), Item)
                 policy = f"schema = 1\n[domains.D1]\nowner = {deep}\n".encode()
@@ -298,12 +304,100 @@ class AProjectMemory(unittest.TestCase):
         self.assertIsNone(facts(sc).cause)
 
 
+class ManifestWords(unittest.TestCase):
+    def test_each_member_requires_text(self) -> None:
+        fields = (
+            ("unit kind", "kind = VALUE"),
+            ("unit role", "role = VALUE"),
+            ("unit part_of", "part_of = VALUE"),
+            ("relation type", 'semantic.relations = [{type = VALUE, object = "guide"}]'),
+            ("relation object", 'semantic.relations = [{type = "EVIDENCES", object = VALUE}]'),
+            ("sdg id", 'semantic.sdg = [{id = VALUE, members = ["guide"]}]'),
+            ("joint invariant id", 'semantic.joint_invariants = [{id = VALUE, units = ["guide"]}]'),
+        )
+        for member, declaration in fields:
+            for value in ('["x"]', '{x = 1}', '3', '2001-01-01'):
+                with self.subTest(member=member, value=value):
+                    manifest = 'schema = 1\n[[unit]]\nid = "guide"\n' + declaration.replace("VALUE", value)
+                    self.assertEqual(parse_manifest(manifest.encode()),
+                                     ManifestFailure("GRAMMAR", f"{member} is a string"))
+
+    def test_subject_and_strings_keep_their_findings(self) -> None:
+        manifest = parse_manifest(swap(MANIFEST, "kind = 'D3'", "kind = 'unknown'\nsubject = ['x']"))
+        self.assertIsInstance(manifest, Manifest)
+        self.assertEqual({e.code for e in static_errors(Structure(manifest.decl))}, {"KIND_REQUIRED", "SUBJECT_FLAG"})
+
+    def test_nonoverlapping_relation_edits_refuse_the_bad_manifest(self) -> None:
+        base = MANIFEST + "[unit.semantic]\nrelations = [\n # head\n # separator\n # candidate\n]\n"
+        head = base.replace("# head", '{type = 3, object = "a"},')
+        candidate = base.replace("# candidate", '{type = "X", object = "a"},')
+
+        def tree(manifest: str) -> Tree:
+            return Tree({".ssds/manifest.toml": Entry("100644", manifest.encode())})
+
+        self.assertEqual(merge3(tree(base), tree(head), tree(candidate), ".ssds/manifest.toml"),
+                         (None, "a manifest that does not parse cannot be merged by key"))
+
+    def test_inline_relation_still_reads_beside_a_refused_manifest(self) -> None:
+        admitted = parse_manifest(MANIFEST.encode())
+        bad_manifest = MANIFEST + 'semantic.relations = [{type = 3, object = "a"}]\n'
+        path = ".ssds/manifest.toml"
+        tree = Tree({path: Entry("100644", bad_manifest.encode()),
+                     "a.md": Entry("100644", b"# A\n<!-- ssds:rel X a -->\n")})
+        view = TreeView(tree, Structure(admitted.decl), path)
+        self.assertEqual(view.manifest, ("GRAMMAR", "relation type is a string"))
+        self.assertEqual(view.authored_relations(), (("a", "X", "a", {}),))
+
+
+def absolute_spec(reference: str) -> bytes:
+    return f'''oracle = "DECLARATIVE"
+runner = "fixture"
+time_bound_hours = 1
+outputs = [{{name = "x", type = "int"}}]
+verdicts = [{{output = "x", template = "ABS_TOL", params = {{reference = {reference}, tol = 0}}}}]
+'''.encode()
+
+
+class ExactSpecNumbers(unittest.TestCase):
+    def test_values_at_the_bound_stay_exact(self) -> None:
+        for reference, exact in (("1.2e9999", 12 * 10**9998), ("1.2e-9997", Fraction(12, 10**9998)),
+                                 (hex(10**9999), 10**9999)):
+            with self.subTest(reference=reference[:32]):
+                found = parse_spec(absolute_spec(reference))
+                self.assertIsInstance(found, SpecDeclaration)
+                value = found.verdicts[0].exact["reference"]
+                self.assertIsInstance(value, Fraction)
+                self.assertTrue(value == exact, "the accepted fraction equals the written number")
+
+    def test_a_digit_plus_exponent_over_the_bound_is_refused(self) -> None:
+        for reference in ("1.2e10000", "1.2e-9998", hex(10**10000)):
+            with self.subTest(reference=reference[:32]):
+                found = parse_spec(absolute_spec(reference))
+                self.assertIs(type(found), SpecFailure)
+                self.assertEqual(found.code, "GRAMMAR")
+                self.assertIn("ABS_TOL's reference", found.detail)
+
+    def test_large_exponent_is_refused_without_expanding_it(self) -> None:
+        probe = """\
+import resource
+import sys
+from ssds.content import SpecFailure, parse_spec
+
+limit = 256 * 1024 * 1024
+resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+found = parse_spec(sys.stdin.buffer.read())
+assert isinstance(found, SpecFailure) and found.code == "GRAMMAR" and "ABS_TOL's reference" in found.detail
+"""
+        subprocess.run([sys.executable, "-c", probe], input=absolute_spec("1e30000000"), check=True, timeout=5)
+
+
 class AnAbsorbedFile(RequestFixture):
     """F-H7-2 whole: a push of such a file, then requests and readers over it, and over a push that repairs it."""
 
-    def sequence(self, path: str, text: str) -> None:
+    def sequence(self, path: str, text: str, *, manifest_refusal: str | None = None) -> None:
         file = self.product / path
         before = file.read_text() if file.exists() else None
+        self.assertTrue(Session(HomeAccess(self.home, "demo"), self.trees).status()["current_assertion"])
         for note, content in (("pushed", (before or "") + text), ("repaired", before)):
             with self.subTest(note):
                 if content is None:
@@ -318,12 +412,22 @@ class AnAbsorbedFile(RequestFixture):
                 session = Session(HomeAccess(self.home, "demo"), self.trees)
                 self.assertTrue(session.status()["current_assertion"])
                 self.assertTrue(session.ask("history", "guide"))
+                if manifest_refusal is not None:
+                    manifest = session.presented.workflow.s.view.manifest
+                    if note == "pushed":
+                        self.assertEqual(manifest, ("GRAMMAR", manifest_refusal))
+                    else:
+                        self.assertIsInstance(manifest, Manifest)
 
     def test_a_deep_manifest(self) -> None:
         self.sequence(".ssds/manifest.toml", f"\n[x]\na = {DEEP}\n")
 
     def test_a_manifest_with_a_long_number(self) -> None:
         self.sequence(".ssds/manifest.toml", f"\n[x]\na = {DIGITS}\n")
+
+    def test_a_manifest_with_a_nontext_kind(self) -> None:
+        self.sequence(".ssds/manifest.toml", '\n[[unit]]\nid = "bad"\nkind = ["D3"]\n',
+                      manifest_refusal="unit kind is a string")
 
     def test_a_python_file_with_many_terms(self) -> None:
         self.sequence("src/tool.py", f"\nimport os\nx = {terms(50001)}\n")
