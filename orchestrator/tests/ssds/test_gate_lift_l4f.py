@@ -67,7 +67,7 @@ class ClosedPaths(unittest.TestCase):
                                     "signature": sshsig(case.f.private, request_message(req))}}
         chain = chain_of("demo", f.sc.entries, f.sc.objects)
         adm = l4b._bare_admission(f.sc.trees.__getitem__)
-        adm.key, adm.incarnation_id = SimpleNamespace(key_id="ed25519:test"), "i"  # the claim's trial entry (§8.3 step 7)
+        adm._key, adm.incarnation_id = SimpleNamespace(key_id="ed25519:test"), "i"  # the claim's trial entry (§8.3 step 7)
         reasons, refused, _, auth, _, _, _ = adm.validate(req, chain, list(chain.entries))
         self.assertTrue(auth.ok, "the real request authentication passed")
         self.assertEqual(refused, [])

@@ -358,7 +358,9 @@ def signing_key(home: "AdmissionHome", ledger_id: str, known: Iterable[str] | No
     path, known = home.root / "keys" / "admission" / f"{ledger_id}.ed25519", None if known is None else set(known)
 
     def unusable(case: str) -> KeyUnusable:
-        ids = f"key {', '.join(sorted(known))}" if known else "no id of its key is known"
+        ids = f"key {', '.join(sorted(known))}" if known else (
+            f"no id of its key is known here; a genesis prepared before names it in "
+            f"{home.root / 'genesis' / ledger_id / 'proposal.json'}")
         return KeyUnusable(f"{case} (Ledger {ledger_id}, file {path}, {ids})")
 
     try:
@@ -569,6 +571,36 @@ def prepare_genesis(spec: GenesisSpec, home: "AdmissionHome", trees: TreeSource)
     # One gate for all that is written here, before the lock's own file (GR58); each write below still takes its own.
     resources.check_disk(home.root, len(canonical_json(None if problems else structure)) + len(policy) + len(analyzers)
                          + resources.APPEND_MARGIN, "preparing the genesis")
+
+    def proposed(key: HostKey) -> dict[str, Any]:
+        ruleset = {"system": spec.system, "policy": _digest(policy), "analyzers": _digest(analyzers)}
+        fields = {
+            "project": spec.project,
+            "ledger_id": spec.ledger_id,
+            "location": {"repository": f"ssds-home:ledgers/{spec.ledger_id}.git", "ref": ledger_ref(spec.ledger_id)},
+            "trust_roots": {"admission_keys": [{"id": key.key_id, "public_key": key.public_hex}],
+                            "dispatcher_keys": [], "human_mechanism": "SSHSIG", "human_keys": humans},
+            "witnesses": model.to_json(),
+            "structure": structure,
+            "modes": {s: dict(m) for s, m in sorted(spec.modes.items())},
+            "baseline_commit": spec.baseline_commit,
+            "deployment_class": spec.deployment_class,
+            "manifest_path": spec.manifest_path,
+            "policy_path": spec.policy_path,
+        }
+        if spec.repositories is not None:
+            fields["repositories"] = list(spec.repositories)
+        return {
+            "kind": "GENESIS", "schema": 1, "ruleset": ruleset, "actor": f"admission:{key.key_id}",
+            "actor_class": "ADMISSION", "frame": "ADMITTED", "target": None, "basis": [], "outcome": None,
+            "reason": [], "supersedes": [], "binding": None, "governs": {"mode": "LEGACY", "protocol": spec.protocol}, "provenance": None, "refs": [],
+            "recorded_at": spec.recorded_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "fields": fields,
+        }
+
+    if not problems:  # judged with the key of 32 zero bytes, so that a record that is refused makes no key
+        draft = proposed(HostKey.from_private_bytes(bytes(32)))
+        problems.extend(f"record: {p}" for p in record_violations(with_id({**draft, "fields": {**draft["fields"], "approval": {}}})))
     genesis = digest = message = None
     try:
         with home.writer(spec.ledger_id):
@@ -596,32 +628,7 @@ def prepare_genesis(spec: GenesisSpec, home: "AdmissionHome", trees: TreeSource)
                 except OSError as why:
                     problems.append(f"the witness's folder {folder} cannot be made: {why}")
             if not problems:
-                ruleset = {"system": spec.system, "policy": _digest(policy), "analyzers": _digest(analyzers)}
-                fields = {
-                    "project": spec.project,
-                    "ledger_id": spec.ledger_id,
-                    "location": {"repository": f"ssds-home:ledgers/{spec.ledger_id}.git", "ref": ledger_ref(spec.ledger_id)},
-                    "trust_roots": {"admission_keys": [{"id": key.key_id, "public_key": key.public_hex}],
-                                    "dispatcher_keys": [], "human_mechanism": "SSHSIG", "human_keys": humans},
-                    "witnesses": model.to_json(),
-                    "structure": structure,
-                    "modes": {s: dict(m) for s, m in sorted(spec.modes.items())},
-                    "baseline_commit": spec.baseline_commit,
-                    "deployment_class": spec.deployment_class,
-                    "manifest_path": spec.manifest_path,
-                    "policy_path": spec.policy_path,
-                }
-                if spec.repositories is not None:
-                    fields["repositories"] = list(spec.repositories)
-                genesis = {
-                    "kind": "GENESIS", "schema": 1, "ruleset": ruleset, "actor": f"admission:{key.key_id}",
-                    "actor_class": "ADMISSION", "frame": "ADMITTED", "target": None, "basis": [], "outcome": None,
-                    "reason": [], "supersedes": [], "binding": None, "governs": {"mode": "LEGACY", "protocol": spec.protocol}, "provenance": None, "refs": [],
-                    "recorded_at": spec.recorded_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                    "fields": fields,
-                }
-                problems.extend(f"record: {p}" for p in record_violations(with_id({**genesis, "fields": {**fields, "approval": {}}})))
-            if not problems and genesis is not None:
+                genesis = proposed(key)
                 digest = genesis_digest(genesis)
                 message = genesis_approval_message(genesis)
                 home.write_workspace(spec.ledger_id, "proposal.json", canonical_json(genesis))

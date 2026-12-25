@@ -59,7 +59,9 @@ class Said:
     def said(self, message: str, path: Path, ledger_id: str, begins: str, case: str, *known: str) -> None:
         self.assertIn(f"{begins} {case}", message)
         self.assertIn(f"(Ledger {ledger_id}, file {path}, " + (f"key {', '.join(sorted(known))})" if known
-                                                               else "no id of its key is known)"), message)
+                                                               else "no id of its key is known here; a genesis prepared "
+                                                               f"before names it in {path.parents[2]}/genesis/{ledger_id}"
+                                                               "/proposal.json)"), message)
         self.assertNotRegex(message, r"(?i)\b(make|create|generate|register) (a|another|the|new)\b")
         if path.is_file() and path.stat().st_size == 32:
             data = path.read_bytes()
@@ -682,6 +684,48 @@ class Prepare(Genesis):
                 self.said(prepared.problems[0], self.path, "demo", NOTHING, case)
                 self.assertEqual(files(self.home.root / "keys"), before)
                 self.assertFalse((self.folder / "proposal.json").exists())
+
+    def test_a_record_that_is_refused_makes_no_key(self) -> None:
+        for change in ({"recorded_at": "bad"}, {"project": ""}, {"protocol": ""}):
+            with self.subTest(change=change):
+                self.fresh()
+                prepared = self.prepared(**change)
+                self.assertFalse(prepared.valid)
+                self.assertTrue(all(p.startswith("record: ") for p in prepared.problems), prepared.problems)
+                self.assertEqual(files(self.home.root / "keys"), {})
+
+    def test_an_earlier_proposal_is_pointed_to_and_not_read(self) -> None:
+        """Whatever stands in it: only the signed one, at its admission, is evidence of an id."""
+
+        self.ready()
+        self.path.write_bytes(b"")
+        (self.folder / "proposal.json").write_bytes(
+            b'{"fields": {"trust_roots": {"admission_keys": [{"id": "ed25519:x\\nanother line"}]}}}')
+        prepared = self.prepared()
+        self.assertFalse(prepared.valid)
+        self.said(prepared.problems[0], self.path, "demo", NOTHING, "The file of the Admission key holds no Ed25519 key.")
+        self.assertNotIn("another line", prepared.problems[0])
+
+    def test_a_pipe_that_appears_stops_nothing(self) -> None:
+        """It is never waited for, so the lock is given back and the next preparation, without it, goes through."""
+
+        real = HostKey.generate
+
+        def appears():
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            os.mkfifo(self.path, 0o600)
+            return real()
+
+        done: list = []
+        with mock.patch.object(HostKey, "generate", appears):
+            waiting = threading.Thread(target=lambda: done.append(self.prepared()), daemon=True)
+            waiting.start()
+            waiting.join(20)
+        self.assertFalse(waiting.is_alive(), "it waits at the pipe")
+        self.assertFalse(done[0].valid)
+        self.assertRegex(done[0].problems[0], "cannot be opened|not a regular file")
+        self.path.unlink()
+        self.ready()
 
     def test_a_key_that_appears_is_not_replaced(self) -> None:
         """By hand, after the look and before the key is made."""

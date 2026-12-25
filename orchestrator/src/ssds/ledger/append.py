@@ -19,6 +19,7 @@ from __future__ import annotations
 import contextlib
 import os
 import secrets
+import stat
 import subprocess
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -304,6 +305,16 @@ def write_retirement(witness: FileWitness, statement: RetirementStatement) -> No
     retain(witness.directory(statement.body["ledger_id"]), RETIREMENT_FILE, canonical_json(statement.to_json()))
 
 
+def _holds(path: Path, data: bytes) -> bool:
+    """Whether ``path`` is a regular file of exactly ``data``: opened once, and never waited for, as a pipe would be."""
+
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        return stat.S_ISREG(os.fstat(descriptor).st_mode) and os.read(descriptor, len(data) + 1) == data
+    finally:
+        os.close(descriptor)
+
+
 def retain(folder: Path, name: str, data: bytes) -> None:
     """Durably retain ``data`` at ``folder/name``, append-only (``write_checkpoint``'s discipline): an existing file
     of that name must hold exactly ``data``. ``folder`` is never made here, nor is a witness's root: a lost witness that a
@@ -321,7 +332,7 @@ def retain(folder: Path, name: str, data: bytes) -> None:
         try:
             os.link(temporary, path)
         except FileExistsError:
-            if path.is_symlink() or path.read_bytes() != data:
+            if path.is_symlink() or not _holds(path, data):
                 raise AppendFailed(f"the witness holds a different file at {path}") from None
     finally:
         temporary.unlink(missing_ok=True)
