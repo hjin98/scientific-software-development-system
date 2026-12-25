@@ -1135,18 +1135,17 @@ class ForgedObjects(OneLedger):
 
 
 class ForgedBaseline(GenesisFixture):
-    def test_a_genesis_over_a_forged_blob_fails_and_keeps_its_id(self) -> None:
+    def test_a_genesis_over_a_forged_blob_is_refused_until_it_is_whole(self) -> None:
+        """As often as it is tried, with no entry; then the same signature admits it (H4R2)."""
+
         prepared = prepare_genesis(self.spec(), self.home, self.trees)
         signature = sshsig(self.private, prepared.message)
         repair = OneLedger.forge(self, git(self.product, "rev-parse", "HEAD:guide.md"), b"Hello", b"Other")
-        with self.assertRaises(append.AppendFailed):
-            admit_genesis(self.home, "demo", signature)
-        repository = self.home.ledger_repository("demo")
-        self.assertEqual(git(repository, "for-each-ref"), "", "an empty ledger repository stays")
+        for _ in range(2):
+            with self.assertRaisesRegex(GenesisRefused, "was not completed: .*missing blob object"):
+                admit_genesis(self.home, "demo", signature)
+            self.assertEqual(git(self.home.ledger_repository("demo"), "for-each-ref"), "")
         repair()
-        with self.assertRaisesRegex(GenesisRefused, "already exists"):
-            admit_genesis(self.home, "demo", signature)
-        shutil.rmtree(repository)
         self.assertEqual(admit_genesis(self.home, "demo", signature).qualification, "QUALIFIED")
 
 
