@@ -358,8 +358,9 @@ def signing_key(home: "AdmissionHome", ledger_id: str, known: Iterable[str] | No
     path, known = home.root / "keys" / "admission" / f"{ledger_id}.ed25519", None if known is None else set(known)
 
     def unusable(case: str) -> KeyUnusable:
-        named = known or _proposed(home, ledger_id)
-        ids = f"key {', '.join(sorted(named))}" if named else "no id of its key is known"
+        ids = f"key {', '.join(sorted(known))}" if known else (
+            f"no id of its key is known here; a genesis prepared before names it in "
+            f"{home.root / 'genesis' / ledger_id / 'proposal.json'}")
         return KeyUnusable(f"{case} (Ledger {ledger_id}, file {path}, {ids})")
 
     try:
@@ -389,16 +390,6 @@ def signing_key(home: "AdmissionHome", ledger_id: str, known: Iterable[str] | No
         raise unusable(f"This file holds key {key.key_id}, which this ledger does not know. Move it aside, do not delete "
                        "it, and put the original back.")
     return key
-
-
-def _proposed(home: "AdmissionHome", ledger_id: str) -> set[str]:
-    """The key ids that a genesis prepared in this home names, for a message only."""
-
-    try:
-        genesis = json.loads(home.workspace_file(ledger_id, "proposal.json").read_bytes())
-        return {str(k["id"]) for k in genesis["fields"]["trust_roots"]["admission_keys"]}
-    except (OSError, ValueError, LookupError, TypeError):
-        return set()
 
 
 def _existing(home: "AdmissionHome", ledger_id: str) -> str | None:
