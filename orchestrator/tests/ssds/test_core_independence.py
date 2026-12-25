@@ -155,7 +155,7 @@ class PromptFixture:
                            "workplans/active/WP.md": WORKPLAN.format(version=version)}.items():
             (repository / path).parent.mkdir(parents=True, exist_ok=True)
             (repository / path).write_text(text, encoding="utf-8")
-        git(repository, "init", "--quiet", "--initial-branch=main")
+        git(repository, "init", "--quiet", "--initial-branch=main", "--object-format=sha1")
         git(repository, "add", "-A")
         git(repository, "commit", "--quiet", "-m", "baseline")
         git(repository, "remote", "add", "origin", "https://example.invalid/owner/repo.git")
