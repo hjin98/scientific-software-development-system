@@ -20,7 +20,7 @@ from ssds.admission.engine import Admission, AdmissionHalted
 from ssds.admission.genesis import AdmissionHome, GenesisRefused, admit_genesis, genesis_approval_message
 from ssds.core.api.v1 import canonical_json
 from ssds.ledger import append, qualification, resources
-from ssds.ledger.append import AppendFailed, AppendRefused, HostKey, write_checkpoint
+from ssds.ledger.append import AppendRefused, HostKey, write_checkpoint
 from ssds.ledger.qualification import FileWitness, HomeRefused
 from ssds.ledger.read import ledger_head, ledger_ref, read_chain
 
@@ -38,6 +38,10 @@ UNWRITTEN = ("Its first receipt was never written, or the witness has lost what 
              "signature. If you do not know that, change nothing, keep every copy, and ask.")
 OTHER = ("The witness's folder {} holds {!r}, which does not read as the checkpoint that this host signs for this genesis. "
          "This command changed nothing. Change nothing, keep every copy, and ask.")
+KEPT_LATER = (r"^The genesis of demo is in the ledger, and its checkpoint is not kept yet: .+\. Once that is resolved, repeat "
+              r"this command with the same signature\.$")
+NOT_WRITTEN = (r"(?s)^Git could not write the genesis of demo, which is not in the ledger: .+\. Once that is resolved, repeat "
+               r"this command with the same signature\.$")
 GIT_WRITES = {"init", "fetch", "hash-object", "mktree", "commit-tree", "update-ref"}
 
 
@@ -249,9 +253,33 @@ class Repeated(Genesis):
 
     def test_a_ref_that_moved_and_was_reported_as_not_moved(self) -> None:
         signature = self.ready()
-        with moved_and_failed(), self.assertRaises(AppendRefused):
+        with moved_and_failed(), self.assertRaises(GenesisRefused) as why:
             self.admit(signature)
+        self.assertEqual(why.exception.problems, (
+            "Git reported a failure while it wrote the ref of ledger demo, but the ref is there. Repeat this command with "
+            "the same signature: it looks at what is there first.",))
         self.finishes(signature)
+
+    def test_the_key_is_gone_before_the_genesis_is_finished(self) -> None:
+        """There is no ledger to read yet, and a new preparation is refused."""
+
+        path = self.home.admission_key("demo")
+        for ref in (True, False):
+            with self.subTest(ref=ref):
+                self.fresh()
+                signature = self.ready()
+                self.cut(signature) if ref else self.before_ref(signature)
+                raw = path.read_bytes()
+                path.unlink()
+                before = tree(self.home.root)
+                with self.assertRaises(GenesisRefused) as why:
+                    self.admit(signature)
+                self.assertIn("Put the original file back from your backup. No other key is accepted. Without it this "
+                              "genesis cannot be finished; if it is lost, use another ledger id.", why.exception.problems[0])
+                self.assertEqual(tree(self.home.root), before)
+                path.write_bytes(raw)
+                path.chmod(0o600)
+                self.finishes(signature) if ref else self.starts_afresh(signature)
 
     def test_the_first_checkpoint_could_not_be_written(self) -> None:
         """The medium went, or the folder lost its write permission, after the look. No command makes the folder."""
@@ -270,8 +298,9 @@ class Repeated(Genesis):
                         away(self.witness)
                     real(witness, checkpoint)
 
-                with mock.patch.object(genesis, "write_checkpoint", write), self.assertRaises(OSError):
+                with mock.patch.object(genesis, "write_checkpoint", write), self.assertRaises(GenesisRefused) as why:
                     self.admit(signature)
+                self.assertRegex(why.exception.problems[0], KEPT_LATER)
                 if how == "read-only":
                     self.refused(signature, f"The witness's folder {self.folder_} cannot be written. Give yourself that "
                                             "right (chmod 700) and repeat the command.")
@@ -490,8 +519,9 @@ class Import(Genesis):
                     if ref:
                         self.finishes(signature)
                     else:
-                        with self.assertRaises(AppendFailed):
+                        with self.assertRaises(GenesisRefused) as why:
                             self.admit(signature)
+                        self.assertRegex(why.exception.problems[0], NOT_WRITTEN)
                         self.assertEqual(tree(self.home.root), before)
                 finally:
                     there.rename(self.product)
