@@ -1770,7 +1770,8 @@ class Admission:
         merit = on_merits(merit_reasons) or bool(reasons and not merit_reasons)
         refused_x = integrating if decision == "REJECT" and auth is not None and auth.ok and merit \
             else None  # a refusal of the candidate itself routes a new iteration (F35); nothing else does
-        bodies = {r["id"]: r for r in (request.get("records") if isinstance(request, Mapping) else None) or []
+        sent = request.get("records") if isinstance(request, Mapping) else None
+        bodies = {r["id"]: r for r in (sent if isinstance(sent, list) else [])
                   if isinstance(r, Mapping) and isinstance(r.get("id"), str)}
         retained = {r for r, why in refused if isinstance(why, Retained) and r in bodies}
         for r in retained:  # R31: the (g)-derived refusals keep their record's canonical bytes, inert
@@ -2707,6 +2708,10 @@ class Admission:
             passing = available
         if auth is not None and (auth.ok or auth.reissue):  # step 3's authorization (steps 4b-i, 4b-ii)
             withheld = None
+            if "SCHEMA_REQUEST" in reasons:  # what is no list of names names nothing, and is refused for it already
+                request = {**request, **{name: [v for v in request[name] if isinstance(v, str)]
+                                         if isinstance(request.get(name), list) else []
+                                         for name in ("claims", "candidates")}}
             adopting = bool(request.get("adopted_deltas")) or any(_absorbs(r) for r in passing)
             if adopting and request.get("candidates") or len(request.get("candidates") or []) > 1:
                 reasons.add("SCHEMA_UNSUPPORTED")  # adoption with a candidate; one integration per request

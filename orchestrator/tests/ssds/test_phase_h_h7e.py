@@ -121,6 +121,23 @@ class Admission(requests.RequestFixture):
                 self.assertEqual((bad.decision, bad.reasons, bad.appended), ("REJECT", ("SCHEMA_BOUND",), True))
                 self.assertEqual((good.decision, good.appended), ("ACCEPT", True))
 
+    def test_a_field_of_a_wrong_shape_gets_recorded_and_the_queue_continues(self):
+        """Signed as sent, so that authentication passes and the checks behind it meet the shape."""
+
+        cases = [(name, value) for name, values in (
+            ("claims", (5, [[]], {"a": []}, "ab")), ("candidates", (5, [5], [[]], {"a": 1}, [5, 5])),
+            ("records", (5, True, "ab", {"a": 1})), ("adopted_deltas", (5, [5])), ("objects", (5,)),
+            ("base_position", ([],)), ("base_commit", ([],))) for value in values]
+        for name, value in cases:
+            with self.subTest(field=name, value=value):
+                bad = {**self.good_request(f"{name} {value}"), name: value}
+                bad["binding"] = {"human": {"actor": self.human(), "signature": sshsig(self.private, request_message(bad))}}
+                decided = {d.request_id: d for d in self.process(bad, self.good_request(f"after {name} {value}"))}
+                refused = decided.pop(request_id(bad))
+                self.assertEqual((refused.decision, refused.appended), ("REJECT", True))
+                self.assertIn("SCHEMA_REQUEST", refused.reasons)
+                self.assertEqual([(d.decision, d.appended) for d in decided.values()], [("ACCEPT", True)])
+
     def test_an_actor_of_any_depth_is_no_runner_and_the_queue_continues(self):
         runner = {"kind": "REALIZATION", "actor": stacked(20000, 0)}
         bad, good = self.request([runner]), self.good_request("after-actor")
@@ -191,6 +208,9 @@ class Admission(requests.RequestFixture):
             self.assertEqual((first.decision, first.reasons, first.appended), ("ACCEPT", (), True))
             self.assertEqual((repeat.request_id, repeat.position, repeat.appended),
                              (first.request_id, first.position, False))
+        straight = self.admission.admit({**self.good_request("no queue"), "request_id": json.loads(nested(80))},
+                                        self.baseline)  # as the CLI and the collector call it
+        self.assertEqual((straight.decision, straight.reasons), ("ACCEPT", ()))
         body = self.unsigned(adopted_deltas=[{"value": json.loads(nested(5000))}])
         first, repeat = self.process({**body, "request_id": "one"}, {**body, "request_id": "two"})
         self.assertEqual((first.decision, first.reasons, first.appended), ("REJECT", ("SCHEMA_BOUND",), True))
@@ -423,11 +443,11 @@ class Runner(unittest.TestCase):
 
 
 class CommandFiles(requests.RequestFixture):
-    def command(self, *args):
+    def command(self, *args, command="report"):
         from typer.testing import CliRunner
 
         with mock.patch.object(cli, "ssds_home", return_value=self.home.root):
-            return CliRunner().invoke(cli.app, ["report", "--ledger", "demo", "--repository", str(self.product),
+            return CliRunner().invoke(cli.app, [command, "--ledger", "demo", "--repository", str(self.product),
                                                 *map(str, args)])
 
     def test_prepare_and_adopt_inputs_pass_only_the_bounded_door(self):
@@ -454,6 +474,38 @@ class CommandFiles(requests.RequestFixture):
                     records.write_bytes(good)
                     after = self.command(*command)
                     self.assertEqual(after.exit_code, 0, after.output)
+
+    def test_records_of_a_wrong_shape_are_refused_at_the_door(self):
+        records, link = self.root / "records.json", self.root / "link.json"
+        link.symlink_to(records)
+        record = {k: v for k, v in requests.finding().items() if k not in ("id", "actor")}
+        before = files(self.home.root)
+        for change in ({"kind": []}, {"kind": {}}, {"note": 1.5}, {"note": "\ud800"}, {"reason": [float("nan")]}):
+            for command in ("report", "decide"):
+                with self.subTest(command=command, change=str(change)):
+                    records.write_text(json.dumps([{**record, **change}]))
+                    result = self.command("--prepare", records, "--actor", self.human(), command=command)
+                    self.assertEqual(result.exit_code, 1, result.output)
+                    self.assertIn("refused", json.loads(result.output))
+        records.write_text(json.dumps([record]))
+        result = self.command("--prepare", link, "--actor", self.human())
+        self.assertEqual(result.exit_code, 1, result.output)
+        self.assertIn("a link, which is not followed", json.loads(result.output)["refused"])
+        self.assertEqual(files(self.home.root), before)
+
+    def test_a_prepared_request_of_a_wrong_shape_is_refused_at_the_door(self):
+        directory = self.root / "prepared"
+        directory.mkdir()
+        record = {**requests.finding(), "actor": self.human()}
+        before = files(self.home.root)
+        for change in ({"kind": []}, {"kind": {}}, {"actor": []}, {"actor": {}}, {"note": 1.5}):
+            with self.subTest(change=str(change)):
+                (directory / "request.json").write_text(json.dumps({"records": [{**record, **change}]}))
+                (directory / "request-message.txt.sig").write_text(sshsig(self.private, b"x"))
+                result = self.command("--admit", directory, "--observed-ref", "main")
+                self.assertEqual(result.exit_code, 1, result.output)
+                self.assertIn("refused", json.loads(result.output))
+        self.assertEqual(files(self.home.root), before)
 
     def test_an_oversized_file_is_never_read_whole(self):
         path, taken = self.root / "records.json", []
@@ -588,6 +640,13 @@ class RecoveryFiles(scopes.Homes):
                 witnesses.write_bytes(data)
                 output = self.run_command(led, *args, "--witnesses", witnesses, code=1)
                 self.assertEqual("cannot read the new witness set" not in output, passes, output)
+        for data in ({"r": 1.5}, {"class": "\ud800"}):
+            with self.subTest(data=str(data)):
+                witnesses.write_text(json.dumps(data))
+                output = self.run_command(led, *args, "--witnesses", witnesses, code=1)
+                self.assertIn("cannot read the new witness set", output)
+        output = self.run_command(led, *args, "--witnesses", self.root / "none.json", code=1)
+        self.assertIn("No such file", output)
         self.assertIn("prepared in", self.run_command(led, *args))
 
     def test_prepared_recovery_files_refuse_bad_input_before_judgment(self):

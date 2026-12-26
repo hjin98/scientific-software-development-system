@@ -33,6 +33,7 @@ from ssds.interface.operations import Refused, Session, qualified
 from ssds.dispatcher import CollectionRefused, Collector, DispatcherHome, Issuer, Journal, JournalCorrupt, Workspaces, observe
 from ssds.ledger.qualification import (FileWitness, HighWaterMark, Home, HomeRefused, PinnedGenesis, Qualification,
                                        WitnessSpec, JSON_BYTES, decode_json, read_whole)
+from ssds.core.api.v1 import canonical_json
 from ssds.ledger.read import ChainRejected, read_chain, with_id
 
 #: What a pass, or a request admitted through one, refuses with: reported as JSON and exit 1, never a traceback
@@ -47,6 +48,8 @@ DECISION_KINDS = frozenset({"GATE_DECISION", "HUMAN_DECISION"})
 
 
 def command_takes(command: str, kind: Any) -> bool:
+    if not isinstance(kind, str):
+        return False
     if command == "report":
         return kind in REPORT_KINDS
     if command == "decide":
@@ -100,7 +103,9 @@ def read_prepared(directory: Path) -> tuple[Any, str]:
 def _read_json(path: Path) -> Any:
     """A file the operator names or the CLI prepared, through the one JSON door (Phase H H7R5)."""
 
-    return decode_json(read_whole(path, JSON_BYTES))
+    value = decode_json(read_whole(path, JSON_BYTES))
+    canonical_json(value)  # refuses what no record can hold: a fraction, or text that is no Unicode
+    return value
 
 
 def _read_signed(directory: Path, name: str) -> tuple[Any, str]:
@@ -533,8 +538,9 @@ class Composition:
 
         request, signature = read_prepared(directory)
         records = request.get("records") if isinstance(request, dict) else None
-        actors = {r.get("actor") for r in records if isinstance(r, dict)} if isinstance(records, list) else set()
-        if len(actors) != 1 or not isinstance(next(iter(actors)), str):
+        actors = {a if isinstance(a, str) else None for a in (r.get("actor") for r in records if isinstance(r, dict))} \
+            if isinstance(records, list) else set()
+        if len(actors) != 1 or None in actors:
             raise Refused(f"{directory}/request.json is not a prepared request: its records are not one human's")
         if command is not None and not all(isinstance(r, dict) and command_takes(command, r.get("kind"))
                                            for r in records):

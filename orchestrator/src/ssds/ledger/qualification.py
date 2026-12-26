@@ -309,7 +309,12 @@ def read_whole(path: Path, bound: int) -> bytes:
     """The bytes of the regular file ``path``, at most ``bound`` of them; ``OSError`` for anything else (Phase H H7R3).
     It is opened once, through no link, and never waited for, as a pipe would be."""
 
-    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError as why:
+        if why.errno != errno.ELOOP:
+            raise
+        raise OSError(why.errno, "a link, which is not followed") from None
     try:
         if not stat.S_ISREG(os.fstat(descriptor).st_mode):
             raise OSError(errno.EINVAL, "not a regular file")
