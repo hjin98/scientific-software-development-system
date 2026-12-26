@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cached_property
 from pathlib import Path
 from typing import Any
@@ -93,20 +93,23 @@ class Reach:
     def _left(self) -> list[Left]:
         """Every recovery record off the retained chain that is at hand or whose notice was read, by position and digest."""
 
-        reading, out = self.reading, {}
+        reading, out, copies = self.reading, {}, {}
         for side in reading.sides:
-            before = {start: model for (_, model), (start, _) in zip(side.found, side.found[1:], strict=False)}
-            put = dict(side.found)
             for e in side.entries:
-                if is_recovery(e) and (e.position, e.digest) not in out and reading.off_chain(e.position, e.digest):
-                    scope, change, past = scope_of(e), e.position in side.changes, e.position > side.through
-                    model = put[e.position] if change else named_set(e.lifecycle)
-                    out[e.position, e.digest] = Left(
-                        e.position, e.digest, e.entry["prev"], e.lifecycle, abandoned_by(e), model,
-                        _sets(scope, model if change else None), model, change and model is not None, side,
-                        before.get(e.position), change and model is None or scope is None and bool(scope_refs(e.lifecycle))
-                        or past and not (isinstance(e.lifecycle.get("refs"), list) and names_read(e)), past,
-                        scope.unreadable if scope is not None else ())
+                if is_recovery(e) and reading.off_chain(e.position, e.digest):
+                    copies.setdefault((e.position, e.digest), []).append((side, e))
+        for at, found in copies.items():  # read where it is whole, with the objects that any copy has
+            side, e = min(found, key=lambda copy: copy[1].position > copy[0].through)
+            e = replace(e, objects={digest: data for _, copy in found for digest, data in copy.objects.items()})
+            before = {start: model for (_, model), (start, _) in zip(side.found, side.found[1:], strict=False)}
+            scope, change, past = scope_of(e), e.position in side.changes, e.digest in reading.past
+            model = dict(side.found)[e.position] if change else named_set(e.lifecycle)
+            out[at] = Left(
+                e.position, e.digest, e.entry["prev"], e.lifecycle, abandoned_by(e), model,
+                _sets(scope, model if change else None), model, change and model is not None, side,
+                before.get(e.position), change and model is None or scope is None and bool(scope_refs(e.lifecycle))
+                or past and not (isinstance(e.lifecycle.get("refs"), list) and names_read(e)), past,
+                scope.unreadable if scope is not None else ())
         for n in reading.notices:
             if n.at not in out and reading.off_chain(*n.at):
                 # a new set is entirely new (HR19), so no entry off the chain can have put the chain's own set in force
@@ -156,7 +159,8 @@ class Reach:
         if left.past:
             return False
         if left.side is not None:
-            return self.reading.admitted_on(left.side, left.position)
+            return any(self.reading.admitted_on(side, left.position) for side in self.reading.sides
+                       if left.position <= side.through and side.holds(*left.at))
         return left.home is not None \
             and len(self.reading.having(left.at, True) & set(left.home.witnesses)) >= left.home.q_a
 

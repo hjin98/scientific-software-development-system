@@ -16,11 +16,13 @@ from unittest import mock
 from ssds.admission import engine
 from ssds.admission.engine import Admission, AdmissionHalted, EntryInvalid, RetirementRefused, Source
 from ssds.admission.genesis import host_key
+from ssds.admission.loss import in_force
 from ssds.admission.reach import LOST
+from ssds.content import ancestry
 from ssds.core.api.v1 import canonical_json
 from ssds.ledger.append import append_entry, import_commits, write_checkpoint, write_retirement
 from ssds.ledger.qualification import (SCOPE_FORMAT, UNREADABLE, Checkpoint, FileWitness, Notice, Scope,
-                                       checkpoint_body, checkpoint_message, lineage_witnesses, scope_of)
+                                       checkpoint_body, checkpoint_message, lineage_witnesses, scope_of, scope_refs)
 from ssds.ledger.read import ledger_ref, read_chain, with_id
 
 from ._fixtures import entry, git, plant_mark, record, sshsig
@@ -1095,6 +1097,432 @@ class Elsewhere(Halts):
                     self.alike(led, there, kept, prepared, witnesses=new, lost=stated)
                 self.killed_and_started(here, prepared, led, changed, there)
                 self.goes_on(here, *(copy for copy in (led, changed, there) if copy is not here))
+
+
+class SeveralCopies(Halts):
+    """Checkpoints lead to several copies of one chain: what an entry says is read from a copy that has it whole, and the
+    fault is the other copy's. Which copy is read first says nothing."""
+
+    def named_by(self, led: Ledger, there: Ledger, *ws: str) -> None:
+        """``ws`` hold the last entry of ``there``, by the commit that it has there, which is at hand."""
+
+        chain = there.chain()
+        e = chain.entries[-1]
+        body = checkpoint_body(led.name, e.position, e.digest, e.commit, led.key.key_id)
+        for w in ws:
+            write_checkpoint(led.at(w), Checkpoint(**body, signature=led.key.sign(checkpoint_message(body)).hex()))
+        self.at_hand(led, there)
+
+    def changed(self, led: Ledger) -> Ledger:
+        """Another home, which has changed the set to b at 2 since, and gone on."""
+
+        there = self.second(led)
+        there.admit(there.redesignation(there.witnesses(led.cls, "b")))
+        there.read()
+        there.ordinary()
+        there.read()
+        led.forget_mark()
+        self.at_hand(led, there)
+        return there
+
+    def told(self, prepared) -> tuple:
+        return (self.judged(prepared), self.stages(prepared), prepared.showing["unreadable"],
+                [(f["of"], f["position"], f["status"]) for f in prepared.showing["faults"]])
+
+    def ordered(self, home: Ledger, first: bool, tree: str, *parents: str) -> None:
+        """``home``'s last entry in a further commit, of ``tree`` and over ``parents``, whose name comes ``first`` or not."""
+
+        last, names = home.ref, [word for parent in parents for word in ("-p", parent)]
+        made = (git(home.repository, "commit-tree", tree, "-m", str(n), *names) for n in range(1000))
+        home.move(next(commit for commit in made if (commit < last) == first))
+
+    def takes_b(self, led: Ledger, prepared, *others: Ledger) -> None:
+        self.admitted(led, prepared)
+        self.assertEqual(in_force(led.chain()).witnesses[0].id, "b0")
+        self.goes_on(led, *others)
+
+    @each()
+    def test_a_longer_copy_that_is_damaged(self, led: Ledger) -> None:
+        """At the change itself, or at an entry that this chain has whole, too. The change is in force all the same."""
+
+        cls = led.cls
+        for damage, status in ((1, None), (2, KNOWN)):
+            with self.subTest(damage=damage):
+                led = self.ledger(cls)
+                self.grown(led)
+                there = self.changed(led)
+                bad = self.second(there)
+                self.damaged(bad, damage)
+                led.hold(bad.append(), "b0")
+                self.at_hand(led, bad)
+                prepared = self.prepared(led, LOSS)
+                self.assertEqual(self.told(prepared), ({"b": "LAST"}, "ab", [], [("another copy", damage, status)]))
+                self.takes_b(led, prepared, there)
+
+    @each(*QUORUMS)
+    def test_one_head_by_two_commits(self, led: Ledger) -> None:
+        """Whichever of them comes first by its name."""
+
+        cls = led.cls
+        for first in ("whole", "damaged"):
+            with self.subTest(first=first):
+                led = self.ledger(cls)
+                self.grown(led)
+                there = self.changed(led)
+                bad = self.second(there)
+                self.damaged(bad, 2)
+                parent = bad.chain().entries[-2].commit
+                bad.move(there.ref)
+                self.ordered(bad, first == "damaged", there.ref + "^{tree}", parent)
+                led.empty("b1")
+                self.named_by(led, bad, "b1")
+                prepared = self.prepared(led, LOSS)
+                self.assertEqual(self.told(prepared), ({"b": "LAST"}, "ab", [], [("another copy", 2, KNOWN)]))
+                self.takes_b(led, prepared, there)
+
+    @each()
+    def test_two_copies_that_each_have_a_fault(self, led: Ledger) -> None:
+        """The change is whole in the one whose fault lies after it, whether that one is the longer or not."""
+
+        cls = led.cls
+        for longer in ("damaged before it", "faulty after it"):
+            with self.subTest(longer):
+                led = self.ledger(cls)
+                kept = self.grown(led)
+                there = self.changed(led)
+                bad = self.second(there)
+                self.damaged(bad, 2)
+                there.rewind()  # what follows the change here is faulty, and nothing at hand has it whole
+                self.fault(there)
+                (bad if longer == "damaged before it" else there).append()
+                led.empty(*self.ids(led, "a"), *self.ids(led, "b"))
+                led.hold(kept)
+                for home in (bad, there):
+                    self.named_by(led, home, "a0", *self.ids(led, "b"))
+                prepared = self.prepared(led, LOSS)
+                told = self.told(prepared)
+                self.assertEqual((told[:3], sorted(f[:2] for f in told[3])),
+                                 (({"b": "LAST"}, "ab", []), [("another copy", 2), ("another copy", 3)]))
+                self.takes_b(led, prepared)
+
+    @each(*QUORUMS)
+    def test_the_side_that_only_one_copy_names(self, led: Ledger) -> None:
+        """A faulty loss is there in two commits, and only one has the side it left as its second parent (HR14). That side
+        changed the set to b."""
+
+        cls = led.cls
+        for first in (True, False):
+            with self.subTest(first=first):
+                led = self.ledger(cls)
+                kept = self.grown(led)
+                there = self.changed(led)
+                left, bad = there.chain().entries[-1], self.second(led)
+                self.at_hand(bad, there)
+                led.empty(*self.ids(led, "a"))
+                led.hold(kept)
+                loss = self.fault(bad, record(LOSS, target=None, actor=self.human(), fields={
+                    "retained": {"position": 1, "digest": kept.digest}, "report": NOWHERE, "controls": "x",
+                    "abandoned": [{"position": left.position, "digest": left.digest, "status": KNOWN}]}))
+                self.named_by(led, bad, "a0")
+                self.ordered(bad, first, loss.commit + "^{tree}", kept.commit, left.commit)
+                self.named_by(led, bad, "a1")
+                prepared = self.prepared(led, LOSS, lost=[loss.digest])
+                self.assertEqual(self.told(prepared), ({"b": "LAST"}, "ab", [(2, loss.digest)],
+                                                       [("another copy", 2, POSSIBLY)]))
+                self.takes_b(led, prepared, there)
+
+    def passed_over(self, led: Ledger):
+        """A home whose loss passes over the change to b, for a new set n; and the home that made that change."""
+
+        self.grown(led)
+        there, older = self.changed(led), self.second(led)
+        self.admitted(older, self.prepared(older, LOSS, witnesses=older.witnesses(led.cls, "n")))
+        led.forget_mark()
+        self.at_hand(led, older)
+        return older, there
+
+    @each(*QUORUMS)
+    def test_an_object_that_one_copy_lacks(self, led: Ledger) -> None:
+        """The scope of a loss is there in one copy: so it can be read, and nothing is stated about it."""
+
+        cls = led.cls
+        for first in (True, False):
+            with self.subTest(first=first):
+                led = self.ledger(cls)
+                older, there = self.passed_over(led)
+                loss, bare = older.chain().entries[-1], self.second(older)
+                objects = git(bare.repository, "rev-parse", f"{loss.commit}:objects")
+                left = [line for line in git(bare.repository, "ls-tree", objects).splitlines()
+                        if scope_refs(loss.lifecycle)[0][7:] not in line]
+                less = git(bare.repository, "mktree", data="\n".join(left).encode())
+                files = git(bare.repository, "ls-tree", loss.commit).replace(objects, less)
+                self.ordered(bare, first, git(bare.repository, "mktree", data=files.encode()), *loss.parents)
+                self.assertEqual((bare.chain().halt, scope_of(bare.chain().entries[-1])), (None, None))
+                led.empty("n1")
+                self.named_by(led, bare, "n1")
+                prepared = self.prepared(led, LOSS)
+                self.assertEqual(self.told(prepared), ({"b": "PASSED_OVER", "n": "LAST"}, "abn", [], []))
+                self.admitted(led, prepared)
+                self.goes_on(led, there, older)
+
+    @each(*QUORUMS)
+    def test_a_change_to_an_unsound_set(self, led: Ledger) -> None:
+        """No reader halts at it. A longer copy that is damaged there changes nothing of how it is judged."""
+
+        cls, told = led.cls, []
+        for damaged in (False, True):
+            led = self.ledger(cls)
+            self.grown(led)
+            there = self.second(led)
+            change = there.append(there.changing({**there.witnesses(cls, "b"), "q_a": 1}))
+            self.assertIsNone(there.chain().halt)
+            there.hold(change, *self.all(led))
+            self.at_hand(led, there)
+            led.forget_mark()
+            if damaged:
+                bad = self.second(there)
+                self.damaged(bad, 2)
+                bad.append()
+                self.named_by(led, bad, "a0")
+            told.append(self.told(self.prepared(led, LOSS)))
+        self.assertEqual(told[0][:3], told[1][:3])
+
+    @each(*QUORUMS)
+    def test_a_record_that_was_abandoned_since(self, led: Ledger) -> None:
+        """An unfinished loss is there whole, and damaged beneath a longer copy. Once this ledger has a record over both, the
+        set that the loss named is asked no more."""
+
+        self.grown(led)
+        there = self.second(led)
+        there.stray("a0", "a1")
+        there.forget_mark()
+        prepared = self.prepared(there, LOSS, witnesses=there.witnesses(led.cls, "n"))
+        with Moves(1)(), self.assertRaises(Killed):
+            self.admitted(there, prepared)
+        bad = self.second(there)
+        self.damaged(bad, 2)
+        bad.append()
+        led.forget_mark()
+        led.empty("a0", "a1")
+        self.named_by(led, led, "a0", "a1")
+        self.named_by(led, there, "a0")
+        self.named_by(led, bad, "a0")
+        self.admitted(led, self.prepared(led, RESOLUTION))
+        led.read()
+        led.silence(*self.ids(led, "n"))
+        led.stray("a0")
+        prepared = self.prepared(led, RESOLUTION)
+        self.assertEqual(self.told(prepared), ({}, "a", [], []))
+        self.admitted(led, prepared)
+        self.goes_on(led)
+
+    @each(*QUORUMS)
+    def test_two_branches_over_one_record(self, led: Ledger) -> None:
+        """No fault at all. What follows the loss on one of them shows it admitted, whichever is the longer."""
+
+        cls = led.cls
+        for longer in ("the other", "that one"):
+            with self.subTest(longer):
+                led = self.ledger(cls)
+                older, there = self.passed_over(led)
+                other, that = self.second(older), self.second(older)
+                for home in (other, that, other if longer == "the other" else that):
+                    home.append()
+                led.empty(*(w for prefix in "abn" for w in self.ids(led, prefix)))
+                self.named_by(led, led, *self.ids(led, "a"))
+                self.named_by(led, there, *self.ids(led, "b"))
+                self.named_by(led, that, *self.ids(led, "n"), "a0")
+                self.named_by(led, other, "n0")
+                self.assertEqual(self.told(self.prepared(led, LOSS))[:2], ({"b": "PASSED_OVER", "n": "LAST"}, "abn"))
+
+    @each()
+    def test_a_fault_at_an_entry_that_is_whole_here(self, led: Ledger) -> None:
+        self.grown(led)
+        there = self.second(led)
+        self.damaged(there, 1)
+        led.hold(there.append(), "a0")
+        self.at_hand(led, there)
+        led.forget_mark()
+        prepared = self.prepared(led, LOSS if led.cls == "LOCAL_TRUST" else RESOLUTION)
+        (fault,) = prepared.showing["faults"]
+        self.assertEqual((fault["of"], fault["position"], fault["digest"], fault["status"]),
+                         ("another copy", 1, led.chain().entries[1].digest, None))
+        self.assertEqual(fault["reasons"], ["the entry tree holds files outside its layout",
+                                            *there.chain().halt_reasons[1:]])
+        self.admitted(led, prepared)
+        self.goes_on(led, there)
+
+
+class Program(Ledger):
+    """Its Admission reads the graph and the trees of the ledger's own repository, as the program's does."""
+
+    def admission(self, **kw) -> Admission:
+        return super().admission(ancestry=ancestry(self.repository), retained_trees=l7c.ledger_trees(self.repository), **kw)
+
+
+class Unchecked(Halts):
+    """R116's check of a chain at hand cannot decide, for a tree it needs is gone. That chain is evidence from its first
+    own entry on; it stops no healthy ledger."""
+
+    def ledger(self, cls: str = "LOCAL_TRUST", name: str | None = None) -> Ledger:
+        led = super().ledger(cls, name)
+        led.__class__ = Program
+        return led
+
+    def observing(self, led: Ledger, there: Ledger):
+        """Two more entries of ``there``, whose readers find no fault: an accepted effect that names no transformation, so
+        R116's check finds it corrupt, and one that observes another commit of the same tree, so that the check needs that
+        tree. Both repositories have the commits. Returned are the last entry and the tree."""
+
+        blob = git(there.repository, "hash-object", "-w", "--stdin", data=b"new")
+        listing = git(there.repository, "ls-tree", self.baseline) + f"\n100644 blob {blob}\tzz\n"
+        tree = git(there.repository, "mktree", data=listing.encode())
+        admitted, observed = (git(there.repository, "commit-tree", tree, "-p", self.baseline, "-m", said)
+                              for said in ("admitted", "observed"))
+        there.append(kind="ADMISSION", obs=self.baseline, admission={
+            "request_id": NOWHERE, "decision": "ACCEPT", "reasons": [], "base_commit": self.baseline,
+            "admitted_commit": admitted, "adopted_deltas": [], "integrates": None, "refused": []})
+        last = there.append(there.register(), obs=observed)
+        self.assertIsNone(there.chain().halt)
+        git(led.repository, "fetch", "--quiet", str(there.repository), admitted, observed)
+        return last, tree
+
+    def lose(self, tree: str, *homes: Ledger) -> None:
+        for home in homes:
+            (home.repository / "objects" / tree[:2] / tree[2:]).unlink()
+
+    @each()
+    def test_a_ledger_whose_record_abandoned_it(self, led: Ledger) -> None:
+        """An interrupted record is completed, an ordinary request admitted, and a retirement."""
+
+        cls = led.cls
+        for cut in (None, 1):
+            with self.subTest(cut=cut):
+                led = self.ledger(cls)
+                self.grown(led)
+                led.admit(led.redesignation(led.witnesses(cls, "b")))
+                led.read()
+                there = self.second(led)
+                last, tree = self.observing(led, there)
+                led.hold(last, "b0")
+                self.at_hand(led, there)
+                led.forget_mark()
+                prepared = self.prepared(led, LOSS if cls == "LOCAL_TRUST" else RESOLUTION)
+                self.assertEqual([f["reasons"] for f in prepared.showing["faults"]], [["a corrupt entry (R116)"]],
+                                 "the check decides while the tree is there")
+                if cut is None:
+                    self.admitted(led, prepared)
+                else:
+                    with Moves(cut)(), self.assertRaises(Killed):
+                        self.admitted(led, prepared)
+                self.lose(tree, led, there)
+                with self.assertRaisesRegex(AdmissionHalted, "cannot be checked"):
+                    self.prepared(there, LOSS)
+                self.start(led)
+                self.assertEqual((led.state(), led.read().provisional), ("QUALIFIED", None))
+                self.works(led)
+                led.admit(led.retirement())
+                self.assertEqual(led.state(), "RETIRED")
+
+    @each()
+    def test_a_change_on_it(self, led: Ledger) -> None:
+        """All hold it. It is judged as one from a fault on, and the signer is shown where that lies and why."""
+
+        kept, there = self.grown(led), self.second(led)
+        _, tree = self.observing(led, there)
+        change = there.append(there.changing(there.witnesses(led.cls, "b")))
+        there.hold(change, *self.all(led), *self.ids(led, "b"))
+        self.at_hand(led, there)
+        self.lose(tree, led, there)
+        led.forget_mark()
+        prepared = self.prepared(led, LOSS)
+        self.assertEqual((self.judged(prepared), self.stages(prepared)), ({"b": "FROM_A_FAULTY_ENTRY_ON"}, "ba"))
+        (fault,) = prepared.showing["faults"]
+        self.assertEqual((fault["of"], fault["position"], fault["digest"]),
+                         ("another copy", kept.position + 1, there.chain().entries[kept.position + 1].digest))
+        self.assertRegex(" ".join(fault["reasons"]), "cannot be checked")
+        self.admitted(led, prepared)
+        self.assertEqual(in_force(led.chain()).witnesses[0].id, "a0")
+        self.goes_on(led)
+
+    @each()
+    def test_two_reasons_at_one_entry(self, led: Ledger) -> None:
+        """One copy cannot be checked and another is damaged at the same entry: the signer is shown both."""
+
+        self.grown(led)
+        there = self.second(led)
+        last, tree = self.observing(led, there)
+        bad = self.second(there)
+        self.damaged(bad, 2)
+        led.hold(last, "a0")
+        led.hold(bad.append(), "a0")
+        for home in (there, bad):
+            self.at_hand(led, home)
+        self.lose(tree, led)
+        led.forget_mark()
+        faults = self.prepared(led, LOSS if led.cls == "LOCAL_TRUST" else RESOLUTION).showing["faults"]
+        self.assertEqual([(f["of"], f["position"]) for f in faults], [("another copy", 2)] * 2)
+        self.assertRegex(" ".join(sorted(f["reasons"][0] for f in faults)), "outside its layout.*cannot be checked")
+
+    @each()
+    def test_the_side_a_record_left(self, led: Ledger) -> None:
+        """An interrupted record that chose the source's side: only its second parent leads to the replica's old one."""
+
+        led.read()
+        y = self.grow(led)
+        source = self.clone(led)
+        led.rewind()
+        _, tree = self.observing(led, led)
+        led.forget_mark()
+        prepared = self.prepared(led, RESOLUTION, source)
+        with Moves(1)(), self.assertRaises(Killed):
+            self.admitted(led, prepared)
+        self.lose(tree, led)
+        self.start(led)
+        self.assertEqual((led.read().head, led.read().provisional), (y.position + 1, None))
+        self.goes_on(led)
+
+    def only_the_source(self, cls: str, own: bool):
+        """The replica lost y, which the source has. A chain with a change of the set, which all hold, is only in the source:
+        it is the source's own after y, or a witness alone leads to it."""
+
+        led = self.ledger(cls)
+        led.read()
+        y, there = self.grow(led), self.second(led)
+        if not own:
+            there.rewind()
+        _, tree = self.observing(led, there)
+        change = there.append(there.changing(there.witnesses(cls, "b")))
+        there.hold(change, *self.all(led), *self.ids(led, "b"))
+        source = self.clone(there if own else led)
+        if not own:
+            import_commits(source, there.repository, [change.commit])
+        led.rewind()
+        led.append()
+        led.forget_mark()
+        return led, y, source, tree
+
+    @each()
+    def test_a_chain_that_only_the_source_has(self, led: Ledger) -> None:
+        """Its content is checked once it is imported. What that shows was not shown to the human who signed: they are told
+        to prepare the record again, and that one is right. The ledger is not stopped."""
+
+        cls = led.cls
+        for own, lost in ((False, True), (False, False), (True, False)):
+            with self.subTest(own=own, lost=lost):
+                led, y, source, tree = self.only_the_source(cls, own)
+                if lost:
+                    self.lose(tree, led)
+                prepared = self.prepared(led, LOSS, source, y.commit)
+                self.assertEqual(prepared.showing["faults"], [])
+                with self.unmoved(led, "could be checked only (then|now).*[Pp]repare the record again"):
+                    self.admitted(led, prepared)
+                prepared = self.prepared(led, LOSS, source, y.commit)
+                self.assertEqual(self.judged(prepared), {"b": "FROM_A_FAULTY_ENTRY_ON"})
+                self.assertEqual([f["of"] for f in prepared.showing["faults"]], ["the source" if own else "another copy"])
+                self.admitted(led, prepared)
+                self.assertEqual(in_force(led.chain()).witnesses[0].id, "a0")
+                self.goes_on(led)
 
 
 class Approvers(Halts):

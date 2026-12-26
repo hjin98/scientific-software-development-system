@@ -193,9 +193,9 @@ class Reading:
         self._noted = {w: {(c.position, c.entry_digest) for c in cps if c.noted(self.keys)} for w, cps in self.held.items()}
         self.replica = _Side(chain)
         self.dropped: list[Any] = []
-        #: the entries from the first faulty place of a chain on, which this one does not have: they may refuse, and never
-        #: permit (HR29)
-        self.past: set[str] = {e.digest for e in self.replica.past}
+        #: the entries that lie from the first faulty place on of each chain that has them, and not on this one: they may
+        #: refuse, and never permit (HR29)
+        self.past: set[str] = set()
         #: a dropped record under another: it was admitted once, for otherwise nothing would have followed it (HR21)
         self._followed: set[str] = set()
         #: a dropped record whose second parent cannot be read: what it left behind is not known
@@ -207,48 +207,50 @@ class Reading:
     def _at_hand(self) -> tuple[_Side, ...]:
         """The chains read whole, and each that a checkpoint's commit leads to, where a repository at hand holds it and it
         reads as this ledger's; with the chain of each dropped record's second parent (HR14), which is read whole too, and
-        so on until nothing leads to another. The highest head first, so that a head another's chain contains costs no
-        second read."""
+        so on until nothing leads to another. Every commit is read that no chain read before it contains, the highest head
+        first: two commits of one entry are two copies of its chain, and one may be damaged. What the chains say together
+        is taken from all of them each time, so that it does not depend on which was read first."""
 
         led: list[_Side] = []
+        known = {e.commit for side in self.beside for e in side.entries}
+        for (position, digest), commits in sorted(self._shown().items(), reverse=True):
+            for commit in sorted(commits - known):
+                chain = self._read(commit)
+                if chain is not None and (side := _Side(chain)).holds(position, digest):
+                    led.append(side)
+                    known |= {e.commit for e in side.entries}
         while True:
-            known = len(self.beside), len(self.dropped)
-            for side in self.beside:  # it grows
-                self._drop(side, whole=True)
-            for (position, digest), commits in sorted(self._shown().items(), reverse=True):
-                if any(side.holds(position, digest) for side in (*self.beside, *led)):
-                    continue
-                for commit in sorted(commits):
-                    chain = self._read(commit)
-                    if chain is not None and (side := _Side(chain)).holds(position, digest):
-                        led.append(side)
-                        self._drop(side)
-                        break
-            if known == (len(self.beside), len(self.dropped)):
-                return *self.beside, *led
+            sides = *self.beside, *led
+            whole = {e.digest for side in sides for e in side.entries[: side.through + 1]}
+            self.past = {e.digest for side in (self.replica, *sides) for e in side.past
+                         if self.off_chain(e.position, e.digest)} - whole
+            ends, parents, unread = {side.entries[-1].commit for side in self.beside}, {}, {}
+            self.dropped, self._followed = [], set()
+            for side in sides:
+                for e in self._dropped_of(side, side in self.beside):
+                    self.dropped.append(e)
+                    if e.position < side.end(e.position) and is_recovery(side.entries[e.position + 1]):
+                        self._followed.add(e.digest)
+                    if len(e.parents) > 1 and e.parents[1] not in ends:
+                        parents[e.parents[1]] = chain = self._read(e.parents[1])
+                        if chain is None:
+                            unread[e.digest] = e
+            self.unread = list(unread.values())
+            more = [_Side(chain) for chain in parents.values() if chain is not None]
+            if not more:
+                return sides
+            self.beside += more
 
-    def _drop(self, side: _Side, whole: bool = False) -> None:
-        """Take the records of ``side`` that are dropped, and what each was appended over."""
+    def _dropped_of(self, side: _Side, whole: bool) -> list[Any]:
+        """The records of ``side`` that are dropped. One that lies from its fault on, and that another chain at hand has
+        whole, is judged on that one."""
 
-        entries = side.chain.entries
-        self.past |= {e.digest for e in side.past if self.off_chain(e.position, e.digest)}
-        behind = [e for e in side.past if is_recovery(e) and self.off_chain(e.position, e.digest)]
-        for e in reversed(entries[1: side.through + 1] if whole else ()):
+        behind = [e for e in side.past if is_recovery(e) and e.digest in self.past]
+        for e in reversed(side.entries[1: side.through + 1] if whole else ()):
             if not is_recovery(e) or not self.off_chain(e.position, e.digest) or self.admitted_on(side, e.position):
                 break
             behind.append(e)
-        for e in behind:
-            if e.digest in {d.digest for d in self.dropped}:
-                continue
-            self.dropped.append(e)
-            if e.position < side.end(e.position) and is_recovery(entries[e.position + 1]):
-                self._followed.add(e.digest)
-            if len(e.parents) > 1 and all(s.chain.entries[-1].commit != e.parents[1] for s in self.beside):
-                chain = self._read(e.parents[1])
-                if chain is None:
-                    self.unread.append(e)
-                else:
-                    self.beside.append(_Side(chain))
+        return behind
 
     def before_last(self, beside: Iterable[Any] = ()) -> Reading:
         """The same look on the chain before its last entry, that entry's own checkpoints left out: what the gate that

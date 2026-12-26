@@ -889,10 +889,8 @@ class Admission:
 
         def side(commit: str) -> Any:
             if commit not in seen:
-                found = self._side(chain, commit, self.repository)
-                if found is not None:
-                    found = self._cut("the chain of a head in evidence", found)
-                elif self._view is not None:  # the content it retains is checked once it is imported
+                found = self._evidence(chain, commit)
+                if found is None and self._view is not None:  # the content it retains is checked once it is imported
                     found = self._side(chain, commit, self._view)
                 seen[commit] = found
             return seen[commit]
@@ -918,6 +916,20 @@ class Admission:
         except (ChainRejected, OSError):
             return None
         return found if found is not None and found.entries[0].digest == chain.entries[0].digest else None
+
+    def _evidence(self, chain, commit: str) -> Any:
+        """:meth:`_side` in the ledger's own repository, cut at its first faulty place (Phase H HR28). It is only evidence
+        beside ``chain``, so a check that cannot decide stops nothing: it counts as faulty from its first own entry on."""
+
+        found = self._side(chain, commit, self.repository)
+        if found is None:
+            return None
+        try:
+            return self._cut("the chain of a head in evidence", found)
+        except AdmissionHalted as why:
+            found, shared = _halted(found), {e.digest for e in chain.entries[: chain.readable_through + 1]}
+            own = next((e.position for e in found.entries if e.digest not in shared), len(found.entries))
+            return found if own > found.readable_through else replace(found, halt=own, halt_reasons=(str(why),))
 
     def _unretired(self, chain, witnesses: Iterable[WitnessSpec] = (), trial: Qualification | None = None,
                    follow: bool = False) -> Reading:
@@ -1386,15 +1398,12 @@ class Admission:
     def _replaced(self, chain, entry: LedgerEntry) -> tuple[Any, ...] | None:
         """The side ``entry`` was appended over, read again from its commit's second parent (HR14): one chain, or none
         where the entry has no such parent, as every record appended in place. None when that parent is missing, cannot
-        be read, is no chain of this ledger or cannot be checked for a corrupt entry: what was abandoned cannot be judged
-        again, so nothing is completed."""
+        be read or is no chain of this ledger: what was abandoned cannot be judged again, so nothing is completed."""
 
         if not is_recovery(entry) or len(entry.parents) < 2:
             return ()
-        side = self._side(chain, entry.parents[1], self.repository)
-        with contextlib.suppress(AdmissionHalted):
-            return None if side is None else (self._cut("the abandoned side", side),)
-        return None
+        side = self._evidence(chain, entry.parents[1])
+        return None if side is None else (side,)
 
     def _was_judged(self, entry: LedgerEntry) -> bool:
         """Whether this gate noted that it judged the ``FORK_RESOLUTION`` of ``entry``, after the same entry and over
@@ -2137,8 +2146,11 @@ class Admission:
                     raise AdmissionHalted(_ends_before(name, chain))
             if any(c.entries[0].digest != replica.entries[0].digest for c in (chosen, own) if c.entries):
                 raise AdmissionHalted("the source begins with another genesis: it is not this ledger's (§23.8)")
-            beside = [replica] + [own] * (bool(own.entries) and own.entries[-1].commit not in
-                                          (replica.entries[-1].commit, head))
+            beside = [replica]
+            if own.entries and own.entries[-1].commit not in (replica.entries[-1].commit, head):
+                here = self._side(chosen, own.entries[-1].commit, self.repository)  # its content is there once imported
+                own = own if here is None else self._cut("the source's own chain", here)
+                beside.append(own)
             if imported and recovery:
                 held.close()  # as after the append, only the ledger's own repository has the chains that are looked up
             reading = self.reading(chosen, [w for c in beside for w in witnesses_named(c)], beside, follow=recovery)
@@ -2387,7 +2399,14 @@ class Admission:
                 self._tried(kind, extended, wanted.new, choice.reading)
             if not imported:
                 source = replace(source, head=entries[-1].commit)
-                self._import(source, [side.chain.entries[-1].commit for side in choice.reading.sides])
+                read = {side.entries[-1].commit: side.through for side in choice.reading.sides}
+                self._import(source, read)
+                for commit, through in read.items():
+                    found = self._evidence(chain, commit)
+                    if found is not None and found.readable_through < through:
+                        raise AdmissionHalted(f"nothing is appended: the import brought the chain that ends at {commit}, "
+                                              f"whose content could be checked only now, and it {_fault(found)}. The human "
+                                              "who signed was not shown that: prepare the record again")
         try:
             return self.commit(entry, entries[-1], objects=wanted.objects, observed=None, evidence=choice.reading.mark,
                                replaced=replaced, fresh=wanted.new, notices=self._notice_bytes(extended),
@@ -3373,17 +3392,17 @@ def _ends_before(name: str, chain: Any) -> str:
 
 def _faults(reading: Reading, choice: Choice | None = None) -> list[dict[str, Any]]:
     """Each chain at hand that has a faulty entry: its first one with the reasons, and its admission status where the
-    record leaves it behind. Of a chain that is neither the replica nor the source, only such an entry counts (Phase H
-    HR30)."""
+    record leaves it behind. A chain that is neither the replica nor the source counts where the record leaves that entry
+    or a later one of it behind (Phase H HR30)."""
 
     named = [] if choice is None else [("the replica", choice.replica), ("the source", choice.own)]
     out, left = {}, {e.digest for e in reading.left_behind}
     for side in reading.sides:
         of = next((name for name, chain in named if chain is side.chain), "another copy")
-        if side.past and (of != "another copy" or side.past[0].digest in left):
-            e = side.past[0]
-            out.setdefault((of, e.digest), {
-                "of": of, "position": e.position, "digest": e.digest, "reasons": list(_halted(side.chain).halt_reasons),
+        if side.past and (of != "another copy" or any(e.digest in left for e in side.past)):
+            e, reasons = side.past[0], _halted(side.chain).halt_reasons
+            out.setdefault((of, e.digest, reasons), {
+                "of": of, "position": e.position, "digest": e.digest, "reasons": list(reasons),
                 "status": reading.status(e.position, e.digest) if reading.off_chain(e.position, e.digest) else None})
     return list(out.values())
 
