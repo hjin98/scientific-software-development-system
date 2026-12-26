@@ -387,7 +387,8 @@ class _WitnessProcess:
             raise WitnessGitUnavailable(witness_cause(why.strerror or type(why).__name__)) from None
         try:
             self.process = subprocess.Popen(  # noqa: S603 - fixed Git and explicit repository
-                ["git", *HARDENED, "--git-dir", str(repo), *args],
+                # A multi-pack index names its packs by path, "../" included: it could supply another store's objects.
+                ["git", *HARDENED, "-c", "core.multiPackIndex=false", "--git-dir", str(repo), *args],
                 env=git_environment({"GIT_ALLOC_LIMIT": "64m"}), pass_fds=tuple(locks),
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0,
             )
@@ -504,7 +505,8 @@ class _WitnessProcess:
             if self.process.poll() is None:
                 self.process.terminate()
                 try:
-                    self.process.wait(timeout=min(0.05, max(0, self.deadline - time.monotonic())))
+                    # Git removes its lock files on SIGTERM; what is left of the budget covers a kill and the reap.
+                    self.process.wait(timeout=max(0, min(1, self.deadline - time.monotonic() - 0.1)))
                 except subprocess.TimeoutExpired:
                     self.process.kill()
                     try:
@@ -722,6 +724,7 @@ def witness_tip(repo: Path, ref: str, deadline: float, attempts: int,
     """Prove the exact direct ref or its absence with local metadata and Git's view."""
 
     path = repo / ref
+    cause = ""
     for _attempt in range(attempts):
         _witness_time(deadline)
         for directory in (repo / "refs", repo / "refs/ssds", repo / "refs/ssds/witness"):
@@ -750,7 +753,9 @@ def witness_tip(repo: Path, ref: str, deadline: float, attempts: int,
                 return None
             if expected is not None and result.returncode == 0 and result.stdout == expected.encode("ascii") + b"\n":
                 return expected
-    raise WitnessMetadata(path, "Git and witness ref metadata disagree")
+        failed = result.stderr or result.returncode not in (0, 1)
+        cause = witness_git_error(result) if failed else "Git and witness ref metadata disagree"
+    raise WitnessMetadata(path, cause)
 
 
 class _Objects:

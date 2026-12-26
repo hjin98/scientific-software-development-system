@@ -5,10 +5,12 @@ from __future__ import annotations
 import contextlib
 import errno
 import fcntl
+import hashlib
 import os
 import re
 import shutil
 import signal
+import struct
 import subprocess
 import sys
 import time
@@ -215,7 +217,9 @@ class LocalWitness(fixtures.Fixture):
         self.git("update-ref", "-d", self.ref)
         self.assertEqual(self.look().read(self.name), [])
         self.git("update-ref", self.ref, first)
+        self.git("tag", "-a", "-m", "fixture", "annotated", first)
         self.git("pack-refs", "--all", "--prune")
+        self.assertIn(f"\n^{first}\n".encode(), (self.repo / "packed-refs").read_bytes())
         self.assertEqual(self.look().read(self.name), [self.first])
         cp = self.led.append().checkpoint
         write_checkpoint(self.look(), cp)
@@ -380,6 +384,14 @@ class LocalWitness(fixtures.Fixture):
         oversized = replace(cp, signature="00" * (WITNESS_FILE_BOUND // 2))
         with self.assertRaisesRegex(AppendFailed, "more than 1048576 bytes"):
             write_checkpoint(self.look(), oversized)
+        self.assertIsNone(self.tip())
+        empty = len(qualification.Notice(b"", b"fixture").encode())
+        noted = replace(cp, notice=qualification.Notice(b"x" * (NOTICE_BOUND + 1 - empty), b"fixture"))
+        self.assertEqual(len(noted.notice.encode()), 16777217)
+        with self.assertRaises(AppendFailed) as refused:
+            write_checkpoint(self.look(), noted)
+        self.assertEqual(str(refused.exception),
+                         f"Git witness {self.repo} cannot retain {self.ref}:{note}: more than 16777216 bytes")
         self.assertIsNone(self.tip())
 
     def test_allowed_local_config_and_disallowed_syntax_before_git_start(self) -> None:
@@ -725,6 +737,9 @@ class LocalWitness(fixtures.Fixture):
         self.assertEqual(self.tip(), head)
         with mock.patch.object(read, "WITNESS_HISTORY_BOUND", history - 1):
             self.assertIsNone(self.look().names(self.name))
+        with mock.patch.object(read, "WITNESS_HISTORY_BOUND", history + proposed):
+            write_checkpoint(self.look(), self.first)
+            self.assertEqual(self.look().names(self.name), sorted([self.first.name, "unknown"]))
 
     def test_object_header_identity_and_type_before_body(self) -> None:
         self.delta({self.first.name.encode(): self.checkpoint_bytes(self.first)})
@@ -767,3 +782,153 @@ class LocalWitness(fixtures.Fixture):
         self.assertIsNone(witness.read(self.name))
         self.assertIn("bytes do not match their object ID", witness.unread[0].cause)
         self.assertIsNone(witness.statement(self.name))
+
+    def children(self, change):
+        """Start the Git children of the code under test as ``change(argv, kwargs)`` says; this fixture's own as they are."""
+
+        real = subprocess.Popen
+
+        def launch(argv, *args, **kwargs):
+            return real(change(argv, kwargs) or argv if argv[0] == "git" else argv, *args, **kwargs)
+
+        return mock.patch.object(read.subprocess, "Popen", side_effect=launch)
+
+    def test_a_multi_pack_index_cannot_supply_another_stores_objects(self) -> None:
+        outside = self.bare("outside.git")
+        foreign = self.delta({self.first.name.encode(): self.checkpoint_bytes(self.first)}, outside)
+        self.git("repack", "-a", "-d", "-q", repo=outside)
+        self.git("multi-pack-index", "write", repo=outside)
+        packs = outside / "objects/pack"
+        self.assertEqual(self.look(outside).read(self.name), [self.first], "a store's own index does no harm")
+        raw = (packs / "multi-pack-index").read_bytes()
+        table = [struct.unpack_from(">4sQ", raw, 12 + 12 * i) for i in range(raw[6] + 1)]
+        bodies = {name: raw[at:end] for (name, at), (_, end) in zip(table, table[1:], strict=False)}
+        name = b"../../../outside.git/objects/pack/" + next(packs.glob("*.idx")).name.encode() + b"\0"
+        bodies[b"PNAM"] = name + b"\0" * (-len(name) % 4)
+        head, body, at = raw[:12], b"", 12 + 12 * len(table)
+        for chunk, data in bodies.items():
+            head += struct.pack(">4sQ", chunk, at + len(body))
+            body += data
+        crafted = head + struct.pack(">4sQ", b"\0" * 4, at + len(body)) + body
+        (self.repo / "objects/pack").mkdir(exist_ok=True)
+        (self.repo / "objects/pack/multi-pack-index").write_bytes(crafted + hashlib.sha1(crafted).digest())
+        self.assertEqual(self.oid("cat-file", "-t", foreign), "commit", "positive control: Git alone borrows the objects")
+        write_checkpoint(self.look(), self.first)
+        own = self.tip()
+        self.git("update-ref", self.ref, foreign)
+        self.assertIsNone(self.look().read(self.name))
+        self.git("update-ref", self.ref, own)
+        shutil.rmtree(outside)
+        self.assertEqual(self.look().read(self.name), [self.first], "the write kept every object here")
+
+    def test_a_failing_git_proves_no_absence(self) -> None:
+        for said, cause in (("fatal: fixture", "fatal: fixture"), ("", "git ended with status 128 and no message")):
+            with self.subTest(said=said):
+                code = f"import sys; sys.stderr.write({said!r}); sys.exit(128)"
+                witness = self.look()
+                with self.children(lambda argv, _: [sys.executable, "-c", code] if "show-ref" in argv else None):
+                    self.assertIsNone(witness.read(self.name))
+                    self.assertIsInstance(witness.statement(self.name), Unjudged)
+                    with self.assertRaisesRegex(AppendFailed, "cannot be read at .*: " + cause):
+                        write_checkpoint(self.look(), self.first)
+                self.assertEqual(witness.unread, (Unjudged(self.repo / self.ref, cause),))
+        self.assertIsNone(self.tip())
+
+    def test_a_lasting_disagreement_is_unreadable(self) -> None:
+        write_checkpoint(self.look(), self.first)
+        looked = []
+
+        def other(argv, _):
+            if "show-ref" in argv:
+                looked.append(argv)
+                return [sys.executable, "-c", "print('1' * 40)"]
+
+        witness = self.look()
+        with self.children(other):
+            self.assertIsNone(witness.read(self.name))
+        self.assertEqual((witness.unread[0].cause, len(looked)), ("Git and witness ref metadata disagree", 5))
+
+    def test_a_batch_child_that_ends_in_failure_fails_the_look(self) -> None:
+        write_checkpoint(self.look(), self.first)
+        code = "import subprocess, sys; subprocess.call(sys.argv[1:]); sys.exit(3)"
+        witness = self.look()
+        with self.children(lambda argv, _: [sys.executable, "-c", code, *argv] if "cat-file" in argv else None):
+            self.assertIsNone(witness.read(self.name))
+        self.assertEqual(witness.unread[0].cause, "git ended with status 3 and no message")
+
+    def test_an_object_file_gone_since_its_folder_was_listed(self) -> None:
+        write_checkpoint(self.look(), self.first)
+        gone = self.repo / "objects/tmp_obj_fixture"
+        gone.touch()
+        lstat = Path.lstat
+
+        def finished(path):
+            if path == gone:
+                gone.unlink()
+            return lstat(path)
+
+        with mock.patch.object(Path, "lstat", finished):
+            self.assertEqual(self.look().read(self.name), [self.first])
+        self.assertFalse(gone.exists())
+
+    def test_only_the_first_parents_history_is_read(self) -> None:
+        other = self.led.append().checkpoint
+        first = self.delta({self.first.name.encode(): self.checkpoint_bytes(self.first)})
+        beside = self.delta({other.name.encode(): self.checkpoint_bytes(other)}, ref="refs/heads/beside")
+        tree = self.oid("rev-parse", first + "^{tree}")
+        merge = self.oid("commit-tree", tree, "-p", first, "-p", beside, data=b"fixture\n")
+        self.git("update-ref", self.ref, merge)
+        self.assertEqual(self.look().names(self.name), [self.first.name])
+
+    def test_one_deadline_covers_every_attempt_of_a_write(self) -> None:
+        """Each object written takes 10 seconds of a shifted clock, so the second attempt cannot end within the 60. A clock
+        shifted past the deadline while the ref moves leaves its outcome unknown."""
+
+        write_checkpoint(self.look(), self.first)
+        cp = self.led.append().checkpoint
+        clock, shift = time.monotonic, [0.0]
+        moves = []
+
+        def slow(argv, _):
+            if "hash-object" in argv:
+                shift[0] += 10
+            if "update-ref" in argv:
+                moves.append(argv)
+                self.delta({f"peer-{len(moves)}".encode(): b"x"})
+
+        with mock.patch.object(time, "monotonic", lambda: clock() + shift[0]), self.children(slow):
+            with self.assertRaises(AppendFailed) as late:
+                write_checkpoint(self.look(), cp)
+        self.assertEqual((str(late.exception), len(moves)), (
+            f"Git witness {self.repo} could not finish writing {self.ref}: 60-second deadline exceeded", 1))
+
+        def late_move(argv, _):
+            if "update-ref" in argv:
+                moves.append(argv)
+                shift[0] += 100
+
+        before = self.tip()
+        with mock.patch.object(time, "monotonic", lambda: clock() + shift[0]), self.children(late_move):
+            with self.assertRaises(AppendFailed) as unknown:
+                write_checkpoint(self.look(), cp)
+        self.assertEqual(str(unknown.exception), f"Git witness {self.repo}: it is not known whether {self.ref} moved from "
+                                                 f"{before} to {moves[-1][-2]}: no time for ref read-back")
+
+    def test_every_child_runs_as_the_rules_say(self) -> None:
+        seen = []
+        lock = os.open(self.root / "lock", os.O_RDWR | os.O_CREAT, 0o600)
+        try:
+            with self.children(lambda argv, kwargs: seen.append((argv, kwargs))):
+                write_checkpoint(GitWitness(self.repo, (lock,)), self.first)
+        finally:
+            os.close(lock)
+        durable = "core.fsyncObjectFiles=true", "core.fsync=objects,reference", "core.fsyncMethod=fsync"
+        self.assertEqual({a for argv, _ in seen for a in argv if a in ("show-ref", "hash-object", "cat-file", "update-ref")},
+                         {"show-ref", "hash-object", "cat-file", "update-ref"})
+        for argv, kwargs in seen:
+            writes, moves = "hash-object" in argv, "update-ref" in argv
+            with self.subTest(argv=argv):
+                self.assertEqual(kwargs["env"]["GIT_ALLOC_LIMIT"], "64m")
+                self.assertEqual(kwargs["pass_fds"], (lock,) if moves else ())
+                self.assertEqual([option in argv for option in durable], [writes or moves] * 3)
+                self.assertEqual("--no-deref" in argv, moves)
