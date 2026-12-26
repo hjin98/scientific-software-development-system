@@ -12,6 +12,7 @@ import functools
 import itertools
 import json
 import os
+import select
 import shutil
 import signal
 import subprocess
@@ -997,7 +998,71 @@ class ResourceHarness(unittest.TestCase):
         expected = at("seed")
         self.assertEqual([at("repeat-1", "^"), at("repeat-2", "^")], [expected, expected])
 
+    def test_sampled_peak_counts_exec_children_without_counting_forks_twice(self) -> None:
+        h = self.harness
+        worker = """
+import os, subprocess, sys
+
+heap = bytearray(b'x') * (48 * 1024**2)
+print("worker", flush=True)
+os.read(0, 1)
+child = "import sys; heap = bytearray(b'x') * (24 * 1024**2); print('child', flush=True); sys.stdin.read()"
+with subprocess.Popen([sys.executable, "-c", child], stdin=subprocess.PIPE):
+    os.read(0, 1)
+
+git = ["git", "--version"]
+for _ in range(4):
+    subprocess.run(git, check=True, stdout=subprocess.DEVNULL)
+
+def before_exec():
+    os.write(1, b"fork\\n")
+    os.read(0, 1)
+
+subprocess.run(git, check=True, preexec_fn=before_exec)
+"""
+        with subprocess.Popen([sys.executable, "-c", worker], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE) as process:
+            def ready(stage: bytes) -> None:
+                readable, _, _ = select.select([process.stdout], [], [], 5)
+                self.assertTrue(readable, f"worker did not reach {stage!r}")
+                self.assertEqual(process.stdout.readline().strip(), stage)
+
+            mib = 1024**2
+            samples = h.Samples(self.scratch, memory=lambda: h.process_anon(process.pid))
+            try:
+                ready(b"worker")
+                samples.begin()
+                baseline = samples.peak
+                self.assertIsNotNone(baseline)
+                self.assertLessEqual(47 * mib, baseline)
+                self.assertLessEqual(baseline, 64 * mib)
+                process.stdin.write(b"x")
+                process.stdin.flush()
+
+                ready(b"child")
+                samples.sample()
+                peak = samples.peak
+                self.assertLessEqual(23 * mib, peak - baseline)
+                self.assertLessEqual(peak - baseline, 36 * mib)
+                process.stdin.write(b"x")
+                process.stdin.flush()
+
+                ready(b"fork")
+                samples.finish()
+                self.assertEqual(samples.values(0, 0)["anonymous_peak_sampled_bytes"], peak)
+                process.stdin.close()
+                self.assertEqual(process.wait(timeout=5), 0)
+            finally:
+                if process.poll() is None:
+                    process.kill()
+
     def test_sigterm_ends_and_reaps_the_perf_child(self) -> None:
+        self.check_perf_interruption(signal.SIGTERM)
+
+    def test_sighup_ends_and_reaps_the_perf_child(self) -> None:
+        self.check_perf_interruption(signal.SIGHUP)
+
+    def check_perf_interruption(self, signum: signal.Signals) -> None:
         # Hold the launched script at a predictable point while the real M2 launcher waits for it.
         scripts = self.scratch / "orchestrator" / "scripts"
         scripts.mkdir(parents=True)
@@ -1027,14 +1092,14 @@ class ResourceHarness(unittest.TestCase):
                 pid = int(ready.read_text())
                 proc = Path(f"/proc/{pid}")
                 try:
-                    parent.terminate()
+                    parent.send_signal(signum)
                     try:
                         _, stderr = parent.communicate(timeout=3)
                     except subprocess.TimeoutExpired:
-                        self.fail("harness still waiting for the perf child after SIGTERM")
+                        self.fail(f"harness still waiting for the perf child after {signum.name}")
                     self.assertFalse(proc.exists(), "perf child was not reaped")
                     self.assertEqual(parent.returncode, 1, stderr)
-                    self.assertIn(b"received SIGTERM", stderr)
+                    self.assertIn(f"received {signum.name}".encode(), stderr)
                 finally:
                     with contextlib.suppress(FileNotFoundError, ProcessLookupError):
                         if os.fsencode(scripts / "perf_harness.py") in (proc / "cmdline").read_bytes().split(b"\0"):

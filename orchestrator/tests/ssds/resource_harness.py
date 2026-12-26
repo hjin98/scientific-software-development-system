@@ -48,6 +48,8 @@ LIMITS = (
     "The home size counts files and directories by lstat size; the floor measures filesystem free space, "
     "which other processes may change. M3's floor trials need an otherwise quiet filesystem. "
     "M1's admission_s includes two calibration walks and fixture signing by ssh-keygen. "
+    "M1 measures with a warm page cache after copying the seed. "
+    "M2's memory peak includes perf_harness's import-timing child (about 41 MB). "
     "No enforcement bound, production concurrency, remote witnesses, "
     "actual exhausted filesystem, delayed allocation, inode exhaustion or power-loss recovery is measured."
 )
@@ -131,6 +133,13 @@ def context(path: Path) -> dict:
     filesystem = subprocess.check_output(["findmnt", "-n", "-o", "FSTYPE", "--target", str(path)],
                                          text=True).strip()
     return {"filesystem": filesystem, "fixture_device": path.stat().st_dev, "load_1_5_15": os.getloadavg()}
+
+
+def hardware() -> dict:
+    with Path("/proc/cpuinfo").open() as cpuinfo:
+        model = next((line.split(":", 1)[1].strip() for line in cpuinfo if line.startswith("model name")), None)
+    return {"cpu_model": model or platform.processor() or platform.machine(), "kernel": platform.release(),
+            "memory_bytes": resources.installed_memory()}
 
 
 def emit(value: dict) -> None:
@@ -565,7 +574,7 @@ def run_trial(path: Path, excess: int) -> dict:
         cap, floor = resources.home_size(root) + 1_000_000, resources.DEFAULT_DISK_FLOOR
         readings = {}
         execute, remove, send = ex.sandbox.execute, ex.workspaces.remove_run, ex._send
-        samples = Samples(root, memory=resources.resident)
+        samples = Samples(root)
         samples.begin()
 
         def output(workspace, tree, provider, bound):
@@ -614,19 +623,34 @@ def archive(revision: str, target: Path) -> None:
 
 
 def process_anon(pid: int) -> int | None:
-    own = resources._anonymous(pid, Path("/proc"))
+    proc = Path("/proc")
+    parent = proc / str(pid)
+    own = resources._anonymous(pid, proc)
     if own is None:
+        return None
+    try:
+        command = (parent / "cmdline").read_bytes()
+    except OSError:
         return None
     children = set()
     try:
-        for children_file in Path(f"/proc/{pid}/task").glob("*/children"):
+        for children_file in (parent / "task").glob("*/children"):
             try:
                 children.update(children_file.read_text().split())
             except FileNotFoundError:
                 continue
     except ProcessLookupError:
         pass
-    return own + sum(resources._anonymous(child, Path("/proc")) or 0 for child in children)
+    total = own
+    for child in children:
+        # M1 and M2 launch Git, ssh-keygen or Python with different arguments from the parent.
+        # Read argv first so a pre-exec child cannot add the parent's inherited anonymous pages.
+        try:
+            if (proc / child / "cmdline").read_bytes() != command:
+                total += resources._anonymous(child, proc) or 0
+        except OSError:
+            continue
+    return total
 
 
 def perf_trial(checkout: Path, path: Path, excluded: Path, shape: tuple[str, ...] = ()) -> dict:
@@ -699,7 +723,7 @@ def main(argv: list[str] | None = None) -> int:
     def interrupted(signum, _frame):
         raise RuntimeError(f"received {signal.Signals(signum).name}")
 
-    previous = signal.signal(signal.SIGTERM, interrupted)
+    previous = {signum: signal.signal(signum, interrupted) for signum in (signal.SIGTERM, signal.SIGHUP)}
     try:
         scratch = new_scratch(args.scratch)
         with isolated(scratch):
@@ -708,13 +732,14 @@ def main(argv: list[str] | None = None) -> int:
                   "worktree_dirty": bool(git(REPOSITORY, "status", "--porcelain")),
                   "python": platform.python_version(),
                   "git": git(REPOSITORY, "--version"), "sample_interval_s": INTERVAL, "limits": LIMITS,
-                  **context(scratch)})
+                  **hardware(), **context(scratch)})
             workload(args.workload, scratch, revision)
     except (OSError, ValueError, RuntimeError, resources.ResourceExhausted, subprocess.CalledProcessError) as why:
         print(f"resource harness stopped: {why}", file=sys.stderr)
         return 1
     finally:
-        signal.signal(signal.SIGTERM, previous)
+        for signum, handler in previous.items():
+            signal.signal(signum, handler)
     return 0
 
 
