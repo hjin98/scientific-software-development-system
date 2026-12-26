@@ -358,7 +358,8 @@ class StructuralCheck:
 
 def adoption_frame(state: Any, head: str, elements: Any) -> Any:
     """The frame of a records-only adoption: ``X = (B, B, A)`` at the head, ``A`` the request's elements; ``None``
-    when an element is not ``{absorption, key, value}`` with a parseable value (``adoption_codes`` refuses it)."""
+    when an element is not ``{absorption, key, value}`` with a parseable value that a record can hold
+    (``adoption_codes`` refuses it)."""
 
     from ssds.ledger.read import transformation_id
 
@@ -371,10 +372,11 @@ def adoption_frame(state: Any, head: str, elements: Any) -> Any:
     try:
         for e in elements:
             value_from_json(e["key"][1], e["value"])
+        identity = transformation_id(head, head, elements)
     except (ValueError, TypeError, KeyError, AttributeError):
         return None
     adopts = tuple((tuple(e["key"]), e["value"]) for e in elements)
-    return Frame(state.h, state.n, Transformation(transformation_id(head, head, elements), head, head, adopts), None)
+    return Frame(state.h, state.n, Transformation(identity, head, head, adopts), None)
 
 
 def adopted_elements_ok(state: Any, elements: Any) -> bool:
@@ -385,7 +387,8 @@ def adopted_elements_ok(state: Any, elements: Any) -> bool:
     seen = set()
     for element in elements if isinstance(elements, list) else [None]:
         if not isinstance(element, dict) or set(element) != {"absorption", "key", "value"} \
-                or not isinstance(element["key"], list) or len(element["key"]) != 2:
+                or not isinstance(element["key"], list) or len(element["key"]) != 2 \
+                or not all(isinstance(name, str) for name in (element["absorption"], *element["key"])):
             return False
         key = tuple(element["key"])
         if (element["absorption"], key) in seen:
@@ -418,6 +421,8 @@ def adoption_codes(state: Any, head: str, elements: Any, named: set[tuple[str, t
     if not pairs or pairs != named:
         return {"REF_ADOPTION"}
     frame = adoption_frame(state, head, elements)
+    if frame is None:
+        return {"REF_ADOPTION"}
     check = frame.structural
     codes = {f.code for f in check.findings}
     if check.tenure_starts:
