@@ -3511,6 +3511,11 @@ It is not read as an answer to questions that had not been put to the stakeholde
 
 It authorizes no merge, no push, no use of a real ledger and no search of one.
 
+**223. One read-only check of the two real ledgers (2026-12-26).** Claude Opus 5.6 asked for one read-only check, run once in the stakeholder's terminal, of the shadow ledger in `~/.ssds`, the pilot's ledger and the pilot's project description file (`.ssds/manifest.toml`), showing only counts and entry numbers and never the text it finds. The stakeholder answered "Yes, run it". That covers this one run and no other use of a real ledger.
+- **SD-431:** the check that SD-426 asks for before more token shapes are recognized, and the one that SD-420 asks for before H7b is merged, are done. A first start found three ledgers in `~/.ssds`, two of them retired, and read nothing; the check then named `ssdp-shadow-3`.
+- *Result.* `ssdp-shadow-3`: 1,058 entries, 17,052 Git objects read. `mdstats-pilot`: 132 entries, 5,527 objects read. In neither was any of the eleven token shapes of Q-H7-1 found, nor any of their wider forms. The pilot's branches hold one version of the manifest, and H7b's version of the program reads it as today's does. The files of both ledgers were the same before and after.
+- *Limits.* The check knows the shapes it was given; a secret of another kind would not show. It says nothing about the two retired ledgers or about entries admitted later.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
