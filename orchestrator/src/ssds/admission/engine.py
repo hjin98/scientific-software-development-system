@@ -2237,7 +2237,7 @@ class Admission:
         choice = self._compared(source, imported=imported)
         problems = choice.unrestorable()
         if problems:
-            raise AdmissionHalted(f"nothing is restored: {'; '.join(problems)}")
+            raise AdmissionHalted("; ".join(problems))
         return choice
 
     def _recordable(self, kind: str, source: Source, imported: bool = False) -> Choice:

@@ -283,6 +283,8 @@ def serve_pilot(args: argparse.Namespace, times: dict) -> dict:
         started = time.perf_counter()
         served = composition.serve(OBSERVED)
         times["serve_s"] = time.perf_counter() - started
+        if "refused" in served:
+            raise Stopped(SSDS_STOP, "ssds_refused", served["refused"])
         return served
     finally:
         composition.close()

@@ -427,16 +427,22 @@ class Composition:
             if line is not None and obs != expected:
                 try:
                     chain = self.access.chain()
-                    took = expected_head(chain.entries[: chain.readable_through + 1], self.trees,
-                                         self.access.ancestry()) == obs
+                    entries = chain.entries[: chain.readable_through + 1]
+                    took = expected_head(entries, self.trees, self.access.ancestry()) == obs
                 except Exception:  # an unreadable ledger proves nothing took effect
                     took = False
                 if took:
                     failure = self._record_ref(line)
                     if failure is not None:
+                        absorption = next((e.position for e in reversed(entries)
+                                           if e.entry["entry_kind"] == "ABSORPTION" and e.entry["obs"] == obs), None)
+                        status = (f"the ledger holds the absorption of {obs} at entry {absorption}"
+                                  if absorption is not None else
+                                  f"at entry {chain.readable_through} the ledger observes {obs}")
                         if isinstance(why, PASS_REFUSALS):
-                            raise Refused(f"{why}; {failure}") from None
-                        why.add_note(failure)
+                            cause = str(why).removeprefix("nothing is appended: ")
+                            raise Refused(f"{status}; {cause}; {failure}") from None
+                        why.add_note(f"{status}; {failure}")
             raise
         return result, self._record_ref(line)
 
@@ -456,7 +462,7 @@ class Composition:
             report["absorbed"] = True
         report["position"] = position
         if failure is not None:
-            return {"refused": f"{status}; {failure}", "result": report}
+            report["refused"] = f"{status}; {failure}"
         return report
 
     # -- records-only requests (step 10c; reading F121) ---------------------------------------------------------
@@ -559,6 +565,8 @@ class Composition:
                   **dataclasses.asdict(decision)}
         if failure is not None:
             status = f"entry {decision.position} was admitted" if decision.appended else "nothing is appended"
+            if decision.appended and decision.decision == "REJECT":
+                status += " and records a REJECT"
             return {"refused": f"{status}; {failure}", "result": report}
         return report
 
