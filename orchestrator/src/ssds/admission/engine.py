@@ -47,6 +47,7 @@ from ssds.derivation import enactment_preflight, principal_system
 from ssds.derivation import admitted_offer_position, human_offer_base, integration_offer_check, offer_review_accepts
 from ssds.derivation import dispatcher_collection
 from ssds.derivation import cutover_authorized  # SD-260/S-39: the one shared plan-cutover scope predicate
+from ssds.derivation import UnrepresentablePath  # §8.6, Amendment A25
 from ssds.derivation import attention_active, content_ref_problems  # L8m's step-1 content rules (R185)
 from ssds.derivation import unit_cutover_destinations, unit_cutover_codes, staged_cutover_integrations, cutover_conditions, cutover_problems, move_approval_code, reconstruction_reference_code, release_problems, requests_human_carrier, subject_mode_problems, subject_release_problems, transition_problems
 from ssds.derivation import FROZEN, triple_key
@@ -504,7 +505,7 @@ class Admission:
             raise AdmissionHalted(f"the observed head is B_n of the pending publication effect at {pending.position}: "
                                   f"§22.3 fences it, never a plain absorption (R101)")
         self.signer()  # before anything is imported (Phase H H7R1)
-        self._retain([obs])
+        self._observed(obs)
         head = entries[-1]
         entry = {"ledger_id": self.ledger_id, "position": head.entry["position"] + 1, "schema": active_schema(entries), "prev": head.digest,
                  "entry_kind": "ABSORPTION", "host_key_id": self.key.key_id, "incarnation_id": self.incarnation_id,
@@ -569,6 +570,22 @@ class Admission:
             raise AdmissionHalted(f"{', '.join(commits)} could not be imported from the product repository: {why}") \
                 from None
         return commits
+
+    def _observed(self, obs: str) -> None:
+        """Import the observed head ``obs`` and read its tree at once, before any entry names it. A head with a file,
+        link or submodule whose path the content model cannot represent is not absorbed (§8.6, Amendment A25; Phase H
+        H6R7), and nothing is concluded from a tree that cannot be read (R100)."""
+
+        self._retain([obs])
+        try:
+            self.trees(obs)
+        except UnrepresentablePath as why:
+            raise AdmissionHalted(f"the observed head {obs} has a file, link or submodule whose path SSDS cannot "
+                                  f"represent ({why}). Nothing is appended. Work goes on at a new commit on the same "
+                                  "branch that renames or removes it (§8.6)") from None
+        except ValueError as why:
+            raise AdmissionHalted(f"the tree of the observed head {obs} cannot be read, and nothing is appended: "
+                                  f"{why}") from None
 
     def _integration_commit(self, request: Any, support: Any, obs: str) -> list[str]:
         """R95's materializing for an accepted integrating request, before its entry is built and appended: at the
@@ -655,7 +672,13 @@ class Admission:
         if obs == expected:
             return True
         if pending is not None:
-            self._retain([obs])
+            try:
+                self._observed(obs)
+            except AdmissionHalted:
+                raise
+            except Exception as why:  # the reader gave no answer: as ``publication.equivalent``, nothing is concluded
+                raise Undecidable(f"whether {obs} is an equivalent publication cannot be decided (§22.2; R100): "
+                                  f"{why}") from None
         answer = publication_accepts(history, obs)
         if answer is None:
             raise Undecidable(f"whether {obs} is an equivalent publication cannot be decided (§22.2; R100)")

@@ -171,10 +171,23 @@ class Tree(Mapping[str, Entry]):
         return Tree(merged)
 
 
+class UnrepresentablePath(ValueError):
+    """A path the content model cannot represent: not UTF-8, or not one :func:`check_path` admits."""
+
+
 def check_path(path: str) -> None:
     """A validated repository-relative path: no absolute, empty, dot or backslash segments."""
 
     if not path or path.startswith("/") or "\\" in path or "\0" in path:
-        raise ValueError(f"not a repository-relative path: {path!r}")
+        raise UnrepresentablePath(f"not a repository-relative path: {path!r}")
     if any(part in ("", ".", "..") for part in path.split("/")):
-        raise ValueError(f"not a repository-relative path: {path!r}")
+        raise UnrepresentablePath(f"not a repository-relative path: {path!r}")
+
+
+def decoded_path(raw: bytes) -> str:
+    """The name of a listed file, link or submodule as text, which it is only in UTF-8."""
+
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        raise UnrepresentablePath(f"not a path in UTF-8: {raw!r}") from None
