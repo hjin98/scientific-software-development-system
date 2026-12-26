@@ -384,7 +384,7 @@ def _unscanned_key(at: _Place, text: str, human: bool) -> str:
 def _faults(value: Any, own: Any, shown: Callable[[_Place], bool], human: bool) -> Iterator[tuple[_Place, str, str]]:
     """Each text of ``value`` that no record of the ledger may hold: its place, the reason and what is wrong, by reason: the
     bounds, then control characters where a person is ``shown`` the text, then secrets. ``own`` is ``value`` without what
-    only the known credential forms are looked for in."""
+    may look random."""
 
     texts, owned = list(_texts(value)), list(_texts(own))
     for at, text in texts:
@@ -392,7 +392,7 @@ def _faults(value: Any, own: Any, shown: Callable[[_Place], bool], human: bool) 
             yield at, "SCHEMA_BOUND", f"it is nested deeper than {MAX_DEPTH} levels"
         elif len(text) > MAX_STRING:
             yield at, "SCHEMA_BOUND", f"it is longer than {MAX_STRING} characters"
-    for at, text in owned:
+    for at, text in texts:
         if text is not None and shown(at) and CONTROL_RE.search(text):
             yield at, "CONTROL_CHARACTER", "a person would not see it as it is"
     for at, text in texts:
@@ -471,8 +471,8 @@ def lifecycle_refusal(record: Any, in_force: Callable[[_Place], bool], named: bo
 
 
 def genesis_refusal(record: Any, own: Any) -> str | None:
-    """The same of a genesis ``record``, or of what a person gave for one. ``own`` is it without its tree scope terms, in
-    which only the known credential forms are looked for (GR35; R-B3)."""
+    """The same of a genesis ``record``, or of what a person gave for one. ``own`` is it without its tree scope terms,
+    which are not refused for looking random (GR35; R-B3)."""
 
     fault = next(_faults(record, own, lambda at: True, False), None)
     return None if fault is None else _refusal(*fault, genesis=True)

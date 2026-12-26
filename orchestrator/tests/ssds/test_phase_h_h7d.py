@@ -771,6 +771,25 @@ class Genesis(Scanned):
         got = prepare_genesis(self.spec(baseline_commit=commit(self.product, "a random name")), self.home, self.trees)
         self.assertFalse([p for p in got.problems if SECRET in p], got.problems)
 
+    def test_a_tree_term_with_a_control_character(self) -> None:
+        """A person signs the genesis, so what the tree is called is shown there as it is (H7R6)."""
+
+        manifest = self.product / ".ssds" / "manifest.toml"
+        text, last = manifest.read_text(), 'scope = [{ prefix = "src/" }'
+        self.assertEqual(text.count(last), 1)
+        for name in ("a\x1b[2Kb", "a\tb", "a\nb", "a\x9bb"):
+            with self.subTest(name=name):
+                (self.product / "src" / f"{name}.py").write_text("import os\n")
+                manifest.write_text(text.replace(last, last + f", {{ path = {json.dumps(f'src/{name}.py')} }}"))
+                spec = self.spec(baseline_commit=commit(self.product, "a control character"))
+                before = self.files()
+                got = prepare_genesis(spec, self.home, self.trees)
+                self.assertEqual((len(got.problems), got.report), (1, None))
+                self.assertTrue(got.problems[0].startswith(
+                    "CONTROL_CHARACTER in fields.structure.units.<member 1>.scope[1].path: "), got.problems)
+                self.assertNotIn(name, got.problems[0])
+                self.assertEqual(self.files(), before)
+
     def test_everything_in_the_prepared_record(self) -> None:
         got = prepare_genesis(self.spec(repositories=("https://example.org/x",)), self.home, self.trees)
         self.assertTrue(got.valid, got.problems)
