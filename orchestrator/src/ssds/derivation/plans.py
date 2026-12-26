@@ -36,6 +36,7 @@ from ssds.content import (
     named_spans,
     parse_term,
     plans,
+    written,
 )
 
 from .library import check_problems
@@ -193,7 +194,7 @@ def tightens(old: Item, old_prose: bytes, new: Item, new_prose: bytes, view: Tre
     if not set(a.frozen) <= set(b.frozen):
         return False
     new_obligations = {o.id: o for o in b.obligations}  # the same ids, statements and verifiers (``fixed_values``)
-    if any(not set(ob.secondary) <= set(new_obligations[ob.id].secondary) for ob in a.obligations):
+    if any(c not in new_obligations[ob.id].secondary for ob in a.obligations for c in ob.secondary):
         return False
     if not (set(a.slots) <= set(b.slots) and set(a.triggers) <= set(b.triggers)):
         return False
@@ -602,8 +603,9 @@ class PlanFacts:
                 for problem in check_problems(verifier.template, dict(verifier.params)):
                     err("VERIFIER", f"obligation {ob.id}: {problem}")
                 spec = dict(verifier.params).get("spec")
-                if verifier.template == "OBLIGATION.required_evidence" and spec is not None and spec not in specs:
-                    err("VERIFIER", f"obligation {ob.id} names {spec}, not an evidence specification")
+                if verifier.template == "OBLIGATION.required_evidence" and spec is not None and not (
+                        isinstance(spec, str) and spec in specs):
+                    err("VERIFIER", f"obligation {ob.id} names {written(spec)}, not an evidence specification")
             elif isinstance(verifier, EvidenceVerifier):
                 if verifier.spec not in specs:
                     err("VERIFIER", f"obligation {ob.id} names {verifier.spec}, not an evidence specification")
@@ -627,7 +629,7 @@ class PlanFacts:
             err("SLOTS", f"required slots missing: {sorted(missing)}")
         out.extend(LintFinding("COVERAGE", unit, d) for d in self._coverage(item, kinds))
         if contract.budget > BUDGET_CAP:
-            err("BUDGET", f"budget {contract.budget} exceeds the system cap {BUDGET_CAP}")
+            err("BUDGET", f"budget {written(contract.budget)} exceeds the system cap {BUDGET_CAP}")
         return out
 
     def protected(self) -> list[Atom]:

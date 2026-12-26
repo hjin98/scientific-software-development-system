@@ -9,6 +9,8 @@ S3 kernel. A derivation checkpoint (``History.checkpoint``) resumes the S0 fold
 and equals derivation from scratch; storing it is its caller's.
 """
 
+from ssds.content import written  # for the interface, which reads no content (F6)
+
 from . import queries
 from .missing_records import missing_records as missing_record_source, reference_codes as missing_record_reference_codes
 from .gate_core import (gate_preview, gate_preview_basis, PREVIEW_FORMAT, CORE_FORMAT, gate_core as gate_core_projection,
@@ -105,7 +107,7 @@ __all__ = [
     "IntegrationCommit", "fence_spec", "icommit_spec", "in_enactment_frame", "rebase_identity_refused", "current_result", "is_reattestation", "other_answers", "reattests", "derived_context", "producing_context", "spending_answers",
     "FROZEN", "adopted_elements_ok", "adoption_codes", "adoption_frame", "AGENT_ROLES", "NO_ACCEPT_KINDS", "READY", "UNKNOWN", "context_system_available", "on_minus", "read_realization", "reads_units", "Fall", "collateral", "is_reading", "read_reading",
     "execution_basis", "run_configuration", "outcome_problems", "effective_bound_hours", "pem_root_problems",
-    "ungoverned_pem_subject", "expected_head", "Undecidable", "publication_accepts",
+    "ungoverned_pem_subject", "written", "expected_head", "Undecidable", "publication_accepts",
     "corrupt_from", "fenced_by", "publication_effect", "Enactment", "enactment_preflight", "eligible_releases",
     "unit_cutover_destinations", "unit_cutover_codes", "cutover_conditions", "cutover_records", "cutover_problems", "staged_cutover_integrations", "rollback_problems", "rollback_citations", "delta_mismatches", "rollback_exits", "unit_rollback_codes", "carrier_for_record", "requests_human_carrier", "move_approval_code", "subject_mode_problems", "transition_problems", "release_problems", "subject_release_problems", "ReconstructionStatus", "reconstruction_reference_code", "reconstruction_status",
 ]

@@ -7,6 +7,7 @@ Expected values are H7R2's table and the plan's test rows, never computed by the
 
 from __future__ import annotations
 
+import datetime
 import hashlib
 import json
 import subprocess
@@ -14,6 +15,8 @@ import sys
 import threading
 import unittest
 from fractions import Fraction
+from types import SimpleNamespace
+from unittest import mock
 
 from ssds.analyzers import classify, pem, python
 from ssds.cli import HomeAccess
@@ -21,10 +24,13 @@ from ssds.content import (
     Entry, Item, ItemFailure, Manifest, ManifestFailure, SpecDeclaration, SpecFailure, Structure, Tree, TreeView,
     merge3, parse_item, parse_manifest, parse_spec, static_errors,
 )
+from ssds.content.lines import comment_bodies
 from ssds.derivation import Workflow
-from ssds.derivation.conformance import CLEAN, VIOLATION
+from ssds.derivation.conformance import CLEAN, INCOMPLETE, VIOLATION, Conformance, params_key
+from ssds.derivation.plans import work_key
 from ssds.derivation.state import Policy
 from ssds.interface.operations import Session
+from ssds.interface.render import Renderer
 from ssds.ledger.read import with_id
 
 from . import test_lint
@@ -143,6 +149,21 @@ class EveryOwner(unittest.TestCase):
         self.assertTrue(python.parses(data))
         self.assertIsNone(python.test_facts(data))
 
+    def test_python_whose_lines_end_in_a_carriage_return(self) -> None:
+        """Python's parser counts such a line and the analyzer's line offsets do not."""
+
+        data = b"x = 1\rdef f():\r    pass\r"
+        self.assertTrue(python.parses(data))
+        self.assertEqual(python.definitions(data), ())
+        self.assertIsNone(python.symbol_matches("a.py", data, "f"))
+        self.assertIsNone(python.resolve_symbol("a.py", data, "f"))
+
+    def test_the_comments_of_python_in_no_text_encoding(self) -> None:
+        for codec in ("rot13", "hex", "no-such-codec"):
+            with self.subTest(codec):
+                self.assertEqual(comment_bodies("a.py", f"# coding: {codec}\n# ssds:begin x\n".encode()), {})
+        self.assertEqual(comment_bodies("a.py", b"# coding: latin-1\n# \xe9\n"), {0: "coding: latin-1", 1: "\xe9"})
+
     def test_yaml_front_matter(self) -> None:
         part = partition()
         for line, error in ((f"when: {DEEP}", "RecursionError"), (f"when: {DIGITS}", "ValueError"),
@@ -211,7 +232,7 @@ class TheSameAtEveryDepth(unittest.TestCase):
                 self.assertIsNone(self.both(lambda: pem.read_root(root)).cause)
                 manifest = (MANIFEST + f"semantic = {{ relations = [{{ type = 'T', object = {deep} }}] }}\n").encode()
                 self.assertEqual(self.both(lambda: parse_manifest(manifest)),
-                                 ManifestFailure("GRAMMAR", "relation object is a string"))
+                                 ManifestFailure("GRAMMAR", "unit a: relation object is a string"))
                 item = test_lint.item_block(o1_verifier=f'{{ check = "A.b", params = {{ x = {deep} }} }}').encode()
                 self.assertIsInstance(self.both(lambda: parse_item(item)), Item)
                 policy = f"schema = 1\n[domains.D1]\nowner = {deep}\n".encode()
@@ -307,9 +328,9 @@ class AProjectMemory(unittest.TestCase):
 class ManifestWords(unittest.TestCase):
     def test_each_member_requires_text(self) -> None:
         fields = (
-            ("unit kind", "kind = VALUE"),
-            ("unit role", "role = VALUE"),
-            ("unit part_of", "part_of = VALUE"),
+            ("kind", "kind = VALUE"),
+            ("role", "role = VALUE"),
+            ("part_of", "part_of = VALUE"),
             ("relation type", 'semantic.relations = [{type = VALUE, object = "guide"}]'),
             ("relation object", 'semantic.relations = [{type = "EVIDENCES", object = VALUE}]'),
             ("sdg id", 'semantic.sdg = [{id = VALUE, members = ["guide"]}]'),
@@ -320,7 +341,11 @@ class ManifestWords(unittest.TestCase):
                 with self.subTest(member=member, value=value):
                     manifest = 'schema = 1\n[[unit]]\nid = "guide"\n' + declaration.replace("VALUE", value)
                     self.assertEqual(parse_manifest(manifest.encode()),
-                                     ManifestFailure("GRAMMAR", f"{member} is a string"))
+                                     ManifestFailure("GRAMMAR", f"unit guide: {member} is a string"))
+
+    def test_a_refusal_never_shows_a_long_identity(self) -> None:
+        found = parse_manifest(swap(MANIFEST, "'a'\nkind = 'D3'", f"'{'a' * 5000}'\nkind = 3"))
+        self.assertEqual(found, ManifestFailure("GRAMMAR", f"unit {'a' * 255}: kind is a string"))
 
     def test_subject_and_strings_keep_their_findings(self) -> None:
         manifest = parse_manifest(swap(MANIFEST, "kind = 'D3'", "kind = 'unknown'\nsubject = ['x']"))
@@ -345,7 +370,7 @@ class ManifestWords(unittest.TestCase):
         tree = Tree({path: Entry("100644", bad_manifest.encode()),
                      "a.md": Entry("100644", b"# A\n<!-- ssds:rel X a -->\n")})
         view = TreeView(tree, Structure(admitted.decl), path)
-        self.assertEqual(view.manifest, ("GRAMMAR", "relation type is a string"))
+        self.assertEqual(view.manifest, ("GRAMMAR", "unit a: relation type is a string"))
         self.assertEqual(view.authored_relations(), (("a", "X", "a", {}),))
 
 
@@ -427,10 +452,144 @@ class AnAbsorbedFile(RequestFixture):
 
     def test_a_manifest_with_a_nontext_kind(self) -> None:
         self.sequence(".ssds/manifest.toml", '\n[[unit]]\nid = "bad"\nkind = ["D3"]\n',
-                      manifest_refusal="unit kind is a string")
+                      manifest_refusal="unit bad: kind is a string")
+
+    def test_a_python_file_in_no_text_encoding(self) -> None:
+        for codec in ("rot13", "hex"):
+            self.sequence(f"src/{codec}.py", f"# coding: {codec}\nx = 1\n")
 
     def test_a_python_file_with_many_terms(self) -> None:
         self.sequence("src/tool.py", f"\nimport os\nx = {terms(50001)}\n")
+
+
+LONG = "0x" + "f" * 5000  # more decimal digits than Python writes; the TOML parser takes it in this base only
+FROZEN = '{ check = "BOUNDARY.frozen_interface", params = { symbols = ["src.solver.step"] } }'
+
+
+def checks(*more: str) -> str:
+    return test_lint.SECONDARY[:-1] + "".join(f", {c}" for c in more) + "]"
+
+
+def plan(**fields) -> str:
+    return test_lint.plan_text(test_lint.item_block(**fields))
+
+
+def every_reader(sc) -> dict:
+    """What each reader gives over ``sc``, as JSON: the answer to every query and the brief of every obligation."""
+
+    w = Workflow(sc.derive())
+    session = Session.__new__(Session)  # over a fixture chain, with no home
+    session.presented = SimpleNamespace(ledger_id="demo", entries=1, state="CURRENT", head={}, current=True,
+                                        withheld=(), qualification=None, workflow=w, gate_receipt=None)
+    session.doctrine = lambda _commit, _path: None
+    out = {"status": session.status(), "inspect": Renderer(w, {}, lambda *_: None).inspector(),
+           "open": {o.id: session.open(o.id) for o in w.obligations}}
+    for query in ("blocked", "stale", "governs", "depends", "explain", "history"):
+        out[query] = {unit: session.ask(query, unit) for unit in ("src", "plan.work")}
+    return json.loads(json.dumps(out, default=str))  # as the command line and MCP write it
+
+
+def owed(sc, kind: str) -> bool:
+    return any(o.kind == kind for o in Workflow(sc.derive()).obligations)
+
+
+class APlan(unittest.TestCase):
+    """A plan or a manifest that parses and holds a value the readers after the parse could not use."""
+
+    def test_a_check_with_a_list_and_a_tightened_budget(self) -> None:
+        """§13.4: a lower budget and an added secondary check tighten; a removed or changed one does not."""
+
+        other = FROZEN.replace("step", "other")
+        sc = accepted_plan(test_lint.item_block(secondary=checks(FROZEN)))
+        self.assertEqual(sc.derive().s.plans.item_lint("plan.work.item"), ())
+        for name, fields, accepted in (("lower", {"budget": 2}, True), ("back", {}, True),
+                                       ("added", {"secondary": checks(FROZEN, other)}, True), ("back", {}, True),
+                                       ("changed", {"secondary": checks(other)}, False), ("back", {}, True),
+                                       ("removed", {"secondary": checks()}, False), ("back", {}, True)):
+            with self.subTest(name):
+                sc.absorb({"plans/work.md": plan(**{"secondary": checks(FROZEN), **fields})})
+                self.assertTrue(every_reader(sc)["status"])
+                self.assertEqual(owed(sc, "PLAN_ACCEPT"), not accepted)
+
+    def test_a_specification_that_is_no_text(self) -> None:
+        for spec in ('["tests.conv"]', "{ x = 1 }"):
+            check = f'{{ check = "OBLIGATION.required_evidence", params = {{ spec = {spec} }} }}'
+            with self.subTest(spec):
+                sc = accepted_plan()
+                sc.absorb({"plans/work.md": plan(o1_verifier=check)})
+                every_reader(sc)
+                self.assertIn("VERIFIER", {f.code for f in sc.derive().s.plans.item_lint("plan.work.item")})
+                sc.absorb({"plans/work.md": plan()})
+                every_reader(sc)
+
+    def test_a_number_too_long_to_write(self) -> None:
+        check = f'{{ check = "BOUNDARY.frozen_interface", params = {{ symbols = [{LONG}] }} }}'
+        for name, fields in (("verifier", {"o1_verifier": check}), ("secondary", {"secondary": checks(check)}),
+                             ("budget", {"budget": LONG})):
+            with self.subTest(name):
+                sc = accepted_plan()
+                sc.absorb({"plans/work.md": plan(**fields)})
+                every_reader(sc)
+                self.assertEqual("BUDGET" in {f.code for f in sc.derive().s.plans.item_lint("plan.work.item")},
+                                 name == "budget")
+                sc.absorb({"plans/work.md": plan()})
+                every_reader(sc)
+                sc = accepted_plan(test_lint.item_block(**fields))  # as a chain accepted before lint was asked
+                self.assertEqual(owed(sc, "CONTRACT"), name != "secondary", "an accepted item with no clean contract")
+                every_reader(sc)
+                _, candidate, _ = submit(sc, {"src/solver.py": "def step():\n    return 2\n"})
+                realize(sc, candidate)
+                every_reader(sc)
+
+    def test_a_parameter_no_template_can_use(self) -> None:
+        """Lint judges names only, so such a plan can be accepted; its check then never passes (§14.4's classes)."""
+
+        for check, name, values, cls in (
+                ("BOUNDARY.frozen_interface", "symbols", ("1", "[1]", "2001-01-01", LONG), VIOLATION),
+                ("BOUNDARY.dependency_allowance", "allowance", ("1", "[[1]]", LONG), VIOLATION),
+                ("BOUNDARY.credential_values", "patterns", ("1", '["("]', '["a{99999999999}"]'), VIOLATION),
+                ("TEST_INTEGRITY.no_deletions", "selectors", ("1", "[1]", LONG), VIOLATION),
+                ("OBLIGATION.required_artifact", "artifact", ('["src/solver.py"]', "{ x = 1 }"), INCOMPLETE)):
+            for value in values:
+                with self.subTest(check, value=value[:20]):
+                    text = f'{{ check = "{check}", params = {{ {name} = {value} }} }}'
+                    sc = accepted_plan(test_lint.item_block(secondary=checks(text)))
+                    self.assertEqual(sc.derive().s.plans.item_lint("plan.work.item"), ())
+                    _, candidate, result = submit(sc, {"src/solver.py": "def step():\n    return 2\n"})
+                    realize(sc, candidate)
+                    every_reader(sc)
+                    hits = [h for h in Workflow(sc.derive()).conformance(result["id"]).hits
+                            if h.template == check and h.obligation == "o1" and h.cls != CLEAN]
+                    self.assertEqual([h.cls for h in hits], [cls])
+
+    def test_a_fault_of_a_template_is_not_the_plans(self) -> None:
+        def fault(*_args):
+            raise TypeError("a fault")
+
+        with mock.patch.object(Conformance, "_t_boundary_frozen_interface", fault), \
+                self.assertRaisesRegex(TypeError, "a fault"):
+            classes_of("BOUNDARY.frozen_interface", {"src/solver.py": "x = 1\n"}, '{ symbols = ["src.solver.step"] }')
+
+    def test_a_parameter_that_json_cannot_hold(self) -> None:
+        """An observation's parameters are JSON, without dates or such numbers: both sides are compared as text."""
+
+        self.assertEqual(params_key({"patterns": [datetime.date(2001, 1, 1)]}),
+                         params_key({"patterns": ["2001-01-01"]}))
+        self.assertEqual(params_key({"symbols": [int(LONG, 16)]}), params_key({"symbols": [LONG]}))
+
+    def test_a_subject_that_json_cannot_hold(self) -> None:
+        old = 'kind = "D4"'
+        for value, shown in (("2001-01-01", "2001-01-01"), ("10:00:00", "10:00:00"), ("[2001-01-01]", "2001-01-01"),
+                             (LONG, LONG)):
+            with self.subTest(value[:20]):
+                sc = accepted_plan()
+                sc.manifest = test_lint.MANIFEST.replace(old, f"{old}\n    subject = {value}", 1)
+                sc.absorb({})
+                self.assertIsInstance(sc.derive().s.view.manifest, Manifest, "accepted by the parser, as before")
+                self.assertIn(shown, json.dumps(every_reader(sc)["open"]))
+                sc.manifest = test_lint.MANIFEST
+                sc.absorb({})
+                every_reader(sc)
 
 
 def recorded(levels: int) -> bytes:
@@ -451,7 +610,48 @@ def recorded(levels: int) -> bytes:
 RECORDED = "ca5be0529b92a56e4bb55490d2e897222a182269398d54c42bce98490491cdfd"
 
 
+def recorded_plans() -> bytes:
+    """What a chain of plans and manifests derives whose values are odd and were read before the repair of the plan's
+    readers. It uses only interfaces the code before that repair has."""
+
+    dated = '{ check = "BOUNDARY.credential_values", params = { patterns = [2001-01-01] } }'
+    fraction = '{ check = "OBLIGATION.mutation_strength", params = { threshold = 0.5 } }'
+    word = '{ check = "TEST_INTEGRITY.no_deletions", params = { selectors = "src/" } }'
+    sc = accepted_plan(test_lint.item_block(o1_verifier=dated, secondary=checks(fraction, word)))
+    out = []
+
+    def seen(result: str | None = None) -> None:
+        state = sc.derive().s
+        items = [[work_key(p.parsed, state.plans.prose(p)), repr(p.parsed)] for _, p in state.plans.items.values()
+                 if isinstance(p.parsed, Item)]
+        hits = [] if result is None else [[h.template, h.obligation, h.cls, h.finding]
+                                          for h in Workflow(sc.derive()).conformance(result).hits]
+        out.append([observe(state), items, repr(state.plans.lint), hits])
+
+    seen()
+    for fields in ({"budget": 2}, {"budget": 99}, {"secondary": checks(word)}, {"secondary": checks(word, fraction)}):
+        sc.absorb({"plans/work.md": plan(**{"o1_verifier": dated, "secondary": checks(fraction, word), **fields})})
+        seen()
+    for subject in ("['x']", "1.5", "''", "2001-01-01"):
+        sc.manifest = test_lint.MANIFEST.replace('kind = "D4"', f'kind = "D4"\n    subject = {subject}', 1)
+        sc.absorb({})
+        seen()
+    sc.manifest = test_lint.MANIFEST
+    sc.absorb({"plans/work.md": plan(o1_verifier=dated, secondary=checks(fraction, word))})
+    _, candidate, result = submit(sc, {"src/test_x.py": "def test_a():\n    assert 1\n"})
+    realize(sc, candidate)
+    seen(result["id"])
+    return json.dumps(out, sort_keys=True).encode()
+
+
+#: ``sha256`` of :func:`recorded_plans` with the source of ``868efa158``.
+RECORDED_PLANS = "e4624e07ff217970458231fbd562f62a34ae894530757a9cb6d266ebb84f28c9"
+
+
 class ARecordedChain(unittest.TestCase):
+    def test_the_plans_read_before_derive_the_same(self) -> None:
+        self.assertEqual(hashlib.sha256(recorded_plans()).hexdigest(), RECORDED_PLANS)
+
     def test_what_parsed_before_derives_the_same(self) -> None:
         self.assertEqual(hashlib.sha256(at_depth(0, lambda: recorded(480))).hexdigest(), RECORDED)
 

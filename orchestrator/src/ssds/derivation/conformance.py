@@ -37,7 +37,7 @@ from functools import cached_property
 from typing import Any
 
 from ssds import analyzers as py
-from ssds.content import REVIEW, Check, Contract, EvidenceVerifier, Item, TreeView
+from ssds.content import REVIEW, Check, Contract, EvidenceVerifier, Item, TreeView, written
 from ssds.ledger.read import MEMORY_NONE_REASON, MEMORY_SLOTS, slot_value_ok
 
 from .frames import Frame, frame_of, in_enactment_frame, integrating_position, transformation_of
@@ -268,19 +268,35 @@ def record_params(params: Any) -> dict[str, Any]:
             if value != value or value in (float("inf"), float("-inf")):
                 raise ValueError(f"a non-finite parameter {name}")
             value = repr(value)
-        out[name] = value
+        out[name] = written(value)
     return out
 
 
 def params_key(params: Any) -> str:
     """A check's parameters compared canonically, as a contract's (TOML) and an observation's (JSON) both read them:
     equal only when the same members carry the same values (R22), a contract's fractional value read as its record
-    form (R76)."""
+    form (R76) and its date or time as text, which no template reads otherwise."""
 
     try:
-        return json.dumps(record_params(params), sort_keys=True)
+        return json.dumps(record_params(params), sort_keys=True, default=str)
     except ValueError:
-        return json.dumps({"unrepresentable": repr(dict(params or {}))}, sort_keys=True)
+        return json.dumps({"unrepresentable": repr(written(dict(params or {})))}, sort_keys=True)
+
+
+def _unusable(params: dict[str, Any]) -> list[str]:
+    """The parameters no template of this derivation can read: each is a string, or a list of strings where it names
+    several, and ``patterns`` holds regular expressions. Lint judges their names only."""
+
+    def usable(name: str, value: Any) -> bool:
+        if not isinstance(value, str) and not (name in ("symbols", "allowance", "patterns", "selectors")
+                                               and isinstance(value, list) and all(isinstance(v, str) for v in value)):
+            return False
+        try:
+            return name != "patterns" or all(re.compile(p) for p in value)
+        except Exception:  # noqa: BLE001 - whatever the expression compiler makes of a project's text
+            return False
+
+    return sorted(name for name, value in params.items() if not usable(name, value))
 
 
 def _filled(slot: str, value: Any) -> bool:
@@ -628,7 +644,13 @@ class Conformance:
                 return []  # a signal this derivation does not compute raises nothing
             return [Hit(obligation, template, INCOMPLETE, "not evaluated by this derivation and not observed by a runner",
                         waits=True)]
-        findings = method(params, contract, item)
+        try:
+            findings = method(params, contract, item)
+        except Exception:
+            unusable = _unusable(params)
+            if not unusable:
+                raise  # nothing the plan wrote
+            findings = [f"{template} cannot use the plan's {', '.join(unusable)}"]
         if not findings:
             return [Hit(obligation, template, CLEAN, "")]
         out = []

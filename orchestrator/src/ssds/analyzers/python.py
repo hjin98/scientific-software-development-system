@@ -157,14 +157,10 @@ def imports(path: str, data: bytes) -> ImportFacts:
     return facts
 
 
-_UNPARSED_IMPORTS = ImportFacts((), ("dynamic-code",))
-
-
-@total(lambda *_: _UNPARSED_IMPORTS)
 def _imports(path: str, data: bytes) -> ImportFacts:
     tree = _parse(data)
     if tree is None:
-        return _UNPARSED_IMPORTS
+        return ImportFacts((), ("dynamic-code",))
     package = module_names(path)[0].split(".") if module_names(path) else []
     if not path.endswith("__init__.py"):
         package = package[:-1]
@@ -384,7 +380,6 @@ def _is_stub(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
     return False
 
 
-@total(lambda *_: frozenset())
 def stubs(data: bytes) -> frozenset[str]:
     """Functions whose body is a placeholder: ``pass``, ``...``, ``raise NotImplementedError``, a docstring
     alone, or a ``TODO`` docstring with ``pass`` (§14.3 ``no_new_stubs``). Abstract methods are not stubs."""

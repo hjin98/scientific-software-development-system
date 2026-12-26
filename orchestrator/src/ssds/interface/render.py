@@ -137,7 +137,7 @@ def task_outcomes(holder: str) -> str:
 
 
 def _json(value: Any) -> str:
-    return json.dumps(_inert(value), sort_keys=True, ensure_ascii=False)
+    return json.dumps(_inert(value), sort_keys=True, ensure_ascii=False, default=str)  # a date in a manifest
 
 
 #: C1 addendum §4.3 (SD-285): what a view states for retained bytes it does not show.
@@ -608,10 +608,10 @@ class Renderer:
         if reattesting:
             from ssds.derivation import spending_answers
 
-            budget = (f"budget: {len(spending_answers(self.s, o.id))} of {item.budget} answers that restore nothing "
-                      "used (the REVALIDATE task's budget; a re-attestation spends none)")
+            budget = (f"budget: {len(spending_answers(self.s, o.id))} of {derivation.written(item.budget)} answers "
+                      "that restore nothing used (the REVALIDATE task's budget; a re-attestation spends none)")
         else:
-            budget = f"budget: {item.iterations} of {item.budget} iterations used"
+            budget = f"budget: {item.iterations} of {derivation.written(item.budget)} iterations used"
         escalation = "\n".join([
             budget,
             "escalation triggers: a BLOCKER, AMENDMENT_REQUEST, FINDING or CHALLENGE report; budget exhaustion, "
@@ -961,7 +961,7 @@ class Renderer:
         plan = self.s.plans.plans.get(o.plan) if o.plan else None
         objective = self._unit_text(plan.objective).strip() if plan is not None and plan.objective else "(no plan)"
         items = [f"- {i.unit} ({i.item.kind}): route {i.route.route}; discharge {i.discharge()}; "
-                 f"{i.iterations}/{i.budget} iterations"
+                 f"{i.iterations}/{derivation.written(i.budget)} iterations"
                  + (f"; failing retained work no part covers: {_json(list(i.uncovered_failing))}"
                     if i.partition is not None and i.uncovered_failing else "")
                  for i in self.w.items.all if i.plan == o.plan]
@@ -1404,8 +1404,9 @@ def _carried_text(carried: list[dict[str, Any]]) -> str:
 
 
 def _contract_json(contract: Any) -> dict[str, Any]:
-    return {"scientific": contract.scientific, "budget": contract.budget, "write_scope": list(contract.write_scope),
-            "frozen": list(contract.frozen), "evidence_specs": list(contract.evidence_specs), "homes": list(contract.homes),
+    return {"scientific": contract.scientific, "budget": derivation.written(contract.budget),
+            "write_scope": list(contract.write_scope), "frozen": list(contract.frozen),
+            "evidence_specs": list(contract.evidence_specs), "homes": list(contract.homes),
             "obligations": [[o.id, repr(o.verifier)] for o in contract.obligations], "slots": list(contract.slots)}
 
 

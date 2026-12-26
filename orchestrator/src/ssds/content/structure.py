@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from functools import cached_property, lru_cache
 from typing import Any
 
-from .manifest import GOVERNED_KEY, ID_RE, KINDS, ROLES, UNIT_FIELDS, Term, parse_scope_term
+from .manifest import GOVERNED_KEY, ID_RE, KINDS, ROLES, UNIT_FIELDS, Term, parse_scope_term, written
 
 #: Reserved system units (§1.8).
 SYSTEM_UNITS = {"ssds.manifest": "MANIFEST", "ssds.policy": "POLICY", "ssds.unclassified": "UNCLASSIFIED"}
@@ -318,7 +318,7 @@ def value_to_json(field: str, value: Any) -> Any:
         return [t.to_json() for t in value]
     if isinstance(value, tuple):
         return list(value)
-    return value
+    return written(value)
 
 
 def value_from_json(field: str, value: Any) -> Any:

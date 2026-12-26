@@ -196,13 +196,26 @@ def _ids(value: Any, what: str) -> tuple[str, ...]:
     return tuple(value)
 
 
-def _word(value: Any, member: str) -> str:
+def _word(value: Any, uid: str, member: str) -> str:
     if not isinstance(value, str):
-        raise _Grammar(f"{member} is a string")
+        raise _Grammar(f"unit {uid[:255]}: {member} is a string")  # 255: an identity's own bound (§1.9)
     return value
 
 
-def _semantic(raw: Any) -> tuple[dict[str, Any], ...]:
+def written(value: Any) -> Any:
+    """A TOML value with each integer that Python refuses to write in decimal (a hexadecimal, octal or binary one of
+    more than 4,300 decimal digits) as its hexadecimal text: no key, report or JSON document can carry it otherwise."""
+
+    try:
+        repr(value)
+    except ValueError:
+        if isinstance(value, dict):
+            return {key: written(member) for key, member in value.items()}
+        return [written(member) for member in value] if isinstance(value, list) else hex(value)
+    return value
+
+
+def _semantic(raw: Any, uid: str) -> tuple[dict[str, Any], ...]:
     if not isinstance(raw, dict) or not set(raw) <= _SEMANTIC_KEYS:
         raise _Grammar("unknown [unit.semantic] key")
     out: list[dict[str, Any]] = []
@@ -214,17 +227,17 @@ def _semantic(raw: Any) -> tuple[dict[str, Any], ...]:
         attrs = {k: v for k, v in rel.items() if k not in ("type", "object")}
         if not all(isinstance(v, str) for v in attrs.values()):
             raise _Grammar("relation attributes are strings")
-        out.append({"decl": "rel", "type": _word(rel["type"], "relation type"),
-                    "object": _word(rel["object"], "relation object"), "attrs": attrs})
+        out.append({"decl": "rel", "type": _word(rel["type"], uid, "relation type"),
+                    "object": _word(rel["object"], uid, "relation object"), "attrs": attrs})
     for group in raw.get("sdg", []):
         if not isinstance(group, dict) or set(group) != {"id", "members"}:
             raise _Grammar("an sdg has an id and members")
-        out.append({"decl": "sdg", "id": _word(group["id"], "sdg id"),
+        out.append({"decl": "sdg", "id": _word(group["id"], uid, "sdg id"),
                     "members": sorted(_ids(group["members"], "sdg members"))})
     for inv in raw.get("joint_invariants", []):
         if not isinstance(inv, dict) or set(inv) != {"id", "units"}:
             raise _Grammar("a joint invariant has an id and units")
-        out.append({"decl": "joint_invariant", "id": _word(inv["id"], "joint invariant id"),
+        out.append({"decl": "joint_invariant", "id": _word(inv["id"], uid, "joint invariant id"),
                     "units": sorted(_ids(inv["units"], "invariant units"))})
     return tuple(out)
 
@@ -268,11 +281,11 @@ def _manifest(raw: dict[str, Any]) -> Manifest:
         if (uid, "role") in decl:
             raise _Grammar(f"unit {uid} is declared twice")
         if "kind" in unit:
-            decl[(uid, "kind")] = _word(unit["kind"], "unit kind")
-        decl[(uid, "role")] = _word(unit.get("role", "leaf"), "unit role")
+            decl[(uid, "kind")] = _word(unit["kind"], uid, "kind")
+        decl[(uid, "role")] = _word(unit.get("role", "leaf"), uid, "role")
         decl[(uid, "subject")] = unit.get("subject", True)
         if "part_of" in unit:
-            decl[(uid, "part_of")] = _word(unit["part_of"], "unit part_of")
+            decl[(uid, "part_of")] = _word(unit["part_of"], uid, "part_of")
         terms = unit.get("scope", [])
         if not isinstance(terms, list):
             raise _Grammar("scope is a list of terms")
@@ -280,5 +293,5 @@ def _manifest(raw: dict[str, Any]) -> Manifest:
         if "renamed_from" in unit:
             decl[(uid, "renamed_from")] = _ids(unit["renamed_from"], "renamed_from")
         if "semantic" in unit:
-            semantic[uid] = _semantic(unit["semantic"])
+            semantic[uid] = _semantic(unit["semantic"], uid)
     return Manifest(MANIFEST_SCHEMA, decl, semantic)
