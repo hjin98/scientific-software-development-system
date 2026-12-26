@@ -15,6 +15,9 @@ import json
 import multiprocessing
 import os
 import platform
+import pwd
+import shutil
+import signal
 import subprocess
 import sys
 import tarfile
@@ -43,7 +46,9 @@ LIMITS = (
     "Fixture ledgers only. Sampling can miss a short peak. A home walk skips unreadable paths "
     "and may see a changing tree during concurrent writes. "
     "The home size counts files and directories by lstat size; the floor measures filesystem free space, "
-    "which other processes may change. No enforcement bound, production concurrency, remote witnesses, "
+    "which other processes may change. M3's floor trials need an otherwise quiet filesystem. "
+    "M1's admission_s includes two calibration walks and fixture signing by ssh-keygen. "
+    "No enforcement bound, production concurrency, remote witnesses, "
     "actual exhausted filesystem, delayed allocation, inode exhaustion or power-loss recovery is measured."
 )
 
@@ -52,16 +57,18 @@ def new_scratch(path: Path) -> Path:
     """Claim one empty directory and create a private child for this invocation."""
 
     reserved = {".ssds", ".ssh", ".git"}
-    if reserved.intersection(path.parts):
+    resolved = path.resolve()
+    if reserved.intersection((*path.parts, *resolved.parts)):
         raise ValueError("scratch must be outside .ssds, .ssh and .git")
     if path.is_symlink():
         raise ValueError("scratch must be a directory, without a final symlink")
-    path = path.resolve()
-    if reserved.intersection(path.parts):
-        raise ValueError("scratch must be outside .ssds, .ssh and .git")
+    path = resolved
     configured = os.environ.get("SSDS_HOME")
-    if configured and path.is_relative_to(Path(configured).expanduser().absolute()):
+    if configured and path.is_relative_to(Path(configured).expanduser().resolve()):
         raise ValueError("scratch must be outside the configured SSDS home")
+    for user in (Path.home(), Path(pwd.getpwuid(os.getuid()).pw_dir)):
+        if path.is_relative_to((user / ".ssds").resolve()):
+            raise ValueError("scratch must be outside the default SSDS home")
     if path.exists():
         if not path.is_dir() or any(path.iterdir()):
             raise ValueError("scratch must be an empty directory")
@@ -139,7 +146,7 @@ class Samples:
     """Sample logical size and free bytes, taking explicit observations at boundaries too."""
 
     root: Path
-    memory: Callable[[], int | None] = resources.resident
+    memory: Callable[[], int | None] | None = None
     start: int = field(init=False)
     free_start: int = field(init=False)
     end: int = field(init=False)
@@ -153,7 +160,7 @@ class Samples:
 
     def sample(self) -> tuple[int, int]:
         size, free = disk(self.root)
-        used = self.memory()
+        used = self.memory() if self.memory is not None else None
         self.high = max(self.high, size)
         self.low = free if self.low is None else min(self.low, free)
         if used is not None:
@@ -188,7 +195,7 @@ class Samples:
                 "free_start_bytes": self.free_start, "free_min_sampled_bytes": self.low,
                 "free_end_bytes": self.free_end, "cap_overshoot_sampled_bytes": max(0, self.high - cap),
                 "floor_overshoot_sampled_bytes": max(0, floor - self.low), "samples": self.count,
-                "anonymous_peak_sampled_bytes": self.peak}
+                **({"anonymous_peak_sampled_bytes": self.peak} if self.memory is not None else {})}
 
 
 @dataclass
@@ -225,19 +232,22 @@ def writer(root: Path, operation, gate_ready=None) -> dict:
     writes: list[Write] = []
     lock_waits = []
     checks = []
-    real_check, real_refuse = resources.DiskGate.check, resources.DiskGate._refuse
+    real_check, real_verify = resources.DiskGate.check, resources.DiskGate.verify
+    real_refuse = resources.DiskGate._refuse
     real_writer = qualification.Home.writer
 
     def check(gate, estimate, what):
         write = Write(what, estimate, time.monotonic_ns())
-        if writes:
+        if writes and writes[-1].end is None:
             writes[-1].end = write.start
         writes.append(write)
-        try:
-            real_check(gate, estimate, what)
-            write.passed = time.monotonic_ns()
-        finally:
-            checks.append({"what": what, "stage": "before", "passed": write.passed is not None})
+        real_check(gate, estimate, what)
+        write.passed = time.monotonic_ns()
+
+    def verify(gate, what):
+        # The import finished before its post-write gate started walking the home.
+        writes[-1].end = time.monotonic_ns()
+        real_verify(gate, what)
 
     def refuse(gate, what, estimate, size, free):
         # _refuse runs after the walk and free-space observation; verify uses the same decision with estimate zero.
@@ -267,6 +277,7 @@ def writer(root: Path, operation, gate_ready=None) -> dict:
                                "acquired": acquired is not None})
 
     with mock.patch.object(resources.DiskGate, "check", check), \
+            mock.patch.object(resources.DiskGate, "verify", verify), \
             mock.patch.object(resources.DiskGate, "_refuse", refuse), \
             mock.patch.object(qualification.Home, "writer", lock):
         result, reason = "passed", None
@@ -274,9 +285,8 @@ def writer(root: Path, operation, gate_ready=None) -> dict:
             operation()
         except (resources.ResourceExhausted, AdmissionHalted, append.AppendRefused, append.AppendFailed) as why:
             result, reason = type(why).__name__, str(why)
-        ended = time.monotonic_ns()
-        if writes:
-            writes[-1].end = ended
+        if writes and writes[-1].end is None:
+            writes[-1].end = time.monotonic_ns()
     size, free = disk(root)
     return {"pid": os.getpid(), "result": result, "reason": reason, "writes": [vars(write) for write in writes],
             "gate_checks": checks, "lock_waits": lock_waits, "after_home_bytes": size, "after_free_bytes": free}
@@ -284,16 +294,29 @@ def writer(root: Path, operation, gate_ready=None) -> dict:
 
 def import_fixture(scratch: Path, count: int, payload: int) -> tuple[Path, Path, list[tuple[Path, str]]]:
     scratch.mkdir(mode=0o700)
-    home = scratch / "home"
-    home.mkdir(mode=0o700)
-    repo = home / "ledger.git"
-    append.create_ledger_repository(repo)
+    repos = []
+    for name in ("home", "calibration"):
+        home = scratch / name
+        home.mkdir(mode=0o700)
+        repos.append(append.create_ledger_repository(home / "ledger.git"))
     products = []
     for number in range(count):
         source = init_repo(scratch / f"product-{number}")
         (source / "payload").write_bytes(os.urandom(payload))
         products.append((source, commit(source, "fixture import")))
-    return home, repo, products
+    return repos[0], repos[1], products
+
+
+def receive(connection, samples: Samples, timeout: float):
+    deadline = time.monotonic() + timeout
+    while not connection.poll(INTERVAL):
+        samples.sample()
+        if time.monotonic() >= deadline:
+            raise TimeoutError("fixture worker did not reach its next observation")
+    try:
+        return connection.recv()
+    except EOFError:
+        raise RuntimeError("fixture worker exited without a report") from None
 
 
 def processes(home: Path, operations: list, cap: int, floor: int, *, schedule: str, samples: Samples) -> list[dict]:
@@ -325,26 +348,9 @@ def processes(home: Path, operations: list, cap: int, floor: int, *, schedule: s
         pending.append(item)
         return item
 
-    def memory():
-        measurements = [process_anon(child.pid) for child, _ in pending if child.is_alive()]
-        return sum(measurements) if measurements and None not in measurements else None
-
-    samples.memory = memory
-
-    def receive(connection, timeout):
-        deadline = time.monotonic() + timeout
-        while not connection.poll(INTERVAL):
-            samples.sample()
-            if time.monotonic() >= deadline:
-                raise TimeoutError("fixture writer did not reach its next observation")
-        try:
-            return connection.recv()
-        except EOFError:
-            raise RuntimeError("fixture writer exited without a report") from None
-
     def finish(item):
         child, connection = item
-        report = receive(connection, 35)
+        report = receive(connection, samples, 35)
         child.join(2)
         if child.exitcode != 0:
             raise RuntimeError(f"fixture writer exited with {child.exitcode}")
@@ -358,7 +364,7 @@ def processes(home: Path, operations: list, cap: int, floor: int, *, schedule: s
             launch(operation)
         if schedule == "staggered":
             for _, connection in pending:
-                if receive(connection, 20) != "walked":
+                if receive(connection, samples, 20) != "walked":
                     raise RuntimeError("fixture writer returned before the scheduled gate decision")
         result = []
         for item in pending:
@@ -375,13 +381,14 @@ def processes(home: Path, operations: list, cap: int, floor: int, *, schedule: s
 
 
 def import_trial(path: Path, count: int, payload: int, *, schedule: str, floor_trial: bool = False) -> dict:
-    root, repo, products = import_fixture(path, count, payload)
+    repo, calibration_repo, products = import_fixture(path, count, payload)
+    root, calibration_root = repo.parent, calibration_repo.parent
     estimates = [append.import_estimate(repo, source, [oid]) for source, oid in products]
     size, free = disk(root)
     cap = resources.DEFAULT_DISK_CAP if floor_trial else size + 3 * max(estimates) // 2
     floor = max(resources.DEFAULT_DISK_FLOOR, free - 3 * max(estimates) // 2) if floor_trial \
         else resources.DEFAULT_DISK_FLOOR
-    samples = Samples(root, memory=lambda: None)
+    samples = Samples(root)
     samples.begin()
     reports = processes(root, [lambda source=source, oid=oid: append.import_commits(repo, source, [oid], home=root)
                                for source, oid in products], cap, floor, schedule=schedule, samples=samples)
@@ -389,10 +396,6 @@ def import_trial(path: Path, count: int, payload: int, *, schedule: str, floor_t
     # Confirm where objects ended up even when the post-write gate refused.
     present = [append._git(repo, ["cat-file", "-e", oid], check=False).returncode == 0 for _, oid in products]
     # A fresh repository and a separate single write, with ample room for its calibration.
-    calibration_root = path / "calibration"
-    calibration_root.mkdir()
-    calibration_repo = calibration_root / "ledger.git"
-    append.create_ledger_repository(calibration_repo)
     source, oid = products[0]
     with limits(calibration_root, cap=resources.DEFAULT_DISK_CAP, floor=resources.DEFAULT_DISK_FLOOR):
         calibration = calibrate(calibration_root,
@@ -403,14 +406,13 @@ def import_trial(path: Path, count: int, payload: int, *, schedule: str, floor_t
 
 def writer_values(samples: Samples, cap: int, floor: int, reports: list[dict]) -> dict:
     writes = [write for report in reports for write in report["writes"]]
-    readings = [check for report in reports for check in report["gate_checks"] if "home" in check] + [
+    readings = [check for report in reports for check in report["gate_checks"]] + [
         write for write in writes if write["home"] is not None]
     samples.high = max([samples.high] + [report["after_home_bytes"] for report in reports] +
                        [reading["home"] for reading in readings])
     samples.low = min([samples.low] + [report["after_free_bytes"] for report in reports] +
                       [reading["free"] for reading in readings])
-    return {**samples.values(cap, floor), "workers": reports, "in_flight_estimate_bytes": in_flight(writes),
-            "memory_ceiling_bytes": resources.configured_ceiling(samples.root)}
+    return {**samples.values(cap, floor), "workers": reports, "in_flight_estimate_bytes": in_flight(writes)}
 
 
 def calibrate(root: Path, operation) -> dict:
@@ -445,39 +447,91 @@ def seed(ledger: ledgers.Ledger, length: int) -> None:
         raise RuntimeError("fixture prefix did not qualify")
 
 
-def length_trial(path: Path, deployment: str, length: int) -> dict:
+def measure_length(ledger: ledgers.Ledger, length: int) -> dict:
+    root = ledger.home.root
+    access = ledgers.Access(ledger)
+    timings = {}
+
+    def measure(name, call, *args, **kwargs):
+        start = time.perf_counter()
+        value = call(*args, **kwargs)
+        timings[name] = time.perf_counter() - start
+        return value
+
+    measure("walk_s", resources.home_size, root)
+    chain = measure("chain_read_s", access.chain)
+    reports, statements = measure("witness_read_s", access.witness_reports, ledger.folders)
+    mark, pin = access.high_water(), access.pinned()
+    held = measure("qualify_s", qualification.currentness, chain, reports, statements, mark, pin=pin)
+    if not held.current:
+        raise RuntimeError("fixture did not qualify at the measured head")
+    measure("derive_s", derive, chain, ledger.case.trees)
+
+    position = None
+
+    def ordinary():
+        nonlocal position
+        position = ledger.ordinary()
+
+    admission = measure("admission_s", calibrate, root, ordinary)
+    if admission["result"] != "passed" or position != length:
+        raise RuntimeError(f"ordinary fixture admission did not append at {length}: {admission}")
+    return {**timings, "calibration": admission}
+
+
+@contextlib.contextmanager
+def length_worker(target, *args):
+    # Seeding and every repeat fork from the coordinator, which never reads or derives the long ledger.
+    child = multiprocessing.get_context("fork").Process(target=target, args=args)
+    child.start()
+    try:
+        yield child
+    finally:
+        if child.is_alive():
+            child.kill()
+        child.join()
+        child.close()
+
+
+def length_trials(path: Path, deployment: str, length: int, repeats: int):
     with fixture(ledgers.Fixture, path) as case:
         ledger = case.ledger(deployment)
-        seed(ledger, length)
+        with length_worker(seed, ledger, length) as child:
+            child.join()
+            if child.exitcode != 0:
+                raise RuntimeError(f"fixture seeding exited with {child.exitcode}")
         root = ledger.home.root
-        access = ledgers.Access(ledger)
-        timings = {}
-
-        def measure(name, call, *args):
-            start = time.perf_counter()
-            value = call(*args)
-            timings[name] = time.perf_counter() - start
-            return value
-
         settings = resources.settings(root)
-        with Samples(root) as samples:
-            measure("walk_s", resources.home_size, root)
-            chain = measure("chain_read_s", access.chain)
-            reports, statements = measure("witness_read_s", access.witness_reports, ledger.folders)
-            mark, pin = access.high_water(), access.pinned()
-            start = time.perf_counter()
-            held = qualification.currentness(chain, reports, statements, mark, pin=pin)
-            timings["qualify_s"] = time.perf_counter() - start
-            if not held.current:
-                raise RuntimeError("fixture did not qualify at the measured head")
-            measure("derive_s", derive, chain, ledger.case.trees)
-            admission = measure("admission_s", calibrate, root, ledger.ordinary)
-        if admission["result"] != "passed" or ledger.chain().entries[-1].position != length:
-            raise RuntimeError(f"ordinary fixture admission did not append: {admission}")
-        return {**writer_values(samples, settings.disk_cap, settings.disk_floor, [admission]), **timings,
-                "deployment": deployment, "entries_before": length,
-                "memory_ceiling_bytes": resources.configured_ceiling(root), "calibration": admission,
-                "witnesses": "FILE" if deployment == "LOCAL_TRUST" else "fixture folders for quorum witnesses"}
+        snapshot = case.root.rename(path / "seed")
+
+        for repeat in range(1, repeats + 1):
+            observed_context = context(path)
+            # Restore the whole fixture at its original path, including the signed FILE witness paths.
+            shutil.copytree(snapshot, case.root)
+            samples = Samples(root)
+            samples.begin()
+            reader, sender = multiprocessing.get_context("fork").Pipe(duplex=False)
+
+            def run():
+                reader.close()
+                with sender:
+                    sender.send(measure_length(ledger, length))
+
+            with reader, sender, length_worker(run) as child:
+                sender.close()
+                samples.memory = lambda: process_anon(child.pid)
+                samples.sample()
+                result = receive(reader, samples, 120)
+                child.join(2)
+                if child.exitcode != 0:
+                    raise RuntimeError(f"fixture measurement exited with {child.exitcode}")
+                samples.finish()
+            yield {"repeat": repeat, **observed_context,
+                   **writer_values(samples, settings.disk_cap, settings.disk_floor, [result["calibration"]]), **result,
+                   "deployment": deployment, "entries_before": length,
+                   "memory_ceiling_bytes": resources.configured_ceiling(root),
+                   "witnesses": "FILE" if deployment == "LOCAL_TRUST" else "fixture folders for quorum witnesses"}
+            case.root.rename(path / f"repeat-{repeat}")
 
 
 def admission_trial(path: Path, count: int, *, shared: bool) -> dict:
@@ -488,7 +542,7 @@ def admission_trial(path: Path, count: int, *, shared: bool) -> dict:
         root = case.home.root
         settings = resources.settings(root)
         operations = [ledger.ordinary for ledger in (led * count if shared else led)]
-        samples = Samples(root, memory=lambda: None)
+        samples = Samples(root)
         samples.begin()
         reports = processes(root, operations, settings.disk_cap, settings.disk_floor,
                             schedule="concurrent", samples=samples)
@@ -511,7 +565,7 @@ def run_trial(path: Path, excess: int) -> dict:
         cap, floor = resources.home_size(root) + 1_000_000, resources.DEFAULT_DISK_FLOOR
         readings = {}
         execute, remove, send = ex.sandbox.execute, ex.workspaces.remove_run, ex._send
-        samples = Samples(root)
+        samples = Samples(root, memory=resources.resident)
         samples.begin()
 
         def output(workspace, tree, provider, bound):
@@ -546,9 +600,7 @@ def run_trial(path: Path, excess: int) -> dict:
         before, after = readings["before_cleanup_bytes"], readings["after_cleanup_bytes"]
         return {**writer_values(samples, cap, floor, [observed]), **readings, "output_excess_bytes": excess,
                 "next_gate": gates[1], "crossing_removed_by_cleanup_bytes": max(0, before - max(cap, after)),
-            "other_home_growth_before_cleanup_bytes": before - readings["after_output_bytes"],
-                "calibration": {"run_home_growth_bytes": observed["after_home_bytes"] - samples.start,
-                                "run_output_logical_bytes": readings["output_logical_bytes"]}}
+                "memory_ceiling_bytes": resources.configured_ceiling(root)}
 
 
 def archive(revision: str, target: Path) -> None:
@@ -582,22 +634,20 @@ def perf_trial(checkout: Path, path: Path, excluded: Path, shape: tuple[str, ...
     orchestrator = checkout / "orchestrator"
     work, report = path / "work", path / "perf.json"
     env = {**os.environ, "PYTHONPATH": str(orchestrator / "src")}
-    # Like the existing perf harness's fixture tests, give its default-home guard a fixture password entry.
-    # The script, its guard, and its run arguments otherwise execute unchanged from their own checkout.
-    bootstrap = (
-        "import os, pwd, runpy, sys; from types import SimpleNamespace; "
-        "pwd.getpwuid = lambda uid: SimpleNamespace(pw_dir=os.environ['HOME']); "
-        "sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')"
-    )
-    argv = [sys.executable, "-c", bootstrap, str(orchestrator / "scripts" / "perf_harness.py"), "run",
+    argv = [sys.executable, str(orchestrator / "scripts" / "perf_harness.py"), "run",
             "--work", str(work), "--report", str(report), "--exclude-key", str(excluded), *shape]
     observed_context = context(path)
     with (path / "perf.log").open("x") as log, \
-            subprocess.Popen(argv, cwd=orchestrator, env=env, stdout=log, stderr=subprocess.STDOUT) as process:
-        samples = Samples(work / "home", memory=lambda: process_anon(process.pid))
-        with samples:
-            if process.wait() != 0:
-                raise RuntimeError(f"perf_harness failed; see {log.name}")
+            subprocess.Popen(argv, cwd=orchestrator, env=env, stdout=log, stderr=subprocess.STDOUT,
+                             start_new_session=True) as process:
+        try:
+            with Samples(work / "home", memory=lambda: process_anon(process.pid)) as samples:
+                if process.wait() != 0:
+                    raise RuntimeError(f"perf_harness failed; see {log.name}")
+        finally:
+            if process.returncode is None:
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(process.pid, signal.SIGKILL)
     result = json.loads(report.read_text())
     return {**observed_context, **samples.values(resources.DEFAULT_DISK_CAP, resources.DEFAULT_DISK_FLOOR),
             "memory_ceiling_bytes": resources.configured_ceiling(), "report": str(report),
@@ -612,9 +662,9 @@ def workload(which: str, scratch: Path, revision: str) -> None:
             raise ValueError("M1 requires a scratch directory on disk")
         for deployment, length in [("LOCAL_TRUST", n) for n in (100, 400, 1600)] + [
                 ("TEAM", 400), ("HARDENED", 400)]:
-            for repeat in range(1, 6):
-                path = scratch / f"{deployment}-{length}-{repeat}"
-                emit({"M": which, "repeat": repeat, **context(scratch), **length_trial(path, deployment, length)})
+            path = scratch / f"{deployment}-{length}"
+            for result in length_trials(path, deployment, length, 5):
+                emit({"M": which, **result})
     elif which == "M2":
         old = git(REPOSITORY, "rev-parse", f"{BEFORE_H1}^{{commit}}")
         checkouts = {old: scratch / "before-h1", revision: scratch / "current"}
@@ -645,17 +695,26 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("workload", choices=("M1", "M2", "M3", "M4"))
     parser.add_argument("scratch", type=Path, help="new or empty directory outside a ledger home")
     args = parser.parse_args(argv)
+
+    def interrupted(signum, _frame):
+        raise RuntimeError(f"received {signal.Signals(signum).name}")
+
+    previous = signal.signal(signal.SIGTERM, interrupted)
     try:
         scratch = new_scratch(args.scratch)
         with isolated(scratch):
             revision = git(REPOSITORY, "rev-parse", "HEAD")
-            emit({"M": args.workload, "scratch": str(scratch), "commit": revision, "python": platform.python_version(),
+            emit({"M": args.workload, "scratch": str(scratch), "commit": revision,
+                  "worktree_dirty": bool(git(REPOSITORY, "status", "--porcelain")),
+                  "python": platform.python_version(),
                   "git": git(REPOSITORY, "--version"), "sample_interval_s": INTERVAL, "limits": LIMITS,
                   **context(scratch)})
             workload(args.workload, scratch, revision)
     except (OSError, ValueError, RuntimeError, resources.ResourceExhausted, subprocess.CalledProcessError) as why:
         print(f"resource harness stopped: {why}", file=sys.stderr)
         return 1
+    finally:
+        signal.signal(signal.SIGTERM, previous)
     return 0
 
 

@@ -13,12 +13,15 @@ import itertools
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
+import time
 import unittest
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest import mock
 
@@ -911,8 +914,10 @@ class ResourceHarness(unittest.TestCase):
         self.assertEqual(len({worker["pid"] for worker in workers}), 4)
         self.assertEqual(report["commits_present"], [True, False, False, False])
         self.assertEqual([worker["result"] for worker in workers], ["passed"] + ["ResourceExhausted"] * 3)
-        self.assertEqual([worker["gate_checks"][-1]["stage"] for worker in workers], ["after"] + ["before"] * 3)
-        self.assertEqual([worker["gate_checks"][-1]["passed"] for worker in workers], [True, False, False, False])
+        self.assertEqual([worker["writes"][0]["passed"] is not None for worker in workers],
+                         [True, False, False, False])
+        self.assertEqual([[(row["stage"], row["passed"]) for row in worker["gate_checks"]] for worker in workers],
+                         [[("after", True)], [], [], []])
         self.assertEqual(report["in_flight_estimate_bytes"], report["estimates_bytes"][0])
         self.assertEqual(report["cap_overshoot_sampled_bytes"], 0)
 
@@ -930,6 +935,117 @@ class ResourceHarness(unittest.TestCase):
         self.assertEqual(report["above_estimate_bytes"], folder.stat().st_size)
         self.assertGreater(report["above_estimate_bytes"], 0)
 
+    def test_lock_wait_records_a_contended_writer_lock(self) -> None:
+        h = self.harness
+        with h.fixture(h.ledgers.Fixture, self.scratch / "lock") as case, contextlib.ExitStack() as holder:
+            ledger = case.ledger()
+            ledger.read()
+            holder.enter_context(ledger.home.writer(ledger.name))
+            flock = h.qualification.fcntl.flock
+            now = 1
+
+            def release_after_contention(*args):
+                nonlocal now
+                try:
+                    flock(*args)
+                except BlockingIOError:
+                    now += 2_000_000_000
+                    holder.close()
+                    raise
+
+            with mock.patch.object(h.qualification.fcntl, "flock", release_after_contention), \
+                    mock.patch.object(h, "time", SimpleNamespace(monotonic_ns=lambda: now)):
+                report = h.writer(case.home.root, ledger.ordinary)
+            self.assertEqual(report["result"], "passed")
+            self.assertEqual(report["lock_waits"], [{"ledger": ledger.name, "seconds": 2.0, "acquired": True}])
+
+    def test_lowest_free_space_uses_samples_and_worker_readings(self) -> None:
+        h = self.harness
+        root = self.scratch / "space"
+        root.mkdir()
+        with h.limits(root, cap=1, floor=100):
+            samples = h.Samples(root)
+            with mock.patch.object(resources, "free_space", side_effect=[800, 300, 700, 250, 500]):
+                samples.begin()
+                samples.sample()
+                report = h.writer(root, lambda: resources.check_disk(root, 1, "fixture"))
+                samples.finish()
+            self.assertEqual(report["result"], "passed")
+            self.assertEqual(samples.low, 300)
+            self.assertEqual(report["after_free_bytes"], 250)
+            summary = h.writer_values(samples, 1, 100, [report])
+            self.assertEqual(summary["free_min_sampled_bytes"], 250)
+
+    def test_length_repeats_sample_the_worker_and_restore_the_seed(self) -> None:
+        h = self.harness
+        path = self.scratch / "length"
+        with mock.patch.object(h, "process_anon", return_value=17) as memory:
+            results = list(h.length_trials(path, "LOCAL_TRUST", 2, 2))
+        pids = {result["workers"][0]["pid"] for result in results}
+        self.assertEqual(len(pids), 2)
+        self.assertNotIn(os.getpid(), pids)
+        self.assertEqual({call.args[0] for call in memory.call_args_list}, pids)
+        self.assertEqual([result["anonymous_peak_sampled_bytes"] for result in results], [17, 17])
+        self.assertEqual([result["entries_before"] for result in results], [2, 2])
+        self.assertEqual(results[0]["home_start_bytes"], results[1]["home_start_bytes"])
+        ref = ledger_ref("l1")
+
+        def at(folder, suffix=""):
+            repo = path / folder / "ssds-home" / "ledgers" / "l1.git"
+            return git(repo, "rev-parse", f"{ref}{suffix}")
+
+        expected = at("seed")
+        self.assertEqual([at("repeat-1", "^"), at("repeat-2", "^")], [expected, expected])
+
+    def test_sigterm_ends_and_reaps_the_perf_child(self) -> None:
+        # Hold the launched script at a predictable point while the real M2 launcher waits for it.
+        scripts = self.scratch / "orchestrator" / "scripts"
+        scripts.mkdir(parents=True)
+        (scripts / "perf_harness.py").write_text(
+            "import os, signal, sys\n"
+            "from pathlib import Path\n"
+            "ready = Path(sys.argv[sys.argv.index('--exclude-key') + 1])\n"
+            "temp = ready.with_suffix('.tmp')\n"
+            "temp.write_text(str(os.getpid()))\n"
+            "temp.rename(ready)\n"
+            "signal.pause()\n"
+        )
+        ready = self.scratch / "perf.pid"
+        launcher = (
+            "import sys; from pathlib import Path; from tests.ssds import resource_harness as h; "
+            "checkout, ready, scratch = map(Path, sys.argv[1:]); "
+            "h.workload = lambda _, where, rev: h.perf_trial(checkout, where / 'perf', ready); "
+            "sys.exit(h.main(['M2', str(scratch)]))"
+        )
+        with subprocess.Popen([sys.executable, "-c", launcher, str(self.scratch), str(ready),
+                               str(self.scratch / "run")], stdout=subprocess.PIPE, stderr=subprocess.PIPE) as parent:
+            try:
+                deadline = time.monotonic() + 5
+                while not ready.exists() and parent.poll() is None and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                self.assertTrue(ready.exists(), "perf child did not announce its PID")
+                pid = int(ready.read_text())
+                proc = Path(f"/proc/{pid}")
+                try:
+                    parent.terminate()
+                    try:
+                        _, stderr = parent.communicate(timeout=3)
+                    except subprocess.TimeoutExpired:
+                        self.fail("harness still waiting for the perf child after SIGTERM")
+                    self.assertFalse(proc.exists(), "perf child was not reaped")
+                    self.assertEqual(parent.returncode, 1, stderr)
+                    self.assertIn(b"received SIGTERM", stderr)
+                finally:
+                    with contextlib.suppress(FileNotFoundError, ProcessLookupError):
+                        if os.fsencode(scripts / "perf_harness.py") in (proc / "cmdline").read_bytes().split(b"\0"):
+                            os.kill(pid, signal.SIGKILL)
+            finally:
+                if parent.poll() is None:
+                    try:
+                        parent.wait(timeout=2)
+                    except subprocess.TimeoutExpired:
+                        parent.kill()
+
     def test_refuses_nonempty_scratch_and_ignores_an_ambient_home(self) -> None:
         probe = self.scratch / "probe"
         probe.mkdir()
@@ -938,7 +1054,9 @@ class ResourceHarness(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "empty"):
             self.harness.new_scratch(probe)
         self.assertEqual(list(probe.iterdir()), [sentinel])
-        with mock.patch.dict(os.environ, {"SSDS_HOME": str(probe)}):
+        alias = self.scratch / "alias"
+        alias.symlink_to(probe, target_is_directory=True)
+        with mock.patch.dict(os.environ, {"SSDS_HOME": str(alias)}):
             with self.assertRaisesRegex(ValueError, "configured SSDS home"):
                 self.harness.new_scratch(probe / "new")
             nested = self.harness.new_scratch(self.scratch / "empty")
@@ -946,7 +1064,14 @@ class ResourceHarness(unittest.TestCase):
                 home = Path(os.environ["SSDS_HOME"])
                 self.assertEqual(home.parent, nested)
                 self.assertEqual(list(home.iterdir()), [])
+        user = self.scratch / "fake-user"
+        user.mkdir()
+        (user / ".ssds").symlink_to(probe, target_is_directory=True)
+        with mock.patch.dict(os.environ, {"HOME": str(user)}):
+            with self.assertRaisesRegex(ValueError, "default SSDS home"):
+                self.harness.new_scratch(probe / "new")
         self.assertEqual(sentinel.read_bytes(), b"keep")
+
 
 if __name__ == "__main__":
     unittest.main()
