@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 import tomllib
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -202,17 +204,16 @@ def _word(value: Any, uid: str, member: str) -> str:
     return value
 
 
-def written(value: Any) -> Any:
-    """A TOML value with each integer that Python refuses to write in decimal (a hexadecimal, octal or binary one of
-    more than 4,300 decimal digits) as its hexadecimal text: no key, report or JSON document can carry it otherwise."""
+def in_full(write: Callable[[Any], str], value: Any) -> str:
+    """``write(value)`` where the value may hold an integer of more than 4,300 decimal digits, which TOML has in its
+    other bases and Python refuses to write. The limit belongs to the interpreter; SSDS starts no thread."""
 
+    before = sys.get_int_max_str_digits()
+    sys.set_int_max_str_digits(0)
     try:
-        repr(value)
-    except ValueError:
-        if isinstance(value, dict):
-            return {key: written(member) for key, member in value.items()}
-        return [written(member) for member in value] if isinstance(value, list) else hex(value)
-    return value
+        return write(value)
+    finally:
+        sys.set_int_max_str_digits(before)
 
 
 def _semantic(raw: Any, uid: str) -> tuple[dict[str, Any], ...]:

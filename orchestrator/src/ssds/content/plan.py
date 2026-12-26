@@ -21,7 +21,7 @@ from typing import Any
 from ssds.analyzers import total
 
 from .lines import directives, split_lines
-from .manifest import ID_RE, SEGMENT_RE, written
+from .manifest import ID_RE, SEGMENT_RE, in_full
 from .resolve import ATX_HEADING, FENCE_OPEN, Span
 from .structure import Structure
 from .view import ABSENT, TreeView
@@ -72,7 +72,7 @@ class Check:
     params: tuple[tuple[str, Any], ...] = ()
 
     def __repr__(self) -> str:  # a dataclass's own, for every value TOML has: keys, briefs and reports carry it
-        return f"Check(template={self.template!r}, params={tuple(written(dict(self.params)).items())!r})"
+        return f"Check(template={self.template!r}, params={in_full(repr, self.params)})"
 
 
 @dataclass(frozen=True)

@@ -7,6 +7,7 @@ Expected values are H7R2's table and the plan's test rows, never computed by the
 
 from __future__ import annotations
 
+import dataclasses
 import datetime
 import hashlib
 import json
@@ -22,8 +23,8 @@ from unittest import mock
 from ssds.analyzers import classify, pem, python
 from ssds.cli import HomeAccess
 from ssds.content import (
-    Entry, GitReadError, Item, ItemFailure, Manifest, ManifestFailure, SpecDeclaration, SpecFailure, Structure, Tree, TreeView,
-    merge3, parse_item, parse_manifest, parse_spec, static_errors,
+    Check, Entry, GitReadError, Item, ItemFailure, Manifest, ManifestFailure, SpecDeclaration, SpecFailure, Structure, Tree, TreeView,
+    in_full, merge3, parse_item, parse_manifest, parse_spec, static_errors,
 )
 from ssds.content.lines import comment_bodies
 from ssds.derivation import Workflow
@@ -472,6 +473,7 @@ class AnAbsorbedFile(RequestFixture):
 
 
 LONG = "0x" + "f" * 5000  # more decimal digits than Python writes; the TOML parser takes it in this base only
+DECIMAL = in_full(str, int(LONG, 16))
 FROZEN = '{ check = "BOUNDARY.frozen_interface", params = { symbols = ["src.solver.step"] } }'
 
 
@@ -492,7 +494,8 @@ def every_reader(sc) -> dict:
                                         withheld=(), qualification=None, workflow=w, gate_receipt=None)
     session.doctrine = lambda _commit, _path: None
     out = {"status": session.status(), "inspect": Renderer(w, {}, lambda *_: None).inspector(),
-           "open": {o.id: session.open(o.id) for o in w.obligations}}
+           "open": {o.id: session.open(o.id) for o in w.obligations},
+           "obligations": {o.id: session.ask("explain", o.id) for o in w.obligations}}
     for query in ("blocked", "stale", "governs", "depends", "explain", "history"):
         out[query] = {unit: session.ask(query, unit) for unit in ("src", "plan.work")}
     return json.loads(json.dumps(out, default=str))  # as the command line and MCP write it
@@ -550,6 +553,50 @@ class APlan(unittest.TestCase):
                 realize(sc, candidate)
                 every_reader(sc)
 
+    def test_a_number_too_long_under_many_tables(self) -> None:
+        """A dotted key of 1,100 levels, which the parser takes without recursion."""
+
+        check = f'{{ check = "BOUNDARY.credential_values", params.{"a." * 1100}patterns = {LONG} }}'
+        sc = accepted_plan()
+        for block in (plan(o1_verifier=check), plan()):
+            sc.absorb({"plans/work.md": block})
+            self.assertIsInstance(sc.derive().s.plans.items["plan.work.item"][1].parsed, Item)
+            every_reader(sc)
+        sc = accepted_plan(test_lint.item_block(o1_verifier=check))
+        every_reader(sc)
+
+    def test_a_number_and_the_text_that_spells_it(self) -> None:
+        """SD-52: a changed verifier is other work, so the acceptance of the text supplies nothing for the number."""
+
+        def frozen(value: str) -> str:
+            return f'{{ check = "BOUNDARY.frozen_interface", params = {{ symbols = [{value}] }} }}'
+
+        for text in (LONG, DECIMAL):
+            sc = accepted_plan(test_lint.item_block(o1_verifier=frozen(f'"{text}"')))
+            self.assertTrue(owed(sc, "IMPLEMENT"))
+            sc.absorb({"plans/work.md": plan(o1_verifier=frozen(LONG))})
+            self.assertTrue(owed(sc, "PLAN_ACCEPT"))
+            self.assertFalse(owed(sc, "IMPLEMENT"))
+
+    def test_the_text_of_a_check_is_a_dataclasss_own(self) -> None:
+        @dataclasses.dataclass(frozen=True)
+        class Plain:
+            template: str
+            params: tuple
+
+        for value in (1, 2.5, "a'b\"", True, [1, {"b": [2]}], datetime.date(2001, 1, 1), datetime.time(1, 2), 10**4299):
+            params = (("x", value), ("y", "z"))
+            self.assertEqual(repr(Check("A.b", params)), "Check(" + repr(Plain("A.b", params)).split("Plain(", 1)[1])
+
+    def test_the_digit_limit_is_put_back(self) -> None:
+        self.addCleanup(sys.set_int_max_str_digits, sys.get_int_max_str_digits())
+        sys.set_int_max_str_digits(5000)
+        repr(Check("A.b", (("x", int(LONG, 16)),)))
+        self.assertEqual(sys.get_int_max_str_digits(), 5000)
+        with self.assertRaises(TypeError):
+            in_full(json.dumps, datetime.date(2001, 1, 1))
+        self.assertEqual(sys.get_int_max_str_digits(), 5000)
+
     def test_a_parameter_no_template_can_use(self) -> None:
         """Lint judges names only, so such a plan can be accepted; its check then never passes (§14.4's classes)."""
 
@@ -598,16 +645,18 @@ class APlan(unittest.TestCase):
                 classes_of("OBLIGATION.required_artifact", {"src/solver.py": "x = 1\n"}, "{ artifact = [1] }")
 
     def test_a_parameter_that_json_cannot_hold(self) -> None:
-        """An observation's parameters are JSON, without dates or such numbers: both sides are compared as text."""
+        """An observation's parameters are JSON, without dates, which are compared as text. No observation carries such a
+        number, and one of the text that spells it is another check's."""
 
         self.assertEqual(params_key({"patterns": [datetime.date(2001, 1, 1)]}),
                          params_key({"patterns": ["2001-01-01"]}))
-        self.assertEqual(params_key({"symbols": [int(LONG, 16)]}), params_key({"symbols": [LONG]}))
+        for text in (LONG, DECIMAL):
+            self.assertNotEqual(params_key({"symbols": [int(LONG, 16)]}), params_key({"symbols": [text]}))
 
     def test_a_subject_that_json_cannot_hold(self) -> None:
         old = 'kind = "D4"'
         for value, shown in (("2001-01-01", "2001-01-01"), ("10:00:00", "10:00:00"), ("[2001-01-01]", "2001-01-01"),
-                             (LONG, LONG)):
+                             (LONG, DECIMAL), (f"[{LONG}]", f"[{DECIMAL}]")):
             with self.subTest(value[:20]):
                 sc = accepted_plan()
                 sc.manifest = test_lint.MANIFEST.replace(old, f"{old}\n    subject = {value}", 1)

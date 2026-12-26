@@ -6,6 +6,7 @@ and scope identities. Never stores status or decides which structure is effectiv
 from .git import GitReadError, ObjectReadFailed, TreeReader, ancestry, branch_head, commit_parents, read_tree
 from .lines import normalized
 from .manifest import (
+    in_full,
     DEFAULT_MANIFEST_PATH,
     GOVERNED_KEY,
     ID_RE,
@@ -16,7 +17,6 @@ from .manifest import (
     parse_manifest,
     parse_scope_term,
     parse_term,
-    written,
 )
 from .merge import merge3, merge_text
 from .plan import (
@@ -52,6 +52,7 @@ from .structure import (
     ignored,
     static_errors,
     value_from_json,
+    shown_value,
     value_to_json,
 )
 from .store import STORE, empty as empty_store
@@ -67,5 +68,5 @@ __all__ = [
     "KINDS", "MODES", "Manifest", "ManifestFailure", "RESIDUAL_SUFFIX", "Region", "SYSTEM_UNITS", "Segment",
     "Span", "StaticError", "Structure", "Term", "Tree", "TreeView", "UNCLASSIFIED", "UNCOVERED", "Unit",
     "decl_from_json", "decl_to_json", "ignored", "jcs", "merge3", "merge_text", "parse_manifest", "parse_scope_term", "parse_term", "read_tree", "ancestry", "branch_head", "commit_parents", "recorded_identity", "scope_identity", "static_errors",
-    "ModeKey", "value_from_json", "value_to_json", "write_set", "normalized", "written",
+    "ModeKey", "value_from_json", "shown_value", "value_to_json", "write_set", "normalized", "in_full",
 ]

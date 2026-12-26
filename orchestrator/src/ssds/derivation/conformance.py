@@ -37,7 +37,7 @@ from functools import cached_property
 from typing import Any
 
 from ssds import analyzers as py
-from ssds.content import REVIEW, Check, Contract, EvidenceVerifier, Item, TreeView, written
+from ssds.content import REVIEW, Check, Contract, EvidenceVerifier, Item, TreeView, in_full
 from ssds.ledger.read import MEMORY_NONE_REASON, MEMORY_SLOTS, slot_value_ok
 
 from .frames import Frame, frame_of, in_enactment_frame, integrating_position, transformation_of
@@ -268,7 +268,7 @@ def record_params(params: Any) -> dict[str, Any]:
             if value != value or value in (float("inf"), float("-inf")):
                 raise ValueError(f"a non-finite parameter {name}")
             value = repr(value)
-        out[name] = written(value)
+        out[name] = value
     return out
 
 
@@ -278,9 +278,9 @@ def params_key(params: Any) -> str:
     form (R76) and its date or time as text, which no template reads otherwise."""
 
     try:
-        return json.dumps(record_params(params), sort_keys=True, default=str)
+        return in_full(lambda found: json.dumps(found, sort_keys=True, default=str), record_params(params))
     except ValueError:
-        return json.dumps({"unrepresentable": repr(written(dict(params or {})))}, sort_keys=True)
+        return json.dumps({"unrepresentable": in_full(repr, dict(params or {}))}, sort_keys=True)
 
 
 def _unusable(params: dict[str, Any]) -> list[str]:

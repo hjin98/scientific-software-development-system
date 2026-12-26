@@ -32,11 +32,11 @@ from ssds.content import (
     Plan,
     Ref,
     TreeView,
+    in_full,
     jcs,
     named_spans,
     parse_term,
     plans,
-    written,
 )
 
 from .library import check_problems
@@ -605,7 +605,7 @@ class PlanFacts:
                 spec = dict(verifier.params).get("spec")
                 if verifier.template == "OBLIGATION.required_evidence" and spec is not None and not (
                         isinstance(spec, str) and spec in specs):
-                    err("VERIFIER", f"obligation {ob.id} names {written(spec)}, not an evidence specification")
+                    err("VERIFIER", f"obligation {ob.id} names {in_full(str, spec)}, not an evidence specification")
             elif isinstance(verifier, EvidenceVerifier):
                 if verifier.spec not in specs:
                     err("VERIFIER", f"obligation {ob.id} names {verifier.spec}, not an evidence specification")
@@ -629,7 +629,7 @@ class PlanFacts:
             err("SLOTS", f"required slots missing: {sorted(missing)}")
         out.extend(LintFinding("COVERAGE", unit, d) for d in self._coverage(item, kinds))
         if contract.budget > BUDGET_CAP:
-            err("BUDGET", f"budget {written(contract.budget)} exceeds the system cap {BUDGET_CAP}")
+            err("BUDGET", f"budget {in_full(str, contract.budget)} exceeds the system cap {BUDGET_CAP}")
         return out
 
     def protected(self) -> list[Atom]:
