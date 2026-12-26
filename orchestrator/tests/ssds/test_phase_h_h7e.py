@@ -25,6 +25,7 @@ from ssds.interface import envelope, mcp
 from ssds.ledger import qualification
 from ssds.ledger.qualification import HomeRefused
 from ssds.ledger.read import with_id
+from ssds.ledger.schema import submits, transformation_id
 
 from . import test_admission_requests as requests
 from . import test_gate_lift_l5c as frames
@@ -36,6 +37,7 @@ from ._fixtures import git, sshsig
 from .test_phase_h_h7a import files
 
 WIRE_BYTES = 48 << 20
+DIGEST = "sha256:" + "1" * 64
 
 
 def nested(depth: int, leaf: bytes = b"0") -> bytes:
@@ -154,6 +156,30 @@ class Admission(requests.RequestFixture):
                 refused, good = self.process(bad, self.good_request(f"after {ascii(change)}"))
                 self.assertEqual((refused.decision, refused.appended), ("REJECT", True))
                 self.assertIn(reason, refused.reasons)
+                self.assertEqual((good.decision, good.appended), ("ACCEPT", True))
+
+    def test_a_result_with_an_element_that_no_record_can_hold_gets_recorded(self):
+        for value in (1.5, 10 ** 20, "\ud800"):
+            with self.subTest(value=ascii(value)):
+                target = {"task": "t-1", "base": self.baseline, "candidate": self.baseline, "transformation": DIGEST,
+                          "adopts": [{"absorption": DIGEST, "key": ["guide", "kind"], "value": value}]}
+                self.assertFalse(submits(target))
+                bad = self.request([{**requests.finding(), "kind": "TASK_RESULT", "actor": self.human(), "target": target}],
+                                   base_position=len(self.entries()) - 1)
+                refused, good = self.process(bad, self.good_request(f"after {ascii(value)}"))
+                self.assertEqual((refused.decision, refused.appended), ("REJECT", True))
+                self.assertEqual((good.decision, good.appended), ("ACCEPT", True))
+
+    def test_a_result_whose_binding_is_no_object_gets_recorded(self):
+        for binding in ("x", 5, [[]]):
+            with self.subTest(binding=binding):
+                target = {"task": "t-1", "base": self.baseline, "candidate": self.baseline,
+                          "transformation": transformation_id(self.baseline, self.baseline)}
+                bad = self.request([{**requests.finding(), "kind": "TASK_RESULT", "actor": self.human(),
+                                     "target": target, "binding": binding}],
+                                   base_position=len(self.entries()) - 1)
+                refused, good = self.process(bad, self.good_request(f"after {binding}"))
+                self.assertEqual((refused.decision, refused.appended), ("REJECT", True))
                 self.assertEqual((good.decision, good.appended), ("ACCEPT", True))
 
     def test_an_equal_value_that_no_record_can_hold_adopts_nothing(self):

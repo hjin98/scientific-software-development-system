@@ -879,7 +879,10 @@ def submits(target: Any) -> bool:
     adopts = target.get("adopts") or []
     if not isinstance(adopts, list) or not all(ADOPT_ELEMENT(a) for a in adopts):
         return False
-    return transformation_id(target["base"], target["candidate"], adopts) == target["transformation"]
+    try:
+        return transformation_id(target["base"], target["candidate"], adopts) == target["transformation"]
+    except ValueError:  # a value no record can hold has no identity
+        return False
 
 
 def with_id(record: Mapping[str, Any]) -> dict[str, Any]:
