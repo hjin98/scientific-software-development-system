@@ -187,6 +187,8 @@ def _module_name(root: Path, path: Path) -> str:
 def _load(root: Path) -> list[_Module]:
     modules = []
     for path in sorted(root.rglob("*.py")):
+        if path.is_relative_to(root / SSDS / "core" / "resources"):  # data that Core carries, whatever its name
+            continue
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         modules.append(_Module(_module_name(root, path), path, tree))
     return modules
@@ -238,7 +240,7 @@ def _imports(module: _Module, known: frozenset[str]) -> list[_Import]:
 def _bound(module: _Module) -> dict[str, set[str]]:
     """What each name denotes that an import binds, wherever in the file the import stands (scope is ignored)."""
 
-    found: dict[str, set[str]] = {"os": {"os"}}  # the name ``os`` is taken for the module however the file got it
+    found: dict[str, set[str]] = {}
     for node in ast.walk(module.tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
@@ -247,6 +249,8 @@ def _bound(module: _Module) -> dict[str, set[str]]:
         elif isinstance(node, ast.ImportFrom):
             for alias in node.names:
                 found.setdefault(alias.asname or alias.name, set()).add(f"{_parent(module, node)}.{alias.name}")
+    if "os" in found:  # an import that binds the name ``os`` is taken for the module, wherever it takes it from
+        found["os"].add("os")
     return found
 
 
@@ -429,8 +433,12 @@ def _docstring_nodes(tree: ast.Module) -> set[int]:
     return ids
 
 
-def _strings(tree: ast.Module) -> list[tuple[str, int]]:
+def _strings(tree: ast.Module, whole: bool = False) -> list[tuple[str, int]]:
+    """The texts in the file, docstrings aside; if ``whole``, without the pieces of a formatted one."""
+
     skip = _docstring_nodes(tree)
+    if whole:
+        skip |= {id(piece) for node in ast.walk(tree) if isinstance(node, ast.JoinedStr) for piece in node.values}
     return [
         (node.value, node.lineno)
         for node in ast.walk(tree)
@@ -671,7 +679,7 @@ def check(repo_root: Path, repo_files: list[str], model_stems: frozenset[str]) -
             violations.append(Violation("F0", where, f"{module.name} belongs to no §26.1 component"))
             continue
         if module.path.name == "__main__.py" or _runs_as_main(module.tree) or (
-                owner != "core" and any(value == "__main__" for value, _ in _strings(module.tree))):
+                owner != "core" and any(value == "__main__" for value, _ in _strings(module.tree, whole=True))):
             violations.append(Violation("F10", where, "a second runnable entry beside the root module"))
         if owner == "core":
             violations.extend(_check_core(module, known, where))
@@ -733,7 +741,7 @@ def check(repo_root: Path, repo_files: list[str], model_stems: frozenset[str]) -
                 if imp.target in LEDGER_WRITERS and not (imp.names and WRITER_REFUSALS.issuperset(imp.names)):
                     violations.append(Violation("F3", where, f"line {imp.line}: a public module takes from {imp.target}"))
         if may_start and module.name not in GIT_WRITERS:
-            words = [word for word in _strings(module.tree) if word[0] in GIT_ONLY_WORDS]  # docstrings do not count
+            words = [word for word in _strings(module.tree, whole=True) if word[0] in GIT_ONLY_WORDS]  # docstrings do not count
             for value, lineno in _git_subcommands(module.tree) + words:
                 if value in WRITING_GIT:
                     violations.append(Violation("B1", where, f"line {lineno}: writing Git subcommand {value!r}"))

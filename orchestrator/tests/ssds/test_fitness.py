@@ -544,9 +544,11 @@ class EvasionTests(_Discriminator):
             "A = ['git', *_NO_REPLACE]\nA += ['push']",
             "A = ['git', *_NO_REPLACE, 'push']",
             "A = ['git', *_NO_REPLACE, '-C', x, 'push']",
-            # Only the reading of the options finds these four.
+            # Only the reading of the options finds these six.
             "_git(repo, ['-c', 'gc.auto=0', 'fetch'])",
             "A = ['git', *_NO_REPLACE, '--git-dir', x, 'fetch']",
+            "A = ['git', *_NO_REPLACE, '--work-tree', x, 'fetch']",
+            "A = ['git', *_NO_REPLACE, '--namespace', x, 'fetch']",
             "A = ['git', *_NO_REPLACE, f'--git-dir={x}', 'fetch']",
             "A = ['/usr/bin/git', 'fetch']",
             "A = ['git', *_NO_REPLACE, f'-C{x}', 'fetch']",  # a formatted option holds its value
@@ -589,9 +591,23 @@ class EvasionTests(_Discriminator):
             (f"{S}/content/rules.txt", "import subprocess\n", "F9"),
             (f"{S}/content/linked", Path("/tmp"), "F9"),
             (f"{S}/content/linked.py", Path("__init__.py"), "F9"),
+            ("orchestrator/src/alias.txt", Path("target.txt"), "F9"),
         ):
             with self.subTest(path=path):
                 self.assertViolations({path: content}, {(code, path)})
+
+    def test_what_only_looks_like_one_of_them(self) -> None:
+        """A parameter named ``os``, a piece of a formatted text, and data that Core carries."""
+
+        for path, text in ((CHECKS, "def label(os):\n    return os.system\n"),
+                           (GIT, OPTIONS + "def label(n):\n    return f'push{n}'\n"),
+                           (CHECKS, "def label(n):\n    return f'__main__{n}'\n"),
+                           ("core/resources/data.py", "import ssds.ledger\n"),
+                           ("core/resources/template.py", "{{ name }} = {% x %}\n")):
+            with self.subTest(path=path, text=text):
+                self.assertViolations({f"{S}/{path}": text}, set())
+        self.assertEach(CHECKS, "B1 F11", "from ssds.core.config import os\ndef f():\n    return os.system")
+        self.assertEach(CHECKS, "F10", "def f(n):\n    return f'{n == \"__main__\"}'")
 
     def test_models_and_dependencies(self) -> None:
         self.assertEach(PURE, "F13", "import framework")
