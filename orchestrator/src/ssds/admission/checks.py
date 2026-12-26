@@ -403,12 +403,16 @@ def _faults(value: Any, own: Any, shown: Callable[[_Place], bool], human: bool) 
             yield at, "SECRET_DETECTED", "it looks like a password or a token, and the ledger never forgets one"
 
 
-def _refusal(at: _Place, reason: str, wrong: str) -> str:
-    """The refusal of one text: the reason, the field and what to change, never the value."""
+def _refusal(at: _Place, reason: str, wrong: str, genesis: bool = False) -> str:
+    """The refusal of one text: the reason, the field and what to change, never the value. Nobody writes the witness
+    location of a ``genesis``: it is a folder of the SSDS home."""
 
     steps = "".join(f"[{step}]" if isinstance(step, int) else f".{step}" for step in at[:8]).lstrip(".")
     if at and at[-1] == "public_key":
         change = "Remove the comment after the key."
+    elif genesis and at[:2] == ("fields", "witnesses") and at[-1] == "location":
+        change = ("This place comes from `SSDS_HOME`: set `SSDS_HOME` to a shorter or plainer path, and prepare the genesis "
+                  "again there.")
     elif reason == "SECRET_DETECTED" and "witnesses" in at and at[-1] == "location":
         change = ("Name this location without a password or a long random part; where that is the path of a mounted disk, "
                   "mount it under a shorter name.")
@@ -471,7 +475,7 @@ def genesis_refusal(record: Any, own: Any) -> str | None:
     which only the known credential forms are looked for (GR35; R-B3)."""
 
     fault = next(_faults(record, own, lambda at: True, False), None)
-    return None if fault is None else _refusal(*fault)
+    return None if fault is None else _refusal(*fault, genesis=True)
 
 
 def referenced_records(record: Mapping[str, Any]) -> set[str]:

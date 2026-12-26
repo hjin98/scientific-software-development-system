@@ -657,8 +657,9 @@ def prepare_genesis(spec: GenesisSpec, home: "AdmissionHome", trees: TreeSource)
 
     draft = proposed(HostKey.from_private_bytes(bytes(32)))  # judged with it, so that a record that is refused makes no key
     refusal = _refusal(draft)
-    if refusal is None and any(p.search(text) for p in CREDENTIAL_PATTERNS for text in (*problems, *findings)):
-        refusal = "SECRET_DETECTED in the manifest or the policy: a problem found there would repeat it. Write it without that."
+    for texts, where in ((problems, "the manifest or the policy"), (findings, "a declaration in a file of the baseline")):
+        if refusal is None and any(p.search(text) for p in CREDENTIAL_PATTERNS for text in texts):
+            refusal = f"SECRET_DETECTED in {where}: a problem found there would repeat it. Write it without that."
     if refusal is not None:
         return Prepared(spec.ledger_id, None, None, None, (refusal,), (), workspace, None)
     # One gate for all that is written here, before the lock's own file (GR58); each write below still takes its own.

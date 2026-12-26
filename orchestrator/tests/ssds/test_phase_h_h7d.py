@@ -497,13 +497,19 @@ class InForce(Scanned):
         self.assertEqual([p for p, data in self.files().items() if TOKEN.encode() in data], [])
 
     def test_a_source_of_another_ledger_shows_nothing(self) -> None:
-        led, other = self.leaky("TEAM", a=KNOWN[-1]), self.ledger("TEAM")
+        """It has the same name and the same witness set in force, and only its genesis is another."""
+
+        led = self.leaky("TEAM", a=KNOWN[-1])
         _, _, source = self.sides(led)
         prepared = self.prepared(led, LOSS, source)
-        other_source = self.clone(other)
-        git(other_source, "update-ref", f"refs/ssds/ledger/{led.name}", other.ref)
-        self.told(lambda: led.admission().admit_lifecycle(prepared.record, "unsigned", None, source=Source(other_source)),
-                  SECRET, KNOWN[-1])
+        elsewhere = copy.copy(self)
+        elsewhere.root = self.root / "elsewhere"
+        elsewhere.home = type(self.home)(elsewhere.root / "ssds-home")
+        other = type(led)(elsewhere, "TEAM", led.name)
+        self.assertEqual(in_force(other.chain()), in_force(led.chain()))
+        self.assertNotEqual(other.chain().entries[0].digest, led.chain().entries[0].digest)
+        self.told(lambda: led.admission().admit_lifecycle(prepared.record, "unsigned", None,
+                                                          source=Source(self.clone(other, "other"))), SECRET, KNOWN[-1])
 
     @each()
     def test_a_place_that_leaked_earlier_is_not_exempt(self, led: Ledger) -> None:
@@ -524,7 +530,8 @@ class InForce(Scanned):
                                 (lambda: led.redesignation(new), "fields.witnesses"),
                                 (lambda: led.admit(led.changing(new)), "fields.witnesses")):
                 with self.subTest(where=where, field=field):
-                    self.told(call, f"{SECRET}{field}.witnesses[0].location: ", mark)
+                    told = self.told(call, f"{SECRET}{field}.witnesses[0].location: ", mark)
+                    self.assertIn("Name this location without", told)
 
 
 class NotOnThisChain(Scanned):
@@ -544,6 +551,9 @@ class NotOnThisChain(Scanned):
             told = self.told(lambda: self.admitted(home, computed), SECRET + at, mark)
             self.assertRegex(told, r"Name new witnesses with `--witnesses`\.$")
             self.assertNotIn("You did not name", told)
+            if source is None and head is None:  # nor are the fields of such a loss given to an operator
+                told = self.told(lambda: home.admission().prepare_loss(), SECRET + at, mark)
+                self.assertIn("You did not name this set", told)
         position = self.recover(home, LOSS, source, head, witnesses=home.witnesses(cls, "n"), **lost)
         self.assertNotIn(mark, json.dumps(home.chain().entries[position].lifecycle))
         self.assertEqual(in_force(home.chain()).witnesses[0].id, "n0")
@@ -626,6 +636,20 @@ class KeyLines(Scanned):
                     self.assertIn("Remove the comment", self.told(lambda: led.admit(rec, obs=self.baseline), why, line,
                                                                    TOKEN, RANDOM))
 
+    def test_the_key_of_no_other_role_is_exempt(self) -> None:
+        """Nor is its line, though it is that of a human key in force (Manual §24.1)."""
+
+        led = self.ledger()
+        led.read()
+        line = key_line(TOKEN)
+        with before_h7d():
+            led.admit(self.key("REGISTER", line), obs=self.baseline)
+        for role, action in itertools.product(("ADMISSION", "DISPATCHER", "RUNNER"), ("REGISTER", "ROTATE", "RETIRE")):
+            for given in (key_line(), line):
+                with self.subTest(role=role, action=action, given=len(given)), self.nothing_written():
+                    self.told(lambda: led.admission().admit_lifecycle(self.key(action, given, role=role), "unsigned", None),
+                              SECRET + "fields.key.public_key: ", given, TOKEN)
+
     def test_a_genesis_takes_the_same_lines(self) -> None:
         for comment, why in (("", None), ("approver@host of D4", None), (TOKEN, SECRET),
                              ("c" * (MAX_STRING - 60) + TOKEN, "SCHEMA_BOUND in ")):
@@ -705,6 +729,36 @@ class Genesis(Scanned):
                 self.assertTrue(got.problems[0].startswith(field), got.problems)
                 self.assertNotIn(TOKEN, got.problems[0])
                 self.assertEqual(self.files(), before)
+
+    def test_a_finding_repeats_nothing(self) -> None:
+        """What a governed file declares is in no record, and a finding that does not refuse the genesis names it."""
+
+        (self.product / "guide.md").write_text(f"# Guide\n\n## Introduction\n\n<!-- ssds:rel DEPENDS_ON {TOKEN} -->\n")
+        spec = self.spec(baseline_commit=commit(self.product, "a relation to nothing"))
+        before = self.files()
+        got = prepare_genesis(spec, self.home, self.trees)
+        self.assertEqual((len(got.problems), got.findings, got.report), (1, (), None))
+        self.assertTrue(got.problems[0].startswith(SECRET + "a declaration in a file of the baseline: "), got.problems)
+        self.assertNotIn(TOKEN, got.problems[0])
+        self.assertEqual(self.files(), before)
+
+    def test_a_home_whose_path_looks_random(self) -> None:
+        """The witness of a genesis lies in the home, so another home is what a person can choose."""
+
+        long = type(self.home)(self.root / "OneDrive-UniversityOfExample" / "Projects" / "MyQuantumWork" / ".ssds")
+        self.assertTrue(secret_detected(str(long.witness_root)))
+        with self.nothing_written():
+            got = prepare_genesis(self.spec(), long, self.trees)
+        self.assertFalse(long.root.exists())
+        self.assertEqual((len(got.problems), got.genesis, got.report), (1, None, None))
+        self.assertTrue(got.problems[0].startswith(SECRET + "fields.witnesses.witnesses[0].location: "), got.problems)
+        self.assertTrue(got.problems[0].endswith("This place comes from `SSDS_HOME`: set `SSDS_HOME` to a shorter or plainer "
+                                                 "path, and prepare the genesis again there."), got.problems)
+        self.assertNotIn(str(long.root), got.problems[0])
+        got = prepare_genesis(self.spec(), self.home, self.trees)
+        self.assertTrue(got.valid, got.problems)
+        admitted = admit_genesis(self.home, "demo", sshsig(self.private, got.message))
+        self.assertEqual(admitted.qualification, "QUALIFIED")
 
     def test_a_tree_term_that_is_only_random_is_no_fault(self) -> None:
         """GR35 (R-B3): a genesis is not refused for the names in its tree."""
