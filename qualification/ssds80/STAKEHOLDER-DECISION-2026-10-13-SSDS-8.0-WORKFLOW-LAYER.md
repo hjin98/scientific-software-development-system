@@ -3490,6 +3490,13 @@ takes more code. It then asked: "For H7b, do you accept that some rare older led
 
 It authorizes no merge, no push, and no reading of the pilot's files.
 
+**221. A Git that was stopped while SSDS was reading (2026-12-26).** Claude Opus 5.6 asked: "H9g: if Git was stopped while SSDS was reading, may SSDS record nothing more until it is started again? I recommend yes; the alternative is to keep today's rules."
+It was the only other decision open in that message. The stakeholder, having answered item 220, wrote "Also accept recommended for other decisions."
+
+- **SD-421 (part H9h of the plan, rule H9R11; called H9g in the question):** yes. The rule is built under SD-407 once its text has passed both model families' checks. If the next round of checks fails, it stays a known limit.
+
+It is not read as an answer to questions that had not been put to the stakeholder. It authorizes no merge, no push and no use of a real ledger.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
