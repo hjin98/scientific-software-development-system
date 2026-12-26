@@ -21,7 +21,7 @@ from unittest import mock
 from ssds.analyzers import classify, pem, python
 from ssds.cli import HomeAccess
 from ssds.content import (
-    Entry, Item, ItemFailure, Manifest, ManifestFailure, SpecDeclaration, SpecFailure, Structure, Tree, TreeView,
+    Entry, GitReadError, Item, ItemFailure, Manifest, ManifestFailure, SpecDeclaration, SpecFailure, Structure, Tree, TreeView,
     merge3, parse_item, parse_manifest, parse_spec, static_errors,
 )
 from ssds.content.lines import comment_bodies
@@ -512,7 +512,7 @@ class APlan(unittest.TestCase):
                 self.assertEqual(owed(sc, "PLAN_ACCEPT"), not accepted)
 
     def test_a_specification_that_is_no_text(self) -> None:
-        for spec in ('["tests.conv"]', "{ x = 1 }"):
+        for spec in ('["tests.conv"]', "{ x = 1 }", LONG):
             check = f'{{ check = "OBLIGATION.required_evidence", params = {{ spec = {spec} }} }}'
             with self.subTest(spec):
                 sc = accepted_plan()
@@ -569,6 +569,10 @@ class APlan(unittest.TestCase):
         with mock.patch.object(Conformance, "_t_boundary_frozen_interface", fault), \
                 self.assertRaisesRegex(TypeError, "a fault"):
             classes_of("BOUNDARY.frozen_interface", {"src/solver.py": "x = 1\n"}, '{ symbols = ["src.solver.step"] }')
+        for of in (MemoryError, OSError, GitReadError):  # nor is one of the machine, whatever the plan wrote
+            with self.subTest(of.__name__), mock.patch.object(Conformance, "_t_obligation_required_artifact",
+                                                              side_effect=of("a fault")), self.assertRaises(of):
+                classes_of("OBLIGATION.required_artifact", {"src/solver.py": "x = 1\n"}, "{ artifact = [1] }")
 
     def test_a_parameter_that_json_cannot_hold(self) -> None:
         """An observation's parameters are JSON, without dates or such numbers: both sides are compared as text."""

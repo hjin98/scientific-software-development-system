@@ -646,8 +646,8 @@ class Conformance:
                         waits=True)]
         try:
             findings = method(params, contract, item)
-        except Exception:
-            unusable = _unusable(params)
+        except (AttributeError, LookupError, OverflowError, RecursionError, TypeError, ValueError, re.error):
+            unusable = _unusable(params)  # what a value of the wrong kind raises; Git, memory and disk raise other things
             if not unusable:
                 raise  # nothing the plan wrote
             findings = [f"{template} cannot use the plan's {', '.join(unusable)}"]
