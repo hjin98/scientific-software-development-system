@@ -44,6 +44,7 @@ from .reports import Reports, allowed_outcomes
 from .attention import Attentions, Classification, content_ref_problems, resumption_blockers  # L8m (R181-R192)
 from .attention import blocking_reports, resumption_waits  # the suspension trigger and resume condition (L9e-R3, R4)
 from .attention import active as attention_active
+from .attention import NINE_KINDS  # which kinds the attention module answers for, to a view
 from .roles import ROLE_TEMPLATES, role_permits
 from .judgment import supersession_target
 from .coverage_requests import is_coverage
@@ -92,7 +93,7 @@ __all__ = [
     "KNOWN_ANALYZER_SETS", "policy_refusal_detail", "CORE_FORMAT", "gate_core_projection", "gate_core_basis", "gate_material_projection", "retained_core_format",
     "reconstruct_gate_core", "gate_exclusions",
     "missing_record_source", "missing_record_reference_codes", "is_coverage", "lineage_closure", "stored_attestations",
-    "Attentions", "Classification", "attention_active", "blocking_reports", "content_ref_problems", "resumption_blockers",
+    "Attentions", "Classification", "NINE_KINDS", "attention_active", "blocking_reports", "content_ref_problems", "resumption_blockers",
     "resumption_waits",
     "OfferIntegrationCheck", "Reports", "admitted_offer_position", "integration_offer_check", "offer_dispositions", "offer_review_accepts",
     "judgment_bases", "offer_disclosure", "dispatcher_collection", "collected_offer", "collected_task", "collection_tree",
