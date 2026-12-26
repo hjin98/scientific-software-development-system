@@ -16,6 +16,7 @@ import hashlib
 import importlib
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -1299,6 +1300,26 @@ class RequestsAtAnUnreadableHead(RawTrees, l7c.Publishing):
         with self.assertRaises(Undecidable):
             admission.process()
         self.assertEqual((len(admission.queue), len(self.entries())), (1, n + 1))
+
+    def test_a_signed_record_that_observes_the_head_is_refused_for_its_path(self) -> None:
+        """§8.6: any attempt to observe such a head names the commit and the path; another foreign head only waits."""
+
+        for effect in (False, True):
+            for names, why in (((b"a\\b",), re.escape(repr("a\\b"))), ((b"new.md",), "")):
+                with self.subTest(effect_pending=effect, names=names):
+                    self.setUp()
+                    admission = self.composed()
+                    base = self.effect()[1] if effect else self.baseline
+                    head = self.holding(base, names, self.kinds()["file"])
+                    self.set_ref(head)
+                    before = self.bodies()
+                    rec = record("KEY_LIFECYCLE", target=None, actor=self.human(),
+                                 fields={"action": "REGISTER", "key": {"id": "human:SHA256:x", "public_key": "x"}})
+                    with self.assertRaisesRegex(AdmissionHalted, why or f"{head} is not the expected head") as halted:
+                        admission.admit_lifecycle(rec, sshsig(self.private, admission.lifecycle_message(rec)), head)
+                    self.assertIn(head, str(halted.exception))
+                    self.assertEqual("whose path SSDS cannot represent" in str(halted.exception), bool(why))
+                    self.assertEqual(self.bodies(), before)
 
     def test_a_recovery_entry_that_observes_nothing_is_admitted(self) -> None:
         """§22.1, §8.6: the retirement does not wait for the branch."""

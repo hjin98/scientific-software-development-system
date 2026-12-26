@@ -2074,6 +2074,8 @@ class Admission:
                 # An accepted equivalent publication is acceptable as it is (§22.2; gate-lift plan R100), retained (R95)
                 self.signer()  # before anything is imported (Phase H H7R1)
                 if not self._observation(history, obs):
+                    if self.product is not None:
+                        self._observed(obs)  # a head that can never be absorbed is refused as that (§8.6)
                     raise AdmissionHalted(f"the observed head {obs} is not the expected head {expected}")
                 referenced = self._retain([obs])
         roots = trust_roots(entries)
