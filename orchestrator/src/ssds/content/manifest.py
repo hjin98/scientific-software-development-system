@@ -209,8 +209,8 @@ def in_full(write: Callable[[Any], str], value: Any) -> str:
     other bases and Python refuses to write. The limit belongs to the interpreter; SSDS starts no thread."""
 
     before = sys.get_int_max_str_digits()
-    sys.set_int_max_str_digits(0)
     try:
+        sys.set_int_max_str_digits(0)
         return write(value)
     finally:
         sys.set_int_max_str_digits(before)

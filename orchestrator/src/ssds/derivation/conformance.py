@@ -292,7 +292,12 @@ def _unusable(params: dict[str, Any]) -> list[str]:
         and isinstance(value, list) and all(isinstance(v, str) for v in value)))
 
 
-@py.total(lambda *_: None)
+def _no_pattern(error: Exception, _text: str) -> None:
+    if not isinstance(error, (re.error, ValueError, OverflowError, RecursionError)):
+        raise error  # the compiler's own fault says nothing of the text
+
+
+@py.total(_no_pattern)
 def _pattern(text: str) -> re.Pattern[str] | None:
     """A project's regular expression, or None for a text that is none: the same for every caller (H7R2)."""
 

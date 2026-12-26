@@ -114,7 +114,7 @@ class CheckExecutor(Executor):
         try:
             _json(record_params(run.params))  # R76: a fractional value as its decimal string
         except ValueError:
-            return "a check parameter is not finite: outside the record value domain"
+            return "a check parameter is outside the record value domain"
         cls = support.s.policy.runners.get(provider.runner_class)
         if cls is None or cls.kind != "DISPATCHER":
             return "no designated DISPATCHER runner class"

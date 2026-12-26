@@ -27,10 +27,11 @@ from ssds.content import (
     in_full, merge3, parse_item, parse_manifest, parse_spec, static_errors,
 )
 from ssds.content.lines import comment_bodies
-from ssds.derivation import Workflow
+from ssds.derivation import Workflow, conformance
 from ssds.derivation.conformance import CLEAN, INCOMPLETE, VIOLATION, Conformance, params_key
 from ssds.derivation.plans import work_key
 from ssds.derivation.state import Policy
+from ssds.dispatcher.checks import CheckExecutor, CheckRun
 from ssds.interface.operations import Session
 from ssds.interface.render import Renderer
 from ssds.ledger.read import with_id
@@ -596,6 +597,16 @@ class APlan(unittest.TestCase):
         with self.assertRaises(TypeError):
             in_full(json.dumps, datetime.date(2001, 1, 1))
         self.assertEqual(sys.get_int_max_str_digits(), 5000)
+        lift = sys.set_int_max_str_digits
+
+        def interrupted(digits: int) -> None:
+            lift(digits)
+            if digits == 0:
+                raise KeyboardInterrupt
+
+        with mock.patch.object(sys, "set_int_max_str_digits", interrupted), self.assertRaises(KeyboardInterrupt):
+            in_full(str, 1)
+        self.assertEqual(sys.get_int_max_str_digits(), 5000)
 
     def test_a_parameter_no_template_can_use(self) -> None:
         """Lint judges names only, so such a plan can be accepted; its check then never passes (§14.4's classes)."""
@@ -631,6 +642,23 @@ class APlan(unittest.TestCase):
                     read = Workflow(sc.derive()).conformance(result["id"])
                     self.assertEqual({h.cls for h in at_depth(depth, lambda: read.hits)
                                       if h.template == "BOUNDARY.credential_values" and h.obligation == "o1"}, {cls})
+
+    def test_a_fault_of_the_compiler_is_not_the_plans(self) -> None:
+        for text in ("(", "a{99999999999}", "a{" + "9" * 5000 + "}", "(?a)(?u)x", "(" * 20000 + "x" + ")" * 20000):
+            with self.subTest(text[:20]):
+                self.assertIsNone(conformance._pattern(text))
+        with self.assertRaisesRegex(RuntimeError, "a fault"), \
+                mock.patch.object(conformance.re, "compile", side_effect=RuntimeError("a fault")):
+            conformance._pattern("x")
+
+    def test_a_number_no_record_holds_is_held_for_that(self) -> None:
+        executor = object.__new__(CheckExecutor)
+        executor.real_ledger, executor.providers = False, {"T.t": object()}
+        for name, value in (("long", int(LONG, 16)), ("beyond a record", 10**20)):
+            run = CheckRun("id", "x", "r", "o1", "T.t", params_key({"n": value}), {}, "tree")
+            with self.subTest(name):
+                self.assertEqual(executor._held_check(None, run, set()),
+                                 "a check parameter is outside the record value domain")
 
     def test_a_fault_of_a_template_is_not_the_plans(self) -> None:
         def fault(*_args):
