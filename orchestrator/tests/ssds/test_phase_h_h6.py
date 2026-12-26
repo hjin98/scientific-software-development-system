@@ -1405,6 +1405,36 @@ class RequestsAtAnUnreadableHead(RawTrees, l7c.Publishing):
             admission.admit_lifecycle(rec, sshsig(self.private, admission.lifecycle_message(rec)), beside)
         self.assertEqual(self.bodies(), before)
 
+    def test_a_recorded_request_needs_no_key_to_be_told_the_path(self) -> None:
+        """Given again while its effect is pending, it signs nothing (H7R1), and gets its decision at a clean head."""
+
+        n, base, candidate = self.effect(request=request_id(self.request_))
+        bad = self.holding(base, (b"a\\b",), self.kinds()["file"])
+        self.set_ref(bad)
+        self.home.admission_key("demo").unlink()
+        admission = self.composed()
+        self.waits(admission)
+        self.set_ref(self.with_the_tree_of(candidate, bad))
+        (decision,) = admission.process()
+        self.assertEqual((decision.position, decision.appended, len(self.bodies())), (n, False, n + 1))
+
+    def test_with_an_effect_pending_any_other_value_error_halts_with_its_cause(self) -> None:
+        n, base, candidate = self.effect()
+        head = self.same_tree(candidate, base, "an equivalent publication")
+        self.set_ref(head)
+
+        def trees(commit_id: str):
+            if commit_id == head:
+                raise ValueError("no such mode")
+            return self.trees(commit_id)
+
+        with mock.patch.object(self, "trees", trees):
+            admission = self.composed()
+        admission.submit(self.request_)
+        with self.assertRaisesRegex(AdmissionHalted, f"{head} cannot be read.*: no such mode$"):
+            admission.process()
+        self.assertEqual((len(admission.queue), len(self.entries()), self.classes()[n]), (1, n + 1, PENDING))
+
     def test_a_recovery_entry_that_observes_nothing_is_admitted(self) -> None:
         """§22.1, §8.6: the retirement does not wait for the branch."""
 
