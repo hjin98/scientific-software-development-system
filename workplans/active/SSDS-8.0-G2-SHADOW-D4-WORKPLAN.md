@@ -5,6 +5,7 @@ protocol_version: 7.2.1
 target_system_version: 8.0.0
 status: accepted
 revision_status: >-
+  revision 24 (S-49, A25 accepted, SD-419, record item 219; a head with a file name that cannot be represented; build owed to Phase H part H6c);
   revision 23 (S-48 extended by A24, accepted, SD-400, record item 208; build and qualification owed to Phase H step H1d, not authorized);
   revision 22 (S-48, A23 accepted, SD-396, record item 205; changes of witness set; build and qualification owed to Phase H step H1d, not authorized);
   revision 21 (S-47, A22 accepted, SD-325 to SD-328 and item 168 follow-up; build and qualification owed; SD-322 corrects S-5);
@@ -16,8 +17,9 @@ revision_status: >-
   revision 15 (S-42, SD-280 optional missing_record_stakeholders; accepted (SD-281, record item 149) on the text checked at 6c8ed5de after the Claude check and recheck and an independent Codex check passed; its row binds, not built; the catalogue wording applied as amendment A16; the 76 S-42 cases relabelled settled at 57de9470; all 140 batch-13 cases relabelled settled under SD-279);
   revision 14 (gate-lift Stage S batch 13's S-38 rows, amendment A14's register rows for the typed missing-record inventory, decided by SD-255, SD-261 and SD-262, record items 144 and 145, with A14 accepted (SD-272, record item 146) and applied at 038ec5d7; S-38's wording reconciled to A14 as applied; accepted (SD-279, record item 148) after its same-family check passed (on blob 49eaee39 at f42bbdfe after B1) and its bounded GPT-family check passed (ROUND223-REVIEW, Codex, on blob accca754 at 6bc12f2d); its rows bind; the 140 batch-13 case relabels are completed under SD-279 at 4a4bd6e1; SD-280 (C-7b0s2-1 option A) adds an optional missing_record_stakeholders key owed through Stage S and this register; not built, its build owner Phase G part 7b-0 under SD-259; SC-GP-R1 stays open); revision 13 (gate-lift Stage S batch 14's rows S-39 to S-41, a plan's mode-only cutover, decided by SD-260 and SD-273, record items 145 and 146; accepted (SD-276, SD-277, record item 147) on blob 12bda925 after its bounded GPT-family check passed (ROUND220-REVIEW, Codex, on 26e9ed8c) and a same-family check passed (DOCS220-CHECK, on a49431af); its rows bind, row 2's absent-list rule reaching every ssds-rules/4 plan-domain ACCEPTANCE (SD-277); the holder-class default stays proposed; the case relabels it names are owed; batch 14's Manual and catalogue wording accepted as amendment A15 (SD-276) and applied at 05007e13; the rows built as 7b-i-R13 on ssds-rules/4 at gate-lift plan revision 221 and accepted at revision 222); revision 12 (Manual amendment A13's register rows and SD-268 (c)'s reading of revision 11's row 3, decided by SD-263 and SD-268, record item 145, and S-10 item 8's wording reconciled under SD-236, record item 142; accepted on blob 720efe58 at 548acac5 after the bounded GPT-family check passed (DOCS218-REVIEW, candidate 1) and a same-family check passed (DOCS218-CHECK, on its predecessor 58cf0838, whose notes 548acac5 answers); its rows bind; the case relabels it names are owed; A13 accepted and applied to the Manual and catalogue at e6dcdf29); revision 11 (gate-lift Stage S batch 11: S-30's three rows, decided by SD-241 to SD-246, record item 143; accepted on blob 2aed7f93 at f8c2f819 after the bounded GPT-family check passed (CODEX-G2-REV11) and a same-family check passed; rows 1, 2(a) and 3 bind; row 2(b) waited for the Manual §10.2 amendment, which A13 supplies (SD-263), so it binds as revision 12 records, not built); revision 10 (gate-lift Stage S batch 10: the S-25 to S-28 rows and the reconstruction-minimum key, decided by SD-227 to SD-232, record item 141; accepted on blob 4ca9ffba at 5bd71a21 after the bounded GPT-family check passed; SC-L9f-1 closed); revision 9 (C39 batch 9: SC-S24 resolved by SD-221, record item 136; the S-24 reading accepted on blob 8c0ccd28 at e68a4a88 after the bounded GPT-family check passed); revision 8 (L8m batch 8, SD-188) Reviewed cross-family (Claude, PASS) and decided by SD-210 to SD-216, accepted (SD-210 to SD-216) on blob 85cde2b6 at 33c646f1 after the bounded GPT-family check (NO-PASS B1, repaired, rechecked PASS); its rows govern L8m's detailing; accepted at revision 6 (SD-140); revision 7 proposed (SD-150's register change), its same-family check NO-PASS (B1, B2), repaired, not Reviewed, not accepted
 created_date: 2026-10-18
-revised_date: 2026-12-23
+revised_date: 2026-12-26
 revision: >-
+  24 (S-49; accepted with A25, SD-419; not built);
   23 (S-48 as amended by A24, SD-400; not built);
   22 (S-48; accepted with A23, SD-396; not built);
   21 (S-47 and SD-322; accepted with A22, build owed);
@@ -126,6 +128,8 @@ REVISION 16 (2026-11-29; accepted, SD-284, record item 150): Stage S batch 16 S-
         an independent GPT-family check and stakeholder acceptance of the checked text; all are done (SD-284), so
         they bind, not built.
         No new code is installed, no ACCEPT stop lifts, and no schema-1 refusal is rewritten.
+REVISION 24 (2026-12-26; accepted, SD-419, record item 219): S-49 registers amendment A25, a head that is not absorbed because it
+        holds a file name that SSDS cannot represent. It binds the build at Phase H part H6c. Not built.
 REVISION 23 (2026-12-23; accepted, SD-400, record item 208): S-48 also registers amendment A24, how a loss or a fork resolution that
         several witness sets must hold is recorded at each. No new row. It binds the build at Phase H step H1d, not authorized. Not built.
 REVISION 22 (2026-12-23; accepted, SD-396, record item 205): S-48 registers amendment A23, how a change of witness set is
@@ -931,6 +935,12 @@ H1d is not authorized.
 | Catalogue § | Proposed disposition | Realizes Manual § | Evidence and real-owner acceptance owed | Bounded effect |
 |---|---|---|---|---|
 | §21.1, §22.4, §23.3, §23.4, §23.6, §23.8, §24.2 and §32.2 as amended by A23 and by A24 (S-48; F-H-8, F-H-10) | **ACCEPT, register application of A23 and A24, accepted with them (SD-396, SD-400).** Change and recovery notices, and recovery across witness sets: catalogue §21.1, §22.4, §23.3, §23.4, §23.6, §23.8 and §24.2 as amended by A23 and by A24. Owner: Ledger Store (`ledger`) for the notice, Admission for the gate. | §21.1, §22.4, §23.3, §23.4, §23.6, §23.8, §24.2, §32.2 (A23, A24) | H1d's cells, through real Admission, the witnesses and the readers, crashes and older copies included | Answers F-H-8 and F-H-10 once built and qualified. Until then no change of witnesses is made on a real ledger, and no loss is approved on a copy that may be older than one. The residuals of §32.2 stay, F-H-11 included |
+
+**Row added by S-49 (revision 24, accepted with amendment A25 by SD-419, record item 219).** Catalogue §8.6 owns the rule. Rule H6R7 and part H6c's test table in the Phase H plan own the build cells. Build and qualification are owed.
+
+| Catalogue § | Proposed disposition | Realizes Manual § | Evidence and real-owner acceptance owed | Bounded effect |
+|---|---|---|---|---|
+| §8.6, §8.3 step 9, §22.3 and §32.2 as amended by A25 (S-49; SC-H6-PATH) | **ACCEPT, register application of A25, accepted with it (SD-419).** A head with a tracked path that the content model cannot represent is not absorbed; the attempt halts before it appends and names the commit and the path. Owner: Admission; the class of path error belongs to the content model. | §8.6, §8.3, §32.2 (A25) | H6c's cells, through real Admission, the publisher and genesis | Answers SC-H6-PATH once built and qualified. A ledger that absorbed such a head before stays unreadable |
 
 ### 4.3 Stop rules
 

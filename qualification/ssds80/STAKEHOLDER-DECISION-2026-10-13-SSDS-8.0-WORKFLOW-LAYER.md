@@ -3455,6 +3455,33 @@ Codex round on the three plans first. The stakeholder answered "Yes to all three
 
 They authorize no merge, no push and no use of a real ledger.
 
+**217. Malformed project files, and a recovery from an old copy (2026-12-25).** Claude Opus 5.6 put two decisions. "H7b, malformed project files: (a) refuse them clearly and raise SSDS's rule version, (b) keep every result as it is today
+through a much larger change, or (c) leave both problems as documented limits." "H7d, recovering from an old copy: (a) keep the refusal and document the limit, or (b) add an extra lookup." It asked: "Should I go with (a) for both, as I
+recommend, or would you choose differently for either one?" The stakeholder answered "Yes to both".
+
+- **SD-416 (Q-H7-3, H7b):** option (a). A manifest's kind, role, part_of, relation type and object, and its sdg and invariant ids must be text, and a specification's numbers have a generous bound on their size. Anything else is a clear
+  refusal. The derivation version is raised to mark the change.
+- **SD-417 (H7d):** option (a). H7R4 keeps refusing a witness address that is not in force on the chain read, and its message names `--witnesses`. The limit is disclosed in its full width: it is met when a loss is recovered from a copy that is
+  older than a change of the witnesses, by a step back over a change that took effect, and with `--from` naming a side that does not have the change. The stakeholder was first told of the older copy only, and of the other two cases later the same day.
+
+They authorize no merge, no push and no use of a real ledger.
+
+**218. One line more in H2b (2026-12-25).** The third check of the built part H2b was NO-PASS on one fault: another chain in the ledger's own repository that lacks an object stopped every recovery that chooses a source. Claude Opus 5.6 asked:
+"H2b: may I make the one-line fix, with one short Claude check and then Gemini's review, or should I pause H2b?" and recommended the fix. The stakeholder answered "Yes, fix it".
+
+- **SD-418:** the one-line repair is made, checked once by Claude, and the whole of H2b is then reviewed by Gemini. The other decision asked for in the same message (part H9, a Git that was stopped) is open.
+
+It authorizes no merge, no push and no use of a real ledger.
+
+**219. Amendment A25 is accepted (2026-12-26).** Claude Opus 5.6 put A25 revision 3 (blob `191cd443`) to the stakeholder: a commit with a file name that SSDS cannot represent is not absorbed. It said that Codex accepts the rule, that
+Codex's last verdict was still NO-PASS on wording, that revision 3 takes up Codex's words, and that nobody had checked revision 3 again. It asked: "Do you accept amendment A25 (the file-name rule) as written in revision 3 (which I recommend),
+so that I apply it to the Manual and its catalogue on my branch and build H6c, or do you want one more check first?" The stakeholder answered "Accept the text".
+
+- **SD-419:** A25 revision 3 is accepted and applied to the Manual, the catalogue and the G2 register (revision 24, row S-49) on the detailing branch. This answers SC-H6-PATH in the text and ends the wait of SD-410: part H6c may be built under SD-407,
+  on a branch of its own and on fixture ledgers only.
+
+It authorizes no merge, no push and no use of a real ledger.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
