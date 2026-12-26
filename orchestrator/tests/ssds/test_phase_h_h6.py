@@ -1321,6 +1321,29 @@ class RequestsAtAnUnreadableHead(RawTrees, l7c.Publishing):
                     self.assertEqual("whose path SSDS cannot represent" in str(halted.exception), bool(why))
                     self.assertEqual(self.bodies(), before)
 
+    def test_a_signed_record_at_a_head_that_cannot_be_read_is_refused_as_before(self) -> None:
+        """Only the path replaces the older refusal, which names the expected head."""
+
+        foreign = self.holding(self.baseline, (b"new.md",), self.kinds()["file"])
+
+        def unread(commit_id: str):
+            if commit_id == foreign:
+                raise GitReadError("no answer")
+            return self.trees(commit_id)
+
+        for obs, trees, product in (("12" * 20, self.trees, self.product), ("main", self.trees, self.product),
+                                    (foreign, unread, self.product), (foreign, self.trees, None)):
+            with self.subTest(obs=obs, product=product):
+                admission = Admission(self.home, "demo", trees, product=product)
+                rec = record("KEY_LIFECYCLE", target=None, actor=self.human(),
+                             fields={"action": "REGISTER", "key": {"id": "human:SHA256:x", "public_key": "x"}})
+                before = self.bodies()
+                with self.assertRaises(AdmissionHalted) as halted:
+                    admission.admit_lifecycle(rec, sshsig(self.private, admission.lifecycle_message(rec)), obs)
+                self.assertEqual(str(halted.exception),
+                                 f"the observed head {obs} is not the expected head {self.baseline}")
+                self.assertEqual(self.bodies(), before)
+
     def test_a_recovery_entry_that_observes_nothing_is_admitted(self) -> None:
         """§22.1, §8.6: the retirement does not wait for the branch."""
 
