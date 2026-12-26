@@ -21,6 +21,7 @@ import os
 import secrets
 import stat
 import subprocess
+import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,9 +29,11 @@ from typing import Any
 
 from ssds.core.api.v1 import canonical_json
 
-from .qualification import (RETIREMENT_FILE, Checkpoint, FileWitness, RetirementStatement, checkpoint_body,
-                            checkpoint_message, retirement_message, write_all)
-from .read import HARDENED, entry_digest, git_environment, ledger_head, ledger_ref
+from .qualification import (RETIREMENT_FILE, SETTLE_ATTEMPTS, Checkpoint, FileWitness, GitWitness, RetirementStatement,
+                            checkpoint_body, checkpoint_message, retirement_message, witness_file_bound, write_all)
+from .read import (HARDENED, WITNESS_HISTORY_BOUND, WITNESS_TIMEOUT, ChainRejected, WitnessDeadline, WitnessGitUnavailable,
+                   WitnessUnreachable, _Objects, entry_digest, git_environment, is_commit, ledger_head, ledger_ref,
+                   witness_cause, witness_git, witness_git_error, witness_ref)
 from .signatures import HostKey, entry_message
 
 _ZERO = "0" * 40
@@ -299,7 +302,7 @@ def move_ref(repo: Path, ledger_id: str, commit: str, expected: str | None, *,
         raise AppendRefused(f"ledger {ledger_id} moved from {expected}")
 
 
-def write_checkpoint(witness: FileWitness, checkpoint: Checkpoint) -> None:
+def write_checkpoint(witness: FileWitness | GitWitness, checkpoint: Checkpoint) -> None:
     """Durably retain a checkpoint: append-only, complete, fsynced; an existing checkpoint is never replaced.
 
     The complete checkpoint is written and fsynced in a fresh, exclusively created temporary file, then
@@ -308,6 +311,9 @@ def write_checkpoint(witness: FileWitness, checkpoint: Checkpoint) -> None:
     One that has a notice is written after it, so no reader sees it without (Phase H HR17).
     """
 
+    if isinstance(witness, GitWitness):
+        _write_witness(witness, checkpoint.ledger_id, checkpoint)
+        return
     folder = witness.directory(checkpoint.ledger_id)
     if checkpoint.notice is not None:
         retain(folder, Path(checkpoint.name).with_suffix(".notice").name, checkpoint.notice.encode())
@@ -330,11 +336,143 @@ def retirement_statement(key: HostKey, ledger_id: str, last: Any) -> RetirementS
     return RetirementStatement(body, ((key.key_id, key.sign(retirement_message(body)).hex()),))
 
 
-def write_retirement(witness: FileWitness, statement: RetirementStatement) -> None:
+def write_retirement(witness: FileWitness | GitWitness, statement: RetirementStatement) -> None:
     """Durably retain a retirement statement at a file witness, append-only like a checkpoint: a different
     statement already there raises ``AppendFailed``."""
 
+    if isinstance(witness, GitWitness):
+        _write_witness(witness, statement.body["ledger_id"], statement)
+        return
     retain(witness.directory(statement.body["ledger_id"]), RETIREMENT_FILE, canonical_json(statement.to_json()))
+
+
+_WITNESS_IDENTITY = b"SSDS Witness <ssds-witness@invalid> 946684800 +0000"
+_WITNESS_MESSAGE = b"\nSSDS witness append\n"
+
+
+def _write_witness(witness: GitWitness, ledger_id: str, evidence: Checkpoint | RetirementStatement) -> None:
+    """Preflight, append one delta, then reconcile an unsuccessful publication through the exact ref."""
+
+    prefix = f"Git witness {witness.root}"
+    try:
+        ref = witness_ref(ledger_id)
+    except ChainRejected as why:
+        raise AppendFailed(f"{prefix} cannot be read at {witness.root}: {why}") from None
+    deadline = time.monotonic() + WITNESS_TIMEOUT
+    expired = f"{prefix} could not finish writing {ref}: 60-second deadline exceeded"
+    requested: dict[str, bytes] | None = None
+    for attempt in range(SETTLE_ATTEMPTS + 1):
+        if time.monotonic() >= deadline:
+            raise AppendFailed(expired)
+        look = witness._look(ledger_id, deadline)
+        if look.expired or time.monotonic() >= deadline:
+            raise AppendFailed(expired)
+        if look.issue is not None:
+            if look.unavailable:
+                raise AppendUnavailable(f"{prefix} could not read {ref}: {look.issue.cause}")
+            raise AppendFailed(f"{prefix} cannot be read at {look.issue.file}: {look.issue.cause}")
+        if look.files is None:
+            raise AppendFailed(f"{prefix} does not answer")
+        if requested is None:
+            requested = {}
+            if isinstance(evidence, Checkpoint):
+                if evidence.notice is not None:
+                    requested[Path(evidence.name).with_suffix(".notice").name] = evidence.notice.encode()
+                requested[evidence.name] = canonical_json(evidence.to_json())
+            else:
+                requested[RETIREMENT_FILE] = canonical_json(evidence.to_json())
+            if time.monotonic() >= deadline:
+                raise AppendFailed(expired)
+        missing = {}
+        for name, data in requested.items():
+            if name in look.files:
+                if look.files[name] != data:
+                    raise AppendFailed(f"{prefix} holds a different file at {ref}:{name}")
+            else:
+                missing[name] = data
+        if not missing:
+            return
+        if attempt == SETTLE_ATTEMPTS:
+            raise AppendFailed(f"{prefix} could not move {ref} after {SETTLE_ATTEMPTS} attempts")
+
+        for name, data in missing.items():
+            bound = witness_file_bound(name)
+            if bound is not None and len(data) > bound:
+                raise AppendFailed(f"{prefix} cannot retain {ref}:{name}: more than {bound} bytes")
+        old = look.tip
+        parent = b"" if old is None else f"parent {old}\n".encode("ascii")
+        commit_tail = (b"\n" + parent + b"author " + _WITNESS_IDENTITY + b"\ncommitter " + _WITNESS_IDENTITY
+                       + b"\n" + _WITNESS_MESSAGE)
+        names = sorted(missing)
+        tree_size = sum(len(name.encode("utf-8")) + len(b"100644 \0") + 20 for name in names)
+        size = sum(map(len, missing.values())) + tree_size + len(b"tree ") + 40 + len(commit_tail)
+        if size > look.left:
+            raise AppendFailed(f"{prefix} cannot extend {ref}: history would exceed {WITNESS_HISTORY_BOUND} bytes")
+
+        operation = "write a blob"
+        try:
+            blobs = {name: _write_witness_object(witness.root, "blob", data, deadline) for name, data in missing.items()}
+            operation = "write the tree"
+            data = b"".join(b"100644 " + name.encode("utf-8") + b"\0" + bytes.fromhex(blobs[name]) for name in names)
+            tree = _write_witness_object(witness.root, "tree", data, deadline)
+            operation = "write the commit"
+            new = _write_witness_object(witness.root, "commit", b"tree " + tree.encode("ascii") + commit_tail, deadline)
+            operation = "verify new objects"
+            batch = _Objects(witness.root, deadline=deadline)
+            try:
+                if batch.witness_commit(new) != (tree, old) or batch.witness_tree(tree) != blobs:
+                    raise ChainRejected("unexpected new commit or tree")
+                for name, blob in blobs.items():
+                    if batch.read(blob, "blob", bound=witness_file_bound(name))[1] != missing[name]:
+                        raise ChainRejected("unexpected new blob")
+                batch.close()
+            except (ChainRejected, OSError):
+                batch.abort()
+                raise
+        except (ChainRejected, OSError) as why:
+            if isinstance(why, WitnessDeadline) or time.monotonic() >= deadline:
+                raise AppendFailed(expired) from None
+            error = AppendUnavailable if isinstance(why, WitnessGitUnavailable) else AppendFailed
+            raise error(f"{prefix} could not {operation}: {witness_cause(str(why))}") from None
+
+        if time.monotonic() >= deadline:
+            raise AppendFailed(expired)
+        try:
+            outcome = witness_git(witness.root, [*_DURABLE, "update-ref", "--no-deref", ref, new, old or _ZERO],
+                                  deadline, locks=witness.locks)
+        except WitnessGitUnavailable as why:
+            raise AppendUnavailable(f"{prefix} could not move {ref}: {why}") from None
+        except (ChainRejected, OSError) as why:
+            if isinstance(why, WitnessDeadline) and not why.started:
+                raise AppendFailed(expired) from None
+            cause = witness_cause(str(why))
+        else:
+            if outcome.returncode == 0:
+                return
+            cause = witness_git_error(outcome)
+
+        try:
+            if time.monotonic() >= deadline:
+                raise ChainRejected("no time for ref read-back")
+            found = witness._tip(ref, deadline)
+        except (ChainRejected, OSError) as why:
+            if isinstance(why, WitnessDeadline) and not why.started:
+                detail = "no time for ref read-back"
+            else:
+                detail = "witness does not answer" if isinstance(why, WitnessUnreachable) else witness_cause(str(why))
+            raise AppendFailed(f"{prefix}: it is not known whether {ref} moved from {old or 'absent'} to {new}: {detail}") from None
+        if found == old:
+            raise AppendFailed(f"{prefix} could not move {ref} from {old or 'absent'}: {cause}")
+
+
+def _write_witness_object(repo: Path, kind: str, data: bytes, deadline: float) -> str:
+    result = witness_git(repo, [*_DURABLE, "hash-object", "-w", "-t", kind, "--stdin"], deadline, data)
+    if result.returncode != 0:
+        raise ChainRejected(witness_git_error(result))
+    oid = result.stdout.strip().decode("ascii", "replace")
+    if len(oid) != 40 or not is_commit(oid):
+        raise ChainRejected(f"Git returned no valid {kind} ID")
+    return oid
 
 
 def _holds(path: Path, data: bytes) -> bool:
