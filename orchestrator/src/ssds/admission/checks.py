@@ -437,30 +437,29 @@ def _judged(record: Any) -> Any:
     return out
 
 
-def lifecycle_refusal(record: Any, in_force: Callable[[], bool], named: bool | None = None) -> str | None:
+def lifecycle_refusal(record: Any, in_force: Callable[[_Place], bool], named: bool | None = None) -> str | None:
     """Why a lifecycle or recovery ``record``, or what a person gave for one, may not enter the ledger for a text it holds
     (Manual §24.1, §25.4; Phase H H7R4, H7R6); None if it may.
 
-    A loss may keep the witness set in force, and the retirement of a human key repeats its line, whatever they hold:
-    ``in_force`` says whether the record's is that one, and is asked only for a fault that lies there. ``named`` says, at
-    a preparation, whether the person named the loss's witness set."""
+    A record repeats what genesis says governs the ledger, a loss may keep the witness set in force, and the retirement of
+    a human key repeats its line, whatever they hold: ``in_force`` says whether the record's part is that one, and is asked
+    only for a part that a fault lies in. ``named`` says, at a preparation, whether the person named the loss's witness
+    set."""
 
     judged = _judged(record)
     fields = judged["fields"] if isinstance(judged, Mapping) and isinstance(judged.get("fields"), Mapping) else {}
     kind, key = judged.get("kind") if fields else None, fields.get("key")
     human = kind == "KEY_LIFECYCLE" and isinstance(key, Mapping) and key.get("role") == "HUMAN"
-    repeats = _LOST_SET if kind == "LEDGER_LOSS" else _KEY_LINE if human and fields.get("action") == "RETIRE" else None
-
-    def repeated(at: _Place) -> bool:
-        return repeats is not None and at[: len(repeats)] == repeats
-
-    faults = _faults(judged, judged, lambda at: "witnesses" in at and at[-1] in ("id", "location"), human)
-    fault = next(faults, None)
-    if fault is not None and repeated(fault[0]) and in_force():
-        fault = next((f for f in faults if not repeated(f[0])), None)
-    if fault is None:
+    repeats = [("governs",)] + ([_LOST_SET] if kind == "LEDGER_LOSS" else [_KEY_LINE] if human
+                                and fields.get("action") == "RETIRE" else [])
+    asked: dict[_Place, bool] = {}
+    for fault in _faults(judged, judged, lambda at: "witnesses" in at and at[-1] in ("id", "location"), human):
+        part = next((p for p in repeats if fault[0][: len(p)] == p), None)
+        if part is None or not (asked[part] if part in asked else asked.setdefault(part, in_force(part))):
+            break
+    else:
         return None
-    if kind != "LEDGER_LOSS" or not repeated(fault[0]) or named:
+    if part != _LOST_SET or named:
         return _refusal(*fault)
     return _refusal(*fault) + (
         " You did not name this set: it was found in force, but the chain that the loss goes on from does not hold it."

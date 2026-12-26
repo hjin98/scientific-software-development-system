@@ -32,6 +32,7 @@ from ssds.ledger.schema import LIFECYCLE_TIER, RECOVERY_LIFECYCLE
 
 from ._fixtures import commit, git, human_key, record, sshsig
 from .test_admission_genesis import GenesisFixture
+from . import test_phase_h_h1b as h1b
 from .test_phase_h_h1b import QUORUMS, SHAPE, Ledger, each
 from .test_phase_h_h1c import LOSS, RESOLUTION, Commands
 from .test_phase_h_h1d2 import CHANGE, Homes
@@ -321,7 +322,7 @@ class Honest(Scanned):
         self.assertGreaterEqual(len(records), 5)
         for rec in records:
             with self.subTest(kind=rec["kind"]):
-                self.assertIsNone(lifecycle_refusal(rec, lambda: self.fail("the chain is read only for a fault")))
+                self.assertIsNone(lifecycle_refusal(rec, lambda part: self.fail("the chain is read only for a fault")))
 
     def test_what_a_ledger_holds_is_not_judged_again(self) -> None:
         for mark in (TOKEN, "line\nbreak", "x" * 200):
@@ -375,6 +376,29 @@ class InForce(Scanned):
             self.assertEqual(led.state(), "RETIRED")
 
         self.each_mark(run)
+
+    def test_what_genesis_says_governs_the_ledger(self) -> None:
+        """Every prepared recovery repeats it. A text that genesis does not hold there is refused as ever."""
+
+        made = h1b.genesis_record
+        for cls in SHAPE:
+            for mark in (KNOWN[-1], RANDOM):
+                governs = {"mode": "LEGACY", "protocol": mark}
+                with self.subTest(cls=cls, mark=mark[:4]), \
+                        mock.patch.object(h1b, "genesis_record", lambda *a, **kw: {**made(*a, **kw), "governs": governs}):
+                    led = self.ledger(cls)
+                    led.read()
+                    led.stray(*([] if cls == "LOCAL_TRUST" else ["a0"]))
+                    led.forget_mark()
+                    prepared = self.prepared(led, LOSS if cls == "LOCAL_TRUST" else RESOLUTION)
+                    self.assertEqual(prepared.record["governs"], governs)
+                    other = with_id({**{k: v for k, v in prepared.record.items() if k != "id"},
+                                     "governs": {**governs, "protocol": mark + "-other"}})
+                    with self.assertRaisesRegex(EntryInvalid, r"governs\.protocol") as refused:
+                        led.admit(other)
+                    self.assertNotIn(mark, str(refused.exception))
+                    self.admitted(led, prepared)
+                    self.works(led)
 
     def test_a_change_to_a_sound_set(self) -> None:
         def run(cls, led):

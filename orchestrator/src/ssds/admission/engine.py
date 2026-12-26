@@ -1879,7 +1879,7 @@ class Admission:
         """Refuse ``record`` for a text that may not enter the ledger (Phase H H7R4). ``chain`` reads the chain that it
         goes on from, for what the record may repeat of what is in force there."""
 
-        problem = lifecycle_refusal(record, lambda: _repeats(record, chain), named)
+        problem = lifecycle_refusal(record, lambda part: _repeats(record, part, chain), named)
         if problem is not None:
             raise EntryInvalid(problem)
 
@@ -3330,12 +3330,15 @@ def _set_in(record: Mapping[str, Any]) -> Any:
         return None
 
 
-def _repeats(record: Mapping[str, Any], read: Callable[[], Any]) -> bool:
-    """Whether the witness set of a loss, or the key line of a human key's retirement, is the one in force on the chain that
-    ``read`` gives, as that chain itself holds it (Phase H H7R4; SD-417). A chain that cannot be read shows nothing."""
+def _repeats(record: Mapping[str, Any], part: tuple, read: Callable[[], Any]) -> bool:
+    """Whether ``part`` of the record is the one in force on the chain that ``read`` gives, as that chain itself holds it
+    (Phase H H7R4; SD-417): what governs the ledger, the witness set of a loss, or the key line of a human key's
+    retirement. A chain that cannot be read shows nothing."""
 
     try:
         chain = read()
+        if part == ("governs",):
+            return record["governs"] == chain.genesis["governs"]
         if record["kind"] == "LEDGER_LOSS":
             return _reordered(_set_in(record), loss_in_force(chain).to_json())
         key = record["fields"]["key"]
