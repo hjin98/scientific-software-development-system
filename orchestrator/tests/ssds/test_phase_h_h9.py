@@ -2,7 +2,8 @@
 the ledger ref is killed or the ledger cannot be read after it; a disk gate that measures the home each time; and what a
 failed import of product commits means. Every claim is tested at the real owner, on fixture ledgers. The Git processes are
 real: a wrapper on ``PATH`` kills the one that moves this ledger's ref, and a read that fails, or shows another commit, is
-answered below ``ssds.ledger.read``; another wrapper leaves an import no room, or kills it."""
+answered below ``ssds.ledger.read``; another wrapper leaves an import no room, or kills it. H9b exercises real
+Git append writes, private files, workspaces, and journal writes, and counts ledger and witness reads."""
 
 from __future__ import annotations
 
@@ -12,10 +13,14 @@ import functools
 import itertools
 import json
 import os
+import re
+import resource
 import shutil
+import signal
 import subprocess
 import sys
 import unittest
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -29,12 +34,14 @@ from ssds.admission import engine
 from ssds.admission.engine import AdmissionHalted, EntryInvalid, Source
 from ssds.admission.publish import Publisher
 from ssds.dispatcher.home import DispatcherHome
+from ssds.dispatcher.journal import Journal
+from ssds.dispatcher.runner import MaterializeRefused, Workspaces
 from ssds.ledger import append, read, resources
 from ssds.ledger.append import AppendRefused, move_ref
-from ssds.ledger.qualification import ResourceExhausted, home_size
+from ssds.ledger.qualification import FileWitness, HomeRefused, ResourceExhausted, home_size
 from ssds.ledger.read import ledger_ref, read_chain, with_id
 
-from ._fixtures import commit, git, record, sshsig
+from ._fixtures import commit, git, record, sshsig, tree as fixture_tree
 from . import test_gate_lift_l7c as l7c, test_gate_lift_l7d as l7d, test_gate_lift_l8l_admission as l8l
 from . import test_phase_f_step9f_ii_iii as runs, test_phase_g_step13b as step13b
 from . import test_phase_h_h7a as h7a
@@ -875,3 +882,302 @@ for _name in set(dir(l8l.SignedOffer)) - set(dir(FailedImport)):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# -- Exhaustion at durable calls (H9b) ---------------------------------------------------------------------------
+
+@contextlib.contextmanager
+def file_limit(size: int):
+    """Give a single write only as many bytes as its file may still hold."""
+
+    limits = resource.getrlimit(resource.RLIMIT_FSIZE)
+    signal_handler = signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+    try:
+        resource.setrlimit(resource.RLIMIT_FSIZE, (size, limits[1]))
+        yield
+    finally:
+        resource.setrlimit(resource.RLIMIT_FSIZE, limits)
+        signal.signal(signal.SIGXFSZ, signal_handler)
+
+
+class FullDisk:
+    """Discover writes in a successful run, then fail the selected calls below the real writers.
+
+    A Git site is one writing command (a fetch can write several files itself). Python sites are filesystem calls
+    under the fixture roots. Reads, existing-file opens and cleanup are allowed.
+    """
+
+    git_reads = {"cat-file", "for-each-ref", "rev-list", "rev-parse", "verify-pack"}
+    git_writes = {"init", "fetch", "hash-object", "mktree", "commit-tree", "update-ref"}
+    syscalls = ("open", "mkdir", "link", "replace", "rename", "fsync", "write", "ftruncate", "symlink")
+
+    def __init__(self, roots: tuple[Path, ...], wrapper: Path, cut: int | None = None, *,
+                 persistent: bool = False, killed: bool = False) -> None:
+        self.roots, self.wrapper, self.cut = roots, wrapper, cut
+        self.persistent, self.killed = persistent, killed
+        self.sites: list[tuple[str, str]] = []
+        self.faults: list[tuple[str, str]] = []
+        self.git_statuses: list[int] = []
+
+    def owns(self, path: Path) -> bool:
+        return any(path.is_relative_to(root) for root in self.roots)
+
+    @staticmethod
+    def path(value, directory=None) -> Path:
+        if isinstance(value, int):
+            return Path(os.readlink(f"/proc/self/fd/{value}"))
+        value = Path(os.fsdecode(value))
+        return FullDisk.path(directory) / value if directory is not None else value.absolute()
+
+    def fails(self, kind: str, name: str) -> bool:
+        number = len(self.sites)
+        site = kind, name
+        self.sites.append(site)
+        if number == self.cut or self.persistent and self.cut is not None and number > self.cut:
+            self.faults.append(site)
+            return True
+        return False
+
+    def syscall(self, kind, real):
+        def call(value, *args, **kwargs):
+            if kind == "open" and not args[0] & os.O_CREAT:
+                return real(value, *args, **kwargs)
+            target = args[0] if kind == "symlink" else value
+            path = self.path(target, kwargs.get("dir_fd", kwargs.get("src_dir_fd")))
+            if self.owns(path) and (kind not in ("mkdir", "open") or not path.exists()):
+                if self.fails(kind, re.sub(r"[a-f0-9]{16,}", "<id>", path.name)):
+                    if kind == "write":
+                        with file_limit(os.fstat(value).st_size):
+                            return real(value, *args, **kwargs)
+                    raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC), str(path))
+            return real(value, *args, **kwargs)
+        return call
+
+    def git(self, real):
+        def run(argv, *args, **kwargs):
+            if isinstance(argv, (list, tuple)) and argv and argv[0] == "git" and "-C" in argv:
+                directory = argv.index("-C") + 1
+                repo = Path(argv[directory])
+                command_at = directory + 1
+                while command_at < len(argv) and argv[command_at] == "-c":
+                    command_at += 2
+                if command_at >= len(argv):
+                    return real(argv, *args, **kwargs)
+                command = argv[command_at]
+                if not self.owns(repo) or command in self.git_reads:
+                    return real(argv, *args, **kwargs)
+                if command not in self.git_writes:
+                    raise AssertionError(f"classify the new Git call {command!r} in the write sweep")
+                if self.fails("git", command):
+                    # bash installs the limit, then execs the real Git. In the killed form Git itself gets SIGXFSZ.
+                    env = dict(kwargs.get("env", os.environ))
+                    env["PATH"] = f"{self.wrapper}:{env['PATH']}"
+                    env["SSDS_TEST_GIT_DISK_MODE"] = "kill" if self.killed else "error"
+                    result = real(argv, *args, **{**kwargs, "env": env})
+                    self.git_statuses.append(result.returncode)
+                    return result
+            return real(argv, *args, **kwargs)
+        return run
+
+    @contextlib.contextmanager
+    def installed(self):
+        with contextlib.ExitStack() as patches:
+            for name in self.syscalls:
+                patches.enter_context(mock.patch.object(os, name, self.syscall(name, getattr(os, name))))
+            patches.enter_context(mock.patch.object(subprocess, "run", self.git(subprocess.run)))
+            yield
+
+
+class DiskFixture:
+    def setUp(self) -> None:
+        super().setUp()
+        self.wrapper = self.root.parent / f"{self.root.name}-full-git"
+        self.wrapper.mkdir()
+        self.addCleanup(shutil.rmtree, self.wrapper)
+        git_wrapper = self.wrapper / "git"
+        git_wrapper.write_text(f"""#!/bin/bash
+if [ "$SSDS_TEST_GIT_DISK_MODE" = error ]; then trap '' XFSZ; fi
+export PATH=${{PATH#*:}}
+unset SSDS_TEST_GIT_DISK_MODE
+ulimit -f 0
+exec {REAL_GIT} "$@"
+""")
+        git_wrapper.chmod(0o700)
+
+    def snapshot(self):
+        """Return a reset to the same fixture state, including its real witness and Git objects."""
+
+        snapshot = self.root.with_name(self.root.name + "-before")
+        shutil.copytree(self.root, snapshot)
+        self.addCleanup(shutil.rmtree, snapshot)
+
+        def reset():
+            shutil.rmtree(self.root)
+            shutil.copytree(snapshot, self.root)
+        return reset
+
+    def signed_recovery(self, led, kind, **kw):
+        prepared = self.prepared(led, kind, **kw)
+        signature = sshsig(self.private, prepared.message)
+
+        def call():
+            return led.admission().admit_lifecycle(
+                prepared.record, signature, None, source=prepared.source,
+                objects={} if prepared.scope is None else {"scope": prepared.scope})
+        return self.refusing(call)
+
+
+class ExhaustedGit(DiskFixture, Cuts):
+    def test_git_is_killed_at_each_append_write(self):
+        operation = self.request_(self.ledger("LOCAL_TRUST"))
+        self.before(operation)
+        roots = (self.home.root,)
+        reset = self.snapshot()
+        discovery = FullDisk(roots, self.wrapper)
+        with discovery.installed():
+            said, _ = operation.call()
+        self.assertIsNone(said)
+        git_writes = [number for number, (kind, _) in enumerate(discovery.sites) if kind == "git"]
+        self.assertTrue(git_writes)
+        for number in git_writes:
+            site = discovery.sites[number]
+            with self.subTest(step=number, site=site):
+                reset()
+                cut = FullDisk(roots, self.wrapper, number, killed=True)
+                with cut.installed():
+                    said, _ = operation.call()
+                self.assertEqual(cut.faults, [site])
+                self.assertEqual(cut.git_statuses, [-signal.SIGXFSZ])
+                self.says(said, "nothing is appended", KILLED.format(-signal.SIGXFSZ))
+                self.assertEqual(operation.queue(), 1)
+                if site[1] != "update-ref":
+                    self.assertEqual(len(list((operation.led.repository / "objects").rglob("tmp_obj_*"))), 1)
+                self.then_done_once(operation, locked=site == ("git", "update-ref"))
+
+
+class ExhaustedFiles(DiskFixture, Cuts):
+    def test_a_private_file(self):
+        home = DispatcherHome(self.home.root)
+        parts = ("keys", "dispatcher", "test-private")
+        data = b"fixture private material"
+        target = home.path(parts)
+        reset = self.snapshot()
+        discovery = FullDisk((home.root,), self.wrapper)
+        with discovery.installed():
+            self.assertTrue(home.create_private(parts, data))
+        self.assertEqual(target.read_bytes(), data)
+        print(f"create_private: {len(discovery.sites)} writes", file=sys.stderr)
+        for number, site in enumerate(discovery.sites):
+            for persistent in (False, True):
+                with self.subTest(site=site, step=number, persistent=persistent):
+                    reset()
+                    cut = FullDisk((home.root,), self.wrapper, number, persistent=persistent)
+                    with cut.installed(), self.assertRaises(OSError):
+                        home.create_private(parts, data)
+                    self.assertEqual(cut.faults[0], site)
+                    # The failed sync of the directory occurs after the link. In every earlier cut the name is absent.
+                    linked = site == ("fsync", target.parent.name)
+                    self.assertEqual(home.read_private(parts), data if linked else None)
+                    self.assertFalse(list(target.parent.glob(".*.tmp")))
+                    self.assertEqual(home.create_private(parts, data), not linked)
+                    self.assertEqual(home.read_private(parts), data)
+
+    def test_a_workspace(self):
+        home = DispatcherHome(self.home.root)
+        workspaces = Workspaces(home)
+        contents = fixture_tree({"src/demo.py": b"fixture data\n"})
+        reset = self.snapshot()
+        discovery = FullDisk((home.root,), self.wrapper)
+        with discovery.installed():
+            workspace = workspaces.materialize("demo", contents)
+        workspaces.verify(workspace, contents)
+        print(f"workspace: {len(discovery.sites)} writes", file=sys.stderr)
+        for number, site in enumerate(discovery.sites):
+            for persistent in (False, True):
+                with self.subTest(site=site, step=number, persistent=persistent):
+                    reset()
+                    cut = FullDisk((home.root,), self.wrapper, number, persistent=persistent)
+                    with cut.installed(), self.assertRaises((OSError, MaterializeRefused)):
+                        workspaces.materialize("demo", contents)
+                    self.assertEqual(cut.faults[0], site)
+                    self.assertFalse(list((workspace.root.parent.parent).glob("*")))
+                    workspaces.verify(workspaces.materialize("demo", contents), contents)
+
+    def test_a_journal_line(self):
+        journal = Journal(self.home, "demo")
+        journal.finished("older")
+        original = journal.path.read_bytes()
+        room = 80
+        with file_limit(len(original) + room), self.assertRaises(OSError) as caught:
+            journal.finished("cut" * 64)
+        self.assertEqual(caught.exception.errno, errno.EFBIG)
+        torn = journal.path.read_bytes()
+        self.assertEqual(len(torn), len(original) + room)
+        self.assertEqual(torn[:len(original)], original)
+        self.assertFalse(torn.endswith(b"\n"))
+        self.assertEqual(journal.entries(), [{"kind": "FINISHED", "task_id": "older"}])
+        journal.finished("next")
+        self.assertTrue(journal.path.read_bytes().endswith(b"\n"))
+        self.assertEqual(journal.entries(), [{"kind": "FINISHED", "task_id": "older"},
+                                            {"kind": "FINISHED", "task_id": "next"}])
+
+
+    def test_journal_durable_calls(self):
+        journal = Journal(self.home, "demo")
+        reset = self.snapshot()
+        discovery = FullDisk((self.home.root,), self.wrapper)
+        with discovery.installed():
+            journal.finished("first")
+        self.assertEqual(journal.entries(), [{"kind": "FINISHED", "task_id": "first"}])
+        print(f"new journal line: {len(discovery.sites)} writes", file=sys.stderr)
+        for number, site in enumerate(discovery.sites):
+            for persistent in (False, True):
+                with self.subTest(site=site, step=number, persistent=persistent):
+                    reset()
+                    cut = FullDisk((self.home.root,), self.wrapper, number, persistent=persistent)
+                    with cut.installed(), self.assertRaises((OSError, HomeRefused)):
+                        journal.finished("first")
+                    self.assertEqual(cut.faults[0], site)
+                    visible = [{"kind": "FINISHED", "task_id": "first"}] if site[0] == "fsync" else []
+                    self.assertEqual(journal.entries(), visible)
+                    journal.finished("second")
+                    self.assertEqual(journal.entries(), [*visible, {"kind": "FINISHED", "task_id": "second"}])
+
+
+class ExhaustionReadCounts(Cuts):
+    def counts(self, operation):
+        original = FileWitness.read
+        witnesses = Counter()
+
+        def counted(witness, ledger_id):
+            witnesses[witness.root] += 1
+            return original(witness, ledger_id)
+
+        with mock.patch.object(engine, "read_chain", wraps=engine.read_chain) as chain, \
+                mock.patch.object(FileWitness, "read", counted):
+            said, _ = operation.call()
+        self.assertIsNone(said)
+        return chain.call_count, dict(witnesses)
+
+    def test_ordinary_at_two_lengths(self):
+        for length in (1, 16):
+            with self.subTest(length=length):
+                led = self.ledger("LOCAL_TRUST")
+                for _ in range(length - 1):
+                    self.grow(led)
+                count, witnesses = self.counts(self.request_(led))
+                self.assertEqual((count, witnesses), (3, dict.fromkeys(led.folders.values(), 4)))
+
+    def test_a_loss_at_two_depths(self):
+        counts = []
+        for depth in (1, 16):
+            led = self.ledger("TEAM")
+            for _ in range(depth):
+                self.grow(led)
+            led.read()
+            led.rewind(depth)
+            prepared = self.prepared(led, LOSS)
+            count, witnesses = self.counts(Operation(
+                led, self.refusing(functools.partial(self.admitted, led, prepared)), halts=True))
+            counts.append((count, sorted(witnesses.values())))
+        self.assertEqual(counts[0], counts[1])
