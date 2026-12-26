@@ -1159,6 +1159,20 @@ class UnreadableNames(RawTrees, OneLedger):
             self.assertEqual([p for p in prepared.problems if named in p and shown in p], list(prepared.problems[:1]))
             self.assertFalse(home.ledger_repository("demo").exists())
 
+    def test_one_beside_the_observed_branch_is_named_with_its_path(self) -> None:
+        """SD-64's refusal stands, and names the path too; for a readable head it is the one of before."""
+
+        self.assertTrue(self.serve(self.change())["absorbed"])
+        for name, path in ((b"a\\b", ". It also has a file, link or submodule whose path SSDS cannot represent "
+                                     "(not a repository-relative path: 'a\\\\b')"), (b"new.md", "")):
+            with self.subTest(name=name):
+                beside = self.holding(self.baseline, (name,), self.kinds()["file"])
+                with self.assertRaises(cli.Refused) as refused:
+                    self.serve(beside)
+                self.assertRegex(str(refused.exception),
+                                 f"at {beside} does not descend from .*{re.escape('(§23)' + path)}$")
+                self.assertEqual((self.entries(), self.status()), (2, ("QUALIFIED", 1)))
+
     def test_a_folder_that_holds_nothing_and_a_name_with_a_newline_are_read(self) -> None:
         """§1.3 speaks of tracked paths, which an empty folder is not; the content model holds the other."""
 
@@ -1343,6 +1357,53 @@ class RequestsAtAnUnreadableHead(RawTrees, l7c.Publishing):
                 self.assertEqual(str(halted.exception),
                                  f"the observed head {obs} is not the expected head {self.baseline}")
                 self.assertEqual(self.bodies(), before)
+
+    def registration(self) -> dict:
+        return record("KEY_LIFECYCLE", target=None, actor=self.human(),
+                      fields={"action": "REGISTER", "key": self.issuer_at("another-issuer").trust_root()})
+
+    def test_a_signed_record_whose_head_moves_to_one_is_refused_for_its_path(self) -> None:
+        """Signed at the clean head; the branch moves before Admission's first or second read of it (R93). A move to
+        a readable head is refused as before."""
+
+        for read in (1, 2):
+            for name, shown in ((b"a\\b", repr("a\\b")), (b"new.md", None)):
+                with self.subTest(read=read, name=name):
+                    self.setUp()
+                    publisher = self.publisher()
+                    admission = self.composed(publisher)
+                    head = self.holding(self.baseline, (name,), self.kinds()["file"])
+                    rec, before = self.registration(), self.bodies()
+                    signature = sshsig(self.private, admission.lifecycle_message(rec))
+                    publisher.on_read[publisher.reads + read] = lambda: self.set_ref(head)
+                    with self.assertRaises(AdmissionHalted) as halted:
+                        admission.admit_lifecycle(rec, signature, self.baseline)
+                    self.assertEqual((self.ref(), self.bodies()), (head, before))
+                    if shown:
+                        self.assertIn(head, str(halted.exception))
+                        self.assertIn(shown, str(halted.exception))
+                    else:
+                        self.assertRegex(str(halted.exception), "^the live integration ref (is|moved)")
+
+    def test_a_definite_answer_of_the_graph_needs_no_tree(self) -> None:
+        """An effect pending and a head that does not descend from its base, and whose tree gives no answer: no
+        equivalent publication, so the signed record is refused as before."""
+
+        self.effect()
+        beside = git(self.product, "commit-tree", f"{self.baseline}^{{tree}}", "-m", "beside")
+        self.set_ref(beside)
+
+        def trees(commit_id: str):
+            if commit_id == beside:
+                raise GitReadError("no answer")
+            return self.trees(commit_id)
+
+        with mock.patch.object(self, "trees", trees):
+            admission = self.composed()
+        rec, before = self.registration(), self.bodies()
+        with self.assertRaisesRegex(AdmissionHalted, f"^the observed head {beside} is not the expected head"):
+            admission.admit_lifecycle(rec, sshsig(self.private, admission.lifecycle_message(rec)), beside)
+        self.assertEqual(self.bodies(), before)
 
     def test_a_recovery_entry_that_observes_nothing_is_admitted(self) -> None:
         """§22.1, §8.6: the retirement does not wait for the branch."""

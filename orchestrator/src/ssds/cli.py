@@ -23,7 +23,7 @@ from typer.models import CommandInfo
 
 from ssds.admission.request import REPORT_KINDS, AdmissionHalted, AppendRefused, BoundaryRefused, EntryInvalid, \
     PublicationWaiting, fixture_collection_admission, recovery_source, request_id
-from ssds.content import STORE, GitReadError, TreeReader, ancestry, branch_head, commit_parents, empty_store, read_tree
+from ssds.content import STORE, GitReadError, TreeReader, UnrepresentablePath, ancestry, branch_head, commit_parents, empty_store, read_tree
 from ssds.ledger import qualification as resources  # the home's resource limits (GR57, GR58)
 from ssds.core import cli as core_cli
 from ssds.core.api.v1 import ssds_home
@@ -462,9 +462,16 @@ class Composition:
         entries = chain.entries[: chain.readable_through + 1]
         expected = expected_head(entries, self.trees, self.access.ancestry())
         if obs != expected and ancestry(self.repository)(expected, obs) is not True:
+            path = ""
+            try:
+                self.trees(obs)
+            except UnrepresentablePath as why:  # every refusal of such a head names the path (§8.6, Amendment A25)
+                path = f". It also has a file, link or submodule whose path SSDS cannot represent ({why})"
+            except Exception:  # not read: the refusal holds either way
+                pass
             raise Refused(f"{name} at {obs} does not descend from the last observation {expected}: restore the branch "
                           f"(the observed branch is never rewritten, SD-64), or a ledger-level recovery is the "
-                          f"stakeholder's decision (§23)")
+                          f"stakeholder's decision (§23){path}")
         return admission, entries, expected, obs, line
 
     def _taking_effect(self, expected: str | None, obs: str, line: dict | None, action):

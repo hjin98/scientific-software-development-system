@@ -105,7 +105,12 @@ _STORED: Any = object()
 
 class _ObservationMoved(AdmissionHalted):
     """The live integration ref moved between R93's two reads (gate-lift plan §4.9): nothing was appended. A request
-    returns to the start of its attempt, a kind of retry bounded on its own; a signed lifecycle record is refused."""
+    returns to the start of its attempt, a kind of retry bounded on its own; a signed lifecycle record is refused.
+    ``live`` is the head that was read."""
+
+    def __init__(self, why: str, live: str) -> None:
+        super().__init__(why)
+        self.live = live
 
 
 class _MarkMoved(AppendRefused):
@@ -577,6 +582,20 @@ class Admission:
                                f"represent ({why}). Nothing is appended. Work goes on at a new commit on the same "
                                "branch that renames or removes it (§8.6)")
 
+    def _refusal(self, obs: str, otherwise: Exception) -> Exception:
+        """Why the observed head ``obs``, refused already, is refused: ``otherwise``, unless its tree is read and holds
+        a path the content model cannot represent, which every refusal of such a head names (§8.6, Amendment A25)."""
+
+        try:
+            self.signer()  # before anything is imported (Phase H H7R1)
+            self._retain([obs])
+            self.trees(obs)
+        except UnrepresentablePath as why:
+            return self._unrepresentable(obs, why)
+        except Exception:  # not read: the refusal holds either way
+            pass
+        return otherwise
+
     def _observed(self, obs: str) -> None:
         """Import the observed head ``obs`` and read its tree at once, before any entry names it. A head with a file,
         link or submodule whose path the content model cannot represent is not absorbed (§8.6, Amendment A25; Phase H
@@ -676,16 +695,11 @@ class Admission:
         if obs == expected:
             return True
         if pending is not None:
-            try:
-                self._observed(obs)
-            except AdmissionHalted:
-                raise
-            except Exception as why:  # the reader gave no answer: as ``publication.equivalent``, nothing is concluded
-                raise Undecidable(f"whether {obs} is an equivalent publication cannot be decided (§22.2; R100): "
-                                  f"{why}") from None
+            self._retain([obs])
         answer = publication_accepts(history, obs)
         if answer is None:
-            raise Undecidable(f"whether {obs} is an equivalent publication cannot be decided (§22.2; R100)")
+            raise self._refusal(obs, Undecidable(
+                f"whether {obs} is an equivalent publication cannot be decided (§22.2; R100)"))
         return answer
 
     def _halt_if_corrupt(self, history: History) -> None:
@@ -870,8 +884,9 @@ class Admission:
         with self.home.high_water(self.ledger_id).moving(self._writing) as locks:
             if seen is not _STORED and self._mark() != seen:
                 raise _MarkMoved("the high-water mark moved after the evidence was read")
-            if observed is not None and self.publisher is not None and self._observe() != observed:
-                raise _ObservationMoved("the live integration ref moved before the append (R93): nothing is appended")
+            if observed is not None and self.publisher is not None and (live := self._observe()) != observed:
+                raise _ObservationMoved("the live integration ref moved before the append (R93): nothing is appended",
+                                        live)
             problems = self._unfit(fresh)
             if problems:
                 raise AdmissionHalted(f"nothing is appended: {'; '.join(problems)}")
@@ -1663,6 +1678,8 @@ class Admission:
                                                   moving=moving)
                 except (StateRefused, AppendFailed) as why:
                     raise AdmissionHalted(f"nothing is appended: {why}") from None
+                except _ObservationMoved as moved:
+                    raise self._refusal(moved.live, moved) from None
                 try:
                     chain = self.chain()
                     if len(chain.entries) <= appended.position \
@@ -2069,8 +2086,9 @@ class Admission:
                 live = self._observe()
                 pending = pending_effect(history)
                 if live != obs or pending is not None and live == pending.base:
-                    raise AdmissionHalted(f"the live integration ref is {live}, not the observed head {obs}, or a "
-                                          f"pending publication effect is not yet reconciled (§22.3; R93, R101)")
+                    raise self._refusal(live, AdmissionHalted(
+                        f"the live integration ref is {live}, not the observed head {obs}, or a "
+                        f"pending publication effect is not yet reconciled (§22.3; R93, R101)"))
             expected = self._expected(entries)
             if obs != expected:
                 # not absorbed here: the human approval names the ledger head it was signed after, which an
@@ -2078,14 +2096,8 @@ class Admission:
                 # An accepted equivalent publication is acceptable as it is (§22.2; gate-lift plan R100), retained (R95)
                 self.signer()  # before anything is imported (Phase H H7R1)
                 if not self._observation(history, obs):
-                    try:  # a head that can never be absorbed is refused as that (§8.6, Amendment A25)
-                        self._retain([obs])
-                        self.trees(obs)
-                    except UnrepresentablePath as why:
-                        raise self._unrepresentable(obs, why) from None
-                    except Exception:  # not read: the refusal below holds either way
-                        pass
-                    raise AdmissionHalted(f"the observed head {obs} is not the expected head {expected}")
+                    raise self._refusal(obs, AdmissionHalted(
+                        f"the observed head {obs} is not the expected head {expected}"))
                 referenced = self._retain([obs])
         roots = trust_roots(entries)
         head = entries[-1]
