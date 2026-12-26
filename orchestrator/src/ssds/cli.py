@@ -33,7 +33,7 @@ from ssds.interface.operations import Refused, Session, qualified
 from ssds.dispatcher import CollectionRefused, Collector, DispatcherHome, Issuer, Journal, JournalCorrupt, Workspaces, observe
 from ssds.ledger.qualification import (FileWitness, HighWaterMark, Home, HomeRefused, PinnedGenesis, Qualification,
                                        WitnessSpec)
-from ssds.ledger.read import ChainRejected, read_chain, with_id
+from ssds.ledger.read import CONTROL_RE, ChainRejected, read_chain, with_id
 
 #: What a pass, or a request admitted through one, refuses with: reported as JSON and exit 1, never a traceback
 #: (review of 6de6cf0d, N3).
@@ -133,6 +133,17 @@ KEEP_REPLACED = ("Witnesses that are replaced must stay readable and must never 
                  "an older copy of the ledger finds the change there.")
 
 
+def _on_one_line(value: Any) -> Any:
+    """``value`` with every text in it that holds a control character in its JSON form, so that none forges a line of what
+    a person reads before signing (Phase H H7R6)."""
+
+    if isinstance(value, str):
+        return json.dumps(value) if CONTROL_RE.search(value) else value
+    if isinstance(value, dict):
+        return {name: _on_one_line(item) for name, item in value.items()}
+    return [_on_one_line(item) for item in value] if isinstance(value, (list, tuple)) else value
+
+
 def _recovery_summary(ledger_id: str, record: dict, message: bytes, report: bytes, showing: dict,
                       scope: bytes | None) -> str:
     """A readable account of a prepared recovery record: what it follows, every head it abandons with its admission
@@ -142,6 +153,7 @@ def _recovery_summary(ledger_id: str, record: dict, message: bytes, report: byte
     def named(entry: dict) -> str:
         return f"{entry['position']} {entry['digest']} (commit {entry['commit']})"
 
+    record, showing = _on_one_line(record), _on_one_line(showing)
     source, replica = showing.get("source"), showing["replica"]
     lines = [f"{record['kind']} {record['id']}", f"ledger {ledger_id}", f"signed by {record['actor']}",
              f"follows entry {named(showing['follows'])}",
@@ -855,7 +867,7 @@ def admission_recover(kind: str | None = typer.Argument(None, help=" or ".join(R
             typer.echo(json.dumps(Composition.recovering(ledger).admit_recovery(admit), indent=2, sort_keys=True))
             return
         if kind not in RECOVERY_KINDS:
-            raise Refused(f"{kind!r} is not prepared here: only {' or '.join(RECOVERY_KINDS)}")
+            raise Refused(f"this KIND is not prepared here: only {' or '.join(RECOVERY_KINDS)}")
         if actor is None:
             raise Refused("preparing a record needs --actor, the human who will sign")
         directory, summary = Composition.recovering(ledger).prepare_recovery(kind, actor, source, head, witnesses, lost or ())

@@ -66,14 +66,14 @@ from ssds.ledger.read import (ChainRejected, CUTOVER_RULESET, JOINT_FIXTURE_SYST
 
 from .authenticate import authenticate, reissued_tasks, retained, retained_attestations, stored_attestations
 from .authorize import authorize
-from .checks import (changes_content, content_identity, gate_reference_diagnostics, guarded_member, is_reattestation, on_merits, over_bounds, producing_context, record_problems,
+from .checks import (changes_content, content_identity, gate_reference_diagnostics, guarded_member, is_reattestation, lifecycle_refusal, on_merits, over_bounds, producing_context, record_problems,
                      referenced_objects, referenced_records, referenced_revisions, request_problems, target_references,
                      transformation_named, unread_core, verified_objects)
 from .genesis import NOTHING_SIGNED, AdmissionHome, KeyUnusable, kept_for_ledger, signing_key
 from .lifecycle import (IDENTITY_KINDS, identity_problems, lifecycle_message, lifecycle_problems, migration_problems,
                         redaction_problems, retirement_problems)
 from .loss import Choice, Reading, entries_shown, in_force as loss_in_force, new_model, controls_problems, misplaced, \
-    statements_shown
+    _reordered, statements_shown
 from .reach import Reach, Wanted
 from .currency import Currency
 from .evidence import (assessment_references, custody_problems, reading_shape, realization_references,
@@ -1006,8 +1006,11 @@ class Admission:
         ``FORK_RESOLUTION``'s are its ``abandoned`` alone (reading F58). With ``witnesses``, a loss that names that set:
         the one in force, or a new one, asked here as a redesignation's is (HR19)."""
 
+        named, given = witnesses is not None, {"kind": "LEDGER_LOSS", "fields": {"controls": {"witnesses": witnesses}}}
+        self._scan(given, self.chain, named)
         reading = self._prepared()
         wanted = self._wanted("LEDGER_LOSS", reading, (), witnesses)
+        self._scan({**given, "fields": wanted.fields}, lambda: reading.chain, named)
         self._proposed(reading, wanted, [] if witnesses is None else controls_problems(
             wanted.fields["controls"], wanted.evidence["controls"], reading.declared, self.home.root))
         return wanted.fields
@@ -1136,6 +1139,7 @@ class Admission:
         """The fields and ``refs`` of a ``WITNESS_SET_REDESIGNATION`` to ``witnesses`` the human gate would sign now
         (reading F60): continuing from the replica's last readable entry, naming the report under ``UNQUALIFIED``."""
 
+        self._scan({"kind": "WITNESS_SET_REDESIGNATION", "fields": {"witnesses": witnesses}}, self.chain)
         reading = self._prepared()
         wanted = self._wanted("WITNESS_SET_REDESIGNATION", reading, (), witnesses)
         self._proposed(reading, wanted, new_model(witnesses, wanted.evidence["controls"]["witnesses"], reading.declared,
@@ -1805,6 +1809,7 @@ class Admission:
     def lifecycle_message(self, record: Mapping[str, Any]) -> bytes:
         """The bytes the human gate signs to admit ``record`` as this ledger's next entry (§25.2)."""
 
+        self._scan(record, self.chain)
         chain = self.chain()
         head = chain.entries[chain.readable_through]
         return lifecycle_message(self.ledger_id, head.entry["position"] + 1, head.digest, record)
@@ -1847,8 +1852,11 @@ class Admission:
         other recovery kind follows the replica's last readable entry, and is refused until its own part of step 7
         supplies its content check. A ``LEDGER_LOSS`` or ``FORK_RESOLUTION`` with a ``source`` follows that chain's last
         entry instead, and the ledger continues from there (Phase H HR14); so does any of the three records that change
-        or choose, on a step back (HR25). ``objects`` holds the scope of a record that references one (HR24)."""
+        or choose, on a step back (HR25). ``objects`` holds the scope of a record that references one (HR24).
 
+        The record is scanned before anything else is done with it or its ``source`` (Phase H H7R4)."""
+
+        self._scan(record, lambda: self._continued_from(source))
         kind = record.get("kind") if isinstance(record, Mapping) else None
         if source is not None and (kind not in RECOVERY_RECORDS or guarded_member(record)):
             raise EntryInvalid(f"only a {' or a '.join(sorted(RECOVERY_RECORDS))} is appended after a named entry")
@@ -1865,6 +1873,30 @@ class Admission:
                 except _MarkMoved:
                     continue
         raise AdmissionHalted("the high-water mark kept moving under this recovery (§23.4)")
+
+    @staticmethod
+    def _scan(record: Any, chain: Callable[[], Any], named: bool | None = None) -> None:
+        """Refuse ``record`` for a text that may not enter the ledger (Phase H H7R4). ``chain`` reads the chain that it
+        goes on from, for what the record may repeat of what is in force there."""
+
+        problem = lifecycle_refusal(record, lambda: _repeats(record, chain), named)
+        if problem is not None:
+            raise EntryInvalid(problem)
+
+    def _continued_from(self, source: Source | None) -> Any:
+        """The chain that a record with this ``source`` goes on from, read for :meth:`_scan` alone: no witness is asked,
+        and nothing is imported."""
+
+        replica = self.chain()
+        if source is None:
+            return replica
+        if source.head is not None and not is_commit(source.head):
+            raise AdmissionHalted("the head that is named is no entry commit")
+        with contextlib.nullcontext(self.repository) if source.path is None else self._viewing(source) as view:
+            chain = read_chain(view, self.ledger_id, source.head)
+        if chain.entries[0].digest != replica.entries[0].digest:
+            raise AdmissionHalted("the source begins with another genesis: it is not this ledger's (§23.8)")
+        return chain
 
     def _admit_lifecycle(self, record: Mapping[str, Any], signature: str, obs: str | None,
                          objects: Mapping[str, bytes] | None, showing: Mapping[str, Any] | None) -> int:
@@ -2255,6 +2287,10 @@ class Admission:
         of an entry whose set it states lost or of such a set itself (HR24). Nothing is imported, moved or appended; the
         gate that admits it computes everything again."""
 
+        lost, fields = list(lost), {"witnesses": witnesses}
+        self._scan({"kind": kind, "actor": actor, "lost": lost, "head": None if source is None else source.head,
+                    "fields": {"controls": fields} if kind == "LEDGER_LOSS" else fields},
+                   lambda: self._continued_from(source), witnesses is not None)
         if kind not in RECOVERY_RECORDS:
             raise EntryInvalid(f"a {kind} is not prepared here: only a {' or a '.join(sorted(RECOVERY_RECORDS))} is")
         if witnesses is None and kind == "WITNESS_SET_REDESIGNATION" or witnesses is not None and kind == "FORK_RESOLUTION":
@@ -2293,6 +2329,7 @@ class Admission:
             "actor_class": "HUMAN", "frame": "ADMITTED", "target": None, "basis": [], "outcome": None, "reason": [],
             "supersedes": [], "binding": None, "governs": chain.genesis["governs"], "provenance": None, "refs": wanted.refs,
             "recorded_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "fields": wanted.fields})
+        self._scan(record, lambda: chain, witnesses is not None)
         problems = wanted.problems(record, self.home.root)
         self._proposed(reading, wanted, problems if wanted.new is not None else [])
         if any(actor not in trust_roots(c.entries[: c.readable_through + 1]).humans for c in sides):
@@ -2349,6 +2386,9 @@ class Admission:
         record's ``refs`` must name the scope that is computed from them (HR24)."""
 
         scope = next(filter(None, map(Scope.decode, (objects or {}).values())), None)
+        if scope is not None and not set(scope.lost) <= set(reading.models):  # refused before a message names its witnesses
+            raise AdmissionHalted("the scope states a set lost that nothing read names: it is not the scope that the gate "
+                                  "computes (HR24)")
         wanted = self._wanted(record["kind"], reading, scope.lost if scope is not None else (), _set_in(record), replica)
         problems = record_violations(record) + wanted.problems(record, self.home.root) + reading.revoked(record["actor"])
         return wanted, problems
@@ -3288,6 +3328,20 @@ def _set_in(record: Mapping[str, Any]) -> Any:
         return fields["witnesses"] if record["kind"] == "WITNESS_SET_REDESIGNATION" else fields["controls"]["witnesses"]
     except (KeyError, TypeError):
         return None
+
+
+def _repeats(record: Mapping[str, Any], read: Callable[[], Any]) -> bool:
+    """Whether the witness set of a loss, or the key line of a human key's retirement, is the one in force on the chain that
+    ``read`` gives, as that chain itself holds it (Phase H H7R4; SD-417). A chain that cannot be read shows nothing."""
+
+    try:
+        chain = read()
+        if record["kind"] == "LEDGER_LOSS":
+            return _reordered(_set_in(record), loss_in_force(chain).to_json())
+        key = record["fields"]["key"]
+        return trust_roots(chain.entries[: chain.readable_through + 1]).humans.get(key["id"]) == key["public_key"]
+    except (AdmissionHalted, ValueError, OSError, TypeError, AttributeError, KeyError, IndexError, RecursionError):
+        return False  # another's bytes may have any shape
 
 
 def _names(entry: LedgerEntry) -> dict[str, Any]:

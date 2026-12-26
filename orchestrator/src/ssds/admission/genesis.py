@@ -66,7 +66,7 @@ from ssds.ledger.read import (
     verify_sshsig,
     with_id,
 )
-from .checks import CREDENTIAL_PATTERNS, ENTROPY_BITS, _TOKEN, _entropy, guarded_member, secret_detected
+from .checks import CREDENTIAL_PATTERNS, ENTROPY_BITS, _TOKEN, _entropy, genesis_refusal, guarded_member, secret_detected
 from .request import AdmissionHalted
 
 SHADOW_MODES = ("LEGACY", "UNGOVERNED")
@@ -229,6 +229,20 @@ def _pins(structure: Any) -> list[Any]:
     return [term for unit in (units.values() if isinstance(units, Mapping) else ()) if isinstance(unit, Mapping)
             for term in (unit.get("scope") if isinstance(unit.get("scope"), list) else ())
             if isinstance(term, Mapping) and set(term) - _TREE_TERM_MEMBERS]
+
+
+def _refusal(genesis: Any) -> str | None:
+    """Why a genesis record, or what was given for one, may not enter the ledger for a text it holds (Phase H H7R4)."""
+
+    fields = genesis.get("fields") if isinstance(genesis, Mapping) else None
+    structure = fields.get("structure") if isinstance(fields, Mapping) else None
+    units = structure.get("units") if isinstance(structure, Mapping) else None
+    if not isinstance(units, Mapping):
+        return genesis_refusal(genesis, genesis)
+    own = {name: {**unit, "scope": [None if isinstance(term, Mapping) and not set(term) - _TREE_TERM_MEMBERS else term
+                                    for term in unit["scope"]]}
+           if isinstance(unit, Mapping) and isinstance(unit.get("scope"), list) else unit for name, unit in units.items()}
+    return genesis_refusal(genesis, {**genesis, "fields": {**fields, "structure": {**structure, "units": own}}})
 
 
 def genesis_violations(genesis: Mapping[str, Any]) -> list[str]:
@@ -543,8 +557,16 @@ def prepare_genesis(spec: GenesisSpec, home: "AdmissionHome", trees: TreeSource)
     The first preparation of this id in this home, and nothing else, makes the witness's folder for it (H3R8):
     directly after the key, so one that was cut while the witness's medium was away is not taken for complete once
     the medium is back.
+
+    What was given is scanned first of all, and the whole record before anything
+    is written (H7R4): a hit writes nothing, and is the only problem that is told,
+    for another could quote the text.
     """
 
+    given = {**vars(spec), "human_keys": [{"public_key": line.strip()} for line in spec.human_keys]}  # as they are recorded
+    refusal = _refusal(given)
+    if refusal is not None:
+        return Prepared(spec.ledger_id, None, None, None, (refusal,), (), None, None)
     try:
         home.check(spec.ledger_id)
     except HomeRefused as refused:
@@ -607,10 +629,6 @@ def prepare_genesis(spec: GenesisSpec, home: "AdmissionHome", trees: TreeSource)
     except ValueError as exc:
         problems.append(f"witness model: {exc}")
 
-    # One gate for all that is written here, before the lock's own file (GR58); each write below still takes its own.
-    resources.check_disk(home.root, len(canonical_json(None if problems else structure)) + len(policy) + len(analyzers)
-                         + resources.APPEND_MARGIN, "preparing the genesis")
-
     def proposed(key: HostKey) -> dict[str, Any]:
         ruleset = {"system": spec.system, "policy": _digest(policy), "analyzers": _digest(analyzers)}
         fields = {
@@ -637,8 +655,16 @@ def prepare_genesis(spec: GenesisSpec, home: "AdmissionHome", trees: TreeSource)
             "fields": fields,
         }
 
-    if not problems:  # judged with the key of 32 zero bytes, so that a record that is refused makes no key
-        draft = proposed(HostKey.from_private_bytes(bytes(32)))
+    draft = proposed(HostKey.from_private_bytes(bytes(32)))  # judged with it, so that a record that is refused makes no key
+    refusal = _refusal(draft)
+    if refusal is None and any(p.search(text) for p in CREDENTIAL_PATTERNS for text in (*problems, *findings)):
+        refusal = "SECRET_DETECTED in the manifest or the policy: a problem found there would repeat it. Write it without that."
+    if refusal is not None:
+        return Prepared(spec.ledger_id, None, None, None, (refusal,), (), workspace, None)
+    # One gate for all that is written here, before the lock's own file (GR58); each write below still takes its own.
+    resources.check_disk(home.root, len(canonical_json(None if problems else structure)) + len(policy) + len(analyzers)
+                         + resources.APPEND_MARGIN, "preparing the genesis")
+    if not problems:
         problems.extend(f"record: {p}" for p in record_violations(with_id({**draft, "fields": {**draft["fields"], "approval": {}}})))
     genesis = digest = message = None
     try:
@@ -705,6 +731,12 @@ class GenesisRefused(ValueError):
         self.problems = tuple(problems)
 
 
+def _scan(genesis: Any) -> None:
+    refusal = _refusal(genesis)
+    if refusal is not None:
+        raise GenesisRefused([refusal])
+
+
 @dataclass(frozen=True)
 class Admitted:
     ledger_id: str
@@ -733,8 +765,13 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str, *,
     checkpoint is written; without it, what is left of the repository is moved
     aside and the genesis made afresh. A mark, a pin, another entry or another
     checkpoint refuses, and so does a missing witness's folder.
+
+    The ledger's id and the prepared record are scanned before anything else is
+    said of them (H7R4). The approval is not: a text that verifies as a signature
+    holds nothing else.
     """
 
+    _scan({"fields": {"ledger_id": ledger_id}})
     try:
         home.check(ledger_id)
     except HomeRefused as refused:
@@ -744,6 +781,7 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str, *,
         genesis, objects, source = (json.loads(files[n]) for n in ("proposal.json", "objects.json", "source.json"))
     except (OSError, ValueError) as exc:
         raise GenesisRefused([f"no prepared genesis for {ledger_id}: {exc}"]) from None
+    _scan(genesis)
     message = files["approval-message.txt"]
     if canonical_json(genesis) != files["proposal.json"] or genesis_approval_message(genesis) != message:
         raise GenesisRefused(["the prepared proposal changed after it was prepared"])

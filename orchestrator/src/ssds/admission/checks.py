@@ -13,12 +13,13 @@ import json
 import math
 import re
 from collections import Counter
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import Any
 from types import MappingProxyType
 
 from ssds.core.api.v1 import canonical_json
-from ssds.ledger.read import (TARGET_TYPES, is_commit, is_digest, is_token, record_id,
+from ssds.ledger.qualification import RECOVERY_RECORDS
+from ssds.ledger.read import (CONTROL_RE, KINDS, TARGET_TYPES, human_key_id, is_commit, is_digest, is_token, record_id,
                               submits)
 
 from .request import REQUEST_FIELDS, binding_digest, binding_object
@@ -112,7 +113,8 @@ CREDENTIAL_PATTERNS = (
     re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}\b"),
     re.compile(r"\bsk-[A-Za-z0-9_-]{20,}\b"),
     re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b"),
-    re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s:/@]+:[^\s@/]+@[^\s/]+"),
+    # each run of scheme characters is looked at once, so the time does not grow with its square (F-H7-9)
+    re.compile(r"(?<![a-z0-9+.-])(?=[a-z0-9+.-]*?\b[a-z])[a-z0-9+.-]*://[^\s:/@]+:[^\s@/]+@[^\s/]+"),
 )
 #: §24.1 [proposed default]: Shannon entropy of at least 4.5 bits per character over any token of at least 20
 #: characters. A token of n characters cannot exceed log2(n) bits per character, so the threshold detects little
@@ -331,6 +333,148 @@ def record_problems(record: Any, schema_violations) -> list[str]:
     return problems
 
 
+# -- the records of the ledger itself: lifecycle, recovery and genesis (Phase H H7R4, H7R6) -------------------------------
+
+#: The member names that a refusal may print: the schema's, and those of the objects it leaves open. Any other member is
+#: named by its position, for its name may be the secret. What is judged does not depend on this list.
+_NAMES = frozenset(name for spec in KINDS.values() for name in spec.fields) | frozenset("""
+    id kind schema ruleset actor actor_class frame target basis outcome reason supersedes binding governs refs recorded_at
+    fields system policy analyzers mode protocol key role public_key retires class N q_a r f location repository ref
+    trust_roots admission_keys dispatcher_keys runner_keys human_keys human_mechanism witnesses controls successor
+    predecessor ledger_id genesis_digest last_position last_entry_digest units governed ignore scope path prefix file heading
+    symbol anchor head lost
+    """.split())
+_LOST_SET, _KEY_LINE = ("fields", "controls", "witnesses"), ("fields", "key", "public_key")
+_Place = tuple[str | int, ...]
+
+
+def _texts(value: Any) -> Iterator[tuple[_Place, str | None]]:
+    """Every text of ``value`` with its place, the names of unknown members included; None for what is nested deeper than
+    the bound. Without recursion, so no input can exhaust the stack."""
+
+    stack: list[tuple[_Place, Any]] = [((), value)]
+    while stack:
+        at, item = stack.pop()
+        if isinstance(item, str):
+            yield at, item
+        elif isinstance(item, (Mapping, list, tuple)) and len(at) >= MAX_DEPTH:
+            yield at, None
+        elif isinstance(item, Mapping):
+            for i, (name, child) in reversed(list(enumerate(item.items(), 1))):
+                step = name if name in _NAMES else f"<member {i}>"
+                stack.append(((*at, step), child))
+                if name not in _NAMES:
+                    stack.append(((*at, f"<the name of member {i}>"), name))
+        elif isinstance(item, (list, tuple)):
+            stack.extend(((*at, i), child) for i, child in reversed(list(enumerate(item))))
+
+
+def _unscanned_key(at: _Place, text: str, human: bool) -> str:
+    """``text``, or of a human's public key line that parses only the comment: the rest is an identity (§24.1)."""
+
+    if not at or at[-1] != "public_key" or not (human and at == _KEY_LINE or "human_keys" in at):
+        return text
+    try:
+        human_key_id(text)
+    except Exception:  # any malformed line is simply not a key (Manual §25.4)
+        return text
+    return "".join(text.split(None, 2)[2:])
+
+
+def _faults(value: Any, own: Any, shown: Callable[[_Place], bool], human: bool) -> Iterator[tuple[_Place, str, str]]:
+    """Each text of ``value`` that no record of the ledger may hold: its place, the reason and what is wrong, by reason: the
+    bounds, then control characters where a person is ``shown`` the text, then secrets. ``own`` is ``value`` without what
+    only the known credential forms are looked for in."""
+
+    texts, owned = list(_texts(value)), list(_texts(own))
+    for at, text in texts:
+        if text is None:
+            yield at, "SCHEMA_BOUND", f"it is nested deeper than {MAX_DEPTH} levels"
+        elif len(text) > MAX_STRING:
+            yield at, "SCHEMA_BOUND", f"it is longer than {MAX_STRING} characters"
+    for at, text in owned:
+        if text is not None and shown(at) and CONTROL_RE.search(text):
+            yield at, "CONTROL_CHARACTER", "a person would not see it as it is"
+    for at, text in texts:
+        if text is not None and any(p.search(_unscanned_key(at, text, human)) for p in CREDENTIAL_PATTERNS):
+            yield at, "SECRET_DETECTED", "it looks like a password or a token, and the ledger never forgets one"
+    for at, text in owned:
+        if text is not None and secret_detected(_unscanned_key(at, text, human)):
+            yield at, "SECRET_DETECTED", "it looks like a password or a token, and the ledger never forgets one"
+
+
+def _refusal(at: _Place, reason: str, wrong: str) -> str:
+    """The refusal of one text: the reason, the field and what to change, never the value."""
+
+    steps = "".join(f"[{step}]" if isinstance(step, int) else f".{step}" for step in at[:8]).lstrip(".")
+    if at and at[-1] == "public_key":
+        change = "Remove the comment after the key."
+    elif reason == "SECRET_DETECTED" and "witnesses" in at and at[-1] == "location":
+        change = ("Name this location without a password or a long random part; where that is the path of a mounted disk, "
+                  "mount it under a shorter name.")
+    else:
+        change = {"SCHEMA_BOUND": "Make it shorter.", "CONTROL_CHARACTER": "Write it without line breaks and other control "
+                  "characters.", "SECRET_DETECTED": "Write it without that."}[reason]
+    return f"{reason} in {steps or 'the record'}{' and below' if len(at) > 8 else ''}: {wrong}. {change}"
+
+
+def _judged(record: Any) -> Any:
+    """``record`` with None in place of what is not judged: the provenance, which Admission writes, and of a recovery
+    record all that the gate computes again and compares, so that a person supplies of its fields only the witness set."""
+
+    if not isinstance(record, Mapping):
+        return record
+    kind, fields, out = record.get("kind"), record.get("fields"), {**record, "provenance": None}
+    if not isinstance(kind, str) or kind not in RECOVERY_RECORDS:
+        return out
+    out["refs"] = None
+    if isinstance(fields, Mapping):  # a member that is none of the kind's is not computed: its name may be anything
+        out["fields"] = {name: None if name in KINDS[kind].fields else value for name, value in fields.items()}
+        if kind == "WITNESS_SET_REDESIGNATION":
+            out["fields"]["witnesses"] = fields.get("witnesses")
+        elif kind == "LEDGER_LOSS" and isinstance(fields.get("controls"), Mapping):
+            out["fields"]["controls"] = {"witnesses": fields["controls"].get("witnesses")}
+    return out
+
+
+def lifecycle_refusal(record: Any, in_force: Callable[[], bool], named: bool | None = None) -> str | None:
+    """Why a lifecycle or recovery ``record``, or what a person gave for one, may not enter the ledger for a text it holds
+    (Manual §24.1, §25.4; Phase H H7R4, H7R6); None if it may.
+
+    A loss may keep the witness set in force, and the retirement of a human key repeats its line, whatever they hold:
+    ``in_force`` says whether the record's is that one, and is asked only for a fault that lies there. ``named`` says, at
+    a preparation, whether the person named the loss's witness set."""
+
+    judged = _judged(record)
+    fields = judged["fields"] if isinstance(judged, Mapping) and isinstance(judged.get("fields"), Mapping) else {}
+    kind, key = judged.get("kind") if fields else None, fields.get("key")
+    human = kind == "KEY_LIFECYCLE" and isinstance(key, Mapping) and key.get("role") == "HUMAN"
+    repeats = _LOST_SET if kind == "LEDGER_LOSS" else _KEY_LINE if human and fields.get("action") == "RETIRE" else None
+
+    def repeated(at: _Place) -> bool:
+        return repeats is not None and at[: len(repeats)] == repeats
+
+    faults = _faults(judged, judged, lambda at: "witnesses" in at and at[-1] in ("id", "location"), human)
+    fault = next(faults, None)
+    if fault is not None and repeated(fault[0]) and in_force():
+        fault = next((f for f in faults if not repeated(f[0])), None)
+    if fault is None:
+        return None
+    if kind != "LEDGER_LOSS" or not repeated(fault[0]) or named:
+        return _refusal(*fault)
+    return _refusal(*fault) + (
+        " You did not name this set: it was found in force, but the chain that the loss goes on from does not hold it."
+        if named is False else "") + " Name new witnesses with `--witnesses`."
+
+
+def genesis_refusal(record: Any, own: Any) -> str | None:
+    """The same of a genesis ``record``, or of what a person gave for one. ``own`` is it without its tree scope terms, in
+    which only the known credential forms are looked for (GR35; R-B3)."""
+
+    fault = next(_faults(record, own, lambda at: True, False), None)
+    return None if fault is None else _refusal(*fault)
+
+
 def referenced_records(record: Mapping[str, Any]) -> set[str]:
     """Record identities a record names: its record-typed targets, basis entries and supersessions."""
 
@@ -543,7 +687,8 @@ def producing_context(state: Any, record: Mapping[str, Any], *, binding: Mapping
     return derive_context(state, record, pending=_pending_envelope(state, record, binding))
 
 __all__ = ["REASONS", "REASONS_BY_SCHEMA", "SCHEMA2_GATE_REASONS", "reasons_for_schema", "gate_reference_diagnostics", "unread_core", "changes_content", "content_identity", "guarded_member", "is_reattestation", "producing_context", "transformation_named", "record_problems", "referenced_objects",
-           "referenced_records", "referenced_revisions", "request_problems", "secret_detected", "verified_objects"]
+           "referenced_records", "referenced_revisions", "request_problems", "secret_detected", "verified_objects",
+           "genesis_refusal", "lifecycle_refusal"]
 
 
 def unread_core(data: bytes | None) -> bool:
