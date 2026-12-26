@@ -3,7 +3,8 @@ the ledger ref is killed or the ledger cannot be read after it; a disk gate that
 failed import of product commits means. Every claim is tested at the real owner, on fixture ledgers. The Git processes are
 real: a wrapper on ``PATH`` kills the one that moves this ledger's ref, and a read that fails, or shows another commit, is
 answered below ``ssds.ledger.read``; another wrapper leaves an import no room, or kills it. H9b exercises real
-Git append writes, private files, workspaces, and journal writes, and counts ledger and witness reads."""
+Git append writes, private files, workspaces, and journal writes, and counts ledger and witness reads.
+H9d replays the same signed genesis after each interrupted write."""
 
 from __future__ import annotations
 
@@ -32,6 +33,7 @@ from typer.testing import CliRunner
 from ssds import cli
 from ssds.admission import engine
 from ssds.admission.engine import AdmissionHalted, EntryInvalid, Source
+from ssds.admission.genesis import GenesisRefused
 from ssds.admission.publish import Publisher
 from ssds.dispatcher.home import DispatcherHome
 from ssds.dispatcher.journal import Journal
@@ -39,12 +41,12 @@ from ssds.dispatcher.runner import MaterializeRefused, Workspaces
 from ssds.ledger import append, read, resources
 from ssds.ledger.append import AppendRefused, move_ref
 from ssds.ledger.qualification import FileWitness, HomeRefused, ResourceExhausted, home_size
-from ssds.ledger.read import ledger_ref, read_chain, with_id
+from ssds.ledger.read import ledger_head, ledger_ref, read_chain, with_id
 
 from ._fixtures import commit, git, record, sshsig, tree as fixture_tree
 from . import test_gate_lift_l7c as l7c, test_gate_lift_l7d as l7d, test_gate_lift_l8l_admission as l8l
 from . import test_phase_f_step9f_ii_iii as runs, test_phase_g_step13b as step13b
-from . import test_phase_h_h7a as h7a
+from . import test_phase_h_h4a1 as h4a1, test_phase_h_h7a as h7a
 from .test_phase_h_h1b import Ledger
 from .test_phase_h_h1c import LOSS, RESOLUTION
 
@@ -917,7 +919,7 @@ class FullDisk:
         self.persistent, self.killed = persistent, killed
         self.sites: list[tuple[str, str]] = []
         self.faults: list[tuple[str, str]] = []
-        self.git_statuses: list[int] = []
+        self.git_results: list[subprocess.CompletedProcess] = []
 
     def owns(self, path: Path) -> bool:
         return any(path.is_relative_to(root) for root in self.roots)
@@ -968,16 +970,29 @@ class FullDisk:
                     return real(argv, *args, **kwargs)
                 if command not in self.git_writes:
                     raise AssertionError(f"classify the new Git call {command!r} in the write sweep")
+                if command == "hash-object" and self.already_stored(real, argv[:command_at], kwargs):
+                    return real(argv, *args, **kwargs)
                 if self.fails("git", command):
                     # bash installs the limit, then execs the real Git. In the killed form Git itself gets SIGXFSZ.
                     env = dict(kwargs.get("env", os.environ))
                     env["PATH"] = f"{self.wrapper}:{env['PATH']}"
                     env["SSDS_TEST_GIT_DISK_MODE"] = "kill" if self.killed else "error"
                     result = real(argv, *args, **{**kwargs, "env": env})
-                    self.git_statuses.append(result.returncode)
+                    self.git_results.append(result)
                     return result
             return real(argv, *args, **kwargs)
         return run
+
+    @staticmethod
+    def already_stored(run, git_prefix, options) -> bool:
+        """Git writes no bytes when reusing a blob already fetched with the product baseline."""
+
+        env = options.get("env")
+        hashed = run([*git_prefix, "hash-object", "--stdin"], input=options["input"], env=env, capture_output=True,
+                     check=True)
+        oid = hashed.stdout.decode("ascii").strip()
+        present = run([*git_prefix, "cat-file", "-e", oid], env=env, capture_output=True)
+        return present.returncode == 0
 
     @contextlib.contextmanager
     def installed(self):
@@ -1047,7 +1062,7 @@ class ExhaustedGit(DiskFixture, Cuts):
                 with cut.installed():
                     said, _ = operation.call()
                 self.assertEqual(cut.faults, [site])
-                self.assertEqual(cut.git_statuses, [-signal.SIGXFSZ])
+                self.assertEqual([result.returncode for result in cut.git_results], [-signal.SIGXFSZ])
                 self.says(said, "nothing is appended", KILLED.format(-signal.SIGXFSZ))
                 self.assertEqual(operation.queue(), 1)
                 if site[1] != "update-ref":
@@ -1181,3 +1196,63 @@ class ExhaustionReadCounts(Cuts):
                 led, self.refusing(functools.partial(self.admitted, led, prepared)), halts=True))
             counts.append((count, sorted(witnesses.values())))
         self.assertEqual(counts[0], counts[1])
+
+
+class ExhaustedGenesis(DiskFixture, h4a1.Genesis):
+    def test_a_signed_genesis_at_each_write(self):
+        signature = self.ready()
+        reset = self.snapshot()
+        discovery = FullDisk((self.home.root,), self.wrapper)
+        with discovery.installed():
+            self.assertEqual(self.admit(signature).qualification, "QUALIFIED")
+        self.finished()
+        print(f"genesis admission: {len(discovery.sites)} writes", file=sys.stderr)
+        for number, site in enumerate(discovery.sites):
+            for persistent in (False, True):
+                with self.subTest(step=number, site=site, persistent=persistent):
+                    reset()
+                    cut = FullDisk((self.home.root,), self.wrapper, number, persistent=persistent)
+                    with cut.installed(), self.assertRaises(GenesisRefused) as caught:
+                        self.admit(signature)
+                    self.assertEqual(cut.faults[0], site)
+                    if site[0] == "git":
+                        (result,) = cut.git_results
+                        cause = result.stderr.decode("utf-8", "replace").strip() or KILLED.format(result.returncode)
+                    else:
+                        cause = os.strerror(errno.EFBIG if site[0] == "write" else errno.ENOSPC)
+                    self.assertIn(cause, str(caught.exception))
+                    head = ledger_head(self.ledger, "demo")
+                    if self.kept():
+                        # The retry refuses an already-pinned admission (H4R2); its reader finishes the mark.
+                        with self.assertRaisesRegex(GenesisRefused, "may be admitted already"):
+                            self.admit(signature)
+                    else:
+                        repeated = self.admit(signature)
+                        self.assertEqual(repeated.qualification, "QUALIFIED")
+                    self.finished()
+                    current = ledger_head(self.ledger, "demo")
+                    if head is not None:
+                        self.assertEqual(current, head)
+                    self.assertEqual(self.entry_commits(), [current])
+
+    def test_an_incomplete_preparation(self):
+        signature = self.ready()
+        # H4 B7 concerns the files in a workspace. The existing key and its empty witness are kept.
+        shutil.rmtree(self.folder)
+        reset = self.snapshot()
+        discovery = FullDisk((self.home.root,), self.wrapper)
+        with discovery.installed():
+            self.assertTrue(self.prepared().valid)
+        print(f"genesis workspace: {len(discovery.sites)} writes", file=sys.stderr)
+        for number, site in enumerate(discovery.sites):
+            for persistent in (False, True):
+                with self.subTest(step=number, site=site, persistent=persistent):
+                    reset()
+                    cut = FullDisk((self.home.root,), self.wrapper, number, persistent=persistent)
+                    with cut.installed(), self.assertRaisesRegex(GenesisRefused, "No space left|File too large"):
+                        self.prepared()
+                    self.assertEqual(cut.faults[0], site)
+                    self.assertIsNone(ledger_head(self.ledger, "demo"))
+                    self.assertTrue(self.prepared().valid)
+                    self.assertEqual(self.admit(signature).qualification, "QUALIFIED")
+                    self.finished()
