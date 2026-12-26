@@ -10,6 +10,7 @@ from __future__ import annotations
 import datetime
 import hashlib
 import json
+import re
 import subprocess
 import sys
 import threading
@@ -184,6 +185,14 @@ class EveryOwner(unittest.TestCase):
         for data in (MANIFEST.encode(), f"a = {DEEP}".encode()):
             parse_manifest(data)
             self.assertEqual(sys.getrecursionlimit(), before)
+
+    def test_an_argument_given_by_name(self) -> None:
+        data = f"a = {DIGITS}\n".encode()
+        self.assertEqual(parse_manifest(data=data), ManifestFailure("PARSE", "ValueError"))
+        self.assertEqual(parse_item(body=data), ItemFailure("PARSE", "ValueError"))
+        self.assertEqual(pem.read_root(data=swap(memory(), "\n---\n", "\nwhen: 2001-99-99\n---\n")),
+                         pem.Document("UNPARSEABLE", "ValueError"))
+        self.assertEqual(python.declared_requirements(data=data, path="pyproject.toml"), unparsable(data))
 
     def test_running_out_of_memory_is_no_content(self) -> None:
         """Only ``MemoryError`` passes: it says nothing of the file. (Python's parser alone means its nesting by it.)"""
@@ -561,6 +570,20 @@ class APlan(unittest.TestCase):
                     hits = [h for h in Workflow(sc.derive()).conformance(result["id"]).hits
                             if h.template == check and h.obligation == "o1" and h.cls != CLEAN]
                     self.assertEqual([h.cls for h in hits], [cls])
+
+    def test_a_nested_pattern_at_every_depth(self) -> None:
+        """The expression compiler is recursive too; each reading compiles it anew. Beside it, one that never compiles."""
+
+        for groups, cls in ((100, CLEAN), (20000, VIOLATION)):
+            text = f'{{ check = "BOUNDARY.credential_values", params = {{ patterns = ["{"(" * groups}x{")" * groups}"] }} }}'
+            sc = accepted_plan(test_lint.item_block(secondary=checks(text)))
+            _, _, result = submit(sc, {"src/solver.py": "def step():\n    return 2\n"})
+            for depth in (0, 800):
+                with self.subTest(groups=groups, depth=depth):
+                    re.purge()
+                    read = Workflow(sc.derive()).conformance(result["id"])
+                    self.assertEqual({h.cls for h in at_depth(depth, lambda: read.hits)
+                                      if h.template == "BOUNDARY.credential_values" and h.obligation == "o1"}, {cls})
 
     def test_a_fault_of_a_template_is_not_the_plans(self) -> None:
         def fault(*_args):

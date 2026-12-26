@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import functools
+import inspect
 import sys
 from collections.abc import Callable
 from typing import Any
@@ -13,9 +14,9 @@ ALLOWANCE = 1000
 
 def total(failed: Callable[..., Any]) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Decorates a function that is given a product file's bytes. Any exception it raises gives ``failed(error, ...)``
-    with the call's own arguments: the function's result for a file with a syntax error. ``MemoryError`` alone passes,
-    since it says nothing of the content. The recursion limit belongs to the interpreter, not to a thread; SSDS starts
-    no thread."""
+    with the call's own arguments, in the function's order whether or not the caller named them: the function's result
+    for a file with a syntax error. ``MemoryError`` alone passes, since it says nothing of the content. The recursion
+    limit belongs to the interpreter, not to a thread; SSDS starts no thread."""
 
     def decorate(read: Callable[..., Any]) -> Callable[..., Any]:
         @functools.wraps(read)
@@ -30,7 +31,8 @@ def total(failed: Callable[..., Any]) -> Callable[[Callable[..., Any]], Callable
             except MemoryError:
                 raise
             except Exception as error:
-                return failed(error, *args, **kwargs)
+                call = inspect.signature(read).bind(*args, **kwargs)
+                return failed(error, *call.args, **call.kwargs)
             finally:
                 sys.setrecursionlimit(before)
         return reading

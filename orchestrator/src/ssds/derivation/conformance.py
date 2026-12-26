@@ -285,18 +285,18 @@ def params_key(params: Any) -> str:
 
 def _unusable(params: dict[str, Any]) -> list[str]:
     """The parameters no template of this derivation can read: each is a string, or a list of strings where it names
-    several, and ``patterns`` holds regular expressions. Lint judges their names only."""
+    several. Lint judges their names only."""
 
-    def usable(name: str, value: Any) -> bool:
-        if not isinstance(value, str) and not (name in ("symbols", "allowance", "patterns", "selectors")
-                                               and isinstance(value, list) and all(isinstance(v, str) for v in value)):
-            return False
-        try:
-            return name != "patterns" or all(re.compile(p) for p in value)
-        except Exception:  # noqa: BLE001 - whatever the expression compiler makes of a project's text
-            return False
+    return sorted(name for name, value in params.items() if not isinstance(value, str) and not (
+        name in ("symbols", "allowance", "patterns", "selectors")
+        and isinstance(value, list) and all(isinstance(v, str) for v in value)))
 
-    return sorted(name for name, value in params.items() if not usable(name, value))
+
+@py.total(lambda *_: None)
+def _pattern(text: str) -> re.Pattern[str] | None:
+    """A project's regular expression, or None for a text that is none: the same for every caller (H7R2)."""
+
+    return re.compile(text)
 
 
 def _filled(slot: str, value: Any) -> bool:
@@ -646,7 +646,7 @@ class Conformance:
                         waits=True)]
         try:
             findings = method(params, contract, item)
-        except (AttributeError, LookupError, OverflowError, RecursionError, TypeError, ValueError, re.error):
+        except (AttributeError, LookupError, OverflowError, RecursionError, TypeError, ValueError):
             unusable = _unusable(params)  # what a value of the wrong kind raises; Git, memory and disk raise other things
             if not unusable:
                 raise  # nothing the plan wrote
@@ -1535,7 +1535,9 @@ class Conformance:
         return findings
 
     def _t_boundary_credential_values(self, params: dict, contract: Contract, item: Item | None) -> list[str]:
-        patterns = list(_CREDENTIALS) + [re.compile(p) for p in params.get("patterns") or () if isinstance(p, str)]
+        patterns = [*_CREDENTIALS, *(_pattern(p) for p in params.get("patterns") or () if isinstance(p, str))]
+        if None in patterns:
+            return ["BOUNDARY.credential_values cannot use the plan's patterns"]
         findings = []
         for path, (before, after) in self.changed_files.items():
             if after is None:
