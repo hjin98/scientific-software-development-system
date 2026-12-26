@@ -23,6 +23,8 @@ CORE = "ssds.core"
 ROOT_MODULE = "ssds.cli"
 PROGRAM_PYPROJECT = "orchestrator/pyproject.toml"
 PROGRAM_SRC = "orchestrator/src"
+#: Data that Core carries: listed, never read, whatever its name.
+CORE_RESOURCES = f"{PROGRAM_SRC}/ssds/core/resources/"
 CONSOLE_SCRIPTS = {"ssds": "ssds.cli:main"}
 EXTENSION_GROUP = "ssds.extensions.v1"
 
@@ -187,7 +189,7 @@ def _module_name(root: Path, path: Path) -> str:
 def _load(root: Path) -> list[_Module]:
     modules = []
     for path in sorted(root.rglob("*.py")):
-        if path.is_relative_to(root / SSDS / "core" / "resources"):  # data that Core carries, whatever its name
+        if path.is_relative_to(root / SSDS / "core" / "resources"):  # CORE_RESOURCES
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         modules.append(_Module(_module_name(root, path), path, tree))
@@ -248,9 +250,10 @@ def _bound(module: _Module) -> dict[str, set[str]]:
                 found.setdefault(name, set()).add(alias.name if alias.asname else name)
         elif isinstance(node, ast.ImportFrom):
             for alias in node.names:
-                found.setdefault(alias.asname or alias.name, set()).add(f"{_parent(module, node)}.{alias.name}")
-    if "os" in found:  # an import that binds the name ``os`` is taken for the module, wherever it takes it from
-        found["os"].add("os")
+                denoted = found.setdefault(alias.asname or alias.name, set())
+                denoted.add(f"{_parent(module, node)}.{alias.name}")
+                if alias.name == "os":  # taken for the module ``os``, whichever module gives it on
+                    denoted.add("os")
     return found
 
 
@@ -768,7 +771,7 @@ def check(repo_root: Path, repo_files: list[str], model_stems: frozenset[str]) -
         if SSDS in parents and relative.endswith(".py") and not relative.startswith(f"{PROGRAM_SRC}/ssds/") \
                 and not relative.startswith("orchestrator/tests/"):
             violations.append(Violation("F9", relative, "program source lives under orchestrator/src/ssds/"))
-        if relative.startswith(f"{PROGRAM_SRC}/ssds/") and not relative.startswith(f"{PROGRAM_SRC}/ssds/core/resources/") \
+        if relative.startswith(f"{PROGRAM_SRC}/ssds/") and not relative.startswith(CORE_RESOURCES) \
                 and not relative.endswith((".py", "/py.typed")):
             violations.append(Violation("F9", relative, "the program package holds sources and Core's resources only"))
         if relative.startswith(f"{PROGRAM_SRC}/") and (repo_root / relative).is_symlink():
@@ -803,7 +806,7 @@ def _check_packaging(repo_root: Path, repo_files: list[str]) -> list[Violation]:
     out: list[Violation] = []
     programs = []
     for relative in repo_files:
-        if Path(relative).name != "pyproject.toml":
+        if Path(relative).name != "pyproject.toml" or relative.startswith(CORE_RESOURCES):
             continue
         config = tomllib.loads((repo_root / relative).read_text(encoding="utf-8"))
         project = config.get("project", {})

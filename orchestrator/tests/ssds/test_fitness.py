@@ -600,13 +600,19 @@ class EvasionTests(_Discriminator):
         """A parameter named ``os``, a piece of a formatted text, and data that Core carries."""
 
         for path, text in ((CHECKS, "def label(os):\n    return os.system\n"),
+                           (CHECKS, "import platform as os\nlabel = os.system()\n"),
                            (GIT, OPTIONS + "def label(n):\n    return f'push{n}'\n"),
                            (CHECKS, "def label(n):\n    return f'__main__{n}'\n"),
                            ("core/resources/data.py", "import ssds.ledger\n"),
-                           ("core/resources/template.py", "{{ name }} = {% x %}\n")):
+                           ("core/resources/template.py", "{{ name }} = {% x %}\n"),
+                           ("core/resources/nested/pyproject.toml", "{% template %}\n"),
+                           ("core/resources/nested/pyproject.toml", "[project]\nname = 'ssds'\n")):
             with self.subTest(path=path, text=text):
                 self.assertViolations({f"{S}/{path}": text}, set())
         self.assertEach(CHECKS, "B1 F11", "from ssds.core.config import os\ndef f():\n    return os.system")
+        self.assertEach(CHECKS, "B1", "from shutil import os\ndef f():\n    return os.system",
+                        "from shutil import os as o\ndef f():\n    return o.system")
+        self.assertViolations({f"{S}/core/resources/pyproject.toml": Path("/tmp")}, {("F9", f"{S}/core/resources/pyproject.toml")})
         self.assertEach(CHECKS, "F10", "def f(n):\n    return f'{n == \"__main__\"}'")
 
     def test_models_and_dependencies(self) -> None:
