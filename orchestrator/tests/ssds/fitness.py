@@ -629,8 +629,10 @@ def _check_reached(owner: str, base: str, imp: _Import, exported: frozenset[str]
     for name in imp.names:
         if name in NOT_THROUGH_AN_OWNER:
             out.append(Violation("F11", where, f"line {imp.line}: {name} through {imp.target}"))
-    if imp.target != base and imp.target not in exported:  # the import that bound the name is judged by itself
-        out.extend(_check_program_import(owner, _Import(imp.target, (), imp.line), where))
+    # a module that its package gives out is no internal of it: it is judged as the package
+    target = f"{SSDS}.{_split(imp.target)[0]}" if imp.target in exported else imp.target
+    if target != base:  # the import that bound the name is judged by itself
+        out.extend(_check_program_import(owner, _Import(target, (), imp.line), where))
     return out
 
 

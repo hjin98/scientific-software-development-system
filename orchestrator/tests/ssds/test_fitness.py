@@ -486,6 +486,14 @@ class EvasionTests(_Discriminator):
                         "import ssds\ndef f():\n    return ssds.derivation.queries",
                         beside=QUERIES)
 
+    def test_a_module_that_its_package_gives_out_is_judged_as_the_package(self) -> None:
+        """It is no internal of it, but who may not import the package may not reach the module either."""
+
+        python = {f"{S}/analyzers/__init__.py": "from . import python\n", f"{S}/analyzers/python.py": ""}
+        self.assertEach(VIEW, "F6", "import ssds\ndef f():\n    return ssds.analyzers.python.parse", beside=python)
+        self.assertEach("ledger/read.py", "F3", "import ssds\ndef f():\n    return ssds.derivation.queries.status", beside=QUERIES)
+        self.assertViolations({f"{S}/{VIEW}": "from ssds import derivation\nX = derivation.queries.status\n", **QUERIES}, set())
+
     def test_core_names_no_component_in_a_string(self) -> None:
         self.assertEach("core/application.py", "F7",
                         "import importlib\ndef f():\n    return importlib.import_module('ssds.ledger')")
