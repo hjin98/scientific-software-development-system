@@ -40,6 +40,11 @@ from .test_phase_h_h1d2 import CHANGE, Homes
 #: One text of each known form, in the order of ``CREDENTIAL_PATTERNS``, and one that only its entropy gives away.
 KNOWN = ("-----BEGIN " + "RSA PRIVATE" + " KEY-----", "gh" + "p_" + "A" * 36, "github" + "_pat_" + "B" * 40,
          "AK" + "IA" + "C" * 16, "xo" + "xb-" + "1" * 12, "s" + "k-" + "d" * 24, "AI" + "za" + "e" * 35,
+         "AS" + "IA" + "F" * 16, "gl" + "pat-" + "g1" * 10, "np" + "m_" + "h2" * 18, "h" + "f_" + "i" * 34,
+         "py" + "pi-" + "Ag" + "j" * 50, "s" + "k_" + "live_" + "k3" * 12, "xa" + "pp-" + "1-A1-2-" + "ab" * 16,
+         "hooks.slack" + ".com/services/" + "T000000/" + "B000000/" + "m" * 20,
+         "-----BEGIN " + "PGP PRIVATE" + " KEY BLOCK-----", "redis" + "://" + ":pass" + "word" + "@host",
+         "HTTPS" + "://" + "user:" + "pass" + "word" + "@host",
          "postgres" + "://" + "user:" + "pass" + "word" + "@host")
 RANDOM = "".join(sorted(string.ascii_letters + string.digits, key=lambda c: hashlib.sha256(c.encode()).digest()))[:40]
 TOKEN = KNOWN[1]
@@ -908,6 +913,15 @@ class Detector(unittest.TestCase):
             (["one\ntwo", 1, None, {"b": "c"}], False)]
         self.assertEqual([secret_detected(value) for value, _ in frozen], [verdict for _, verdict in frozen])
 
+    def test_what_only_resembles_a_token_is_none(self) -> None:
+        live, hook = "s" + "k_" + "live_", "https://hooks.slack" + ".com/services/"
+        for text in ("h" + "f_exchange_energy_correction_matrix", "h" + "f_exchangecorrelationfunctional",
+                     live + "x" * 24, "gl" + "pat-" + "your-access-token-here", "np" + "m_config_registry",
+                     "py" + "pi-Aggregate", "AS" + "IA_PACIFIC_REGION", "xa" + "pp-1-example",
+                     hook + "T00000000/" + "B00000000/" + "X" * 24, "redis" + "://:" + "${REDIS_PASSWORD}@db",
+                     "HTTPS" + "://" + "user:" + "<password>@host", "-----BEGIN " + "PGP PUBLIC KEY BLOCK-----"):
+            self.assertFalse(any(p.search(text) for p in CREDENTIAL_PATTERNS), text)
+
     def test_the_connection_string_finds_what_it_found(self) -> None:
         before = re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s:/@]+:[^\s@/]+@[^\s/]+")
         after, found = CREDENTIAL_PATTERNS[-1], 0
@@ -924,6 +938,16 @@ class Detector(unittest.TestCase):
             start = time.process_time()
             self.assertFalse(CREDENTIAL_PATTERNS[-1].search(text))
             self.assertLess(time.process_time() - start, 1.0)
+
+    def test_no_form_takes_long_for_a_text_made_against_it(self) -> None:
+        for unit in ("gl" + "pat-", "a.", "A.", "s" + "k_live_", "hooks.slack.com/services/TAAAAAA/BAAAAAA/",
+                     "py" + "pi-Ag", "xa" + "pp-1-A", "xa" + "pp-1-A-1-a", "A://:", "A://a:", "np" + "m_",
+                     "h" + "f_", "AS" + "IA"):
+            text = (unit * MAX_STRING * 16)[:MAX_STRING * 16]
+            for pattern in CREDENTIAL_PATTERNS:
+                start = time.process_time()
+                pattern.search(text)
+                self.assertLess(time.process_time() - start, 0.5, (unit, pattern.pattern))
 
 
 if __name__ == "__main__":

@@ -112,6 +112,19 @@ CREDENTIAL_PATTERNS = (
     re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}\b"),
     re.compile(r"\bsk-[A-Za-z0-9_-]{20,}\b"),
     re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b"),
+    re.compile(r"\bASIA[0-9A-Z]{16}\b"),  # AWS, the key id of temporary credentials
+    # GitLab; its longer tokens go on after a full stop. The look ahead is bounded, or a long run costs its square
+    re.compile(r"\bglpat-(?=[A-Za-z0-9_-]{0,63}[0-9])[A-Za-z0-9_-]{20,}"),
+    re.compile(r"\bnpm_[A-Za-z0-9]{36}\b"),
+    re.compile(r"\bhf_[A-Za-z]{34}\b"),  # Hugging Face
+    re.compile(r"\bpypi-Ag[A-Za-z0-9_-]{50,}"),
+    re.compile(r"\b[sr]k_live_(?=[A-Za-z0-9]*[0-9])[A-Za-z0-9]{24,}\b"),  # Stripe
+    re.compile(r"\bxapp-[0-9]-[A-Z0-9]+-[0-9]+-[a-f0-9]{32,}\b"),  # Slack, an app's token and a webhook
+    re.compile(r"\bhooks\.slack\.com/services/T[A-Z0-9]{6,}/B[A-Z0-9]{6,}/(?=[A-Za-z0-9]*[a-z])[A-Za-z0-9]{20,}\b"),
+    re.compile(r"-----BEGIN PGP PRIVATE KEY[ ]BLOCK-----"),
+    # addresses the last form does not find: a password without a user, and a scheme in capitals; no placeholder is one
+    re.compile(r"\b[A-Za-z][A-Za-z0-9+.-]{0,31}://:(?![$<{%])[^\s@/]+@[^\s/]+"),
+    re.compile(r"\b[A-Z][A-Z0-9+.-]{0,31}://[^\s:/@]+:(?![$<{%])[^\s@/]+@[^\s/]+"),
     # each run of scheme characters is looked at once, so the time does not grow with its square (F-H7-9)
     re.compile(r"(?<![a-z0-9+.-])(?=[a-z0-9+.-]*?\b[a-z])[a-z0-9+.-]*://[^\s:/@]+:[^\s@/]+@[^\s/]+"),
 )
