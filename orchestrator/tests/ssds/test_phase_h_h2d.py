@@ -247,8 +247,8 @@ class Surfaced(Halts):
         for _ in range(3):
             self.grow(led)
         led.read()
-        led.append()
-        led.hold(led.append(), "a0")
+        e1 = led.append()
+        led.hold(e2 := led.append(), "a0")
         snapshot = led.rewind(2)
         led.admit(led.resolution())
         source, asked = self.copy_at(led, snapshot), []
@@ -260,7 +260,9 @@ class Surfaced(Halts):
 
         with mock.patch.object(Reading, "surfaced", watched):
             out = self.refusal(led, "restore", "--from", source)
-        self.assertEqual([a.split()[0] for a in out["findings"][0]["about"]], ["4", "4", "5"])
+        self.assertEqual(out, {
+            "refused": UNRESTORED + "the source is refused: " + merged(4, RESOLUTION) + "; " + qualified_over(LOSS),
+            **shown((RESOLUTION, self.end(led), e1, e2))})
         self.assertEqual(asked, [4])
 
     # -- test 6
