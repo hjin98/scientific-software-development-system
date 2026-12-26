@@ -31,8 +31,9 @@ from ssds.derivation import trust_roots
 from ssds.interface.commands import make_commands
 from ssds.interface.operations import Refused, Session, qualified
 from ssds.dispatcher import CollectionRefused, Collector, DispatcherHome, Issuer, Journal, JournalCorrupt, Workspaces, observe
-from ssds.ledger.qualification import (UNREADABLE, FileWitness, HighWaterMark, Home, HomeRefused, PinnedGenesis,
-                                       Qualification, WitnessSpec)
+from ssds.core.api.v1 import canonical_json
+from ssds.ledger.qualification import (JSON_BYTES, UNREADABLE, FileWitness, HighWaterMark, Home, HomeRefused, PinnedGenesis,
+                                       Qualification, WitnessSpec, decode_json, read_whole)
 from ssds.ledger.read import CONTROL_RE, ChainRejected, read_chain, with_id
 
 #: What a pass, or a request admitted through one, refuses with: reported as JSON and exit 1, never a traceback
@@ -47,6 +48,8 @@ DECISION_KINDS = frozenset({"GATE_DECISION", "HUMAN_DECISION"})
 
 
 def command_takes(command: str, kind: Any) -> bool:
+    if not isinstance(kind, str):
+        return False
     if command == "report":
         return kind in REPORT_KINDS
     if command == "decide":
@@ -97,11 +100,19 @@ def read_prepared(directory: Path) -> tuple[Any, str]:
     return _read_signed(directory, "request.json")
 
 
+def _read_json(path: Path) -> Any:
+    """A file the operator names or the CLI prepared, through the one JSON door (Phase H H7R5)."""
+
+    value = decode_json(read_whole(path, JSON_BYTES))
+    canonical_json(value)  # refuses what no record can hold: a fraction, or text that is no Unicode
+    return value
+
+
 def _read_signed(directory: Path, name: str) -> tuple[Any, str]:
     try:
-        prepared = json.loads((directory / name).read_bytes())
-        signature = canonical_signature((directory / "request-message.txt.sig").read_text(encoding="ascii"))
-    except (OSError, ValueError, RecursionError) as exc:
+        prepared = _read_json(directory / name)
+        signature = canonical_signature(read_whole(directory / "request-message.txt.sig", JSON_BYTES).decode("ascii"))
+    except (OSError, ValueError) as exc:
         raise Refused(f"cannot read the prepared request in {directory}: {exc}") from None
     return prepared, signature
 
@@ -575,8 +586,9 @@ class Composition:
 
         request, signature = read_prepared(directory)
         records = request.get("records") if isinstance(request, dict) else None
-        actors = {r.get("actor") for r in records if isinstance(r, dict)} if isinstance(records, list) else set()
-        if len(actors) != 1 or not isinstance(next(iter(actors)), str):
+        actors = {a if isinstance(a, str) else None for a in (r.get("actor") for r in records if isinstance(r, dict))} \
+            if isinstance(records, list) else set()
+        if len(actors) != 1 or None in actors:
             raise Refused(f"{directory}/request.json is not a prepared request: its records are not one human's")
         if command is not None and not all(isinstance(r, dict) and command_takes(command, r.get("kind"))
                                            for r in records):
@@ -615,8 +627,8 @@ class Composition:
         report itself and the summary, which this returns with the workspace. Nothing is imported or moved."""
 
         try:
-            named = None if witnesses is None else json.loads(witnesses.read_bytes())
-        except (OSError, ValueError, RecursionError) as exc:
+            named = None if witnesses is None else _read_json(witnesses)
+        except (OSError, ValueError) as exc:
             raise Refused(f"cannot read the new witness set in {witnesses}: {exc}") from None
         prepared = self.admission().prepare_recovery(
             kind, actor, None if source is None and head is None else recovery_source(source, head), witnesses=named,
@@ -643,24 +655,29 @@ class Composition:
         record, signature = _read_signed(directory, "record.json")
         source, objects = None, {}
         try:
-            report = json.loads((directory / "report.json").read_bytes())
             if (directory / "source.json").exists():
-                named = json.loads((directory / "source.json").read_bytes())
+                named = _read_json(directory / "source.json")
                 source = recovery_source(None if named["path"] is None else Path(named["path"]), named["commit"])
             if (directory / "scope.json").exists():
-                objects["scope"] = (directory / "scope.json").read_bytes()
-        except (OSError, ValueError, KeyError, TypeError, RecursionError) as exc:
+                objects["scope"] = read_whole(directory / "scope.json", JSON_BYTES)
+                decode_json(objects["scope"])
+        except (OSError, ValueError, KeyError, TypeError) as exc:
             raise Refused(f"cannot read the prepared recovery in {directory}: {exc}") from None
         if not isinstance(record, dict) or record.get("kind") not in RECOVERY_KINDS:
             raise Refused(f"{directory}/record.json is no prepared {' or '.join(RECOVERY_KINDS)}")
         admission = self.admission()
         position = admission.admit_lifecycle(record, signature, None, objects=objects, source=source)
         judged = json.loads(admission.judged_report)
+        why = ("the witnesses, or the mark, answered otherwise than when this was prepared; what it abandons did not "
+               "change")
+        try:
+            report = _read_json(directory / "report.json")  # only shown, so read once the gate has judged its own
+        except (OSError, ValueError) as exc:
+            report, why = f"cannot be shown: {exc}", "the prepared report cannot be read; the gate judged its own"
         return {"ledger_id": self.access.ledger_id, "admitted": record["kind"], "record": record["id"],
                 "position": position, "abandoned": record["fields"].get("abandoned", judged.get("abandoned", [])),
                 **({} if judged == report else {
-                    "showing_changed": "the witnesses, or the mark, answered otherwise than when this was prepared; what "
-                                       "it abandons did not change", "prepared_on": report, "judged_on": judged})}
+                    "showing_changed": why, "prepared_on": report, "judged_on": judged})}
 
     def observe(self) -> dict:
         """``dispatcher serve``'s report at the qualified head (F8, F65), which it keeps as every reader does (§23.4;
@@ -756,8 +773,8 @@ def request_command(command: str, purpose: str) -> CommandInfo:
                 if actor is None:
                     raise Refused("--prepare needs --actor, the human who will sign")
                 try:
-                    records = json.loads(prepare.read_bytes())
-                    adopted = [json.loads(path.read_bytes()) for path in adopt or []]
+                    records = _read_json(prepare)
+                    adopted = [_read_json(path) for path in adopt or []]
                 except (OSError, ValueError) as exc:
                     raise Refused(f"cannot read the request's input: {exc}") from None
                 directory, summary = composition.prepare(command, records, adopted, actor)

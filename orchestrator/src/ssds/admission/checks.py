@@ -18,7 +18,7 @@ from typing import Any
 from types import MappingProxyType
 
 from ssds.core.api.v1 import canonical_json
-from ssds.ledger.qualification import RECOVERY_RECORDS
+from ssds.ledger.qualification import MAX_DEPTH, RECOVERY_RECORDS, too_deep
 from ssds.ledger.read import (CONTROL_RE, KINDS, TARGET_TYPES, human_key_id, is_commit, is_digest, is_token, record_id,
                               submits)
 
@@ -101,7 +101,6 @@ MAX_RECORDS = 256
 MAX_STRING = 4096
 MAX_OBJECT_BYTES = 1 << 20
 MAX_REQUEST_BYTES = 8 << 20
-MAX_DEPTH = 64
 
 #: Known credential forms (§24.1 item 2): provider token formats, private-key headers, connection strings. Policy may
 #: extend this list and never shrink it.
@@ -191,13 +190,19 @@ def verified_objects(objects: Any) -> tuple[dict[str, bytes], list[str]]:
     if not isinstance(objects, Mapping):
         return good, ["SCHEMA_REQUEST"]
     for digest, text in objects.items():
-        if not is_digest(digest) or not isinstance(text, str) or len(text.encode("utf-8")) > MAX_OBJECT_BYTES:
+        if not is_digest(digest) or not isinstance(text, str) \
+                or len(text.encode("utf-8", "surrogatepass")) > MAX_OBJECT_BYTES:
             problems.append("SCHEMA_OBJECT")
             continue
-        data = text.encode("utf-8")
         try:
+            data = text.encode("utf-8")
             parsed = json.loads(text)
+            if too_deep(parsed):
+                raise RecursionError  # as a text that the parser's own stack cannot hold
             canonical = canonical_json(parsed) == data
+        except RecursionError:
+            problems.append("SCHEMA_BOUND")
+            continue
         except (ValueError, TypeError):
             canonical = False
         if not canonical or "sha256:" + hashlib.sha256(data).hexdigest() != digest:
@@ -208,20 +213,6 @@ def verified_objects(objects: Any) -> tuple[dict[str, bytes], list[str]]:
             continue
         good[digest] = data
     return good, problems
-
-
-def too_deep(value: Any, limit: int = MAX_DEPTH) -> bool:
-    """Nesting deeper than the bound, measured without recursion, so no input can exhaust the stack."""
-
-    stack = [(value, 1)]
-    while stack:
-        item, depth = stack.pop()
-        if isinstance(item, (Mapping, list, tuple)):
-            if depth > limit:
-                return True
-            children = item.values() if isinstance(item, Mapping) else item
-            stack.extend((child, depth + 1) for child in children)
-    return False
 
 
 def measured_size(value: Any, limit: int = MAX_REQUEST_BYTES) -> int:
