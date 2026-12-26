@@ -52,7 +52,7 @@ from .roles import ROLE_TEMPLATES, role_permits
 from .judgment import supersession_target
 from .coverage_requests import is_coverage
 from .trust import TrustRoots, lineage_closure, stored_attestations, trust_roots
-from .s3 import Consequences, Finding, Obligation, corrupt_from
+from .s3 import Consequences, Finding, Obligation, abandoned_surfaced, corrupt_from
 from .state import UNKNOWN, F, ForeignChange, P, Policy, RunnerClass, T, State, triple_key
 from .state import fenced_by, publication_effect  # R104's queries, which Admission's procedure reads (L7c)
 from .state import policy_at  # the policy in force, which Admission's identity check reads (gate-lift plan R167)
@@ -110,7 +110,7 @@ __all__ = [
     "FROZEN", "adopted_elements_ok", "adoption_codes", "adoption_frame", "AGENT_ROLES", "NO_ACCEPT_KINDS", "READY", "UNKNOWN", "context_system_available", "on_minus", "read_realization", "reads_units", "Fall", "collateral", "is_reading", "read_reading",
     "execution_basis", "run_configuration", "outcome_problems", "effective_bound_hours", "pem_root_problems",
     "ungoverned_pem_subject", "in_full", "UnrepresentablePath", "expected_head", "Undecidable", "publication_accepts",
-    "corrupt_from", "fenced_by", "publication_effect", "Enactment", "enactment_preflight", "eligible_releases",
+    "abandoned_surfaced", "corrupt_from", "fenced_by", "publication_effect", "Enactment", "enactment_preflight", "eligible_releases",
     "unit_cutover_destinations", "unit_cutover_codes", "cutover_conditions", "cutover_records", "cutover_problems", "staged_cutover_integrations", "rollback_problems", "rollback_citations", "delta_mismatches", "rollback_exits", "unit_rollback_codes", "carrier_for_record", "requests_human_carrier", "move_approval_code", "subject_mode_problems", "transition_problems", "release_problems", "subject_release_problems", "ReconstructionStatus", "reconstruction_reference_code", "reconstruction_status",
 ]
 

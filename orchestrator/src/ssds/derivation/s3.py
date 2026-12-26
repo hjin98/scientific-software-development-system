@@ -14,6 +14,7 @@ phases' S3 queries over the same strata.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 from functools import cached_property
@@ -38,6 +39,7 @@ class FindingCode(StrEnum):
     SUPPORT_CYCLE = "SUPPORT_CYCLE"
     ILL_FORMED = "ILL_FORMED"
     QUARANTINED = "QUARANTINED"
+    ABANDONED_ENTRIES_SURFACED = "ABANDONED_ENTRIES_SURFACED"
 
 
 class LedgerObligationKind(StrEnum):
@@ -76,6 +78,20 @@ def corrupt_from(history: Any, position: int) -> int | None:
     # each bounded at the position: no later entry is read (review of 741da124, K2)
     found = set(publication_at(history, position).violations) | set(history.corrupt_through(position))
     return min(found) if found else None
+
+
+def abandoned_surfaced(record: Any, entries: Iterable[Any]) -> tuple[Finding, Obligation]:
+    """§23.8's critical finding and its obligation: ``entries``, which the admitted recovery entry ``record`` abandoned,
+    surfaced in a copy of the ledger. They are shown with the refusal of that copy and are no part of a derived state
+    (Phase H HR33)."""
+
+    entries = list(entries)
+    about = tuple(f"{e.position} {e.digest}" for e in (record, *entries))
+    detail = f"abandoned entries surfaced in the source, at {', '.join(str(e.position) for e in entries)}: the " \
+             f"{record.lifecycle['kind']} at {record.position} abandoned them (§23.8)"
+    code = FindingCode.ABANDONED_ENTRIES_SURFACED.value
+    return Finding(code, CRITICAL, about, detail), \
+        Obligation(LedgerObligationKind.INTEGRITY.value, about, f"{code}: {detail}")
 
 
 class Consequences:
@@ -307,4 +323,4 @@ class Consequences:
         }
 
 
-__all__ = ["CRITICAL", "Consequences", "Finding", "ORDINARY", "Obligation"]
+__all__ = ["CRITICAL", "Consequences", "Finding", "ORDINARY", "Obligation", "abandoned_surfaced"]

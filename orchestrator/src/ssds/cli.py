@@ -906,6 +906,16 @@ def admission_serve(ledger: str = typer.Option(..., "--ledger", help="the ledger
 RECOVERY_KINDS = ("LEDGER_LOSS", "FORK_RESOLUTION", "WITNESS_SET_REDESIGNATION")
 
 
+def _source_refusal(exc: Exception) -> str:
+    """What is printed of a refused restore or recovery; with it, where the source holds entries that an admitted record
+    abandoned, the finding and the obligation for each such record (Phase H HR33)."""
+
+    surfaced = getattr(exc, "surfaced", ())
+    shown = {} if not surfaced else {"findings": [dataclasses.asdict(f) for f, _ in surfaced],
+                                     "obligations": [dataclasses.asdict(o) for _, o in surfaced]}
+    return json.dumps({"refused": str(exc), **shown}, indent=2, sort_keys=True)
+
+
 @admission_app.command("restore")
 def admission_restore(ledger: str = typer.Option(..., "--ledger", help="the ledger id in the SSDS home"),
                       source: Path = typer.Option(..., "--from", help="the absolute path of a replica or clone"),
@@ -918,7 +928,7 @@ def admission_restore(ledger: str = typer.Option(..., "--ledger", help="the ledg
     try:
         report = Composition.recovering(ledger).restore(source, head)
     except RECOVERY_REFUSALS as exc:
-        typer.echo(json.dumps({"refused": str(exc)}, indent=2, sort_keys=True))
+        typer.echo(_source_refusal(exc))
         raise typer.Exit(1) from None
     typer.echo(json.dumps(report, indent=2, sort_keys=True))
 
@@ -964,7 +974,7 @@ def admission_recover(kind: str | None = typer.Argument(None, help=" or ".join(R
             raise Refused("preparing a record needs --actor, the human who will sign")
         directory, summary = Composition.recovering(ledger).prepare_recovery(kind, actor, source, head, witnesses, lost or ())
     except RECOVERY_REFUSALS as exc:
-        typer.echo(json.dumps({"refused": str(exc)}, indent=2, sort_keys=True))
+        typer.echo(_source_refusal(exc))
         raise typer.Exit(1) from None
     typer.echo(summary + f"\nprepared in {directory}\nsign it with your own key:\n"
                f"  ssh-keygen -Y sign -f <your key> -n ssds {directory / 'request-message.txt'}\n"

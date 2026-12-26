@@ -2294,7 +2294,7 @@ class Admission:
                 self._judgeable(reading)
                 problems = choice.refused()
                 if problems:
-                    raise AdmissionHalted(f"the source is refused: {'; '.join(problems)}")
+                    raise AdmissionHalted(f"the source is refused: {'; '.join(problems)}", choice.surfaced())
                 if imported and not back and self._corrupt(chosen):
                     raise AdmissionHalted("the source holds a corrupt entry, or its retained content cannot be checked "
                                           f"(R116): {_ends_before('the source', self._cut('the source', chosen))}")
@@ -2387,7 +2387,7 @@ class Admission:
             except resources.ResourceExhausted as why:
                 raise resources.ResourceExhausted(f"nothing is restored: {why}") from None
             except (AdmissionHalted, ChainRejected, HomeRefused, AppendFailed, OSError) as why:
-                raise AdmissionHalted(f"nothing is restored: {why}") from None
+                raise AdmissionHalted(f"nothing is restored: {why}", getattr(why, "surfaced", ())) from None
             report = {"ledger_id": self.ledger_id, "restored": _names(choice.chosen.entries[-1]),
                       "replaced": _names(choice.replica.entries[-1]), "gained": len(choice.gained),
                       "dropped": [_names(e) for e in choice.dropped], "left_out": [_names(e) for e in choice.left_out]}
