@@ -2198,29 +2198,32 @@ class Admission:
         writer's lock; the ref then moves by one compare-and-swap from the head first read. The result is qualified as
         any other read is. Returns what moved."""
 
-        choice = self._restorable(source)
-        source = replace(source, head=choice.chosen.entries[-1].commit)
-        first = choice.replica.entries[-1].commit
-        self._import(source)
-        with self._writer():
-            for _ in range(_CAS_ATTEMPTS):
-                choice = self._restorable(source, imported=True)
-                if choice.replica.entries[-1].commit != first:
-                    raise AdmissionHalted(f"the ledger moved from {first} while the source was imported: nothing is "
-                                          "restored")
-                mark = choice.reading.mark
-                try:
-                    restore_head(self.repository, self.ledger_id, source.head, first,
-                                 moving=lambda: self._moving(mark, None))
-                    break
-                except _MarkMoved:
-                    continue
-                except AppendRefused as why:
-                    raise AdmissionHalted(str(why)) from None
-                except (StateRefused, AppendFailed) as why:
-                    raise AdmissionHalted(f"nothing is restored: {why}") from None
-            else:
-                raise AdmissionHalted("the high-water mark kept moving under this restore (§23.4)")
+        with contextlib.ExitStack() as held_lock:
+            try:
+                choice = self._restorable(source)
+                source = replace(source, head=choice.chosen.entries[-1].commit)
+                first = choice.replica.entries[-1].commit
+                self._import(source)
+                held_lock.enter_context(self._writer())
+                for _ in range(_CAS_ATTEMPTS):
+                    choice = self._restorable(source, imported=True)
+                    if choice.replica.entries[-1].commit != first:
+                        raise AdmissionHalted(f"the ledger moved from {first} while the source was imported")
+                    mark = choice.reading.mark
+                    try:
+                        restore_head(self.repository, self.ledger_id, source.head, first,
+                                     moving=lambda: self._moving(mark, None))
+                        break
+                    except _MarkMoved:
+                        continue
+                else:
+                    raise AdmissionHalted("the high-water mark kept moving under this restore (§23.4)")
+            except AppendRefused as why:
+                raise AdmissionHalted(str(why)) from None
+            except resources.ResourceExhausted as why:
+                raise resources.ResourceExhausted(f"nothing is restored: {why}") from None
+            except (AdmissionHalted, ChainRejected, HomeRefused, AppendFailed, OSError) as why:
+                raise AdmissionHalted(f"nothing is restored: {why}") from None
             report = {"ledger_id": self.ledger_id, "restored": _names(choice.chosen.entries[-1]),
                       "replaced": _names(choice.replica.entries[-1]), "gained": len(choice.gained),
                       "dropped": [_names(e) for e in choice.dropped], "left_out": [_names(e) for e in choice.left_out]}
