@@ -2400,7 +2400,8 @@ class Admission:
             if not imported:
                 source = replace(source, head=entries[-1].commit)
                 read = {side.entries[-1].commit: side.through for side in choice.reading.sides}
-                self._import(source, read)
+                # a chain that is here already is not asked of the source, which need not have it
+                self._import(source, [c for c in read if self._side(chain, c, self.repository) is None])
                 for commit, through in read.items():
                     found = self._evidence(chain, commit)
                     if found is not None and found.readable_through < through:

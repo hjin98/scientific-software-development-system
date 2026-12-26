@@ -27,6 +27,7 @@ from ssds.ledger.read import ledger_ref, read_chain, with_id
 
 from ._fixtures import entry, git, plant_mark, record, sshsig
 from . import test_gate_lift_l7c as l7c
+from . import test_phase_h_h1b as h1b
 from . import test_phase_h_h1c as h1c
 from .test_phase_h_h1b import NOWHERE, QUORUMS, SHAPE, SUCCESSOR, Killed, Ledger, each, killed_after
 from .test_phase_h_h1c import LOSS, RESOLUTION
@@ -1522,6 +1523,43 @@ class Unchecked(Halts):
                 self.assertEqual([f["of"] for f in prepared.showing["faults"]], ["the source" if own else "another copy"])
                 self.admitted(led, prepared)
                 self.assertEqual(in_force(led.chain()).witnesses[0].id, "a0")
+                self.goes_on(led)
+
+    @contextlib.contextmanager
+    def naming(self):
+        """An entry has the commits it names as parents, as the program appends it, so an import asks for their objects."""
+
+        def appended(repo, body, key, last, **kw):
+            effect = body.get("admission") or {}
+            named = [c for c in (body.get("obs"), effect.get("admitted_commit")) if c]
+            return append_entry(repo, body, key, last, **{"referenced": named, **kw})
+
+        with mock.patch.object(h1b, "append_entry", appended):
+            yield
+
+    @each()
+    def test_another_chain_here_that_the_source_does_not_have(self, led: Ledger) -> None:
+        """It lacks an object, and the source never had it. Nothing of it is asked of the source."""
+
+        cls = led.cls
+        for lost in ("tree", "blob"):
+            with self.subTest(lost=lost), self.naming():
+                led = self.ledger(cls)
+                led.read()
+                y, there = self.grow(led), self.second(led)
+                source = self.clone(led)
+                there.rewind()
+                last, tree = self.observing(led, there)
+                led.hold(last, "a0")
+                self.at_hand(led, there)
+                led.rewind()
+                led.append()
+                led.forget_mark()
+                self.lose(tree if lost == "tree" else git(led.repository, "rev-parse", f"{tree}:zz"), led)
+                prepared = self.prepared(led, LOSS if cls == "LOCAL_TRUST" else RESOLUTION, source, y.commit)
+                self.assertEqual([f["of"] for f in prepared.showing["faults"]], ["another copy"])
+                self.admitted(led, prepared)
+                self.assertIn(y.digest, [e.digest for e in led.chain().entries])
                 self.goes_on(led)
 
 
