@@ -25,8 +25,9 @@ from typing import Any
 
 from ssds.core.api.v1 import canonical_json
 
-from .read import (HARDENED, Chain, ChainRejected, LedgerEntry, entry_digest, git_environment, is_digest, is_unit,
-                   ledger_head)
+from .read import (HARDENED, WITNESS_HISTORY_BOUND, WITNESS_TIMEOUT, Chain, ChainRejected, LedgerEntry, WitnessDeadline, WitnessGitUnavailable,
+                   WitnessMetadata, WitnessUnreachable, _Objects, entry_digest, git_environment, is_digest, is_unit,
+                   ledger_head, witness_cause, witness_preflight, witness_ref, witness_tip)
 from .schema import ABANDONED, WITNESS_SET, nested_violations
 from .signatures import CHECKPOINT_DOMAIN, entry_message, verify_host
 
@@ -355,6 +356,25 @@ class Unjudged:
         return f"witness {witness.id!r}: {self.file} cannot be read: {self.cause}"
 
 
+def _decode_checkpoint(data: bytes, notice: bytes | None) -> Checkpoint | None:
+    try:
+        found = Checkpoint.from_json(json.loads(data))
+        if not found.signable():
+            return None
+    except (KeyError, TypeError, ValueError, RecursionError):
+        return None  # read whole, and no checkpoint: it holds nothing
+    return replace(found, notice=None if notice is None else Notice.decode(notice))
+
+
+def _decode_retirement(data: bytes) -> RetirementStatement | None:
+    try:
+        found = RetirementStatement.from_json(json.loads(data))
+        canonical_json(found.body)  # a body with no such form was signed by nobody
+        return replace(found, signatures=tuple(s for s in found.signatures if "".join(s).isascii()))
+    except (KeyError, TypeError, ValueError, AttributeError, RecursionError):
+        return None
+
+
 class FileWitness:
     """An append-only directory witness on another medium (local trust only, catalogue §23.3)."""
 
@@ -404,13 +424,9 @@ class FileWitness:
                     unread.append(Unjudged.of(beside, why))
             if unread:
                 continue
-            try:
-                found = Checkpoint.from_json(json.loads(data))
-                if not found.signable():
-                    continue
-            except (KeyError, TypeError, ValueError, RecursionError):
-                continue  # read whole, and no checkpoint: it holds nothing
-            out.append(replace(found, notice=None if notice is None else Notice.decode(notice)))
+            found = _decode_checkpoint(data, notice)
+            if found is not None:
+                out.append(found)
         self.unread = tuple(unread)
         return None if unread else out
 
@@ -462,12 +478,115 @@ class FileWitness:
             data = read_whole(path, WITNESS_FILE_BOUND)
         except OSError as why:
             return Unjudged.of(path, why)
+        return _decode_retirement(data)
+
+
+def witness_file_bound(name: str) -> int | None:
+    if name.endswith(".notice"):
+        return NOTICE_BOUND
+    if name == RETIREMENT_FILE or name.endswith(".json"):
+        return WITNESS_FILE_BOUND
+    return None
+
+
+@dataclass(frozen=True)
+class _WitnessLook:
+    tip: str | None = None
+    files: dict[str, bytes] | None = None
+    left: int = 0
+    checkpoints: tuple[Checkpoint, ...] = ()
+    retirement: RetirementStatement | Unjudged | None = None
+    issue: Unjudged | None = None
+    unavailable: bool = False
+    expired: bool = False
+
+
+class GitWitness:
+    """A snapshot per ledger ID of one local bare Git witness (catalogue §23.3)."""
+
+    def __init__(self, root: Path, locks: Sequence[int] = ()) -> None:
+        self.root = root
+        self.locks = tuple(locks)
+        self.unread: tuple[Unjudged, ...] = ()
+        self._looks: dict[str, _WitnessLook] = {}
+
+    def _tip(self, ref: str, deadline: float) -> str | None:
+        witness_preflight(self.root, deadline, read_whole)
+        return witness_tip(self.root, ref, deadline, SETTLE_ATTEMPTS, read_whole)
+
+    def _look(self, ledger_id: str, deadline: float) -> _WitnessLook:
+        item = self.root
+        judged = False
+        retirement = None
+        batch = None
         try:
-            found = RetirementStatement.from_json(json.loads(data))
-            canonical_json(found.body)  # a body with no such form was signed by nobody
-            return replace(found, signatures=tuple(s for s in found.signatures if "".join(s).isascii()))
-        except (KeyError, TypeError, ValueError, AttributeError, RecursionError):
-            return None
+            ref = witness_ref(ledger_id)
+            item = self.root / ref
+            tip = self._tip(ref, deadline)
+            if tip is None:
+                return _WitnessLook(files={}, left=WITNESS_HISTORY_BOUND)
+            batch = _Objects(self.root, deadline=deadline)
+            selected: dict[str, str] = {}
+            commit = tip
+            visited: set[str] = set()
+            while commit is not None:
+                if commit in visited:
+                    raise ChainRejected(f"{commit}: cyclic witness history")
+                visited.add(commit)
+                tree, commit = batch.witness_commit(commit)
+                selected.update(batch.witness_tree(tree))  # Walking backwards gives the oldest occurrence.
+            files = {}
+            where = item
+            if RETIREMENT_FILE in selected:
+                item = self.root / f"{ref}:{RETIREMENT_FILE}"
+                raw = batch.read(selected[RETIREMENT_FILE], "blob", bound=WITNESS_FILE_BOUND)[1]
+                retirement = _decode_retirement(raw)
+                files[RETIREMENT_FILE] = raw
+            judged = True
+            for name, oid in selected.items():
+                if name != RETIREMENT_FILE:
+                    item = self.root / f"{ref}:{name}"
+                    files[name] = batch.read(oid, "blob", bound=witness_file_bound(name))[1]
+            item = where
+            batch.close()
+            checkpoints = []
+            for name in sorted(files):
+                if time.monotonic() >= deadline:
+                    raise WitnessDeadline()
+                if name.endswith(".json"):
+                    checkpoint = _decode_checkpoint(files[name], files.get(Path(name).with_suffix(".notice").name))
+                    if checkpoint is not None:
+                        checkpoints.append(checkpoint)
+            return _WitnessLook(tip, files, batch.left, tuple(checkpoints), retirement)
+        except WitnessUnreachable:
+            return _WitnessLook()
+        except (ChainRejected, OSError, ValueError) as why:
+            if batch is not None:
+                batch.abort()
+            if isinstance(why, WitnessMetadata):
+                item = why.path
+            issue = Unjudged(item, witness_cause(getattr(why, "strerror", None) or str(why)))
+            return _WitnessLook(retirement=retirement if judged else issue, issue=issue,
+                                unavailable=isinstance(why, WitnessGitUnavailable),
+                                expired=isinstance(why, WitnessDeadline))
+
+    def _snapshot(self, ledger_id: str) -> _WitnessLook:
+        if ledger_id not in self._looks:
+            self._looks[ledger_id] = self._look(ledger_id, time.monotonic() + WITNESS_TIMEOUT)
+        look = self._looks[ledger_id]
+        self.unread = (look.issue,) if look.issue is not None else ()
+        return look
+
+    def read(self, ledger_id: str) -> list[Checkpoint] | None:
+        look = self._snapshot(ledger_id)
+        return list(look.checkpoints) if look.files is not None else None
+
+    def names(self, ledger_id: str) -> list[str] | None:
+        look = self._snapshot(ledger_id)
+        return sorted(look.files) if look.files is not None else None
+
+    def statement(self, ledger_id: str) -> RetirementStatement | Unjudged | None:
+        return self._snapshot(ledger_id).retirement
 
 
 # -- retirement statements (catalogue §23.3-§23.4, §24.2; Phase F step 7a, reading F45) ----------------------------

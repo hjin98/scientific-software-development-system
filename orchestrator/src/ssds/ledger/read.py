@@ -16,8 +16,11 @@ import hashlib
 import json
 import os
 import re
+import selectors
+import stat
 import subprocess
-from collections.abc import Mapping, Sequence
+import time
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -327,6 +330,429 @@ def ledger_head(repo: Path, ledger_id: str) -> str | None:
     return result.stdout.decode("ascii").strip() if result.returncode == 0 else None
 
 
+# A local witness uses a separate bounded mode. The authoritative ledger's Git I/O and parsing stay as they are.
+WITNESS_HISTORY_BOUND = 64 << 20
+WITNESS_TIMEOUT = 60
+_WITNESS_IDLE = 10
+_WITNESS_DIAGNOSTIC = 2048
+_WITNESS_OID = re.compile(rb"[0-9a-f]{40}")
+_WITNESS_REF = "refs/ssds/witness/"
+
+
+def witness_cause(message: bytes | str) -> str:
+    """A bounded, single-line diagnostic."""
+
+    if isinstance(message, bytes):
+        message = message[:_WITNESS_DIAGNOSTIC].decode("utf-8", "backslashreplace")
+    return "".join(c if c.isprintable() else ascii(c)[1:-1] for c in message.strip()[:_WITNESS_DIAGNOSTIC])
+
+
+class WitnessUnreachable(ChainRejected):
+    """A location without a store to observe."""
+
+
+class WitnessGitUnavailable(ChainRejected):
+    """Git could not start, so no Git operation took place."""
+
+
+class WitnessMetadata(ChainRejected):
+    """Preflight or exact-ref failure at a known path."""
+
+    def __init__(self, path: Path, cause: str) -> None:
+        super().__init__(cause)
+        self.path = path
+
+
+class WitnessDeadline(TimeoutError):
+    """The shared operation budget, including child cleanup, is exhausted."""
+
+    def __init__(self, *, started: bool = False) -> None:
+        super().__init__("git timed out")
+        self.started = started
+
+
+def _witness_time(deadline: float) -> None:
+    if time.monotonic() >= deadline:
+        raise WitnessDeadline()
+
+
+class _WitnessProcess:
+    """One Git child, sharing the operation deadline and draining diagnostics while it exchanges bytes."""
+
+    def __init__(self, repo: Path, args: Sequence[str], deadline: float, locks: Sequence[int] = ()) -> None:
+        _witness_time(deadline - 0.2)
+        try:
+            self.selector = selectors.DefaultSelector()
+        except OSError as why:
+            raise WitnessGitUnavailable(witness_cause(why.strerror or type(why).__name__)) from None
+        try:
+            self.process = subprocess.Popen(  # noqa: S603 - fixed Git and explicit repository
+                ["git", *HARDENED, "--git-dir", str(repo), *args],
+                env=git_environment({"GIT_ALLOC_LIMIT": "64m"}), pass_fds=tuple(locks),
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=0,
+            )
+        except OSError as why:
+            self.selector.close()
+            raise WitnessGitUnavailable(witness_cause(why.strerror or type(why).__name__)) from None
+        self.deadline = deadline
+        self.progress = time.monotonic()
+        self.diagnostic = bytearray()
+        self.output = bytearray()
+        self.stdin, self.stdout, self.stderr = self.process.stdin, self.process.stdout, self.process.stderr
+        assert self.stdin is not None and self.stdout is not None and self.stderr is not None
+        try:
+            for pipe in (self.stdin, self.stdout, self.stderr):
+                os.set_blocking(pipe.fileno(), False)
+            self.selector.register(self.stdout, selectors.EVENT_READ)
+            self.selector.register(self.stderr, selectors.EVENT_READ)
+        except OSError:
+            self.cleanup()
+            raise
+
+    def _remaining(self) -> float:
+        # Leave a small portion of the total deadline for termination and reap.
+        now = time.monotonic()
+        total = self.deadline - now - 0.2
+        idle = self.progress + _WITNESS_IDLE - now
+        if total <= 0:
+            raise WitnessDeadline(started=True)
+        if idle <= 0:
+            raise TimeoutError("git timed out")
+        return min(total, idle)
+
+    def _exchange(self, output_limit: int, data: memoryview | None = None) -> memoryview | None:
+        events = self.selector.select(self._remaining())
+        for key, _events in events:
+            pipe = key.fileobj
+            assert not isinstance(pipe, int)
+            if pipe is self.stdin:
+                assert data is not None
+                try:
+                    data = data[os.write(pipe.fileno(), data[:65536]):]
+                except BrokenPipeError:
+                    data = data[len(data):]
+                except BlockingIOError:
+                    continue
+                self.progress = time.monotonic()
+                continue
+            count = min(65536, output_limit - len(self.output)) if pipe is self.stdout else 65536
+            if not count:
+                continue
+            try:
+                chunk = os.read(pipe.fileno(), count)
+            except BlockingIOError:
+                continue
+            self.progress = time.monotonic()
+            if not chunk:
+                self.selector.unregister(pipe)
+                pipe.close()
+            elif pipe is self.stdout:
+                self.output.extend(chunk)
+            else:
+                self.diagnostic.extend(chunk[:_WITNESS_DIAGNOSTIC - len(self.diagnostic)])
+        return data
+
+    def write(self, data: bytes) -> None:
+        rest = memoryview(data)
+        if not rest:
+            return
+        self.selector.register(self.stdin, selectors.EVENT_WRITE)
+        try:
+            while rest:
+                rest = self._exchange(4097, rest)
+                assert rest is not None
+                if len(self.output) > 4096:
+                    raise ChainRejected("excess Git output")
+        finally:
+            self.selector.unregister(self.stdin)
+
+    def header(self) -> bytes:
+        while b"\n" not in self.output:
+            if self.stdout.closed or len(self.output) >= 128:
+                raise ChainRejected(witness_cause(bytes(self.diagnostic)) or "invalid Git batch header")
+            self._exchange(128)
+        end = self.output.index(b"\n") + 1
+        header = bytes(self.output[:end])
+        del self.output[:end]
+        return header
+
+    def read(self, size: int) -> bytes:
+        while len(self.output) < size:
+            if self.stdout.closed:
+                raise ChainRejected(witness_cause(bytes(self.diagnostic)) or "truncated Git batch object")
+            self._exchange(size)
+        data = bytes(self.output[:size])
+        del self.output[:size]
+        return data
+
+    def finish(self, limit: int) -> subprocess.CompletedProcess[bytes]:
+        self.stdin.close()
+        while self.selector.get_map():
+            if len(self.output) > limit:
+                raise ChainRejected("excess Git output")
+            self._exchange(limit + 1)
+        try:
+            code = self.process.wait(timeout=self._remaining())
+        except subprocess.TimeoutExpired:
+            if time.monotonic() >= self.deadline - 0.2:
+                raise WitnessDeadline(started=True) from None
+            raise TimeoutError("git timed out") from None
+        return subprocess.CompletedProcess(self.process.args, code, bytes(self.output), bytes(self.diagnostic))
+
+    def cleanup(self) -> None:
+        try:
+            if self.process.poll() is None:
+                self.process.terminate()
+                try:
+                    self.process.wait(timeout=min(0.05, max(0, self.deadline - time.monotonic())))
+                except subprocess.TimeoutExpired:
+                    self.process.kill()
+                    try:
+                        self.process.wait(timeout=max(0.01, self.deadline - time.monotonic()))
+                    except subprocess.TimeoutExpired:
+                        raise TimeoutError("git timed out") from None
+        finally:
+            self.selector.close()
+            for pipe in (self.stdin, self.stdout, self.stderr):
+                pipe.close()
+
+
+def witness_git(repo: Path, args: Sequence[str], deadline: float, data: bytes = b"",
+                locks: Sequence[int] = ()) -> subprocess.CompletedProcess[bytes]:
+    child = _WitnessProcess(repo, args, deadline, locks)
+    try:
+        child.write(data)
+        return child.finish(4096)
+    finally:
+        child.cleanup()
+
+
+def witness_git_error(result: subprocess.CompletedProcess[bytes]) -> str:
+    return witness_cause(result.stderr) or f"git ended with status {result.returncode} and no message"
+
+
+def witness_ref(ledger_id: str) -> str:
+    if not is_unit(ledger_id):
+        raise ChainRejected("invalid ledger ID for a Git ref")
+    ref = _WITNESS_REF + ledger_id
+    if not _valid_ref_name(ref.encode("ascii")):
+        raise ChainRejected("invalid ledger ID for a Git ref")
+    return ref
+
+
+def _witness_config(data: bytes) -> str | None:
+    """Reason to refuse a config outside the literal bare files-format grammar."""
+
+    allowed = {("core", "repositoryformatversion"): {b"0"}, ("core", "bare"): {b"true"},
+               ("core", "sharedrepository"): {b"0", b"1", b"2"}}
+    allowed.update({("core", key): {b"true", b"false"} for key in
+                    ("filemode", "ignorecase", "precomposeunicode", "symlinks")})
+    allowed.update({("receive", key): {b"true", b"false"} for key in ("denynonfastforwards", "denydeletes")})
+    seen = set()
+    section = ""
+    if not data.isascii() or b"\0" in data:
+        return "configuration contains non-ASCII bytes or NUL"
+    for raw in data.split(b"\n"):
+        line = raw.strip(b" \t\r")
+        if line.endswith(b"\\"):
+            return "configuration continuation"
+        if not line or line.startswith(b"#"):
+            continue
+        if line.lower() in (b"[core]", b"[receive]"):
+            section = line[1:-1].decode("ascii").lower()
+            continue
+        match = re.fullmatch(rb"([A-Za-z]+)[ \t]*=[ \t]*([A-Za-z0-9]+)", line)
+        if not match:
+            return "configuration is not a literal key = value"
+        key = section, match[1].decode("ascii").lower()
+        if key not in allowed:
+            return "configuration key outside the allowed list"
+        if key in seen:
+            return "duplicate configuration key"
+        if match[2] not in allowed[key]:
+            return "configuration value outside the allowed list"
+        seen.add(key)
+    if not {("core", "bare"), ("core", "repositoryformatversion")} <= seen:
+        return "configuration does not declare a bare files-format store"
+    return None
+
+
+def _witness_git_path(path: Path, *, missing: bool = False) -> os.stat_result | None:
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        if missing:
+            return None
+        raise WitnessMetadata(path, "missing store metadata") from None
+    except OSError as why:
+        raise WitnessMetadata(path, witness_cause(why.strerror or type(why).__name__)) from None
+    if not (stat.S_ISDIR(info.st_mode) or stat.S_ISREG(info.st_mode)):
+        raise WitnessMetadata(path, "symbolic link or special file")
+    return info
+
+
+def witness_preflight(repo: Path, deadline: float, read_whole: Callable[[Path, int], bytes]) -> None:
+    """Check a stable, local store without asking Git to discover or interpret it."""
+
+    if not repo.is_absolute():
+        raise WitnessMetadata(repo, "witness path is not absolute")
+    for path in (*reversed(repo.parents), repo):
+        _witness_time(deadline)
+        info = _witness_git_path(path, missing=True)
+        if info is None or not stat.S_ISDIR(info.st_mode):
+            raise WitnessUnreachable("witness does not answer")
+    markers = {"HEAD", "objects", "refs"}
+    metadata = markers | {"config", "packed-refs", "logs", "commondir", ".git", "reftable"}
+    try:
+        with os.scandir(repo) as entries:
+            names = set()
+            for item in entries:
+                _witness_time(deadline)
+                if item.name in metadata:
+                    names.add(item.name)
+    except OSError as why:
+        raise WitnessMetadata(repo, witness_cause(why.strerror or type(why).__name__)) from None
+    if not names:
+        raise WitnessUnreachable("witness does not answer")
+    for forbidden in ("commondir", ".git", "reftable"):
+        if forbidden in names:
+            raise WitnessMetadata(repo / forbidden, "conflicting Git metadata")
+    if not markers <= names:
+        raise WitnessMetadata(repo / min(markers - names), "partial store layout")
+    for name in ("HEAD", "config"):
+        path = repo / name
+        try:
+            data = read_whole(path, 65536 if name == "config" else 4096)
+        except OSError as why:
+            raise WitnessMetadata(path, witness_cause(why.strerror or type(why).__name__)) from None
+        if name == "config":
+            why = _witness_config(data)
+            if why:
+                raise WitnessMetadata(path, why)
+        else:
+            head = data.removesuffix(b"\n")
+            symbolic = head.startswith(b"ref: refs/heads/") and _valid_ref_name(head[5:])
+            if not symbolic and not _WITNESS_OID.fullmatch(head):
+                raise WitnessMetadata(path, "invalid bare HEAD")
+
+    for name in ("objects", "refs", "logs"):
+        top = repo / name
+        root = _witness_git_path(top, missing=name == "logs")
+        if root is None:
+            continue
+        if not stat.S_ISDIR(root.st_mode):
+            raise WitnessMetadata(top, "not a store directory")
+        stack = [top]
+        while stack:
+            directory = stack.pop()
+            try:
+                with os.scandir(directory) as entries:
+                    for entry in entries:
+                        _witness_time(deadline)
+                        path = Path(entry.path)
+                        if directory == top / "info" and name == "objects" and entry.name in (
+                                "alternates", "http-alternates"):
+                            raise WitnessMetadata(path, "alternate object store")
+                        temporary = name == "objects" or (name == "refs" and entry.name.endswith(".lock"))
+                        info = _witness_git_path(path, missing=temporary)
+                        if info is None:
+                            continue
+                        if stat.S_ISDIR(info.st_mode):
+                            stack.append(path)
+                        elif name == "logs" and info.st_nlink != 1:
+                            raise WitnessMetadata(path, "hard-linked reflog")
+            except FileNotFoundError:
+                if name != "objects":
+                    raise WitnessMetadata(directory, "missing store metadata") from None
+            except OSError as why:
+                raise WitnessMetadata(directory, witness_cause(why.strerror or type(why).__name__)) from None
+    _witness_time(deadline)
+
+
+def _valid_ref_name(name: bytes) -> bool:
+    return (name.startswith(b"refs/") and not name.endswith((b".", b"/")) and b".." not in name
+            and b"@{" not in name and all(not part.startswith(b".") and not part.endswith(b".lock") and part
+                                        for part in name.split(b"/"))
+            and not any(c < 33 or c == 127 or c in b"~^:?*[\\" for c in name))
+
+
+def _packed_witness_ref(repo: Path, ref: str, deadline: float) -> str | None:
+    path = repo / "packed-refs"
+    seen = set()
+    result = None
+    try:
+        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as packed:
+            if not stat.S_ISREG(os.fstat(packed.fileno()).st_mode):
+                raise WitnessMetadata(path, "invalid packed-refs")
+            can_peel = False
+            ordered = False
+            previous = b""
+            first = True
+            while line := packed.readline(65536):
+                _witness_time(deadline)
+                if not line.endswith(b"\n"):
+                    raise WitnessMetadata(path, "invalid packed-refs")
+                header, first = first, False
+                if header and line.startswith(b"# pack-refs with:"):
+                    if not re.fullmatch(rb"# pack-refs with:(?: [A-Za-z-]+)* *\n", line):
+                        raise WitnessMetadata(path, "invalid packed-refs")
+                    ordered = b"sorted" in line.split()[3:]
+                    continue
+                if line.startswith(b"^") and can_peel and _WITNESS_OID.fullmatch(line[1:-1]):
+                    can_peel = False
+                    continue
+                oid, separator, name = line[:-1].partition(b" ")
+                if (not separator or not _WITNESS_OID.fullmatch(oid) or not _valid_ref_name(name)
+                        or name in seen or (ordered and name <= previous)):
+                    raise WitnessMetadata(path, "invalid packed-refs")
+                seen.add(name)
+                previous = name
+                can_peel = True
+                if name == ref.encode("ascii"):
+                    result = oid.decode("ascii")
+    except FileNotFoundError:
+        return None
+    except OSError as why:
+        raise WitnessMetadata(path, witness_cause(why.strerror or type(why).__name__)) from None
+    return result
+
+
+def witness_tip(repo: Path, ref: str, deadline: float, attempts: int,
+                read_whole: Callable[[Path, int], bytes]) -> str | None:
+    """Prove the exact direct ref or its absence with local metadata and Git's view."""
+
+    path = repo / ref
+    for _attempt in range(attempts):
+        _witness_time(deadline)
+        for directory in (repo / "refs", repo / "refs/ssds", repo / "refs/ssds/witness"):
+            info = _witness_git_path(directory, missing=directory != repo / "refs")
+            if info is not None and not stat.S_ISDIR(info.st_mode):
+                raise WitnessMetadata(directory, "not a ref directory")
+        packed = _packed_witness_ref(repo, ref, deadline)
+        try:
+            loose = read_whole(path, 128)
+        except FileNotFoundError:
+            loose = None
+        except OSError as why:
+            raise WitnessMetadata(path, witness_cause(why.strerror or type(why).__name__)) from None
+        if loose is not None:
+            if loose.startswith(b"ref:"):
+                raise WitnessMetadata(path, "symbolic witness ref")
+            if not re.fullmatch(rb"[0-9a-f]{40}\n?", loose):
+                raise WitnessMetadata(path, "invalid loose witness ref")
+            expected = loose.rstrip(b"\n").decode("ascii")
+        else:
+            expected = packed
+        args = ["show-ref", "--verify", "--quiet" if expected is None else "--hash", ref]
+        result = witness_git(repo, args, deadline)
+        if not result.stderr:
+            if expected is None and result.returncode == 1 and not result.stdout:
+                return None
+            if expected is not None and result.returncode == 0 and result.stdout == expected.encode("ascii") + b"\n":
+                return expected
+    raise WitnessMetadata(path, "Git and witness ref metadata disagree")
+
+
 class _Objects:
     """One ``git cat-file --batch`` process answering every object read of a chain read, in request order.
 
@@ -335,16 +761,23 @@ class _Objects:
     missing object or one of another type rejects the chain as the per-object reads' failure did.
     """
 
-    def __init__(self, repo: Path) -> None:
+    def __init__(self, repo: Path, *, deadline: float | None = None) -> None:
+        self._deadline = deadline
+        self._bounded = None if deadline is None else _WitnessProcess(repo, ["cat-file", "--batch"], deadline)
+        self.left = WITNESS_HISTORY_BOUND
+        self._stderr: bytes | None = None
+        if self._bounded is not None:
+            return
         self._process = subprocess.Popen(  # noqa: S603 - fixed argv
             ["git", *HARDENED, "-C", str(repo), "cat-file", "--batch"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=git_environment(),
         )
-        self._stderr: bytes | None = None
 
-    def read(self, name: str, kind: str) -> tuple[str, bytes]:
+    def read(self, name: str, kind: str, *, bound: int | None = None) -> tuple[str, bytes]:
         """The full identity and content of object ``name``, which must be of type ``kind``."""
 
+        if self._bounded is not None:
+            return self._read_bounded(name, kind, bound)
         if "\n" in name or "\0" in name:
             raise ChainRejected(f"not an object name: {name!r}")
         stdin, stdout = self._process.stdin, self._process.stdout
@@ -368,6 +801,78 @@ class _Objects:
             raise self._failure()
         return fields[0], data[:-1]
 
+    def _read_bounded(self, name: str, kind: str, bound: int | None) -> tuple[str, bytes]:
+        child = self._bounded
+        assert child is not None
+        oid = name.encode("ascii")
+        if not _WITNESS_OID.fullmatch(oid):
+            raise ChainRejected("not a full witness object ID")
+        child.write(oid + b"\n")
+        fields = child.header().rstrip(b"\n").split(b" ")
+        if len(fields) != 3 or fields[0] != oid or fields[1] != kind.encode("ascii") or not fields[2].isdigit():
+            raise ChainRejected(f"{name}: missing or invalid {kind} header")
+        size = int(fields[2])
+        if bound is not None and size > bound:
+            raise ChainRejected(f"{name}: more than {bound} bytes")
+        if size > self.left:
+            raise ChainRejected(f"{name}: history exceeds {WITNESS_HISTORY_BOUND} bytes")
+        framed = child.read(size + 1)
+        if not framed.endswith(b"\n"):
+            raise ChainRejected(f"{name}: invalid Git batch object terminator")
+        digest = hashlib.sha1(f"{kind} {size}\0".encode("ascii"), usedforsecurity=False)
+        digest.update(memoryview(framed)[:-1])
+        if digest.hexdigest() != name:
+            raise ChainRejected(f"{name}: {kind} bytes do not match their object ID")
+        self.left -= size
+        return name, framed[:-1]
+
+    def witness_commit(self, oid: str) -> tuple[str, str | None]:
+        """The tree and first parent of a stored Git commit."""
+
+        data = self.read(oid, "commit")[1]
+        split = data.find(b"\n\n")
+        if split < 0:
+            raise ChainRejected(f"{oid}: invalid commit header")
+        lines = iter(data[:split].split(b"\n"))
+        first = next(lines)
+        if not first.startswith(b"tree ") or not _WITNESS_OID.fullmatch(first[5:]):
+            raise ChainRejected(f"{oid}: invalid commit tree")
+        parent = None
+        line = next(lines, b"")
+        while line.startswith(b"parent "):
+            if not _WITNESS_OID.fullmatch(line[7:]):
+                raise ChainRejected(f"{oid}: invalid commit parent")
+            if parent is None:
+                parent = line[7:].decode("ascii")
+            line = next(lines, b"")
+        ident = rb"[^\0\n<>]* <[^\0\n<>]*> [0-9]+ [+-][0-9]{4}"
+        if not re.fullmatch(b"author " + ident, line) or not re.fullmatch(b"committer " + ident, next(lines, b"")):
+            raise ChainRejected(f"{oid}: invalid commit identity")
+        for line in lines:
+            if not (line.startswith(b" ") or re.fullmatch(rb"[A-Za-z0-9-]+ [^\0]*", line)):
+                raise ChainRejected(f"{oid}: invalid commit header")
+            if line.partition(b" ")[0] in (b"tree", b"parent", b"author", b"committer"):
+                raise ChainRejected(f"{oid}: repeated commit header")
+        return first[5:].decode("ascii"), parent
+
+    def witness_tree(self, oid: str) -> dict[str, str]:
+        """The valid flat regular files in a tree. Ignore other entries, including subtrees."""
+
+        files = {}
+        seen = set()
+        for mode, raw, blob in self._entries(oid, b""):
+            if raw in seen:
+                raise ChainRejected(f"{oid}: repeated witness tree name")
+            seen.add(raw)
+            if mode & 0o170000 != 0o100000 or b"/" in raw:
+                continue
+            try:
+                name = raw.decode("utf-8")
+            except UnicodeDecodeError:
+                continue
+            files[name] = blob
+        return files
+
     def _entries(self, tree: str, prefix: bytes) -> list[tuple[int, bytes, str]]:
         """``(mode, full path, identity)`` of each entry of ``tree``, in stored order; malformed entries reject
         the chain, as ``ls-tree`` refused them (an empty name, a mode outside octal digits, a truncated identity)."""
@@ -381,8 +886,11 @@ class _Objects:
             nul = data.find(b"\0", space + 1) if space >= 0 else -1
             mode = data[index:space] if space >= 0 else b""
             if (nul < 0 or nul == space + 1 or nul + 1 + width > len(data) or not mode
+                    or (self._bounded is not None and len(mode) > 6)
                     or any(digit not in b"01234567" for digit in mode)):
                 raise ChainRejected(f"tree {oid} is corrupt")
+            if self._deadline is not None:
+                _witness_time(self._deadline)
             out.append((int(mode, 8), prefix + data[space + 1 : nul], data[nul + 1 : nul + 1 + width].hex()))
             index = nul + 1 + width
         return out
@@ -412,8 +920,26 @@ class _Objects:
         """End the process (it ends at the end of its input); its error output."""
 
         if self._stderr is None:
-            self._stderr = self._process.communicate()[1]
+            if self._bounded is not None:
+                try:
+                    result = self._bounded.finish(0)
+                    self._stderr = result.stderr
+                    if result.returncode:
+                        raise ChainRejected(witness_git_error(result))
+                finally:
+                    self._bounded.cleanup()
+            else:
+                self._stderr = self._process.communicate()[1]
         return self._stderr
+
+    def abort(self) -> None:
+        """Stop a bounded batch child after a rejected response."""
+
+        assert self._bounded is not None
+        try:
+            self._bounded.cleanup()
+        except TimeoutError:
+            pass  # Preserve the primary failure if the kernel cannot finish reaping the child.
 
 
 def read_raw(repo: Path, head: str) -> list[RawEntry]:
