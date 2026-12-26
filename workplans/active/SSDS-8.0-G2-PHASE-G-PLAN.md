@@ -1101,8 +1101,8 @@ only: no window is needed.
     - Without `/proc` the check is off, and the accounted budget is the only control.
   - *Not used:* `RLIMIT_AS`, since Git's mapped packs inflate address space without using RAM.
 - **GR58** *The disk cap, the free-space floor and the settings* (repaired at revision 91: B4, N8).
-  - *Cap and floor.* By default 20 GB for the whole SSDS home, measured by one walk of `lstat` sizes at a command's
-    first gate (13a measures the walk). By default a 10 GB free-space floor on the home's filesystem (`statvfs`),
+  - *Cap and floor.* By default 20 GB for the whole SSDS home, measured by one walk of `lstat` sizes at
+    ~~a command's first gate~~ every gate (13a measures the walk; struck by the Phase H plan's H9R4). By default a 10 GB free-space floor on the home's filesystem (`statvfs`),
     proposed by the author (Q-G21).
   - *One gate per operation, before it starts; no gate inside it.* `resources.check_disk(home, estimate)` refuses
     with `ResourceExhausted` and the bytes needed, at these points:
@@ -1133,7 +1133,8 @@ only: no window is needed.
 
       A refused `prepare` leaves no key, or only the key, which `host_key` reuses, so a retry proceeds. So a command that never reaches a larger gate,
       for example a refused request, is still refused before an append-only log grows past the cap or into the
-      floor. The home's size is walked once per command and then advanced by the bytes each gated write adds.
+      floor. ~~The home's size is walked once per command and then advanced by the bytes each gated write adds.~~
+      (Struck by the Phase H plan's H9R4: every gate measures the home, and keeps nothing.)
       Exempt:
       - writes that complete an append: retirement statements, and `held_head` completing a provisional entry;
       - `observed-ref.jsonl`, which grows by one line per append or per change of the observed ref's name, so it is
