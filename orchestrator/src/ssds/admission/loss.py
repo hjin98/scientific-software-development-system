@@ -27,7 +27,7 @@ from typing import Any
 
 from ssds.core.api.v1 import canonical_json
 from ssds.derivation import History, TreeSource, trust_roots
-from ssds.ledger.qualification import (Checkpoint, HighWaterMark, Scope, Unjudged, WitnessModel, WitnessSpec,
+from ssds.ledger.qualification import (ABANDONED, Checkpoint, HighWaterMark, Scope, Unjudged, WitnessModel, WitnessSpec,
                                        abandonments, enclosing_repository, host_keys, is_recovery, loss_status,
                                        named_set, noticed, qualify_segments, retires, scope_of, segments)
 from ssds.ledger.read import is_digest
@@ -88,18 +88,43 @@ def entries_shown(chains: Iterable[Any]) -> list[dict[str, Any]]:
     return [{"position": e.position, "digest": e.digest, "commit": e.commit} for e in entries.values()]
 
 
+def _sound(model: WitnessModel | None) -> bool:
+    """Whether a set that was read is one: no other can be asked, or counted over (HR29)."""
+
+    try:
+        return model is not None and model.validate() is None
+    except ValueError:
+        return False
+
+
 class _Side:
-    """One authenticated chain that is read, with the witness sets it declares."""
+    """One authenticated chain that is read, with the witness sets it declares. The entries from its first faulty place on
+    are evidence (Phase H HR28, HR29): what they name is read as far as it can be, whatever led to the chain."""
 
     def __init__(self, chain: Any) -> None:
         self.chain = chain
         self.through = chain.readable_through
-        self.found = segments(chain)
+        self.last = len(chain.entries) - 1
+        self.entries = chain.entries
+        self.past = self.entries[self.through + 1:]
+        chain = replace(chain, halt=None, unreadable=None)
+        #: None where an entry may have put another set in force and does not say which, readably
+        self.found = [(start, model if start <= self.through or _sound(model) else None) for start, model in segments(chain)]
         self.changes = frozenset(start for start, _ in self.found[1:])
         self.noticed = noticed(chain)
+        unsaid = {start for start, model in self.found if model is None}
+        #: from here on nothing proves that an entry was never admitted (HR28, *Counting*)
+        self.unsaid = next((e.position for e in self.past if e.position in unsaid or e.lifecycle is not None
+                            and not isinstance(e.lifecycle.get("kind"), str)), len(chain.entries))
 
     def holds(self, position: int, digest: str) -> bool:
         return 0 <= position < len(self.chain.entries) and self.chain.entries[position].digest == digest
+
+    def end(self, position: int) -> int:
+        """The last entry that can show the one at ``position`` admitted or finished: nothing from the first faulty place
+        on does that for what lies before it (HR29)."""
+
+        return self.through if position <= self.through else self.last
 
 
 @dataclass(frozen=True)
@@ -128,9 +153,11 @@ class Noted:
 
     @property
     def model(self) -> WitnessModel | None:
-        """The set it names, if it is a change or may be one: a loss's notice alone does not say whether it is (HR17)."""
+        """The set it names, if it is a change or may be one: a loss's notice alone does not say whether it is (HR17).
+        None where that is no sound one."""
 
-        return named_set(self.record)
+        model = named_set(self.record)
+        return model if _sound(model) else None
 
     @property
     def sets(self) -> list[WitnessModel]:
@@ -144,9 +171,12 @@ class Reading:
     None where the witness does not respond; ``side`` reads the chain of this ledger that ends at a commit, or None;
     ``judged`` says whether this host's gate noted that it judged a ``FORK_RESOLUTION`` entry (HR11). ``beside`` are the
     other chains of this ledger that were read whole (HR13, HR14): each of their entries off ``chain`` is a head it would
-    abandon, and an entry they share with it is shown admitted where any of them shows it. The unfinished recovery
-    records at the end of one of them are ``dropped``: whatever is continued from ``chain`` replaces them, and all they
-    had left behind stays in evidence (HR25). ``unread`` are the files for which a witness gave no report (H7R3).
+    abandon, and an entry they share with it is shown admitted where any of them shows it. ``sides`` are these and the
+    chains that the heads in evidence lie on. The unfinished recovery records at the end of one read whole, before its
+    first faulty place, and those of every side from that place on are ``dropped``: whatever is continued from ``chain``
+    replaces them, and all they had left behind stays in evidence (HR25, HR29). The argument ``unread`` holds the
+    files for which a witness gave no report (H7R3); the attribute of that name, the dropped records that could not be
+    followed.
 
     Silence never loosens: whatever relaxes a check needs *shown admitted* or *proved never admitted*, and everything
     between them keeps the stricter side."""
@@ -166,32 +196,64 @@ class Reading:
         self._noted = {w: {(c.position, c.entry_digest) for c in cps if c.noted(self.keys)} for w, cps in self.held.items()}
         self.replica = _Side(chain)
         self.dropped: list[Any] = []
+        #: the entries that lie from the first faulty place on of each chain that has them, and not on this one: they may
+        #: refuse, and never permit (HR29)
+        self.past: set[str] = set()
         #: a dropped record under another: it was admitted once, for otherwise nothing would have followed it (HR21)
         self._followed: set[str] = set()
         #: a dropped record whose second parent cannot be read: what it left behind is not known
         self.unread: list[Any] = []
-        self.beside = tuple(self._with_what_they_left([_Side(c) for c in beside]))
+        self.beside = [_Side(c) for c in beside]
+        self.sides = self._at_hand()
         self._statuses: dict[tuple[int, str], str] = {}
 
-    def _with_what_they_left(self, sides: list[_Side]) -> list[_Side]:
-        """``sides``, and the chain of each dropped record's second parent (HR14), and so on until one has none."""
+    def _at_hand(self) -> tuple[_Side, ...]:
+        """The chains read whole, and each that a checkpoint's commit leads to, where a repository at hand holds it and it
+        reads as this ledger's; with the chain of each dropped record's second parent (HR14), which is read whole too, and
+        so on until nothing leads to another. Every commit is read that no chain read before it contains, the highest head
+        first: two commits of one entry are two copies of its chain, and one may be damaged. What the chains say together
+        is taken from all of them each time, so that it does not depend on which was read first."""
 
-        for side in sides:  # it grows
-            for e in reversed(side.chain.entries[1: side.through + 1]):
-                if not is_recovery(e) or not self.off_chain(e.position, e.digest) or self.admitted_on(side, e.position):
-                    break
-                if e.digest in {d.digest for d in self.dropped}:
-                    continue
-                self.dropped.append(e)
-                if e.position < side.through:
-                    self._followed.add(e.digest)
-                if len(e.parents) > 1 and all(s.chain.entries[-1].commit != e.parents[1] for s in sides):
-                    chain = self._read(e.parents[1])
-                    if chain is None:
-                        self.unread.append(e)
-                    else:
-                        sides.append(_Side(chain))
-        return sides
+        led: list[_Side] = []
+        known = {e.commit for side in self.beside for e in side.entries}
+        for (position, digest), commits in sorted(self._shown().items(), reverse=True):
+            for commit in sorted(commits - known):
+                chain = self._read(commit)
+                if chain is not None and (side := _Side(chain)).holds(position, digest):
+                    led.append(side)
+                    known |= {e.commit for e in side.entries}
+        while True:
+            sides = *self.beside, *led
+            whole = {e.digest for side in sides for e in side.entries[: side.through + 1]}
+            self.past = {e.digest for side in (self.replica, *sides) for e in side.past
+                         if self.off_chain(e.position, e.digest)} - whole
+            ends, parents, unread = {side.entries[-1].commit for side in self.beside}, {}, {}
+            self.dropped, self._followed = [], set()
+            for side in sides:
+                for e in self._dropped_of(side, side in self.beside):
+                    self.dropped.append(e)
+                    if e.position < side.end(e.position) and is_recovery(side.entries[e.position + 1]):
+                        self._followed.add(e.digest)
+                    if len(e.parents) > 1 and e.parents[1] not in ends:
+                        parents[e.parents[1]] = chain = self._read(e.parents[1])
+                        if chain is None:
+                            unread[e.digest] = e
+            self.unread = list(unread.values())
+            more = [_Side(chain) for chain in parents.values() if chain is not None]
+            if not more:
+                return sides
+            self.beside += more
+
+    def _dropped_of(self, side: _Side, whole: bool) -> list[Any]:
+        """The records of ``side`` that are dropped. One that lies from its fault on, and that another chain at hand has
+        whole, is judged on that one."""
+
+        behind = [e for e in side.past if is_recovery(e) and e.digest in self.past]
+        for e in reversed(side.entries[1: side.through + 1] if whole else ()):
+            if not is_recovery(e) or not self.off_chain(e.position, e.digest) or self.admitted_on(side, e.position):
+                break
+            behind.append(e)
+        return behind
 
     def before_last(self, beside: Iterable[Any] = ()) -> Reading:
         """The same look on the chain before its last entry, that entry's own checkpoints left out: what the gate that
@@ -217,19 +279,23 @@ class Reading:
 
     def _count(self, side: _Side, position: int) -> str:
         """One entry of a chain that is read, by §23.6's bound over the set in force at its position, the newest one
-        declared at or before it, and over no other."""
+        declared at or before it, and over no other. Where an entry from the chain's first faulty place up to it may have
+        put another one in force without saying which, it is at least possibly admitted (HR28)."""
 
         model = next((m for start, m in reversed(side.found) if start <= position), None)
         having, holding = self.having((position, side.chain.entries[position].digest)), self.holding(position, side)
-        # who holds a change also holds the entry it was appended to (§23.6; HR23), whether its chain is at hand or not
+        # who holds a change also holds the entry it was appended to (§23.6; HR23), whether its chain is at hand or not;
+        # a change at the first faulty place speaks against "never" alone (HR29)
         if position + 1 in side.changes:
             having |= self.having((position + 1, side.chain.entries[position + 1].digest))
-            holding |= self.holding(position + 1, side)
+            holding |= self.holding(position + 1, side) if position < side.end(position) else set()
         for change in self.notices:
             if change.model is not None and (change.at[0] - 1, change.prev) == (position, side.chain.entries[position].digest):
                 having |= self.having(change.at)
-                holding |= self.having(change.at, True)
-        return self._over(model, having, holding)
+                if position > side.through or change.at[1] not in self.past:
+                    holding |= self.having(change.at, True)
+        status = self._over(model, having, holding)
+        return max(status, "POSSIBLY_ADMITTED", key=_STATUSES.index) if position >= side.unsaid else status
 
     def _over(self, model: WitnessModel | None, having: set[WitnessSpec], holding: set[WitnessSpec]) -> str:
         """§23.6's bound over ``model``. A copy without its notice does not hold a record that has one, but it does speak
@@ -261,14 +327,15 @@ class Reading:
         """The chain's entry at ``position`` is *shown admitted*: on a chain read whole that holds it, it or a later one
         is known admitted, or this host's mark is at it or after it."""
 
-        return any(self.admitted_on(side, position) for side in (self.replica, *self.beside)
-                   if side is self.replica or side.holds(position, self.chain.entries[position].digest))
+        return any(self.admitted_on(side, position) for side in (self.replica, *self.beside) if side is self.replica
+                   or position <= side.through and side.holds(position, self.chain.entries[position].digest))
 
     def admitted_on(self, side: _Side, position: int) -> bool:
-        if self.mark is not None and self.mark.position >= position \
+        end = side.end(position)
+        if self.mark is not None and position <= self.mark.position <= end \
                 and side.holds(self.mark.position, self.mark.entry_digest):
             return True
-        return any(self._count(side, p) == "KNOWN_ADMITTED" for p in range(side.through, position - 1, -1))
+        return any(self._count(side, p) == "KNOWN_ADMITTED" for p in range(end, position - 1, -1))
 
     def finished(self, position: int) -> bool:
         """Whether the chain's recovery record at ``position`` is not *unfinished* (plan §3.3): it is shown admitted, or
@@ -310,16 +377,15 @@ class Reading:
         beneath = [(n.at[0] - 1, n.prev) for n in self.notices if n.model is not None and self.off_chain(*n.at)]
         beneath += [(start - 1, side.chain.entries[start - 1].digest) for side in self.sides for start in side.changes
                     if self.having((start, side.chain.entries[start].digest))]
-        return {**{at: set() for at in beneath if self.off_chain(*at)}, **self._shown}
+        return {**{at: set() for at in beneath if self.off_chain(*at)}, **self._shown()}
 
-    @cached_property
     def _shown(self) -> dict[tuple[int, str], set[str]]:
         """Every head off the replica's chain that a response, the mark or a chain read whole shows, or that a dropped
         record names, with the commits that name it."""
 
         out: dict[tuple[int, str], set[str]] = {}
         for side in self.beside:
-            for e in side.chain.entries[: side.through + 1]:
+            for e in side.entries:
                 if self.off_chain(e.position, e.digest):
                     out.setdefault((e.position, e.digest), set()).add(e.commit)
         for cps in self.held.values():
@@ -335,27 +401,11 @@ class Reading:
     def off_chain(self, position: int, digest: str) -> bool:
         return position >= len(self.entries) or self.entries[position].digest != digest
 
-    @cached_property
-    def sides(self) -> tuple[_Side, ...]:
-        """The chains those heads lie on: the ones read whole, and each a checkpoint's commit leads to, where a
-        repository at hand holds it and it reads as this ledger's. The highest head first, so that a head another's
-        chain contains costs no second read."""
-
-        out: list[_Side] = list(self.beside)
-        for (position, digest), commits in sorted(self._shown.items(), reverse=True):
-            if any(side.holds(position, digest) for side in out):
-                continue
-            for commit in sorted(commits):
-                chain = self._read(commit)
-                if chain is not None and _Side(chain).holds(position, digest):
-                    out.append(_Side(chain))
-                    break
-        return tuple(out)
-
     def status(self, position: int, digest: str) -> str:
         """The admission status of a head off the replica's chain (HR13 *Statuses*). On the chain it lies on it is
         *known* admitted when it or a later entry is, and *proved never* only when all of them are; the mark at it or
-        after it leaves it at least *possibly* admitted. With no such chain at hand, its own may have declared the very
+        after it leaves it at least *possibly* admitted, and so does an entry from that chain's first faulty place on that
+        may have been (HR29). With no such chain at hand, its own may have declared the very
         set that admitted it, so no count proves that it never was, except for a change whose notice is at hand and the
         entry beneath it (HR23)."""
 
@@ -366,10 +416,12 @@ class Reading:
 
     def _status(self, position: int, digest: str) -> str:
         ranks = [1 if self._under_a_possible_head(position, digest) else 0]
-        chains = [side for side in self.sides if side.holds(position, digest) and position <= side.through]
+        chains = [side for side in self.sides if side.holds(position, digest)]
         for side in chains:
-            ranks += [_STATUSES.index(self._count(side, p)) for p in range(position, side.through + 1)]
-            if side.through < len(side.chain.entries) - 1 or self.mark is not None and self.mark.position >= position \
+            counted = [_STATUSES.index(self._count(side, p)) for p in range(position, side.last + 1)]
+            own = side.end(position) + 1 - position
+            ranks += [*counted[:own], *(min(rank, 1) for rank in counted[own:])]
+            if self.mark is not None and self.mark.position >= position \
                     and side.holds(self.mark.position, self.mark.entry_digest):
                 ranks.append(1)
         if not chains:
@@ -429,8 +481,8 @@ class Reading:
         """Those, and the same of every other chain at hand, where that chain shows the record admitted: what a record
         says of a head's admission holds whichever chain is continued (HR13 *Statuses*)."""
 
-        return self._records + [(e, a) for side in self.sides for e, a in _abandonments(
-            side.chain.entries[: side.through + 1]) if self.admitted_on(side, e.position)]
+        return self._records + [(e, a) for side in self.sides for e, a in _abandonments(side.entries)
+                                if self.admitted_on(side, e.position)]
 
     def beneath(self, position: int, digest: str) -> list[Any] | None:
         """The entries up to the one at ``position`` on the chain at hand that holds it; None where none does."""
@@ -498,16 +550,30 @@ class Reading:
         return [{"position": p, "digest": d, "status": self.status(p, d)}
                 for p, d in sorted(self._claimed.union(self.heads)) if d not in self._gone]
 
+    @cached_property
+    def left_behind(self) -> list[Any]:
+        """The entries at hand that continuing from the chain would leave behind: the heads of the named set and the
+        entries beneath them on their side, except those the chain has too and those a record of the chain already
+        abandons."""
+
+        return list({e.digest: e for n in self.named for e in self.beneath(n["position"], n["digest"]) or ()
+                     if self.off_chain(e.position, e.digest) and e.digest not in self._gone}.values())
+
     def revoked(self, actor: str) -> list[str]:
         """Why ``actor`` approves no record that continues this chain: an entry it would leave behind revokes that key
-        (HR29, *Keys*). Left behind are the heads of the named set and the entries beneath them on their side, except
-        those the chain has too and those a record of the chain already abandons."""
+        (HR29, *Keys*)."""
 
-        left = {e.digest: e for n in self.named for e in self.beneath(n["position"], n["digest"]) or ()
-                if self.off_chain(e.position, e.digest) and e.digest not in self._gone}
         return [f"{actor!r} may not approve this: the KEY_LIFECYCLE at {e.position} ({e.digest}), which it would leave "
                 "behind, retires or replaces that key or calls it compromised (HR29)"
-                for e in left.values() if _revokes(e, actor)]
+                for e in self.left_behind if _revokes(e, actor)]
+
+    @cached_property
+    def newer(self) -> int | None:
+        """The first place at which this chain, or another at hand that no record of it abandons, has an entry of a newer
+        schema version: only the SSDS that wrote it can judge that chain (HR28)."""
+
+        found = [(side.chain.newer, side) for side in (self.replica, *self.sides) if side.chain.newer is not None]
+        return min((p for p, side in found if side.chain.entries[p].digest not in self._gone), default=None)
 
     def settles(self, digest: str) -> bool:
         """Whether a finished record of the chain abandons the entry, or a head that lies over it (HR22)."""
@@ -552,14 +618,15 @@ class Reading:
 
     @cached_property
     def models(self) -> list[WitnessModel]:
-        """Every set that the chain or another at hand declares, or that a notice in this look or a scope names."""
+        """Every set that the chain or another at hand declares, or that a notice in this look or a scope names, whether
+        it is a sound one or not."""
 
         sides = (self.replica, *self.sides)
-        scopes = [scope for side in sides for e in side.chain.entries[: side.through + 1] if is_recovery(e)
-                  and (scope := scope_of(e)) is not None]
-        found = [m for side in sides for _, m in side.found if m is not None] + [m for s in scopes for m in s.sets] \
-            + [m for n in self.notices for m in n.sets]
-        return list(dict.fromkeys(found))
+        records = [e for side in sides for e in side.entries if is_recovery(e)]
+        found = [m for side in sides for _, m in side.found] + [named_set(e.lifecycle) for e in records] \
+            + [m for e in records if (scope := scope_of(e)) is not None for m in scope.sets] \
+            + [m for n in self.notices for m in (named_set(n.record), *n.sets)]
+        return list(dict.fromkeys(m for m in found if m is not None))
 
     @cached_property
     def declared(self) -> list[WitnessSpec]:
@@ -635,21 +702,32 @@ class Choice:
     """The rule that decides between a restore and a record when the operator names another chain of the ledger (Phase H
     HR13; readings F47, F50): ``reading`` is one look at that chain, ``S``, with the ``replica``'s chain ``L`` and the
     source's ``own`` chain read whole beside it. The heads continuing from ``S`` would abandon, its named set, decide:
-    none is a restore, all proved never admitted a ``FORK_RESOLUTION``, and anything else a ``LEDGER_LOSS``. None of the
-    chains is halted or unreadable, and all begin with one genesis; the caller has seen to that. In a step ``back`` ``S``
-    is ``L`` without the unfinished recovery records at its end, and any of the three records may be made (HR25)."""
+    none is a restore, all proved never admitted a ``FORK_RESOLUTION``, and anything else a ``LEDGER_LOSS``. ``S`` has no
+    fault and all begin with one genesis; the caller has seen to that. ``L`` and ``own`` may be halted, at a fault that
+    any check finds, and are cut there (HR28). In a step ``back`` ``S`` is ``L`` without what lies from its fault on and
+    the unfinished recovery records beneath, and any of the three records may be made (HR25)."""
 
     def __init__(self, reading: Reading, replica: Any, own: Any = None, back: bool = False) -> None:
-        self.reading, self.chosen, self.replica, self.back = reading, reading.chain, replica, back
-        pairs = zip(self.chosen.entries, replica.entries, strict=False)
+        self.reading, self.chosen, self.replica, self.back, self.own = reading, reading.chain, replica, back, own
+        whole = replica.entries[: replica.readable_through + 1]
+        pairs = zip(self.chosen.entries, whole, strict=False)
         self.shared = next((a.position for a, b in pairs if a.digest != b.digest),
-                           min(len(self.chosen.entries), len(replica.entries))) - 1
+                           min(len(self.chosen.entries), len(whole))) - 1
+        #: an entry that ``L`` has only from its fault on, and ``S`` whole, is gained and is not dropped (HR28)
         self.gained = self.chosen.entries[self.shared + 1:]
-        self.dropped = replica.entries[self.shared + 1:]
-        #: what the source holds beyond ``S``, or beside it: named in the record, kept only in the source
+        self.dropped = tuple(e for e in replica.entries[self.shared + 1:] if reading.off_chain(e.position, e.digest))
+        #: what the source holds beyond ``S``, or beside it: named in the record that leaves it behind
         self.left_out = () if own is None else tuple(
             e for e in own.entries if e.position >= len(self.chosen.entries)
             or self.chosen.entries[e.position].digest != e.digest)
+
+    @property
+    def approving(self) -> tuple[Any, ...]:
+        """``L`` as an approver's key is looked up in it (HR29, *Keys*): what it shares with ``S`` as ``S`` has it, and the
+        rest to its end or its fault."""
+
+        common = sum(1 for a, b in zip(self.chosen.entries, self.replica.entries, strict=False) if a.digest == b.digest)
+        return (*self.chosen.entries[:common], *self.replica.entries[common: self.replica.readable_through + 1])
 
     @cached_property
     def state(self) -> str:
@@ -676,17 +754,28 @@ class Choice:
         """Why no route is open at all, whatever the named set is."""
 
         if self.back:
-            unfinished = {e.digest for e in self.reading.dropped}
-            return [] if self.dropped and not self.gained and unfinished.issuperset(e.digest for e in self.dropped) else [
-                "a step back drops the unfinished recovery records at the replica's end and nothing else: --head names the "
-                "entry before them (HR25)"]
+            through, own = self.replica.readable_through, self.reading.beside[0]
+            return [] if self.dropped and not self.gained and all(
+                e.position > through or is_recovery(e) and not self.reading.admitted_on(own, e.position)
+                for e in self.dropped) else [
+                "a step back drops the unfinished recovery records at the replica's end, or beneath its first faulty entry, "
+                "with that one and what follows it, and nothing else: --head names the entry before them (HR25, HR28)"]
         if not self.gained:
             return ["the source holds no entry this replica lacks"]
         problems = []
-        gained = {e.digest for e in self.gained}
+        gained, first = {e.digest for e in self.gained}, self.gained[0]
+        # a source that goes on with a record shown admitted has recovered: what that one abandons, from this replica's
+        # fault on, says nothing against it (HR29)
+        recovered = {a["digest"] for a in abandoned_by(first)} if self.reading.shown(first.position) else set()
         for e in self.dropped:
-            abandoned = abandonments(e)
-            if not abandoned or self.reading.status(e.position, e.digest) == "PROVED_NEVER_ADMITTED":
+            past, abandoned = e.position > self.replica.readable_through, abandoned_by(e)
+            if not (abandoned or past and is_recovery(e)) or past and e.digest in recovered \
+                    or self.reading.status(e.position, e.digest) == "PROVED_NEVER_ADMITTED":
+                continue
+            if past and not names_read(e):
+                problems.append(f"the {e.lifecycle['kind']} at {e.position}, from the replica's first faulty place on, may "
+                                "abandon the source: the heads it names cannot be read, and it is not proved never "
+                                "admitted (§23.8; HR29)")
                 continue
             sides = [self.reading.beneath(a["position"], a["digest"]) for a in abandoned]
             if gained & ({a["digest"] for a in abandoned} | {x.digest for side in sides for x in side or ()}):
@@ -697,7 +786,8 @@ class Choice:
                                 "hand: whether the source's entries lie before it cannot be told (§23.8)")
         commits: dict[tuple[int, str], set[str]] = {}
         for at, commit in [((c.position, c.entry_digest), c.entry_commit) for cps in self.reading.held.values()
-                           for c in cps] + [((e.position, e.digest), e.commit) for e in self.replica.entries]:
+                           for c in cps] + [((e.position, e.digest), e.commit)
+                                          for e in self.replica.entries[: self.replica.readable_through + 1]]:
             commits.setdefault(at, set()).add(commit)
         problems += [f"the source holds entry {e.position} under another commit than the one this ledger knows"
                      for e in self.chosen.entries if e.commit not in commits.get((e.position, e.digest), {e.commit})]
@@ -736,7 +826,37 @@ class Choice:
 def _abandonments(entries: Iterable[Any]) -> list[tuple[Any, Mapping[str, Any]]]:
     """Each head a recovery record among ``entries`` names, with the record's entry."""
 
-    return [(e, a) for e in entries for a in abandonments(e)]
+    return [(e, a) for e in entries for a in abandoned_by(e)]
+
+
+def abandoned_by(record: Any) -> tuple[Mapping[str, Any], ...]:
+    """The heads that a recovery entry, or a notice of one, names, as far as they can be read."""
+
+    return tuple(a for a in abandonments(record) if ABANDONED(a))
+
+
+def names_read(entry: Any) -> bool:
+    """Whether every head that a recovery ``entry`` leaves behind can be read. One from the first faulty place of its
+    chain on may have any shape (HR29)."""
+
+    record = entry.lifecycle
+    refs, named = record.get("refs"), record.get("fields")
+    if record["kind"] == "WITNESS_SET_REDESIGNATION":
+        if refs == []:
+            return True
+        try:
+            named = json.loads(entry.objects[refs[0]["digest"]])
+        except (KeyError, TypeError, ValueError, RecursionError):
+            return False
+        named = {"abandoned": [], **named} if isinstance(named, dict) else None
+    named = named.get("abandoned") if isinstance(named, dict) else None
+    return isinstance(named, list) and all(map(ABANDONED, named))
+
+
+def witnesses_named(chain: Any) -> list[WitnessSpec]:
+    """Every witness of a set that an entry of ``chain`` puts in force, from its first faulty place on included."""
+
+    return list(dict.fromkeys(w for _, model in _Side(chain).found if model is not None for w in model.witnesses))
 
 
 def _revokes(entry: Any, key: str) -> bool:
@@ -891,5 +1011,6 @@ def resolution_problems(fields: Any, expected: Mapping[str, Any]) -> list[str]:
     return problems
 
 
-__all__ = ["Choice", "NO_RETIREMENT_SHOWN", "Reading", "controls", "controls_problems", "entries_shown", "in_force",
-           "loss_problems", "new_model", "redesignation_problems", "report_ref", "resolution_problems"]
+__all__ = ["Choice", "NO_RETIREMENT_SHOWN", "Reading", "abandoned_by", "controls", "controls_problems", "entries_shown",
+           "in_force", "loss_problems", "names_read", "new_model", "redesignation_problems", "report_ref",
+           "resolution_problems", "witnesses_named"]

@@ -108,7 +108,7 @@ class Gate(RequestFixture):
             self.recovery("WITNESS_SET_REDESIGNATION")
 
     def test_nothing_is_admitted_under_an_integrity_halt(self) -> None:
-        """§5.7's route waits for F47's ref restore (B2, Phase H)."""
+        """Nothing in place: §5.7's route goes on from another side, or from before the fault (Phase H HR28)."""
 
         before = len(self.entries())
         with mock.patch.object(Admission, "qualification", return_value=Qualification("INTEGRITY_HALT")):

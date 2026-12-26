@@ -109,6 +109,10 @@ def checkpoint_message(body: Mapping[str, Any]) -> bytes:
 RECOVERY_RECORDS = frozenset({"WITNESS_SET_REDESIGNATION", "LEDGER_LOSS", "FORK_RESOLUTION"})
 #: The object in which a record names every set that must hold it, where its own chain does not give them (HR24).
 SCOPE_FORMAT = "ssds.recovery-scope/1"
+#: One that lists entries that cannot be read as well, and what the human who signs the record states of them (HR29).
+SCOPE_FORMAT_UNREADABLE = "ssds.recovery-scope/2"
+UNREADABLE = ("I state that no copy of the ledger continues after the entries listed as unreadable, except the entries this "
+              "record abandons and the chain it goes on from.")
 
 
 def is_recovery(entry: LedgerEntry) -> bool:
@@ -123,27 +127,34 @@ def scope_refs(record: Mapping[str, Any]) -> list[str | None]:
     refs = record.get("refs")
     if not isinstance(refs, list):
         return []
-    return [ref.get("digest") if isinstance(ref, Mapping) else None
+    return [ref["digest"] if isinstance(ref, Mapping) and isinstance(ref.get("digest"), str) else None
             for ref in (refs[1:] if record["kind"] == "WITNESS_SET_REDESIGNATION" else refs)]
 
 
 @dataclass(frozen=True)
 class Scope:
     """A record's scope: the sets that must hold it, in the order they are written, those a human states lost, and those
-    the changes it lists name."""
+    the changes it lists name; and the entries, by place and digest, that name something which cannot be read."""
 
     stages: tuple[WitnessModel, ...]
     lost: tuple[WitnessModel, ...]
     changes: tuple[WitnessModel, ...]
+    unreadable: tuple[tuple[int, str], ...] = ()
 
     @classmethod
     def decode(cls, data: bytes) -> Scope | None:
         try:
             raw = json.loads(data)
-            if set(raw) != {"format", "stages", "lost", "changes", "statement"} or raw["format"] != SCOPE_FORMAT:
+            listed = raw["format"] == SCOPE_FORMAT_UNREADABLE
+            if set(raw) != {"format", "stages", "lost", "changes", "statement", *(["unreadable"] if listed else [])} \
+                    or raw["format"] not in (SCOPE_FORMAT, SCOPE_FORMAT_UNREADABLE):
+                return None
+            unreadable = tuple((e["position"], e["digest"]) for e in raw["unreadable"]) if listed else ()
+            if listed and not (unreadable and all(type(p) is int and is_digest(d) for p, d in unreadable) and (
+                    raw["statement"].endswith(" " + UNREADABLE) if raw["lost"] else raw["statement"] == UNREADABLE)):
                 return None
             found = cls(*(tuple(map(WitnessModel.from_json, sets)) for sets in (
-                raw["stages"], raw["lost"], [change["witnesses"] for change in raw["changes"]])))
+                raw["stages"], raw["lost"], [change["witnesses"] for change in raw["changes"]])), unreadable)
             for model in found.sets:
                 model.validate()
             return found if found.stages else None
@@ -1094,6 +1105,7 @@ def loss_status(h: int, m: int, f: int, q_a: int) -> str:
 
 __all__ = [
     "gate_qualification_receipt", "qualify_gate_receipt", "GATE_QUALIFICATION_FORMAT",
+    "ABANDONED",  # the form of a head that a record abandons, for the recovery gate (``ledger.schema`` owns it)
     "Chain", "ChainRejected",  # what a reader of the ledger handles, for the Interface (``ledger.read`` owns them)
     "Checkpoint", "DEPLOYMENT_CLASSES", "FileWitness", "HighWaterMark", "HighWaterStore", "Home", "HomeRefused",
     "LOCK_WAIT", "SETTLE_ATTEMPTS", "StateRefused", "exclusive",
@@ -1103,6 +1115,7 @@ __all__ = [
     "PinnedGenesis", "readable_ledger", "retirement_held", "retires", "same_ledger",
     "abandonments", "scope_refs",
     "Notice", "RECOVERY_RECORDS", "SCOPE_FORMAT", "Scope", "Stage", "enclosing_repository", "is_recovery", "named_set",
+    "SCOPE_FORMAT_UNREADABLE", "UNREADABLE",
     "noticed", "scope_of", "segments", "stages", "retirement_message",
     "retirement_verified", "write_all",
     "NOTICE_BOUND", "Unjudged", "WITNESS_FILE_BOUND", "read_whole",

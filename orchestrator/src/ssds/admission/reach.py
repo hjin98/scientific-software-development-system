@@ -10,18 +10,19 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cached_property
 from pathlib import Path
 from typing import Any
 
 from ssds.core.api.v1 import canonical_json
 from ssds.derivation import TreeSource, trust_roots
-from ssds.ledger.qualification import (SCOPE_FORMAT, WitnessModel, abandonments, is_recovery, named_set, scope_of,
-                                       scope_refs)
+from ssds.ledger.qualification import (SCOPE_FORMAT, SCOPE_FORMAT_UNREADABLE, UNREADABLE, WitnessModel, is_recovery,
+                                       named_set, scope_of, scope_refs)
 from ssds.ledger.read import lifecycle_message, verify_sshsig
 
-from .loss import Reading, in_force, loss_problems, redesignation_problems, report_ref, resolution_problems
+from .loss import (Reading, abandoned_by, in_force, loss_problems, names_read, redesignation_problems, report_ref,
+                   resolution_problems)
 
 #: What the human who signs a record states of the sets it calls lost (Manual §23.8; HR24).
 LOST = ("I state that these witness sets are lost for good, and that no copy of the ledger continues after them except the "
@@ -32,6 +33,8 @@ LOST_AND_LEFT = LOST + " The same holds for copies that continue after the set t
 #: How a change that was found is judged (Manual §23.8's rules, in their order).
 NOT_IN_EFFECT, PASSED_OVER, STATED_LOST, REMAINS, LAST = (
     "DID_NOT_TAKE_EFFECT", "PASSED_OVER", "ITS_SET_IS_STATED_LOST", "REMAINS", "LAST")
+#: One at or after the first faulty place of its chain: its set must hold the record, and is never the one in force (HR29).
+FAULTY = "FROM_A_FAULTY_ENTRY_ON"
 
 
 @dataclass(frozen=True)
@@ -49,7 +52,9 @@ class Left:
     change: bool  # whether it puts a set in force that its chain did not; of a notice alone, whether it may
     side: Any = None  # the chain at hand it lies on
     leaves: WitnessModel | None = None  # the set that chain has in force before it
-    unread: bool = False  # its scope or its set is not there or cannot be read
+    unread: bool = False  # its scope or its set, or a head it leaves behind, is not there or cannot be read
+    past: bool = False  # it lies at the first faulty place of that chain or after it
+    listed: tuple[tuple[int, str], ...] = ()  # the entries that its scope lists as unreadable
 
     @property
     def at(self) -> tuple[int, str]:
@@ -58,10 +63,12 @@ class Left:
 
 class Reach:
     """HR22's following and judging, over ``reading`` of the chain that is retained. ``lost`` are the sets a human states
-    lost; ``given`` are sets a record already names, which are looked at too (at its trial and after a crash)."""
+    lost, and ``stated`` the entries after which that human states that no copy continues (HR29); ``given`` are sets a
+    record already names, which are looked at too (at its trial and after a crash)."""
 
-    def __init__(self, reading: Reading, lost: Iterable[WitnessModel] = (), given: Iterable[WitnessModel] = ()) -> None:
-        self.reading, self.lost = reading, tuple(lost)
+    def __init__(self, reading: Reading, lost: Iterable[WitnessModel] = (), given: Iterable[WitnessModel] = (),
+                 stated: Iterable[tuple[int, str]] = ()) -> None:
+        self.reading, self.lost, self.stated = reading, tuple(lost), tuple(stated)
         self.own = in_force(reading.chain)
         self.reached: list[WitnessModel] = []
         self.found: list[Left] = []
@@ -86,31 +93,42 @@ class Reach:
     def _left(self) -> list[Left]:
         """Every recovery record off the retained chain that is at hand or whose notice was read, by position and digest."""
 
-        reading, out = self.reading, {}
+        reading, out, copies = self.reading, {}, {}
         for side in reading.sides:
+            for e in side.entries:
+                if is_recovery(e) and reading.off_chain(e.position, e.digest):
+                    copies.setdefault((e.position, e.digest), []).append((side, e))
+        for at, found in copies.items():  # read where it is whole, with the objects that any copy has
+            side, e = min(found, key=lambda copy: copy[1].position > copy[0].through)
+            e = replace(e, objects={digest: data for _, copy in found for digest, data in copy.objects.items()})
             before = {start: model for (_, model), (start, _) in zip(side.found, side.found[1:], strict=False)}
-            for e in side.chain.entries[: side.through + 1]:
-                if is_recovery(e) and (e.position, e.digest) not in out and reading.off_chain(e.position, e.digest):
-                    scope, model, change = scope_of(e), named_set(e.lifecycle), e.position in side.changes
-                    out[e.position, e.digest] = Left(
-                        e.position, e.digest, e.entry["prev"], e.lifecycle, tuple(abandonments(e)), model,
-                        _sets(scope, model if change else None), model, change and model is not None, side,
-                        before.get(e.position), change and model is None or scope is None and bool(scope_refs(e.lifecycle)))
+            scope, change, past = scope_of(e), e.position in side.changes, e.digest in reading.past
+            model = dict(side.found)[e.position] if change else named_set(e.lifecycle)
+            out[at] = Left(
+                e.position, e.digest, e.entry["prev"], e.lifecycle, abandoned_by(e), model,
+                _sets(scope, model if change else None), model, change and model is not None, side,
+                before.get(e.position), change and model is None or scope is None and bool(scope_refs(e.lifecycle))
+                or past and not (isinstance(e.lifecycle.get("refs"), list) and names_read(e)), past,
+                scope.unreadable if scope is not None else ())
         for n in reading.notices:
             if n.at not in out and reading.off_chain(*n.at):
                 # a new set is entirely new (HR19), so no entry off the chain can have put the chain's own set in force
-                out[n.at] = Left(*n.at, n.prev, n.record, tuple(abandonments(n)), n.model, _sets(n.scope, n.model),
+                out[n.at] = Left(*n.at, n.prev, n.record, abandoned_by(n), n.model, _sets(n.scope, n.model),
                                  n.model or (n.scope.stages[-1] if n.scope is not None else None),
                                  n.model not in (None, self.own),
-                                 unread=n.scope is None and bool(scope_refs(n.record)))
+                                 unread=n.scope is None and bool(scope_refs(n.record))
+                                 or n.model is None and n.record["kind"] != "FORK_RESOLUTION",
+                                 listed=n.scope.unreadable if n.scope is not None else ())
         return [out[at] for at in sorted(out)]
 
     @cached_property
     def _dropped(self) -> set[str]:
-        return {e.digest for e in self.reading.dropped}
+        return {e.digest for e in self.reading.dropped
+                if e.digest not in self.reading.past or not self.reading.settles(e.digest)}
 
     def _settled(self, left: Left) -> bool:
-        """Whether a record of the retained chain, itself finished, abandons it. What this recovery replaces never is."""
+        """Whether a record of the retained chain, itself finished, abandons it. What a step back drops never is, unless
+        it lies from a fault on and the chain has recovered from that."""
 
         return self.reading.settles(left.digest) and left.digest not in self._dropped
 
@@ -124,7 +142,7 @@ class Reach:
         while True:
             asked = {w for m in self.reached for w in m.witnesses}
             new = [left for left in waiting if left.digest in self._dropped or reading.having(left.at, True) & asked
-                   or left.side is not None and (not left.change or left.leaves in self.reached)]
+                   or left.side is not None and (not left.change or left.leaves in (None, *self.reached))]
             if not new:
                 break
             self.found += new
@@ -135,10 +153,14 @@ class Reach:
     # -- judging -----------------------------------------------------------------------------------------------------
 
     def _admitted(self, left: Left) -> bool:
-        """Whether it is shown admitted: on its chain, or by the witnesses of its set that hold it with its notice."""
+        """Whether it is shown admitted: on its chain, or by the witnesses of its set that hold it with its notice. One
+        from a fault on permits nothing (HR29)."""
 
+        if left.past:
+            return False
         if left.side is not None:
-            return self.reading.admitted_on(left.side, left.position)
+            return any(self.reading.admitted_on(side, left.position) for side in self.reading.sides
+                       if left.position <= side.through and side.holds(*left.at))
         return left.home is not None \
             and len(self.reading.having(left.at, True) & set(left.home.witnesses)) >= left.home.q_a
 
@@ -172,7 +194,7 @@ class Reach:
             elif any(other.digest != left.digest and self._abandons(other, left.digest) for other in self._counting):
                 out[left.digest] = PASSED_OVER
             else:
-                out[left.digest] = STATED_LOST if left.model in self.lost else REMAINS
+                out[left.digest] = STATED_LOST if left.model in self.lost else FAULTY if left.past else REMAINS
         remaining = [left for left in changes if out[left.digest] == REMAINS]
         for left in remaining:
             if not any(other.model != left.model and self.reading.having(other.at) & set(left.model.witnesses)
@@ -226,20 +248,40 @@ class Reach:
         return next((left.model for left in self._left if left.digest == digest),
                     next((model for model in self.reached if _digest(model) == digest), None))
 
+    @cached_property
+    def unreadable(self) -> list[tuple[int, str]]:
+        """The entries that may lead to another copy of the ledger and do not say where, by place and digest (HR29): a
+        recovery record that was found and whose sets or heads cannot be read, or from a fault on what it was appended
+        over; and those that the scope of such a record lists."""
+
+        found = {left.at for left in self.found if left.unread}
+        found |= {(e.position, e.digest) for e in self.reading.unread
+                  if e.digest in self.reading.past and e.digest in self._dropped}
+        return sorted(found | {at for left in self.found for at in left.listed if self.reading.off_chain(*at)})
+
     def beyond(self, named: Iterable[WitnessModel]) -> list[str]:
-        """The sets that must hold a record and that it does not name: what was read since it was made shows them."""
+        """The sets that must hold a record and that it does not name, and the unreadable entries that it does not list:
+        what was read since it was made shows them."""
 
         named = list(named)
         return [f"the set {_ids(model)}, which {why} put in force or led to, must hold it too and is not named by it"
-                for model, why in self.bound.items() if model not in named]
+                for model, why in self.bound.items() if model not in named] \
+            + [f"entry {position} ({digest}) names what cannot be read, and it does not list that entry"
+               for position, digest in self.unreadable if (position, digest) not in self.stated]
 
     def problems(self, kind: str) -> list[str]:
         """Why no record of ``kind`` can be judged over what was read."""
 
         reading, named = self.reading, _ids
-        out = [f"the sets that the {left.record['kind']} at {left.position} names are not there or cannot be read"
-               for left in self.found if left.unread]
-        out += [f"what the {e.lifecycle['kind']} at {e.position} was appended over cannot be read" for e in reading.unread]
+        kinds = {left.at: left.record["kind"] for left in self.found}
+        out = [f"the sets that the {kinds.get((p, d), 'record')} at {p} names are not there or cannot be read, or what it "
+               "leaves behind cannot. The way on is a copy of the ledger that holds the later entries (--from); where no "
+               f"copy of the ledger continues after that entry, state that (--lost {d})"
+               for p, d in self.unreadable if (p, d) not in self.stated]
+        out += [f"what the {e.lifecycle['kind']} at {e.position} was appended over cannot be read" for e in reading.unread
+                if e.digest not in reading.past]
+        out += [f"what entry {p} ({d}) names can be read: nothing is stated about it"
+                for p, d in self.stated if (p, d) not in self.unreadable]
         if len(self._last) != 1:
             out.append("the changes of witness set that were found do not say which one set is in force: " + "; ".join(
                 f"{left.digest} at {left.position} names {named(left.model)}" for left in self.found
@@ -280,18 +322,21 @@ class Reach:
         return [m for m in order if m in held and m != force] + [force] + ([new] if new is not None else [])
 
     def scope(self, kind: str, new: WitnessModel | None) -> bytes | None:
-        """The scope object, where those are not the sets the chain alone gives or one is stated lost; else None."""
+        """The scope object, where those are not the sets the chain alone gives, or one is stated lost, or an entry is
+        unreadable; else None."""
 
         stages, target = self.stages(new), new or self.force
-        if not self.lost and stages == list(dict.fromkeys([self.own, target])):
+        if not self.lost and not self.unreadable and stages == list(dict.fromkeys([self.own, target])):
             return None
-        statement = LOST_AND_LEFT if kind == "WITNESS_SET_REDESIGNATION" else LOST
+        stated = [LOST_AND_LEFT if kind == "WITNESS_SET_REDESIGNATION" else LOST] if self.lost else []
+        stated += [UNREADABLE] if self.unreadable else []
         return canonical_json({
-            "format": SCOPE_FORMAT, "stages": [m.to_json() for m in stages],
+            "format": SCOPE_FORMAT_UNREADABLE if self.unreadable else SCOPE_FORMAT, "stages": [m.to_json() for m in stages],
             "lost": [m.to_json() for m in self.bound if m in self.lost],
             "changes": [{"position": left.position, "digest": left.digest, "witnesses": left.model.to_json()}
                         for left in self.found if left.change],
-            "statement": statement if self.lost else None})
+            **({"unreadable": [{"position": p, "digest": d} for p, d in self.unreadable]} if self.unreadable else {}),
+            "statement": " ".join(stated) or None})
 
     @cached_property
     def changes(self) -> list[dict[str, Any]]:
@@ -402,4 +447,5 @@ def _model(raw: Any) -> WitnessModel | None:
         return None
 
 
-__all__ = ["LAST", "LOST", "LOST_AND_LEFT", "NOT_IN_EFFECT", "PASSED_OVER", "REMAINS", "Reach", "STATED_LOST", "Wanted"]
+__all__ = ["FAULTY", "LAST", "LOST", "LOST_AND_LEFT", "NOT_IN_EFFECT", "PASSED_OVER", "REMAINS", "Reach", "STATED_LOST",
+           "Wanted"]
