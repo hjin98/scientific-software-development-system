@@ -18,16 +18,19 @@ import json
 import os
 import re
 import resource
+import select
 import shutil
 import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest import mock
 
@@ -886,10 +889,6 @@ for _name in set(dir(l8l.SignedOffer)) - set(dir(FailedImport)):
         setattr(ImportForAnOffer, _name, None)  # run only this part's cases, not L8l's again
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 # -- Exhaustion at durable calls (H9b) ---------------------------------------------------------------------------
 
 @contextlib.contextmanager
@@ -1717,3 +1716,268 @@ class ExhaustedGenesis(DiskFixture, h4a1.Genesis):
                     self.assertTrue(self.prepared().valid)
                     self.assertEqual(self.admit(signature).qualification, "QUALIFIED")
                     self.finished()
+
+
+class ResourceHarness(unittest.TestCase):
+    """H9c's interval, serial control and underestimate calibration, through the real resource owners."""
+
+    def setUp(self) -> None:
+        from tempfile import TemporaryDirectory
+
+        from . import resource_harness
+
+        self.harness = resource_harness
+        directory = self.enterContext(TemporaryDirectory())
+        self.scratch = self.harness.new_scratch(Path(directory))
+        self.enterContext(self.harness.isolated(self.scratch))
+
+    def test_four_walks_end_before_any_import(self) -> None:
+        report = self.harness.import_trial(self.scratch / "staggered", 4, 1_000_000, schedule="staggered")
+        workers = report["workers"]
+        self.assertEqual(len({worker["pid"] for worker in workers}), 4)
+        self.assertEqual(report["commits_present"], [True] * 4)
+        self.assertEqual([worker["result"] for worker in workers], ["passed"] + ["ResourceExhausted"] * 3)
+        self.assertEqual([worker["gate_checks"][-1]["stage"] for worker in workers], ["after"] * 4)
+        self.assertEqual([worker["gate_checks"][-1]["passed"] for worker in workers], [True, False, False, False])
+        writes = [worker["writes"][0] for worker in workers]
+        estimates = report["estimates_bytes"]
+        self.assertEqual([write["estimate"] for write in writes], estimates)
+        self.assertTrue(all(write["start"] <= write["walked"] < write["passed"] < write["end"] for write in writes))
+        self.assertLess(max(write["walked"] for write in writes), writes[0]["passed"])
+        self.assertTrue(all(left["end"] < right["passed"] for left, right in zip(writes, writes[1:])))
+        self.assertEqual(report["in_flight_estimate_bytes"], sum(estimates))
+        self.assertEqual(self.harness.in_flight(writes, start="passed"), max(estimates))
+        self.assertLess(max(estimates), report["cap_overshoot_sampled_bytes"])
+        self.assertLess(report["cap_overshoot_sampled_bytes"], sum(estimates))
+
+    def test_four_complete_import_commands_one_after_another(self) -> None:
+        report = self.harness.import_trial(self.scratch / "serial", 4, 1_000_000, schedule="serial")
+        workers = report["workers"]
+        self.assertEqual(len({worker["pid"] for worker in workers}), 4)
+        self.assertEqual(report["commits_present"], [True, False, False, False])
+        self.assertEqual([worker["result"] for worker in workers], ["passed"] + ["ResourceExhausted"] * 3)
+        self.assertEqual([worker["writes"][0]["passed"] is not None for worker in workers],
+                         [True, False, False, False])
+        self.assertEqual([[(row["stage"], row["passed"]) for row in worker["gate_checks"]] for worker in workers],
+                         [[("after", True)], [], [], []])
+        self.assertEqual(report["in_flight_estimate_bytes"], report["estimates_bytes"][0])
+        self.assertEqual(report["cap_overshoot_sampled_bytes"], 0)
+
+    def test_one_byte_private_write_reports_the_growth_beyond_its_estimate(self) -> None:
+        path = self.scratch / "private"
+        report = self.harness.private_trial(path)
+        folder = path / "home" / "new"
+        data = folder / "payload"
+        self.assertEqual(data.read_bytes(), b"x")
+        self.assertEqual(report["result"], "passed")
+        self.assertEqual(report["estimate_bytes"], 1)
+        self.assertEqual(report["cap_bytes"], 1)
+        self.assertEqual(report["writes"][0]["estimate"], 1)
+        self.assertEqual(report["home_growth_bytes"], folder.stat().st_size + data.stat().st_size)
+        self.assertEqual(report["above_estimate_bytes"], folder.stat().st_size)
+        self.assertGreater(report["above_estimate_bytes"], 0)
+
+    def test_lock_wait_records_a_contended_writer_lock(self) -> None:
+        h = self.harness
+        with h.fixture(h.ledgers.Fixture, self.scratch / "lock") as case, contextlib.ExitStack() as holder:
+            ledger = case.ledger()
+            ledger.read()
+            holder.enter_context(ledger.home.writer(ledger.name))
+            flock = h.qualification.fcntl.flock
+            now = 1
+
+            def release_after_contention(*args):
+                nonlocal now
+                try:
+                    flock(*args)
+                except BlockingIOError:
+                    now += 2_000_000_000
+                    holder.close()
+                    raise
+
+            with mock.patch.object(h.qualification.fcntl, "flock", release_after_contention), \
+                    mock.patch.object(h, "time", SimpleNamespace(monotonic_ns=lambda: now)):
+                report = h.writer(case.home.root, ledger.ordinary)
+            self.assertEqual(report["result"], "passed")
+            self.assertEqual(report["lock_waits"], [{"ledger": ledger.name, "seconds": 2.0, "acquired": True}])
+
+    def test_lowest_free_space_uses_samples_and_worker_readings(self) -> None:
+        h = self.harness
+        root = self.scratch / "space"
+        root.mkdir()
+        with h.limits(root, cap=1, floor=100):
+            samples = h.Samples(root)
+            with mock.patch.object(resources, "free_space", side_effect=[800, 300, 700, 250, 500]):
+                samples.begin()
+                samples.sample()
+                report = h.writer(root, lambda: resources.check_disk(root, 1, "fixture"))
+                samples.finish()
+            self.assertEqual(report["result"], "passed")
+            self.assertEqual(samples.low, 300)
+            self.assertEqual(report["after_free_bytes"], 250)
+            summary = h.writer_values(samples, 1, 100, [report])
+            self.assertEqual(summary["free_min_sampled_bytes"], 250)
+
+    def test_length_repeats_sample_the_worker_and_restore_the_seed(self) -> None:
+        h = self.harness
+        path = self.scratch / "length"
+        with mock.patch.object(h, "process_anon", return_value=17) as memory:
+            results = list(h.length_trials(path, "LOCAL_TRUST", 2, 2))
+        pids = {result["workers"][0]["pid"] for result in results}
+        self.assertEqual(len(pids), 2)
+        self.assertNotIn(os.getpid(), pids)
+        self.assertEqual({call.args[0] for call in memory.call_args_list}, pids)
+        self.assertEqual([result["anonymous_peak_sampled_bytes"] for result in results], [17, 17])
+        self.assertEqual([result["entries_before"] for result in results], [2, 2])
+        self.assertEqual(results[0]["home_start_bytes"], results[1]["home_start_bytes"])
+        ref = ledger_ref("l1")
+
+        def at(folder, suffix=""):
+            repo = path / folder / "ssds-home" / "ledgers" / "l1.git"
+            return git(repo, "rev-parse", f"{ref}{suffix}")
+
+        expected = at("seed")
+        self.assertEqual([at("repeat-1", "^"), at("repeat-2", "^")], [expected, expected])
+
+    def test_sampled_peak_counts_exec_children_without_counting_forks_twice(self) -> None:
+        h = self.harness
+        worker = """
+import os, subprocess, sys
+
+heap = bytearray(b'x') * (48 * 1024**2)
+print("worker", flush=True)
+os.read(0, 1)
+child = "import sys; heap = bytearray(b'x') * (24 * 1024**2); print('child', flush=True); sys.stdin.read()"
+with subprocess.Popen([sys.executable, "-c", child], stdin=subprocess.PIPE):
+    os.read(0, 1)
+
+git = ["git", "--version"]
+for _ in range(4):
+    subprocess.run(git, check=True, stdout=subprocess.DEVNULL)
+
+def before_exec():
+    os.write(1, b"fork\\n")
+    os.read(0, 1)
+
+subprocess.run(git, check=True, preexec_fn=before_exec)
+"""
+        with subprocess.Popen([sys.executable, "-c", worker], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE) as process:
+            def ready(stage: bytes) -> None:
+                readable, _, _ = select.select([process.stdout], [], [], 5)
+                self.assertTrue(readable, f"worker did not reach {stage!r}")
+                self.assertEqual(process.stdout.readline().strip(), stage)
+
+            mib = 1024**2
+            samples = h.Samples(self.scratch, memory=lambda: h.process_anon(process.pid))
+            try:
+                ready(b"worker")
+                samples.begin()
+                baseline = samples.peak
+                self.assertIsNotNone(baseline)
+                self.assertLessEqual(47 * mib, baseline)
+                self.assertLessEqual(baseline, 64 * mib)
+                process.stdin.write(b"x")
+                process.stdin.flush()
+
+                ready(b"child")
+                samples.sample()
+                peak = samples.peak
+                self.assertLessEqual(23 * mib, peak - baseline)
+                self.assertLessEqual(peak - baseline, 36 * mib)
+                process.stdin.write(b"x")
+                process.stdin.flush()
+
+                ready(b"fork")
+                samples.finish()
+                self.assertEqual(samples.values(0, 0)["anonymous_peak_sampled_bytes"], peak)
+                process.stdin.close()
+                self.assertEqual(process.wait(timeout=5), 0)
+            finally:
+                if process.poll() is None:
+                    process.kill()
+
+    def test_sigterm_ends_and_reaps_the_perf_child(self) -> None:
+        self.check_perf_interruption(signal.SIGTERM)
+
+    def test_sighup_ends_and_reaps_the_perf_child(self) -> None:
+        self.check_perf_interruption(signal.SIGHUP)
+
+    def check_perf_interruption(self, signum: signal.Signals) -> None:
+        # Hold the launched script at a predictable point while the real M2 launcher waits for it.
+        scripts = self.scratch / "orchestrator" / "scripts"
+        scripts.mkdir(parents=True)
+        (scripts / "perf_harness.py").write_text(
+            "import os, signal, sys\n"
+            "from pathlib import Path\n"
+            "ready = Path(sys.argv[sys.argv.index('--exclude-key') + 1])\n"
+            "temp = ready.with_suffix('.tmp')\n"
+            "temp.write_text(str(os.getpid()))\n"
+            "temp.rename(ready)\n"
+            "signal.pause()\n"
+        )
+        ready = self.scratch / "perf.pid"
+        launcher = (
+            "import sys; from pathlib import Path; from tests.ssds import resource_harness as h; "
+            "checkout, ready, scratch = map(Path, sys.argv[1:]); "
+            "h.workload = lambda _, where, rev: h.perf_trial(checkout, where / 'perf', ready); "
+            "sys.exit(h.main(['M2', str(scratch)]))"
+        )
+        with subprocess.Popen([sys.executable, "-c", launcher, str(self.scratch), str(ready),
+                               str(self.scratch / "run")], stdout=subprocess.PIPE, stderr=subprocess.PIPE) as parent:
+            try:
+                deadline = time.monotonic() + 5
+                while not ready.exists() and parent.poll() is None and time.monotonic() < deadline:
+                    time.sleep(0.01)
+                self.assertTrue(ready.exists(), "perf child did not announce its PID")
+                pid = int(ready.read_text())
+                proc = Path(f"/proc/{pid}")
+                try:
+                    parent.send_signal(signum)
+                    try:
+                        _, stderr = parent.communicate(timeout=3)
+                    except subprocess.TimeoutExpired:
+                        self.fail(f"harness still waiting for the perf child after {signum.name}")
+                    self.assertFalse(proc.exists(), "perf child was not reaped")
+                    self.assertEqual(parent.returncode, 1, stderr)
+                    self.assertIn(f"received {signum.name}".encode(), stderr)
+                finally:
+                    with contextlib.suppress(FileNotFoundError, ProcessLookupError):
+                        if os.fsencode(scripts / "perf_harness.py") in (proc / "cmdline").read_bytes().split(b"\0"):
+                            os.kill(pid, signal.SIGKILL)
+            finally:
+                if parent.poll() is None:
+                    try:
+                        parent.wait(timeout=2)
+                    except subprocess.TimeoutExpired:
+                        parent.kill()
+
+    def test_refuses_nonempty_scratch_and_ignores_an_ambient_home(self) -> None:
+        probe = self.scratch / "probe"
+        probe.mkdir()
+        sentinel = probe / "keep"
+        sentinel.write_bytes(b"keep")
+        with self.assertRaisesRegex(ValueError, "empty"):
+            self.harness.new_scratch(probe)
+        self.assertEqual(list(probe.iterdir()), [sentinel])
+        alias = self.scratch / "alias"
+        alias.symlink_to(probe, target_is_directory=True)
+        with mock.patch.dict(os.environ, {"SSDS_HOME": str(alias)}):
+            with self.assertRaisesRegex(ValueError, "configured SSDS home"):
+                self.harness.new_scratch(probe / "new")
+            nested = self.harness.new_scratch(self.scratch / "empty")
+            with self.harness.isolated(nested):
+                home = Path(os.environ["SSDS_HOME"])
+                self.assertEqual(home.parent, nested)
+                self.assertEqual(list(home.iterdir()), [])
+        user = self.scratch / "fake-user"
+        user.mkdir()
+        (user / ".ssds").symlink_to(probe, target_is_directory=True)
+        with mock.patch.dict(os.environ, {"HOME": str(user)}):
+            with self.assertRaisesRegex(ValueError, "default SSDS home"):
+                self.harness.new_scratch(probe / "new")
+        self.assertEqual(sentinel.read_bytes(), b"keep")
+
+
+if __name__ == "__main__":
+    unittest.main()
