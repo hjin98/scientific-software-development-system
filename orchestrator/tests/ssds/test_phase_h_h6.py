@@ -1,4 +1,4 @@
-"""Phase H step H6, parts H6a and H6b (plan §3.5): the harness of the hostile environment. Every Git process SSDS starts
+"""Phase H step H6, parts H6a to H6c (plan §3.5): the harness of the hostile environment. Every Git process SSDS starts
 outside Core has one environment and one option list, and a scratch writer's repository keeps every write out of the
 governed product repository (H6R1 to H6R3). ``CLAIMS`` maps each row of H6R8 to its tests; a test whose name says
 ``no_defence`` records what happens today, so that a change is noticed.
@@ -16,6 +16,7 @@ import hashlib
 import importlib
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -34,13 +35,15 @@ from ssds import cli
 from ssds.admission import publish
 from ssds.admission.engine import Admission, AdmissionHalted, Source
 from ssds.admission.genesis import AdmissionHome, GenesisRefused, admit_genesis, prepare_genesis
+from ssds.admission.request import request_id
 from ssds.cli import HomeAccess
-from ssds.content import Entry, Tree
+from ssds.content import Entry, GitReadError, Tree, TreeReader, UnrepresentablePath, ignored, read_tree
 from ssds.content import git as content_git
 from ssds.core import git as core_git
 from ssds.core.api.v1 import canonical_json
-from ssds.derivation import IntegrationCommit
+from ssds.derivation import IntegrationCommit, Undecidable
 from ssds.derivation.history import CheckpointInvalid, History
+from ssds.derivation.publication import OVERTAKEN, PENDING, PUBLISHED
 from ssds.dispatcher import effects
 from ssds.dispatcher.home import DispatcherHome
 from ssds.dispatcher.journal import Journal
@@ -51,11 +54,13 @@ from ssds.ledger import append, qualification
 from ssds.ledger.qualification import FileWitness, Home, HomeRefused
 from ssds.ledger.read import HARDENED, git_environment, read_chain
 
+from . import test_admission_genesis as genesis_fixture
+from . import test_gate_lift_l7c as l7c
 from . import test_gate_lift_l8l_admission as l8l
 from . import test_phase_f_step9f_i as workspaces
 from . import test_phase_h_h1b as h1b
 from . import test_phase_h_h1c as h1c
-from ._fixtures import commit, git, init_repo, sshsig
+from ._fixtures import commit, git, init_repo, record, sshsig
 from .test_admission_genesis import GenesisFixture
 
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
@@ -1049,31 +1054,365 @@ class Permissions(GenesisFixture):
                                      ("QUALIFIED", 0o775 if there else 0o700))
 
 
-class UnreadableNames(OneLedger):
-    """P10, until H6c: what happens today at a head with a name SSDS cannot represent. No defence and no claim."""
+class RawTrees:
+    """Commits whose trees hold names that no Git command would make, on a product repository."""
 
-    def test_no_defence_the_head_is_absorbed_and_nothing_answers_after(self) -> None:
-        for name, error in ((b"bad\xff", UnicodeDecodeError), (b"a\\b", ValueError)):
+    def kinds(self) -> dict[str, tuple[bytes, str]]:
+        blob = git(self.product, "hash-object", "-w", "--stdin", data=b"x")
+        return {"file": (b"100644", blob), "link": (b"120000", blob), "submodule": (b"160000", MISSING)}
+
+    def tree(self, entries: list[tuple[bytes, bytes, str]]) -> str:
+        ordered = sorted(entries, key=lambda e: e[1] + b"/" * (e[0] == b"40000"))
+        return git(self.product, "hash-object", "-w", "-t", "tree", "--literally", "--stdin",
+                   data=b"".join(mode + b" " + name + b"\0" + bytes.fromhex(oid) for mode, name, oid in ordered))
+
+    def folder(self, *entries: tuple[bytes, bytes, str]) -> tuple[bytes, str]:
+        return b"40000", self.tree(list(entries))
+
+    def holding(self, parent: str, names: tuple[bytes, ...], kind: tuple[bytes, str]) -> str:
+        """A child of ``parent`` with the baseline's files and one entry more, below the folders ``names[:-1]``."""
+
+        for name in reversed(names[1:]):
+            kind = self.folder((kind[0], name, kind[1]))
+        listed = [line.split(None, 3) for line in git(self.product, "ls-tree", self.baseline).splitlines()]
+        entries = [(mode.lstrip("0").encode(), name.encode(), oid) for mode, _, oid, name in listed]
+        return git(self.product, "commit-tree", self.tree([*entries, (kind[0], names[0], kind[1])]), "-p", parent,
+                   "-m", "named")
+
+    def with_the_tree_of(self, commit_id: str, parent: str) -> str:
+        return git(self.product, "commit-tree", commit_id + "^{tree}", "-p", parent, "-m", "clean")
+
+
+#: Each way in which §8.6 says that a path is not representable, by the names in its trees. The first of each pair is
+#: tracked and governed; the second is one the manifest of ``UnreadableNames`` ignores.
+UNREPRESENTABLE: dict[str, tuple[tuple[bytes, ...], ...]] = {
+    "not UTF-8": ((b"bad\xff",), (b"odd", b"bad\xff")),
+    "a backslash": ((b"a\\b",), (b"a\\b.tmp",)),
+    "a backslash in a folder's name": ((b"a\\b", b"x"), (b"odd", b"a\\b", b"x")),
+    "an empty component": ((b"a//b",), (b"odd", b"/b")),
+    "a folder whose name ends in a slash": ((b"a/", b"b"), (b"odd", b"a/", b"b")),
+    "the component .": ((b".",), (b"odd", b".", b"x")),
+    "the component ..": ((b"..",), (b"odd", b"..")),
+}
+IGNORE = ("odd/**", "*.tmp")
+
+
+class UnreadableNames(RawTrees, OneLedger):
+    """H6R7, §8.6 with Amendment A25: a head with a file, link or submodule, ignored or not, whose path the content
+    model cannot represent is not absorbed, and the ledger stays readable."""
+
+    def setUp(self) -> None:
+        manifest = genesis_fixture.MANIFEST + f"\n[governed]\nignore = {json.dumps(IGNORE)}\n"
+        with mock.patch.object(genesis_fixture, "MANIFEST", manifest):
+            super().setUp()
+        patched = mock.patch.object(cli, "ssds_home", lambda: self.home.root)
+        patched.start()
+        self.addCleanup(patched.stop)
+
+    def serve(self, head: str) -> dict:
+        git(self.product, "update-ref", "refs/heads/main", head)
+        composition = cli.Composition("demo", self.product)
+        self.addCleanup(composition.close)
+        return composition.serve("main")
+
+    def status(self) -> tuple[str, int | None]:
+        cli.connect("demo", self.product).status()
+        return self.read()
+
+    def cases(self, way: str):
+        """Every kind of entry, governed and ignored, whose path is unrepresentable in this ``way``."""
+
+        for names, ignore in zip(UNREPRESENTABLE[way], (False, True)):
+            path = b"/".join(names)
+            if way != "not UTF-8":
+                self.assertEqual(ignored(path.decode(), IGNORE), ignore)
+            for kind, value in self.kinds().items():
+                with self.subTest(way=way, ignored=ignore, kind=kind):
+                    yield names, value, repr(path if way == "not UTF-8" else path.decode())
+
+    def test_the_head_is_halted_and_a_clean_child_goes_on(self) -> None:
+        clean, ledger = self.baseline, self.home.ledger_repository("demo")
+        for position, way in enumerate(UNREPRESENTABLE):
+            for names, value, shown in self.cases(way):
+                named = self.holding(clean, names, value)
+                self.admission()._retain([named])  # the import judges no path; the read after it decides
+                with TreeReader(ledger) as reader:
+                    for read in (partial(read_tree, ledger), reader.tree):
+                        with self.assertRaises(UnrepresentablePath) as raised:
+                            read(named)
+                        self.assertIn(shown, str(raised.exception))
+                with self.assertRaises(AdmissionHalted) as halted:
+                    self.serve(named)
+                self.assertIn(named, str(halted.exception))
+                self.assertIn(shown, str(halted.exception))
+                self.assertEqual((self.entries(), self.status()), (position + 1, ("QUALIFIED", position)))
+            clean = self.with_the_tree_of(self.baseline, named)
+            self.assertTrue(self.serve(clean)["absorbed"])
+            self.assertEqual((self.entries(), self.status()), (position + 2, ("QUALIFIED", position + 1)))
+
+    def test_a_genesis_over_one_is_refused(self) -> None:
+        for names, value, shown in (case for way in UNREPRESENTABLE for case in self.cases(way)):
+            named = self.holding(self.baseline, names, value)
+            home = AdmissionHome(self.root / "another-home")
+            prepared = prepare_genesis(self.spec(baseline_commit=named), home, self.trees)
+            self.assertIsNone(prepared.message)
+            self.assertEqual([p for p in prepared.problems if named in p and shown in p], list(prepared.problems[:1]))
+            self.assertFalse(home.ledger_repository("demo").exists())
+
+    def test_one_beside_the_observed_branch_is_named_with_its_path(self) -> None:
+        """SD-64's refusal stands, and names the path too; for a readable head it is the one of before."""
+
+        self.assertTrue(self.serve(self.change())["absorbed"])
+        for name, path in ((b"a\\b", ". It also has a file, link or submodule whose path SSDS cannot represent "
+                                     "(not a repository-relative path: 'a\\\\b')"), (b"new.md", "")):
             with self.subTest(name=name):
+                beside = self.holding(self.baseline, (name,), self.kinds()["file"])
+                with self.assertRaises(cli.Refused) as refused:
+                    self.serve(beside)
+                self.assertRegex(str(refused.exception),
+                                 f"at {beside} does not descend from .*{re.escape('(§23)' + path)}$")
+                self.assertEqual((self.entries(), self.status()), (2, ("QUALIFIED", 1)))
+
+    def test_a_folder_that_holds_nothing_and_a_name_with_a_newline_are_read(self) -> None:
+        """§1.3 speaks of tracked paths, which an empty folder is not; the content model holds the other."""
+
+        head = self.baseline
+        for at, (names, value) in enumerate({(b"a\\b",): self.folder(), (b"odd", b".."): self.folder(),
+                                             (b"a\nb",): self.kinds()["file"]}.items(), 1):
+            with self.subTest(names=names):
+                head = self.holding(head, names, value)
+                home = AdmissionHome(self.root / f"home-{at}")
+                prepared = prepare_genesis(self.spec(baseline_commit=head), home, self.trees)
+                self.assertEqual(prepared.problems, ())
+                admitted = admit_genesis(home, "demo", sshsig(self.private, prepared.message))
+                self.assertEqual(admitted.qualification, "QUALIFIED")
+                self.assertTrue(self.serve(head)["absorbed"])
+                self.assertEqual(self.status(), ("QUALIFIED", at))
+
+    def test_an_entry_without_any_name_is_refused_by_git_itself(self) -> None:
+        """No path to show: Git lists no such tree, and the import stops at it."""
+
+        named = self.holding(self.baseline, (b"",), self.kinds()["file"])
+        with self.assertRaisesRegex(AdmissionHalted, f"{named} could not be imported .*empty filename in tree entry"):
+            self.serve(named)
+        self.assertEqual((self.entries(), self.status()), (1, ("QUALIFIED", 0)))
+
+    def test_any_other_value_error_halts_without_a_word_about_names(self) -> None:
+        """R100: nothing is concluded from a tree that cannot be read."""
+
+        def trees(commit_id: str):
+            if commit_id == head:
+                raise ValueError("no such mode")
+            return self.trees(commit_id)
+
+        head = self.change()
+        admission = Admission(self.home, "demo", trees, product=self.product)
+        with self.assertRaises(AdmissionHalted) as halted:
+            admission.absorb(list(admission.chain().entries), head)
+        self.assertRegex(str(halted.exception), f"{head} cannot be read.*: no such mode$")
+        self.assertNotRegex(str(halted.exception), "path|name|file|represent")
+        self.assertEqual(self.entries(), 1)
+
+
+class RequestsAtAnUnreadableHead(RawTrees, l7c.Publishing):
+    """H6R7 with P21's states: a request that needs the observation waits under its own identity and is decided once,
+    after the clean child (§8.3 step 9); a publication under way stays pending and is settled once (§22.2)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.request_ = self.human_request()
+
+    def waits(self, admission: Admission, *obs: str) -> None:
+        """Two passes at the bad head: halted, naming it, the request still first in the queue, nothing appended."""
+
+        before, bad = self.bodies(), obs[0] if obs else self.ref()
+        admission.submit(self.request_)
+        queued = admission.queue[0]
+        for _ in range(2):
+            with self.assertRaises(AdmissionHalted) as halted:
+                admission.process(*obs)
+            self.assertIn(bad, str(halted.exception))
+            self.assertIn(repr("a\\b"), str(halted.exception))
+            self.assertEqual(len(admission.queue), 1)
+            self.assertIs(admission.queue[0], queued)
+            self.assertEqual(self.bodies(), before)
+
+    def decided(self, admission: Admission, clean: str, kinds: list[str], *obs: str) -> None:
+        """At ``clean``: the entries of ``kinds``, the last deciding the request; given again, the same decision."""
+
+        before = len(self.bodies())
+        (decision,) = admission.process(*obs)
+        self.assertEqual((decision.decision, decision.request_id, admission.queue),
+                         ("ACCEPT", request_id(self.request_), []))
+        added = self.bodies()[before:]
+        self.assertEqual([(b["entry_kind"], b["obs"]) for b in added], [(kind, clean) for kind in kinds])
+        again = admission.admit(self.request_, *obs)
+        self.assertEqual((again.request_id, again.position, again.appended),
+                         (decision.request_id, decision.position, False))
+        self.assertEqual(len(self.bodies()), before + len(kinds))
+
+    def test_with_a_publisher_and_no_effect(self) -> None:
+        admission = self.composed()
+        bad = self.holding(self.baseline, (b"a\\b",), self.kinds()["file"])
+        self.set_ref(bad)
+        self.waits(admission)
+        clean = self.with_the_tree_of(self.baseline, bad)
+        self.set_ref(clean)
+        self.decided(admission, clean, ["ABSORPTION", "ADMISSION"])
+
+    def test_with_an_effect_pending(self) -> None:
+        """The bad commit is on ``B_n`` or on ``C_n``, and its clean child has the tree of either."""
+
+        for on_candidate, kinds, settled in ((False, ["ABSORPTION", "ADMISSION"], OVERTAKEN),
+                                             (True, ["ADMISSION"], PUBLISHED)):
+            with self.subTest(on="C_n" if on_candidate else "B_n"):
                 self.setUp()
-                blob = git(self.product, "hash-object", "-w", "--stdin", data=b"x")
-                listing = (git(self.product, "ls-tree", "-z", "HEAD") + f"100644 blob {blob}\t").encode() + name + b"\0"
-                tree = git(self.product, "mktree", "-z", data=listing)
-                named = git(self.product, "commit-tree", tree, "-p", self.baseline, "-m", "named")
-                clean = git(self.product, "commit-tree", self.baseline + "^{tree}", "-p", named, "-m", "clean")
+                publisher = self.publisher()
+                admission = self.composed(publisher)
+                n, base, candidate = self.effect()
+                on = candidate if on_candidate else base
+                bad = self.holding(on, (b"a\\b",), self.kinds()["file"])
+                self.set_ref(bad)
+                self.waits(admission)
+                self.assertEqual(self.classes()[n], PENDING)
+                clean = self.with_the_tree_of(on, bad)
+                self.set_ref(clean)
+                self.decided(admission, clean, kinds)
+                self.assertEqual((self.classes()[n], publisher.swaps, self.ref()), (settled, [], clean))
 
-                def serve(head: str) -> dict:
-                    git(self.product, "update-ref", "refs/heads/main", head)
-                    return cli.Composition("demo", self.product).serve("main")
+    def test_without_a_publisher(self) -> None:
+        admission = Admission(self.home, "demo", self.trees, product=self.product)
+        bad = self.holding(self.baseline, (b"a\\b",), self.kinds()["file"])
+        self.waits(admission, bad)
+        clean = self.with_the_tree_of(self.baseline, bad)
+        with mock.patch.object(cli, "ssds_home", lambda: self.home.root):
+            composition = cli.Composition("demo", self.product)
+            self.addCleanup(composition.close)
+            self.set_ref(bad)
+            with self.assertRaisesRegex(AdmissionHalted, bad):
+                composition.serve("integration")
+            self.set_ref(clean)
+            self.assertTrue(composition.serve("integration")["absorbed"])
+        self.assertEqual((self.bodies()[-1]["entry_kind"], self.bodies()[-1]["obs"]), ("ABSORPTION", clean))
+        self.decided(admission, clean, ["ADMISSION"], clean)
 
-                with mock.patch.object(cli, "ssds_home", lambda: self.home.root):
-                    self.assertTrue(serve(named)["absorbed"])
-                    self.assertEqual(self.entries(), 2)
-                    for ask in (lambda: cli.connect("demo", self.product).status(), partial(serve, clean)):
-                        with self.assertRaises(ValueError) as raised:
-                            ask()
-                        self.assertIs(type(raised.exception), error)
-                self.assertEqual(self.entries(), 2)
+    def test_a_read_that_gives_no_answer_keeps_the_request(self) -> None:
+        """Not a ``ValueError``: with an effect pending it stays undecidable, as before (R100)."""
+
+        n, base, candidate = self.effect()
+        head = self.same_tree(candidate, base, "an equivalent publication")
+        self.set_ref(head)
+
+        def trees(commit_id: str):
+            if commit_id == head:
+                raise GitReadError("no answer")
+            return self.trees(commit_id)
+
+        with mock.patch.object(self, "trees", trees):
+            admission = self.composed()
+        admission.submit(self.request_)
+        with self.assertRaises(Undecidable):
+            admission.process()
+        self.assertEqual((len(admission.queue), len(self.entries())), (1, n + 1))
+
+    def test_a_signed_record_that_observes_the_head_is_refused_for_its_path(self) -> None:
+        """§8.6: any attempt to observe such a head names the commit and the path; another foreign head only waits."""
+
+        for effect in (False, True):
+            for names, why in (((b"a\\b",), re.escape(repr("a\\b"))), ((b"new.md",), "")):
+                with self.subTest(effect_pending=effect, names=names):
+                    self.setUp()
+                    admission = self.composed()
+                    base = self.effect()[1] if effect else self.baseline
+                    head = self.holding(base, names, self.kinds()["file"])
+                    self.set_ref(head)
+                    before = self.bodies()
+                    rec = record("KEY_LIFECYCLE", target=None, actor=self.human(),
+                                 fields={"action": "REGISTER", "key": {"id": "human:SHA256:x", "public_key": "x"}})
+                    with self.assertRaisesRegex(AdmissionHalted, why or f"{head} is not the expected head") as halted:
+                        admission.admit_lifecycle(rec, sshsig(self.private, admission.lifecycle_message(rec)), head)
+                    self.assertIn(head, str(halted.exception))
+                    self.assertEqual("whose path SSDS cannot represent" in str(halted.exception), bool(why))
+                    self.assertEqual(self.bodies(), before)
+
+    def test_a_signed_record_at_a_head_that_cannot_be_read_is_refused_as_before(self) -> None:
+        """Only the path replaces the older refusal, which names the expected head."""
+
+        foreign = self.holding(self.baseline, (b"new.md",), self.kinds()["file"])
+
+        def unread(commit_id: str):
+            if commit_id == foreign:
+                raise GitReadError("no answer")
+            return self.trees(commit_id)
+
+        for obs, trees, product in (("12" * 20, self.trees, self.product), ("main", self.trees, self.product),
+                                    (foreign, unread, self.product), (foreign, self.trees, None)):
+            with self.subTest(obs=obs, product=product):
+                admission = Admission(self.home, "demo", trees, product=product)
+                rec = record("KEY_LIFECYCLE", target=None, actor=self.human(),
+                             fields={"action": "REGISTER", "key": {"id": "human:SHA256:x", "public_key": "x"}})
+                before = self.bodies()
+                with self.assertRaises(AdmissionHalted) as halted:
+                    admission.admit_lifecycle(rec, sshsig(self.private, admission.lifecycle_message(rec)), obs)
+                self.assertEqual(str(halted.exception),
+                                 f"the observed head {obs} is not the expected head {self.baseline}")
+                self.assertEqual(self.bodies(), before)
+
+    def registration(self) -> dict:
+        return record("KEY_LIFECYCLE", target=None, actor=self.human(),
+                      fields={"action": "REGISTER", "key": self.issuer_at("another-issuer").trust_root()})
+
+    def test_a_signed_record_whose_head_moves_to_one_is_refused_for_its_path(self) -> None:
+        """Signed at the clean head; the branch moves before Admission's first or second read of it (R93). A move to
+        a readable head is refused as before."""
+
+        for read in (1, 2):
+            for name, shown in ((b"a\\b", repr("a\\b")), (b"new.md", None)):
+                with self.subTest(read=read, name=name):
+                    self.setUp()
+                    publisher = self.publisher()
+                    admission = self.composed(publisher)
+                    head = self.holding(self.baseline, (name,), self.kinds()["file"])
+                    rec, before = self.registration(), self.bodies()
+                    signature = sshsig(self.private, admission.lifecycle_message(rec))
+                    publisher.on_read[publisher.reads + read] = lambda: self.set_ref(head)
+                    with self.assertRaises(AdmissionHalted) as halted:
+                        admission.admit_lifecycle(rec, signature, self.baseline)
+                    self.assertEqual((self.ref(), self.bodies()), (head, before))
+                    if shown:
+                        self.assertIn(head, str(halted.exception))
+                        self.assertIn(shown, str(halted.exception))
+                    else:
+                        self.assertRegex(str(halted.exception), "^the live integration ref (is|moved)")
+
+    def test_a_definite_answer_of_the_graph_needs_no_tree(self) -> None:
+        """An effect pending and a head that does not descend from its base, and whose tree gives no answer: no
+        equivalent publication, so the signed record is refused as before."""
+
+        self.effect()
+        beside = git(self.product, "commit-tree", f"{self.baseline}^{{tree}}", "-m", "beside")
+        self.set_ref(beside)
+
+        def trees(commit_id: str):
+            if commit_id == beside:
+                raise GitReadError("no answer")
+            return self.trees(commit_id)
+
+        with mock.patch.object(self, "trees", trees):
+            admission = self.composed()
+        rec, before = self.registration(), self.bodies()
+        with self.assertRaisesRegex(AdmissionHalted, f"^the observed head {beside} is not the expected head"):
+            admission.admit_lifecycle(rec, sshsig(self.private, admission.lifecycle_message(rec)), beside)
+        self.assertEqual(self.bodies(), before)
+
+    def test_a_recovery_entry_that_observes_nothing_is_admitted(self) -> None:
+        """§22.1, §8.6: the retirement does not wait for the branch."""
+
+        admission = self.composed()
+        self.set_ref(self.holding(self.baseline, (b"a\\b",), self.kinds()["file"]))
+        rec = record("LINEAGE_RETIREMENT", target=None, actor=self.human(), fields=l7c.RETIREMENT_FIELDS)
+        admission.admit_lifecycle(rec, sshsig(self.private, admission.lifecycle_message(rec)), None)
+        self.assertEqual(admission.qualification(admission.chain()).state, "RETIRED")
 
 
 class FoldedNames(workspaces.Fixture):
@@ -1247,7 +1586,8 @@ CLAIMS: dict[str, tuple[str, ...] | str] = {
         "test_admission_genesis.Refusals.test_no_symbolic_link_anywhere_in_the_operator_tree",
         "test_admission_genesis.Refusals.test_operator_files_are_published_never_written_through"),
     "permissions and umask": ("test_phase_h_h6.Permissions",),
-    "names": ("test_phase_h_h6.UnreadableNames", "test_phase_h_h6.FoldedNames"),
+    "names": ("test_phase_h_h6.UnreadableNames", "test_phase_h_h6.RequestsAtAnUnreadableHead",
+              "test_phase_h_h6.FoldedNames"),
     "forged product objects": ("test_phase_h_h6.ForgedObjects", "test_phase_h_h6.ForgedBaseline"),
     "filesystems that defeat the primitives": ("test_phase_h_h6.FailingPrimitives",),
     "coherently rewritten private cache": ("test_phase_h_h6.RewrittenCache",),

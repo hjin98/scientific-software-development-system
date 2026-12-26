@@ -16,7 +16,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from .tree import Entry, Tree, check_path
+from .tree import Entry, Tree, check_path, decoded_path
 
 _OBJECT_ID = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
 
@@ -164,7 +164,7 @@ def read_tree(repo: Path, commit: str) -> Tree:
             continue
         meta, _, raw_path = item.partition(b"\t")
         mode, kind, oid = meta.decode("ascii").split(" ")
-        records.append((raw_path.decode("utf-8"), mode, kind, oid))
+        records.append((decoded_path(raw_path), mode, kind, oid))
     blobs = [oid for _, _, kind, oid in records if kind == "blob"]
     contents = _cat_blobs(repo, blobs)
     entries = {}
@@ -479,7 +479,7 @@ class TreeReader:
             if len(fields) != 4:
                 raise GitReadError(f"unexpected ls-tree line in {commit}")
             mode, kind, oid, size = fields
-            path = raw_path.decode("utf-8")
+            path = decoded_path(raw_path)
             if kind == "commit":
                 entries[path] = Entry("160000", oid.encode("ascii"))
             elif kind == "blob":

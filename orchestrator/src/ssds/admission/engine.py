@@ -47,6 +47,7 @@ from ssds.derivation import enactment_preflight, principal_system
 from ssds.derivation import admitted_offer_position, human_offer_base, integration_offer_check, offer_review_accepts
 from ssds.derivation import dispatcher_collection
 from ssds.derivation import cutover_authorized  # SD-260/S-39: the one shared plan-cutover scope predicate
+from ssds.derivation import UnrepresentablePath  # §8.6, Amendment A25
 from ssds.derivation import attention_active, content_ref_problems  # L8m's step-1 content rules (R185)
 from ssds.derivation import unit_cutover_destinations, unit_cutover_codes, staged_cutover_integrations, cutover_conditions, cutover_problems, move_approval_code, reconstruction_reference_code, release_problems, requests_human_carrier, subject_mode_problems, subject_release_problems, transition_problems
 from ssds.derivation import FROZEN, triple_key
@@ -104,7 +105,12 @@ _STORED: Any = object()
 
 class _ObservationMoved(AdmissionHalted):
     """The live integration ref moved between R93's two reads (gate-lift plan §4.9): nothing was appended. A request
-    returns to the start of its attempt, a kind of retry bounded on its own; a signed lifecycle record is refused."""
+    returns to the start of its attempt, a kind of retry bounded on its own; a signed lifecycle record is refused.
+    ``live`` is the head that was read."""
+
+    def __init__(self, why: str, live: str) -> None:
+        super().__init__(why)
+        self.live = live
 
 
 class _MarkMoved(AppendRefused):
@@ -504,7 +510,7 @@ class Admission:
             raise AdmissionHalted(f"the observed head is B_n of the pending publication effect at {pending.position}: "
                                   f"§22.3 fences it, never a plain absorption (R101)")
         self.signer()  # before anything is imported (Phase H H7R1)
-        self._retain([obs])
+        self._observed(obs)
         head = entries[-1]
         entry = {"ledger_id": self.ledger_id, "position": head.entry["position"] + 1, "schema": active_schema(entries), "prev": head.digest,
                  "entry_kind": "ABSORPTION", "host_key_id": self.key.key_id, "incarnation_id": self.incarnation_id,
@@ -569,6 +575,40 @@ class Admission:
             raise AdmissionHalted(f"{', '.join(commits)} could not be imported from the product repository: {why}") \
                 from None
         return commits
+
+    @staticmethod
+    def _unrepresentable(obs: str, why: UnrepresentablePath) -> AdmissionHalted:
+        return AdmissionHalted(f"the observed head {obs} has a file, link or submodule whose path SSDS cannot "
+                               f"represent ({why}). Nothing is appended. Work goes on at a new commit on the same "
+                               "branch that renames or removes it (§8.6)")
+
+    def _refusal(self, obs: str, otherwise: Exception) -> Exception:
+        """Why the observed head ``obs``, refused already, is refused: ``otherwise``, unless its tree is read and holds
+        a path the content model cannot represent, which every refusal of such a head names (§8.6, Amendment A25)."""
+
+        try:
+            self.signer()  # before anything is imported (Phase H H7R1)
+            self._retain([obs])
+            self.trees(obs)
+        except UnrepresentablePath as why:
+            return self._unrepresentable(obs, why)
+        except Exception:  # not read: the refusal holds either way
+            pass
+        return otherwise
+
+    def _observed(self, obs: str) -> None:
+        """Import the observed head ``obs`` and read its tree at once, before any entry names it. A head with a file,
+        link or submodule whose path the content model cannot represent is not absorbed (§8.6, Amendment A25; Phase H
+        H6R7), and nothing is concluded from a tree that cannot be read (R100)."""
+
+        self._retain([obs])
+        try:
+            self.trees(obs)
+        except UnrepresentablePath as why:
+            raise self._unrepresentable(obs, why) from None
+        except ValueError as why:
+            raise AdmissionHalted(f"the tree of the observed head {obs} cannot be read, and nothing is appended: "
+                                  f"{why}") from None
 
     def _integration_commit(self, request: Any, support: Any, obs: str) -> list[str]:
         """R95's materializing for an accepted integrating request, before its entry is built and appended: at the
@@ -658,7 +698,8 @@ class Admission:
             self._retain([obs])
         answer = publication_accepts(history, obs)
         if answer is None:
-            raise Undecidable(f"whether {obs} is an equivalent publication cannot be decided (§22.2; R100)")
+            raise self._refusal(obs, Undecidable(
+                f"whether {obs} is an equivalent publication cannot be decided (§22.2; R100)"))
         return answer
 
     def _halt_if_corrupt(self, history: History) -> None:
@@ -843,8 +884,9 @@ class Admission:
         with self.home.high_water(self.ledger_id).moving(self._writing) as locks:
             if seen is not _STORED and self._mark() != seen:
                 raise _MarkMoved("the high-water mark moved after the evidence was read")
-            if observed is not None and self.publisher is not None and self._observe() != observed:
-                raise _ObservationMoved("the live integration ref moved before the append (R93): nothing is appended")
+            if observed is not None and self.publisher is not None and (live := self._observe()) != observed:
+                raise _ObservationMoved("the live integration ref moved before the append (R93): nothing is appended",
+                                        live)
             problems = self._unfit(fresh)
             if problems:
                 raise AdmissionHalted(f"nothing is appended: {'; '.join(problems)}")
@@ -1636,6 +1678,8 @@ class Admission:
                                                   moving=moving)
                 except (StateRefused, AppendFailed) as why:
                     raise AdmissionHalted(f"nothing is appended: {why}") from None
+                except _ObservationMoved as moved:
+                    raise self._refusal(moved.live, moved) from None
                 try:
                     chain = self.chain()
                     if len(chain.entries) <= appended.position \
@@ -2042,8 +2086,9 @@ class Admission:
                 live = self._observe()
                 pending = pending_effect(history)
                 if live != obs or pending is not None and live == pending.base:
-                    raise AdmissionHalted(f"the live integration ref is {live}, not the observed head {obs}, or a "
-                                          f"pending publication effect is not yet reconciled (§22.3; R93, R101)")
+                    raise self._refusal(live, AdmissionHalted(
+                        f"the live integration ref is {live}, not the observed head {obs}, or a "
+                        f"pending publication effect is not yet reconciled (§22.3; R93, R101)"))
             expected = self._expected(entries)
             if obs != expected:
                 # not absorbed here: the human approval names the ledger head it was signed after, which an
@@ -2051,7 +2096,8 @@ class Admission:
                 # An accepted equivalent publication is acceptable as it is (§22.2; gate-lift plan R100), retained (R95)
                 self.signer()  # before anything is imported (Phase H H7R1)
                 if not self._observation(history, obs):
-                    raise AdmissionHalted(f"the observed head {obs} is not the expected head {expected}")
+                    raise self._refusal(obs, AdmissionHalted(
+                        f"the observed head {obs} is not the expected head {expected}"))
                 referenced = self._retain([obs])
         roots = trust_roots(entries)
         head = entries[-1]
