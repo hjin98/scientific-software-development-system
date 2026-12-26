@@ -547,15 +547,15 @@ class Reading:
         return any(entry.digest in {e.digest for e in self.beneath(a["position"], a["digest"]) or ()}
                    for _, a in self._records)
 
-    def surfaced(self, record: Any) -> list[Any]:
-        """The chain's own entries that the recovery entry ``record`` abandons, in chain order: each head it names, and
-        what lies beneath one on the chain at hand that holds it; beneath a head it names as proved never admitted, only
-        what is proved so too (§23.8; Phase H HR33)."""
+    def surfaced(self, record: Any, among: set[str]) -> list[Any]:
+        """The chain's own entries of the digests ``among`` that the recovery entry ``record`` abandons, in chain order:
+        each head it names, and what lies beneath one on the chain at hand that holds it; beneath a head it names as
+        proved never admitted, only what is proved so too (§23.8; Phase H HR33)."""
 
         out = {}
         for a in abandoned_by(record):
             for e in self.beneath(a["position"], a["digest"], (self.replica, *self.sides)) or ():
-                if not self.off_chain(e.position, e.digest) and (
+                if e.digest in among and not self.off_chain(e.position, e.digest) and (
                         e.digest == a["digest"] or a["status"] != "PROVED_NEVER_ADMITTED"
                         or self.status(e.position, e.digest) == "PROVED_NEVER_ADMITTED"):
                     out[e.position] = e
@@ -835,8 +835,7 @@ class Choice:
         for e in self.dropped:
             if is_recovery(e) and e.position <= side.through and self.reading.admitted_on(side, e.position) \
                     and not self.reading.abandons(e):
-                entries = [x for x in self.reading.surfaced(e) if x.digest in gained]
-                if entries:
+                if entries := self.reading.surfaced(e, gained):
                     found.append(abandoned_surfaced(e, entries))
         return tuple(found)
 

@@ -5,11 +5,16 @@ ledger; expected values are the reading's, by hand."""
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
+import sys
 import unittest
 from unittest import mock
 
+from ssds import cli
 from ssds.admission.engine import Admission
+from ssds.admission.loss import Reading
 from ssds.derivation import consequences
 from ssds.ledger.read import ledger_ref
 
@@ -56,10 +61,20 @@ class Surfaced(Halts):
         """What the refused ``command`` prints; the ref, the mark and the witnesses stay."""
 
         before = self.evidence(led)
-        with self.team(led):
-            out = json.loads(self.run_command(led, *command, code=1))
+        out = self.printed(led, *command)
         self.assertEqual(self.evidence(led), before)
         return out
+
+    def printed(self, led: Ledger, *command) -> dict:
+        """The one JSON object that ``ssds admission`` prints on its standard output when it ends with status 1."""
+
+        out, err = io.StringIO(), io.StringIO()
+        argv = ["ssds", "admission", *map(str, command), "--ledger", led.name]
+        with self.team(led), mock.patch.object(cli, "ssds_home", lambda: led.home.root), \
+                mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli.main()
+        self.assertEqual((code, err.getvalue()), (1, ""))
+        return json.loads(out.getvalue())
 
     def commands(self, source, kind: str = LOSS, head: str | None = None):
         """``restore`` and ``recover`` from ``source``, each with what its refusal begins with."""
@@ -163,9 +178,7 @@ class Surfaced(Halts):
         self.fault(led, led.loss(), *self.all(led))
         for command, begins in self.commands(source):
             with self.subTest(command[0]):
-                out = self.refusal(led, *command)
-                self.assertEqual(set(out), {"refused"})
-                self.assertTrue(out["refused"].startswith(begins + merged(1)), out)
+                self.assertEqual(self.refusal(led, *command), {"refused": begins + merged(1)})
 
     @each(*QUORUMS)
     def test_a_record_that_the_sources_admitted_record_abandons(self, led: Ledger) -> None:
@@ -188,9 +201,7 @@ class Surfaced(Halts):
         led.move(resolution.commit)
         for command, begins in self.commands(whole):
             with self.subTest(command[0]):
-                out = self.refusal(led, *command)
-                self.assertEqual(set(out), {"refused"})
-                self.assertTrue(out["refused"].startswith(begins + merged(1, RESOLUTION)), out)
+                self.assertEqual(self.refusal(led, *command), {"refused": begins + merged(1, RESOLUTION)})
         led.forget_mark()
         led.empty(*self.all(led))
         led.hold(resolution, *quorum)
@@ -198,9 +209,7 @@ class Surfaced(Halts):
         for head, expected in ((loss.commit, {}), (x.commit, shown((RESOLUTION, resolution, x)))):
             for command, begins in self.commands(longer, head=head):
                 with self.subTest(command[0], head=head):
-                    out = self.refusal(led, *command)
-                    self.assertTrue(out.pop("refused").startswith(begins + merged(1, RESOLUTION)))
-                    self.assertEqual(out, expected)
+                    self.assertEqual(self.refusal(led, *command), {"refused": begins + merged(1, RESOLUTION), **expected})
 
     # -- test 5
 
@@ -227,9 +236,32 @@ class Surfaced(Halts):
                 led.answer("a1", "a2")
             for command, begins in self.commands(source, head=head):
                 with self.subTest(command[0], silent=silent, head=head):
-                    out = self.refusal(led, *command)
-                    self.assertTrue(out.pop("refused").startswith(begins + merged(1, RESOLUTION)))
-                    self.assertEqual(out, shown((RESOLUTION, resolution, *entries)) if entries else {})
+                    self.assertEqual(self.refusal(led, *command), {
+                        "refused": begins + merged(1, RESOLUTION) + ("" if silent else "; " + qualified_over(LOSS)),
+                        **(shown((RESOLUTION, resolution, *entries)) if entries else {})})
+
+    def test_the_status_of_an_entry_that_both_hold_is_not_asked(self) -> None:
+        """Three shared entries, then ``e1`` beneath the named head ``e2``: ``e1`` alone needs a status."""
+
+        led = self.ledger("TEAM")
+        for _ in range(3):
+            self.grow(led)
+        led.read()
+        led.append()
+        led.hold(led.append(), "a0")
+        snapshot = led.rewind(2)
+        led.admit(led.resolution())
+        source, asked = self.copy_at(led, snapshot), []
+        status, surfaced = Reading.status, Reading.surfaced
+
+        def watched(*args):
+            with mock.patch.object(Reading, "status", lambda reading, *at: asked.append(at[0]) or status(reading, *at)):
+                return surfaced(*args)
+
+        with mock.patch.object(Reading, "surfaced", watched):
+            out = self.refusal(led, "restore", "--from", source)
+        self.assertEqual([a.split()[0] for a in out["findings"][0]["about"]], ["4", "4", "5"])
+        self.assertEqual(asked, [4])
 
     # -- test 6
 
@@ -258,9 +290,9 @@ class Surfaced(Halts):
         self.assertEqual(resolution.parents, (y.commit, x.commit))
         for command, begins in self.commands(self.clone(led, "whole"), RESOLUTION, x.commit):
             with self.subTest(command[0]):
-                out = self.refusal(led, *command)
-                self.assertTrue(out.pop("refused").startswith(begins + merged(2, RESOLUTION)))
-                self.assertEqual(out, shown((RESOLUTION, resolution, x)))
+                self.assertEqual(self.refusal(led, *command), {
+                    "refused": begins + merged(2, RESOLUTION) + "; " + qualified_over(LOSS),
+                    **shown((RESOLUTION, resolution, x))})
 
     # -- test 7
 
@@ -275,13 +307,17 @@ class Surfaced(Halts):
         self.unread(led, 99)
         newer = self.clone(led, "newer")
         led.move(loss.commit)
-        for source, why in ((halted, "is halted from entry 3 on"), (newer, "does not read the schema version of entry 3"),
-                            (self.regenerated(led), "the source's own head has no readable genesis of this ledger")):
-            for command, _ in self.commands(source):
+        for source, why in (
+                (halted, "the source is halted from entry 3 on (obs is a commit or null): INTEGRITY_HALT, and nothing is "
+                         "continued from there. To continue from the last entry before it, give the same command with "
+                         f"--head {snapshot}"),
+                (newer, "the source's own head is halted or unreadable from 3, and this SSDS does not read the schema "
+                        "version of entry 3, which a newer SSDS wrote: that SSDS must judge the chain, and no recovery and "
+                        "no restore is made over it (§3.6; HR28)"),
+                (self.regenerated(led), "the source's own head has no readable genesis of this ledger")):
+            for (command, _), begins in zip(self.commands(source), (UNRESTORED, ""), strict=True):
                 with self.subTest(command[0], source=source.name):
-                    out = self.refusal(led, *command)
-                    self.assertIn(why, out["refused"])
-                    self.assertEqual(set(out), {"refused"})
+                    self.assertEqual(self.refusal(led, *command), {"refused": begins + why})
 
     # -- test 8
 
@@ -304,8 +340,8 @@ class Surfaced(Halts):
         x, resolution, directory = self.replaced(led)
         led.hold(resolution)
         out = self.refusal(led, "recover", "--admit", directory)
-        self.assertTrue(out.pop("refused").startswith("the source is refused: " + merged(1, RESOLUTION)))
-        self.assertEqual(out, shown((RESOLUTION, resolution, x)))
+        self.assertEqual(out, {"refused": "the source is refused: " + merged(1, RESOLUTION) + "; " + qualified_over(LOSS),
+                               **shown((RESOLUTION, resolution, x))})
 
     @each()
     def test_a_record_admitted_while_the_source_is_imported(self, led: Ledger) -> None:
@@ -318,11 +354,11 @@ class Surfaced(Halts):
             imported(*args, **kw)
             led.hold(resolution)
 
-        with mock.patch.object(Admission, "_import", importing), self.team(led):
-            out = json.loads(self.run_command(led, "recover", "--admit", directory, code=1))
+        with mock.patch.object(Admission, "_import", importing):
+            out = self.printed(led, "recover", "--admit", directory)
         self.assertEqual((led.ref, led.holders(1)), (ref, self.all(led)), "the import was reached, and no entry added")
-        self.assertTrue(out.pop("refused").startswith("the source is refused: " + merged(1, RESOLUTION)))
-        self.assertEqual(out, shown((RESOLUTION, resolution, x)))
+        self.assertEqual(out, {"refused": "the source is refused: " + merged(1, RESOLUTION) + "; " + qualified_over(LOSS),
+                               **shown((RESOLUTION, resolution, x))})
 
     # -- test 9
 
