@@ -8,6 +8,7 @@ accepted the change, or blamed a different rule or file, fails.
 
 from __future__ import annotations
 
+import os
 import subprocess
 import tempfile
 import unittest
@@ -74,14 +75,14 @@ CLEAN: dict[str, str] = {
 }
 
 
-def _git_files() -> list[str]:
-    result = subprocess.run(  # noqa: S603
-        ["git", "-C", str(REPO_ROOT), "ls-files", "--cached", "--others", "--exclude-standard"],
-        capture_output=True,
-        text=True,
-        check=True,
+def _git_files(root: Path = REPO_ROOT) -> list[str]:
+    """Every tracked or not ignored file, by its exact name (without ``-z`` Git quotes an unusual one)."""
+
+    listed = subprocess.run(  # noqa: S603
+        ["git", "-C", str(root), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+        capture_output=True, check=True,
     )
-    return [line for line in result.stdout.splitlines() if line]
+    return [os.fsdecode(name) for name in listed.stdout.split(b"\0") if name]
 
 
 def _run(changes: dict[str, str | Path | None]) -> set[tuple[str, str]]:
@@ -110,6 +111,14 @@ class RealRepositoryTests(unittest.TestCase):
         )
         violations = check(REPO_ROOT, _git_files(), stems)
         self.assertEqual(violations, [], "\n".join(map(str, violations)))
+
+    def test_files_are_listed_by_their_exact_names(self) -> None:
+        names = sorted(["caf\u00e9.py", 'a "quote".py', "two\nlines.py", "plain.py"])
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(["git", "init", "-q", tmp], check=True)
+            for name in names:
+                (Path(tmp) / name).write_text("", encoding="utf-8")
+            self.assertEqual(sorted(_git_files(Path(tmp))), names)
 
     def test_every_component_package_exists_so_the_rules_are_not_vacuous(self) -> None:
         for component in (*COMPONENTS, "api", "spi", "core"):
