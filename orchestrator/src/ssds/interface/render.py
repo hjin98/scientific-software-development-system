@@ -137,7 +137,8 @@ def task_outcomes(holder: str) -> str:
 
 
 def _json(value: Any) -> str:
-    return json.dumps(_inert(value), sort_keys=True, ensure_ascii=False)
+    return derivation.in_full(lambda found: json.dumps(found, sort_keys=True, ensure_ascii=False, default=str),
+                              _inert(value))  # a date in a manifest, a budget of any length
 
 
 #: C1 addendum §4.3 (SD-285): what a view states for retained bytes it does not show.
@@ -608,10 +609,10 @@ class Renderer:
         if reattesting:
             from ssds.derivation import spending_answers
 
-            budget = (f"budget: {len(spending_answers(self.s, o.id))} of {item.budget} answers that restore nothing "
-                      "used (the REVALIDATE task's budget; a re-attestation spends none)")
+            budget = (f"budget: {len(spending_answers(self.s, o.id))} of {derivation.in_full(str, item.budget)} answers "
+                      "that restore nothing used (the REVALIDATE task's budget; a re-attestation spends none)")
         else:
-            budget = f"budget: {item.iterations} of {item.budget} iterations used"
+            budget = f"budget: {item.iterations} of {derivation.in_full(str, item.budget)} iterations used"
         escalation = "\n".join([
             budget,
             "escalation triggers: a BLOCKER, AMENDMENT_REQUEST, FINDING or CHALLENGE report; budget exhaustion, "
@@ -961,7 +962,7 @@ class Renderer:
         plan = self.s.plans.plans.get(o.plan) if o.plan else None
         objective = self._unit_text(plan.objective).strip() if plan is not None and plan.objective else "(no plan)"
         items = [f"- {i.unit} ({i.item.kind}): route {i.route.route}; discharge {i.discharge()}; "
-                 f"{i.iterations}/{i.budget} iterations"
+                 f"{i.iterations}/{derivation.in_full(str, i.budget)} iterations"
                  + (f"; failing retained work no part covers: {_json(list(i.uncovered_failing))}"
                     if i.partition is not None and i.uncovered_failing else "")
                  for i in self.w.items.all if i.plan == o.plan]

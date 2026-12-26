@@ -174,6 +174,20 @@ RECONSTRUCTION_MINIMUM = {"D1": "RECONSTRUCTED", "D2": "RECONSTRUCTED",
                           "D3": "RECONSTRUCTED", "D4": "PARTIAL"}
 
 
+def _refused(error: Exception, *_args: Any, **_kwargs: Any) -> None:
+    """A policy that cannot be read is a ``ValueError``, which every caller handles. A ``TypeError`` keeps its text,
+    which :func:`policy_refusal_detail` shows for refusals already retained; any other failure is named by its type."""
+
+    if isinstance(error, ValueError):
+        raise error
+    raise ValueError(str(error) if isinstance(error, TypeError) else type(error).__name__) from None
+
+
+@analyzers.total(_refused)
+def _policy_toml(data: bytes) -> dict[str, Any]:
+    return tomllib.loads(data.decode("utf-8"))
+
+
 @dataclass(frozen=True)
 class Policy:
     """Project policy parameters (catalogue §25.3; closed schema 1).
@@ -206,6 +220,7 @@ class Policy:
     legacy_owners: dict[str, str] = field(default_factory=dict)
 
     @classmethod
+    @analyzers.total(_refused)
     def parse(cls, data: bytes | None, *, system: str = "ssds-rules/1") -> Policy:
         if not data:
             return cls({})
@@ -1049,7 +1064,7 @@ def policy_refusal_detail(history: History, position: int) -> dict:
             if 'sha256:' + hashlib.sha256(data).hexdigest() != policy:
                 raise ValueError('retained selected policy identity mismatch')
             try:
-                raw = tomllib.loads(data.decode('utf-8'))
+                raw = _policy_toml(data)
                 if type(raw.get('schema')) is not int or raw['schema'] != 1:
                     raise ValueError('policy.schema must be integer 1')
                 Policy.parse(data, system=grammar)

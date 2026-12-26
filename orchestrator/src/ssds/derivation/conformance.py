@@ -37,7 +37,7 @@ from functools import cached_property
 from typing import Any
 
 from ssds import analyzers as py
-from ssds.content import REVIEW, Check, Contract, EvidenceVerifier, Item, TreeView
+from ssds.content import REVIEW, Check, Contract, EvidenceVerifier, Item, TreeView, in_full
 from ssds.ledger.read import MEMORY_NONE_REASON, MEMORY_SLOTS, slot_value_ok
 
 from .frames import Frame, frame_of, in_enactment_frame, integrating_position, transformation_of
@@ -275,12 +275,33 @@ def record_params(params: Any) -> dict[str, Any]:
 def params_key(params: Any) -> str:
     """A check's parameters compared canonically, as a contract's (TOML) and an observation's (JSON) both read them:
     equal only when the same members carry the same values (R22), a contract's fractional value read as its record
-    form (R76)."""
+    form (R76) and its date or time as text, which no template reads otherwise."""
 
     try:
-        return json.dumps(record_params(params), sort_keys=True)
+        return in_full(lambda found: json.dumps(found, sort_keys=True, default=str), record_params(params))
     except ValueError:
-        return json.dumps({"unrepresentable": repr(dict(params or {}))}, sort_keys=True)
+        return json.dumps({"unrepresentable": in_full(repr, dict(params or {}))}, sort_keys=True)
+
+
+def _unusable(params: dict[str, Any]) -> list[str]:
+    """The parameters no template of this derivation can read: each is a string, or a list of strings where it names
+    several. Lint judges their names only."""
+
+    return sorted(name for name, value in params.items() if not isinstance(value, str) and not (
+        name in ("symbols", "allowance", "patterns", "selectors")
+        and isinstance(value, list) and all(isinstance(v, str) for v in value)))
+
+
+def _no_pattern(error: Exception, _text: str) -> None:
+    if not isinstance(error, (re.error, ValueError, OverflowError, RecursionError)):
+        raise error  # the compiler's own fault says nothing of the text
+
+
+@py.total(_no_pattern)
+def _pattern(text: str) -> re.Pattern[str] | None:
+    """A project's regular expression, or None for a text that is none: the same for every caller (H7R2)."""
+
+    return re.compile(text)
 
 
 def _filled(slot: str, value: Any) -> bool:
@@ -628,7 +649,13 @@ class Conformance:
                 return []  # a signal this derivation does not compute raises nothing
             return [Hit(obligation, template, INCOMPLETE, "not evaluated by this derivation and not observed by a runner",
                         waits=True)]
-        findings = method(params, contract, item)
+        try:
+            findings = method(params, contract, item)
+        except (AttributeError, LookupError, OverflowError, RecursionError, TypeError, ValueError):
+            unusable = _unusable(params)  # what a value of the wrong kind raises; Git, memory and disk raise other things
+            if not unusable:
+                raise  # nothing the plan wrote
+            findings = [f"{template} cannot use the plan's {', '.join(unusable)}"]
         if not findings:
             return [Hit(obligation, template, CLEAN, "")]
         out = []
@@ -1513,7 +1540,9 @@ class Conformance:
         return findings
 
     def _t_boundary_credential_values(self, params: dict, contract: Contract, item: Item | None) -> list[str]:
-        patterns = list(_CREDENTIALS) + [re.compile(p) for p in params.get("patterns") or () if isinstance(p, str)]
+        patterns = [*_CREDENTIALS, *(_pattern(p) for p in params.get("patterns") or () if isinstance(p, str))]
+        if None in patterns:
+            return ["BOUNDARY.credential_values cannot use the plan's patterns"]
         findings = []
         for path, (before, after) in self.changed_files.items():
             if after is None:

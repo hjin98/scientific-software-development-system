@@ -16,6 +16,8 @@ from dataclasses import dataclass
 from posixpath import splitext
 from typing import TYPE_CHECKING
 
+from ssds.analyzers import total
+
 from .store import memo
 from .tree import blob_identity
 
@@ -104,13 +106,10 @@ def _decode(text: bytes) -> str:
     return text.decode("utf-8", "replace")
 
 
+@total(lambda *_: {})
 def _python_comments(data: bytes, lines: list[Line]) -> dict[int, str]:
     out: dict[int, str] = {}
-    try:
-        tokens = list(tokenize.tokenize(io.BytesIO(data).readline))
-    except (tokenize.TokenError, SyntaxError, IndentationError):
-        return out
-    for token in tokens:
+    for token in tokenize.tokenize(io.BytesIO(data).readline):
         if token.type != tokenize.COMMENT:
             continue
         row = token.start[0] - 1

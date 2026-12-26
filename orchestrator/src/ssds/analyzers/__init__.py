@@ -25,6 +25,7 @@ from .python import (
     unit_comments,
     unit_facts,
 )
+from .reading import total
 from .units import dimension
 
 #: Analyzer identity per file extension in the system ruleset's analyzer set.
@@ -61,5 +62,5 @@ def symbol_matches(path: str, data: bytes, symbol: str) -> tuple[Definition, ...
 __all__ = [
     "ANALYZER_SET", "SYSTEM_READERS", "SYSTEM_SETS", "classify", "pem", "Definition", "ImportFacts", "TestFacts", "analyzer_for", "declared_requirements", "imports",
     "is_requirements_file", "is_test_file", "module_names", "parses", "public_interface", "python", "requirement_name", "resolve_symbol",
-    "stubs", "test_facts", "UnitFacts", "dimension", "unit_comments", "unit_facts",
+    "stubs", "test_facts", "total", "UnitFacts", "dimension", "unit_comments", "unit_facts",
 ]

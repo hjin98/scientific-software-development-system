@@ -10,9 +10,13 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 import tomllib
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
+
+from ssds.analyzers import total
 
 from .tree import check_path
 
@@ -194,7 +198,25 @@ def _ids(value: Any, what: str) -> tuple[str, ...]:
     return tuple(value)
 
 
-def _semantic(raw: Any) -> tuple[dict[str, Any], ...]:
+def _word(value: Any, uid: str, member: str) -> str:
+    if not isinstance(value, str):
+        raise _Grammar(f"unit {uid[:255]}: {member} is a string")  # 255: an identity's own bound (§1.9)
+    return value
+
+
+def in_full(write: Callable[[Any], str], value: Any) -> str:
+    """``write(value)`` where the value may hold an integer of more than 4,300 decimal digits, which TOML has in its
+    other bases and Python refuses to write. The limit belongs to the interpreter; SSDS starts no thread."""
+
+    before = sys.get_int_max_str_digits()
+    try:
+        sys.set_int_max_str_digits(0)
+        return write(value)
+    finally:
+        sys.set_int_max_str_digits(before)
+
+
+def _semantic(raw: Any, uid: str) -> tuple[dict[str, Any], ...]:
     if not isinstance(raw, dict) or not set(raw) <= _SEMANTIC_KEYS:
         raise _Grammar("unknown [unit.semantic] key")
     out: list[dict[str, Any]] = []
@@ -206,18 +228,22 @@ def _semantic(raw: Any) -> tuple[dict[str, Any], ...]:
         attrs = {k: v for k, v in rel.items() if k not in ("type", "object")}
         if not all(isinstance(v, str) for v in attrs.values()):
             raise _Grammar("relation attributes are strings")
-        out.append({"decl": "rel", "type": rel["type"], "object": rel["object"], "attrs": attrs})
+        out.append({"decl": "rel", "type": _word(rel["type"], uid, "relation type"),
+                    "object": _word(rel["object"], uid, "relation object"), "attrs": attrs})
     for group in raw.get("sdg", []):
         if not isinstance(group, dict) or set(group) != {"id", "members"}:
             raise _Grammar("an sdg has an id and members")
-        out.append({"decl": "sdg", "id": group["id"], "members": sorted(_ids(group["members"], "sdg members"))})
+        out.append({"decl": "sdg", "id": _word(group["id"], uid, "sdg id"),
+                    "members": sorted(_ids(group["members"], "sdg members"))})
     for inv in raw.get("joint_invariants", []):
         if not isinstance(inv, dict) or set(inv) != {"id", "units"}:
             raise _Grammar("a joint invariant has an id and units")
-        out.append({"decl": "joint_invariant", "id": inv["id"], "units": sorted(_ids(inv["units"], "invariant units"))})
+        out.append({"decl": "joint_invariant", "id": _word(inv["id"], uid, "joint invariant id"),
+                    "units": sorted(_ids(inv["units"], "invariant units"))})
     return tuple(out)
 
 
+@total(lambda error, _data: ManifestFailure("PARSE", type(error).__name__))
 def parse_manifest(data: bytes) -> Manifest | ManifestFailure:
     try:
         raw = tomllib.loads(data.decode("utf-8"))
@@ -256,11 +282,11 @@ def _manifest(raw: dict[str, Any]) -> Manifest:
         if (uid, "role") in decl:
             raise _Grammar(f"unit {uid} is declared twice")
         if "kind" in unit:
-            decl[(uid, "kind")] = unit["kind"]
-        decl[(uid, "role")] = unit.get("role", "leaf")
+            decl[(uid, "kind")] = _word(unit["kind"], uid, "kind")
+        decl[(uid, "role")] = _word(unit.get("role", "leaf"), uid, "role")
         decl[(uid, "subject")] = unit.get("subject", True)
         if "part_of" in unit:
-            decl[(uid, "part_of")] = unit["part_of"]
+            decl[(uid, "part_of")] = _word(unit["part_of"], uid, "part_of")
         terms = unit.get("scope", [])
         if not isinstance(terms, list):
             raise _Grammar("scope is a list of terms")
@@ -268,5 +294,5 @@ def _manifest(raw: dict[str, Any]) -> Manifest:
         if "renamed_from" in unit:
             decl[(uid, "renamed_from")] = _ids(unit["renamed_from"], "renamed_from")
         if "semantic" in unit:
-            semantic[uid] = _semantic(unit["semantic"])
+            semantic[uid] = _semantic(unit["semantic"], uid)
     return Manifest(MANIFEST_SCHEMA, decl, semantic)
