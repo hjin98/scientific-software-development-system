@@ -84,7 +84,9 @@ def _git_files() -> list[str]:
     return [line for line in result.stdout.splitlines() if line]
 
 
-def _run(changes: dict[str, str | None]) -> set[tuple[str, str]]:
+def _run(changes: dict[str, str | Path | None]) -> set[tuple[str, str]]:
+    """The violations of the clean repository with ``changes``: a text, a link's target, or None for no file."""
+
     files = {**CLEAN, **changes}
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
@@ -93,7 +95,10 @@ def _run(changes: dict[str, str | None]) -> set[tuple[str, str]]:
                 continue
             path = root / relative
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text, encoding="utf-8")
+            if isinstance(text, Path):
+                path.symlink_to(text)
+            else:
+                path.write_text(text, encoding="utf-8")
         listed = sorted(relative for relative, text in files.items() if text is not None)
         return {(v.code, v.path) for v in check(root, listed, MODEL_STEMS)}
 
@@ -122,8 +127,16 @@ class CleanSyntheticRepositoryTests(unittest.TestCase):
 
 
 class _Discriminator(unittest.TestCase):
-    def assertViolations(self, changes: dict[str, str | None], expected: set[tuple[str, str]]) -> None:
+    def assertViolations(self, changes: dict[str, str | Path | None], expected: set[tuple[str, str]]) -> None:
         self.assertEqual(_run(changes), expected)
+
+    def assertEach(self, relative: str, codes: str, *texts: str, beside: dict[str, str] | None = None) -> None:
+        """Each text alone, as the source file ``relative``, gives exactly the rule ``codes`` for that file."""
+
+        path = f"{S}/{relative}"
+        for text in texts:
+            with self.subTest(path=relative, text=text):
+                self.assertViolations({**(beside or {}), path: text + "\n"}, {(code, path) for code in codes.split()})
 
 
 class DependencyRuleDiscriminatorTests(_Discriminator):
@@ -403,6 +416,260 @@ class ShadowBoundarySensorTests(_Discriminator):
                 for shared in ("HARDENED", "_NO_REPLACE"):
                     self.assertViolations({path: f"ARGS = ['git', '-C', repo, *{shared}, 'cat-file']\n"}, set())
         self.assertViolations({f"{C}/records.py": "ARGS = ['git', 'cat-file']\n"}, set())
+
+
+#: Where the forms below stand: the Interface, Admission, derivation, and a module that starts Git but writes nothing.
+VIEW, CHECKS, PURE, GIT = "interface/render.py", "admission/validate.py", "derivation/view.py", "content/git.py"
+#: The option lists of ``content/git.py``, as that module binds them.
+OPTIONS = "_NO_REPLACE = ['-c', 'core.useReplaceRefs=false']\n_PINNED = ['-c', 'core.quotePath=true']\n"
+
+#: A module that derivation's package gives out as a name of its own.
+QUERIES = {f"{S}/derivation/__init__.py": "from . import queries\n", f"{S}/derivation/queries.py": ""}
+
+
+class EvasionTests(_Discriminator):
+    """Phase H plan H8R2: other spellings of what the rules forbid, each one change to the clean repository."""
+
+    def test_dynamic_code_by_any_name(self) -> None:
+        self.assertEach(
+            VIEW, "F11",
+            "import importlib",
+            "from importlib import import_module",
+            "X = __import__('ssds.dispatcher')",
+            "exec('import ssds.dispatcher')",
+            "eval('1')",
+            "compile('1', 'x', 'eval')",
+            "load = __import__\nX = load('ssds.dispatcher')",
+            "run = exec\nrun('import ssds.dispatcher')",
+            "import builtins\nX = builtins.__import__('ssds.dispatcher')",
+            "from builtins import exec as run\nrun('1')",
+            "import builtins\ngetattr(builtins, 'ex' + 'ec')('1')",
+            "X = __builtins__['__import__']('ssds.dispatcher')",
+            "import pkgutil\nX = pkgutil.resolve_name('ssds.dispatcher')",
+            "import runpy\nrunpy.run_module('ssds.dispatcher')",
+            "import sys\nX = sys.modules['ssds.dispatcher']",
+            "from sys import modules\nX = modules['ssds.dispatcher']",
+            "from sys import *\nX = modules['ssds.dispatcher']",
+            "X = __loader__.load_module('ssds.interface.render')",
+            "X = __spec__.loader",
+            "import pickle\nX = pickle.loads(b'cssds.dispatcher\\nJournal\\n.')",
+            "import marshal",
+            "import shelve",
+            "import zipimport",
+        )
+
+    def test_every_static_import_form(self) -> None:
+        self.assertEach(
+            VIEW, "F6",
+            "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    from ssds import dispatcher",
+            "if False:\n    from ssds import dispatcher",
+            "def f():\n    try:\n        import ssds.dispatcher as d\n    except ImportError:\n        d = None",
+            "from .. import dispatcher as d",
+        )
+        self.assertEach(VIEW, "F6 F11", "from ssds.dispatcher import *")  # the owner, and every name of it
+        self.assertEach(VIEW, "F3 F11", "from ssds import ledger\ndef f():\n    return ledger.append.append_entry")
+        self.assertEach(CHECKS, "F11", "from ssds.ledger.signatures import verify", "from ssds.ledger.read import _git")
+
+    def test_an_attribute_chain_is_an_import_of_the_module_it_reaches(self) -> None:
+        self.assertEach(VIEW, "F6", "import ssds\ndef f():\n    return ssds.dispatcher.Journal")
+        self.assertEach(VIEW, "F3",
+                        "import ssds.ledger.qualification\ndef f():\n    return ssds.ledger.append.append_entry")
+        self.assertEach(CHECKS, "F11", "from ssds.ledger import read as reader\ndef f():\n    return reader._git",
+                        "from ssds.core.api import v1\nX = v1._parse")
+        self.assertEach(PURE, "F11", "import ssds.content as c\ndef f():\n    return c.git.run",
+                        beside={f"{S}/{GIT}": ""})
+        # Every internal module, not one by name: the reach at ``derivation.attention`` (finding F-H8-1) and any other.
+        self.assertEach(VIEW, "F11", "from ssds import derivation\nX = derivation.strata.KINDS",
+                        "from ssds import derivation\nX = derivation.attention.NINE_KINDS",
+                        beside={f"{S}/derivation/attention.py": ""})
+        self.assertEach("core/application.py", "F7", "import ssds\ndef f():\n    return ssds.ledger",
+                        "import ssds\ndef f():\n    return ssds.derivation.queries",
+                        beside=QUERIES)
+
+    def test_core_names_no_component_in_a_string(self) -> None:
+        self.assertEach("core/application.py", "F7",
+                        "import importlib\ndef f():\n    return importlib.import_module('ssds.ledger')")
+
+    def test_a_public_module_does_not_give_the_writer_on(self) -> None:
+        request = f"{S}/admission/request.py"
+        for text in ("from ssds.admission import request as rq\ndef f():\n    return rq.append_entry\n",
+                     "from ssds.admission.request import append_entry\n"):
+            with self.subTest(text=text):
+                self.assertViolations(
+                    {f"{S}/{VIEW}": text, request: "from ssds.ledger.append import append_entry\n"}, {("F3", request)})
+        self.assertEach("admission/request.py", "F3", "from ssds.ledger import append",
+                        "import ssds.ledger.read\nadd = ssds.ledger.append.append_entry",
+                        "from ssds.ledger.append import AppendFailed, append_entry")
+        self.assertEach("ledger/qualification.py", "F3", "from .restore import restore_ref")
+
+    def test_nothing_comes_through_another_owners_module(self) -> None:
+        self.assertEach(VIEW, "F11", "from ssds.ledger.qualification import *")
+        self.assertEach(VIEW, "F11", "from ssds.ledger.qualification import subprocess as sp",
+                        beside={f"{S}/ledger/qualification.py": "import subprocess\n"})
+        self.assertEach(CHECKS, "F11", "from ssds.ledger import append as ap\nap.subprocess.run(['x'])",
+                        "from ssds.ledger.append import subprocess as sp", "from ssds.ledger.read import os")
+        self.assertEach(PURE, "F11", "from ssds.content import *")
+
+    def test_processes_by_any_name(self) -> None:
+        self.assertEach(
+            CHECKS, "B1",
+            "import subprocess",
+            "import subprocess as sp",
+            "import os\nos.system('git push')",
+            "import os as o\no.system('git push')",
+            "from os import system\nsystem('git push')",
+            "from os import *",
+            "import os\nf = os.system\nf('git push')",
+            "import posix\nposix.system('git push')",
+            "import _posixsubprocess",
+            "import asyncio\nasyncio.create_subprocess_exec('git', 'push')",
+            "from asyncio import create_subprocess_shell as start",
+            "from concurrent.futures import ProcessPoolExecutor",
+            "import ctypes\nctypes.CDLL(None).system(b'git push')",
+        )
+
+    def test_the_subcommand_of_an_argument_list(self) -> None:
+        """The ordinary word ``fetch`` is refused as a list's subcommand and nowhere else."""
+
+        for body in (
+            "_git(repo, ['push'])",
+            "A = ['git', *_NO_REPLACE]\nA += ['push']",
+            "A = ['git', *_NO_REPLACE, 'push']",
+            "A = ['git', *_NO_REPLACE, '-C', x, 'push']",
+            # Only the reading of the options finds these four.
+            "_git(repo, ['-c', 'gc.auto=0', 'fetch'])",
+            "A = ['git', *_NO_REPLACE, '--git-dir', x, 'fetch']",
+            "A = ['git', *_NO_REPLACE, f'--git-dir={x}', 'fetch']",
+            "A = ['/usr/bin/git', 'fetch']",
+            "A = ['git', *_NO_REPLACE, f'-C{x}', 'fetch']",  # a formatted option holds its value
+            "A = ['git', *_NO_REPLACE, 'fetch']",
+            "A = ('git', *_NO_REPLACE, 'fetch')",  # a tuple is an argument list too
+            "_git(repo, [*_PINNED, 'fetch'])",
+            "A = ['git', *_NO_REPLACE, '-C', repo, 'fetch']",
+        ):
+            self.assertEach(GIT, "B1", OPTIONS + body)
+
+    def test_a_word_of_git_alone_is_refused_wherever_it_stands(self) -> None:
+        for body in (
+            "GIT = 'git'\nA = [GIT, 'push']",
+            "A = ['git', *_NO_REPLACE]\nA.append('push')",
+            "SUB = 'update-ref'\nA = ['git', *_NO_REPLACE, SUB]",
+            "run('update-ref', 'x')",
+            "C = {'w': 'commit-tree'}",
+        ):
+            self.assertEach(GIT, "B1", OPTIONS + body)
+        self.assertEach(GIT, "", "'push'", "def f():\n    'push'")  # a docstring is no such string
+
+    def test_the_added_subcommands(self) -> None:
+        for word in ("checkout-index", "config", "fast-import", "fetch-pack", "filter-branch", "index-pack",
+                     "pack-objects", "pack-refs", "prune-packed", "repack", "send-pack", "unpack-objects",
+                     "update-server-info"):
+            self.assertEach(GIT, "B1", f"{OPTIONS}A = ['git', *_NO_REPLACE, '{word}', 'x']")
+
+    def test_derivation_io_by_any_name(self) -> None:
+        self.assertEach(PURE, "F8", "import time", "open('/x')", "o = open\no('/x')", "f = [print, input]",
+                        "def f(open):\n    return open('/x')")  # a call counts whoever binds the name, as before
+        self.assertEach(PURE, "F11", "import builtins\nbuiltins.open('/x')")
+
+    def test_entries_and_files(self) -> None:
+        self.assertEach(CHECKS, "F10", "if '__main__' == __name__:\n    pass",
+                        "if __name__ in ('__main__',):\n    pass")
+        for path, content, code in (
+            ("orchestrator/setup.py", "from setuptools import setup\nsetup()\n", "F10"),
+            ("orchestrator/setup.cfg", "[options.entry_points]\nconsole_scripts =\n    ssds2 = x:main\n", "F10"),
+            (f"{S}/content/fast.so", "x", "F9"),
+            (f"{S}/content/rules.txt", "import subprocess\n", "F9"),
+            (f"{S}/content/linked", Path("/tmp"), "F9"),
+            (f"{S}/content/linked.py", Path("__init__.py"), "F9"),
+        ):
+            with self.subTest(path=path):
+                self.assertViolations({path: content}, {(code, path)})
+
+    def test_models_and_dependencies(self) -> None:
+        self.assertEach(PURE, "F13", "import framework")
+        self.assertEach("content/model.py", "F13", "P = 'qualification/ssds80/models'")
+        self.assertEach("content/model.py", "F12", "import requests", "from ssds.api import v1")
+
+    def test_honest_forms(self) -> None:
+        """What the program may write, close to the forms above."""
+
+        self.assertEach(
+            VIEW, "",
+            "import ssds.ledger.qualification\nX = ssds.ledger.qualification.Home",
+            "import ssds.core.api.v1\nX = ssds.core.api.v1.DigestRef",
+            "from ssds.derivation import inspect",
+            "import ssds\nX = ssds.__file__",
+            "import asyncio\nasyncio.start_server",
+            "import re\nX = re.compile('x')",
+        )
+        self.assertEach(VIEW, "", "from ssds import derivation\nX = derivation.queries.QueryError",
+                        beside=QUERIES)
+        self.assertEach("core/application.py", "", "import ssds\nX = ssds.VERSION")
+        for body in (
+            "A = ['git', *_NO_REPLACE, 'cat-file', 'commit', x]",
+            "A = ['git', *_NO_REPLACE, *_PINNED, '-C', r, 'cat-file']",
+            "KINDS = ('blob', 'tree', 'commit', 'tag')",
+            "KIND = 'commit'\nTEXT = b''.decode('utf-8', 'replace')",
+        ):
+            self.assertEach(GIT, "", OPTIONS + body)
+        self.assertEach("dispatcher/runner.py", "", "A = (name, 'commit')",
+                        "A = ['make', '-j', '4', 'clean'], ['docker', '--host', h, 'pull', i]")
+        self.assertEach(CHECKS, "", "from concurrent.futures import ThreadPoolExecutor")
+        self.assertEach(PURE, "", "def f(open, input):\n    return open, input")
+        self.assertEach("admission/request.py", "", "from ssds.ledger.append import AppendFailed")
+        self.assertViolations({f"{S}/content/py.typed": "", f"{C}/resources/x.txt": ""}, set())
+
+
+class RecordedLimitTests(_Discriminator):
+    """Phase H plan H8R3: forbidden forms the sensor does not see. No limit is wanted; a test that fails here says that
+    one has changed, and the plan's list with it."""
+
+    def test_1_built_at_run_time(self) -> None:
+        self.assertEach("core/application.py", "",
+                        "import importlib\ndef f():\n    return importlib.import_module('ssds.' + 'ledger')")
+        self.assertEach(CHECKS, "", "import os\ngetattr(os, 'system')('git push')")
+        self.assertEach(PURE, "", "import ssds.content as c\ndef f():\n    return getattr(c, 'read_tree')")
+        self.assertEach(GIT, "", OPTIONS + "A = ['git', *_NO_REPLACE, 'update' + '-ref']")
+        self.assertEach("content/model.py", "", "P = ('qualification', 'ssds80', 'models')")
+
+    def test_2_reflection_over_live_objects(self) -> None:
+        self.assertEach(VIEW, "", "X = ().__class__.__base__.__subclasses__()")
+        self.assertEach(CHECKS, "", "import os\nos.__dict__['system']('git push')")
+
+    def test_3_an_object_handed_over_at_run_time(self) -> None:
+        self.assertEach(PURE, "", "def f(read_tree, repository):\n    return read_tree(repository, 'HEAD')")
+
+    def test_4_two_steps_of_re_export(self) -> None:
+        self.assertViolations({f"{S}/admission/engine.py": "from ssds.ledger.append import append_entry\n",
+                               f"{S}/admission/request.py": "from .engine import append_entry\n",
+                               f"{S}/{VIEW}": "from ssds.admission.request import append_entry\n"}, set())
+        self.assertEach(CHECKS, "", "from ssds.ledger import read as reader\nX = reader.signatures",
+                        beside={f"{S}/ledger/read.py": "from . import signatures\n", f"{S}/ledger/signatures.py": ""})
+
+    def test_5_a_second_name(self) -> None:
+        self.assertEach(VIEW, "", "import ssds\ns = ssds\nX = s.dispatcher")
+        self.assertEach(CHECKS, "", "import shutil\nshutil.os.system('git push')")
+        self.assertEach(PURE, "", "from dataclasses import sys as s\nE = s.modules['os'].environ",
+                        "import dataclasses as d\nE = d.sys.modules['os'].environ",
+                        "from json import codecs\ncodecs.open('/x')")
+        self.assertEach(GIT, "", OPTIONS + "A = ['git', *_NO_REPLACE]\nA.append('commit')")
+
+    def test_6_an_ordinary_git_word_outside_a_list_or_a_command_in_another_form(self) -> None:
+        for body in ("_git(repo, 'commit')", "GIT = 'git'\nA = [GIT, 'commit']", "A = 'git push'.split()",
+                     "A = [b'git', b'push']", "A = 'cd r && git push'",
+                     "A = ['git', *_NO_REPLACE, '-c', 'alias.x=push', 'x']"):
+            self.assertEach(GIT, "", OPTIONS + body)
+
+    def test_7_the_tables_are_finite(self) -> None:
+        for body in ("'bundle', 'create'", "'stage', 'x'", "'merge-tree', '--write-tree'"):
+            self.assertEach(GIT, "", f"{OPTIONS}A = ['git', *_NO_REPLACE, {body}]")
+        self.assertEach(VIEW, "", "import code\ncode.InteractiveInterpreter().runsource('1')",
+                        "import webbrowser\nwebbrowser.open('x')", "import timeit\ntimeit.timeit('1')")
+        self.assertEach(PURE, "", "import typing\ntyping.get_type_hints(f)")
+
+    def test_8_outside_the_parsed_sources(self) -> None:
+        self.assertViolations({f"{C}/resources/x.txt": "import ssds.ledger\n"}, set())
+        self.assertViolations({"orchestrator/scripts/x.py": "import subprocess, ssds.ledger.append\n"}, set())
 
 
 if __name__ == "__main__":

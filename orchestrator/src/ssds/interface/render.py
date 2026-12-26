@@ -1015,7 +1015,7 @@ class Renderer:
         and, for a condition waiting on its remedy, its answer state (gate-lift plan R190, R191)."""
 
         owner = derivation.Attentions.of(self.w)
-        if not owner.active or owner.kind(h) not in derivation.attention.NINE_KINDS:  # a control family's reader stays
+        if not owner.active or owner.kind(h) not in derivation.NINE_KINDS:  # a control family's reader stays
             return f"- {h.id}: {h.target_json} ({h.params.get('materiality')})"
         line = f"- {h.id}: {h.target_json} ({owner.materiality(h)})"
         if h.detail:
@@ -1218,7 +1218,7 @@ class Renderer:
         if h.kind != "HUMAN_ATTENTION":
             return "CRITICAL"
         owner = derivation.Attentions.of(self.w)
-        if owner.active and owner.kind(h) in derivation.attention.NINE_KINDS:
+        if owner.active and owner.kind(h) in derivation.NINE_KINDS:
             return owner.materiality(h)
         return h.params.get("materiality", "CRITICAL")
 
@@ -1278,7 +1278,7 @@ class Renderer:
                     "principal revert it by an AMEND")
         if h.kind == "HUMAN_ATTENTION":
             owner = derivation.Attentions.of(self.w)
-            if owner.active and owner.kind(h) in derivation.attention.NINE_KINDS:
+            if owner.active and owner.kind(h) in derivation.NINE_KINDS:
                 return owner.outcomes_text(h)  # each outcome with its effect (gate-lift plan R190)
             return "HUMAN_DECISION by an authenticated human (A8)"
         if h.kind in ("COORDINATE", "CONTRACT"):
@@ -1289,7 +1289,7 @@ class Renderer:
         target = h.target
         core: dict[str, Any] = {"kind": h.kind, "target": target, "detail": h.detail}
         owner = derivation.Attentions.of(self.w) if h.kind == "HUMAN_ATTENTION" else None
-        if owner is not None and owner.active and owner.kind(h) in derivation.attention.NINE_KINDS:
+        if owner is not None and owner.active and owner.kind(h) in derivation.NINE_KINDS:
             core["materiality"] = owner.materiality(h)  # display materiality's one home (R183)
             core["answer_state"] = owner.view(h)  # counted answer, conflict, remedy and onset (R190)
         elif h.kind == "HUMAN_ATTENTION":  # under /1 and /2, and a control family's reader everywhere
