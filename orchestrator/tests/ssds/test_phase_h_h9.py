@@ -1,7 +1,8 @@
-"""Phase H part H9a (plan §4; readings H9R4 and H9R5): what is said, and what is on disk, when the Git that moves the
-ledger ref is killed or the ledger cannot be read after it; and a disk gate that measures the home each time. Every claim
-is tested at the real owner, on fixture ledgers. The Git processes are real: a wrapper on ``PATH`` kills the one that moves
-this ledger's ref, and a read that fails, or shows another commit, is answered below ``ssds.ledger.read``."""
+"""Phase H parts H9a and H9f (plan §4; readings H9R4 and H9R5): what is said, and what is on disk, when the Git that moves
+the ledger ref is killed or the ledger cannot be read after it; a disk gate that measures the home each time; and what a
+failed import of product commits means. Every claim is tested at the real owner, on fixture ledgers. The Git processes are
+real: a wrapper on ``PATH`` kills the one that moves this ledger's ref, and a read that fails, or shows another commit, is
+answered below ``ssds.ledger.read``; another wrapper leaves an import no room, or kills it."""
 
 from __future__ import annotations
 
@@ -28,13 +29,14 @@ from ssds.admission import engine
 from ssds.admission.engine import AdmissionHalted, EntryInvalid, Source
 from ssds.admission.publish import Publisher
 from ssds.dispatcher.home import DispatcherHome
-from ssds.ledger import read, resources
+from ssds.ledger import append, read, resources
 from ssds.ledger.append import AppendRefused, move_ref
 from ssds.ledger.qualification import ResourceExhausted, home_size
-from ssds.ledger.read import ledger_ref, read_chain
+from ssds.ledger.read import ledger_ref, read_chain, with_id
 
-from ._fixtures import commit, git, sshsig
-from . import test_gate_lift_l7d as l7d, test_phase_f_step9f_ii_iii as runs, test_phase_g_step13b as step13b
+from ._fixtures import commit, git, record, sshsig
+from . import test_gate_lift_l7c as l7c, test_gate_lift_l7d as l7d, test_gate_lift_l8l_admission as l8l
+from . import test_phase_f_step9f_ii_iii as runs, test_phase_g_step13b as step13b
 from . import test_phase_h_h7a as h7a
 from .test_phase_h_h1b import Ledger
 from .test_phase_h_h1c import LOSS, RESOLUTION
@@ -650,6 +652,225 @@ class GateAfterARun(GateFixture, runs.Fixture):
             ex.run(self.derive(), item)
         self.assertEqual(len(self.entries()), n)
         self.assertEqual(len(ex.journal.undecided()), 1, "the request waits for room")
+
+
+# -- a failed import of product commits (H9R5) ---------------------------------------------------------------------------
+
+#: The import's estimate in the product, its fetch into the ledger, and the walk of the product that tells what its failure means, are cut here.
+IMPORT = """#!/bin/bash
+case " $* " in
+  *" -C {ledger} "*" fetch "*) cut={fetch};;
+  *" -C {product} rev-list --objects --ignore-missing "*) cut={estimate};;
+  *" -C {product} rev-list --quiet --objects "*) cut={walk};;
+esac
+[ -n "$cut" ] && echo "$cut" >> {folder}/cuts
+case "$cut" in
+  full) trap '' XFSZ; ulimit -f 0;;
+  limit) ulimit -f 0;;
+  killed) kill -9 $$;;
+esac
+exec {git} "$@"
+"""
+
+
+class FailedImport:
+    """Requests that name a product commit the ledger lacks. ``through`` makes such a commit on a commit between, which has a
+    file of its own; ``naming`` is a request that is valid if it names that one; ``refusal`` is what refused a request."""
+
+    @contextlib.contextmanager
+    def cut(self, fetch: str = "''", walk: str = "''", estimate: str = "''"):
+        """An import with no room (``full``: Git sees the failed write; ``limit``: it is ended by the signal) or ``killed``,
+        and the walk of the product ``killed`` or, with ``no start``, never started; or the estimate ``killed``."""
+
+        folder = self.root / "import-cuts"
+        folder.mkdir(exist_ok=True)
+        (folder / "git").write_text(IMPORT.format(ledger=self.ledger, product=self.product, folder=folder, git=REAL_GIT,
+                                                  fetch=fetch, estimate=estimate, walk="''" if walk == "no start" else walk))
+        (folder / "git").chmod(0o755)
+        (folder / "cuts").write_text("")
+        made, real = [], subprocess.run
+
+        def run(argv, *args, **kwargs):
+            if walk == "no start" and str(self.product) in argv and "--quiet" in argv and "rev-list" in argv:
+                made.append(walk)
+                raise NO_START
+            return real(argv, *args, **kwargs)
+
+        with mock.patch.dict(os.environ, {"PATH": f"{folder}{os.pathsep}{os.environ['PATH']}"}), \
+                mock.patch.object(append.subprocess, "run", run):
+            yield
+        self.assertEqual({*(folder / "cuts").read_text().split("\n"), *made} - {""}, {fetch, walk, estimate} - {"''"},
+                         "control: each cut was made")
+
+    def halted(self, admission: Any, *parts: str) -> None:
+        """Admission halts and says so; no entry is appended, and the queue is as it was."""
+
+        queue, before = list(admission.queue), [e.commit for e in self.entries()]
+        with self.assertRaises(AdmissionHalted) as why:
+            self.process(admission)
+        for part in ("could not be fetched from the product repository: ", *parts):
+            self.assertIn(part, str(why.exception))
+        self.assertEqual(admission.queue, queue)
+        self.assertEqual([e.commit for e in self.entries()], before)
+
+    def decided(self, admission: Any) -> list[Any]:
+        """Every queued request gets its decision, in one entry each, and the ledger holds all that its entries name."""
+
+        before, queued = len(self.entries()), len(admission.queue)
+        decisions = self.process(admission)
+        self.assertEqual((admission.queue, len(self.entries())), ([], before + queued))
+        tip = git(self.ledger, "rev-parse", ledger_ref("demo"))
+        git(self.ledger, "rev-list", "--quiet", "--objects", tip)
+        for e in self.entries():
+            section = e.entry["admission"] or {}
+            named = [e.entry["obs"], section.get("base_commit"), section.get("admitted_commit")]
+            named += [r["target"][key] for r in e.entry["records"] if r["kind"] == "INTAKE_OFFER" for key in ("base", "commit")]
+            for one in filter(None, named):
+                git(self.ledger, "merge-base", "--is-ancestor", one, tip)
+        return decisions
+
+    def queued(self, *requests: dict) -> Any:
+        admission = self.importing()
+        for request in requests:
+            admission.submit(request)
+        return admission
+
+    def accepted(self, admission: Any) -> None:
+        for decision in self.decided(admission):
+            self.assertEqual((decision.decision, decision.reasons, decision.refused), ("ACCEPT", (), ()))
+
+    def refused(self, request: dict) -> None:
+        (decision,) = self.decided(self.queued(request))
+        self.assertEqual((decision.decision, self.refusal(decision, request)), ("REJECT", ("REF_BASE",)))
+
+    def file(self, name: str) -> Path:
+        oid = git(self.product, "rev-parse", name)
+        return self.product / ".git" / "objects" / oid[:2] / oid[2:]
+
+    def test_no_room(self) -> None:
+        admission = self.queued(self.naming(self.through("between")[1]))
+        for fetch, said in (("full", "File too large"), ("limit", ""), ("killed", KILLED.format(-9))):
+            with self.subTest(fetch=fetch), self.cut(fetch):
+                self.halted(admission, said)
+        with self.cut(estimate="killed"):
+            self.halted(admission, KILLED.format(-9))
+        self.accepted(admission)
+
+    def test_the_walk_gives_no_answer(self) -> None:
+        admission = self.queued(self.naming(self.through("between")[1]))
+        for walk in ("killed", "no start"):
+            with self.subTest(walk=walk), self.cut("full", walk):
+                self.halted(admission)
+        self.accepted(admission)
+
+    def test_a_commit_the_product_lacks(self) -> None:
+        self.refused(self.naming("f" * 40))
+
+    def test_a_broken_history(self) -> None:
+        """The commit named is there; the commit under it, its tree or its file is not. No request stops Admission so."""
+
+        made = {lost: self.through(lost) for lost in ("commit", "tree", "blob")}
+        requests = {lost: self.naming(named) for lost, (_, named) in made.items()}
+        for lost, (between, named) in made.items():
+            with self.subTest(lost=lost):
+                self.file({"commit": between, "tree": f"{between}^{{tree}}", "blob": f"{between}:{lost}.md"}[lost]).unlink()
+                git(self.product, "cat-file", "-e", f"{named}^{{commit}}")
+                self.refused(requests[lost])
+
+    def test_an_unreadable_object(self) -> None:
+        """The limit, as it is: an unreadable file halts, and an unreadable tree has a valid request refused for good."""
+
+        (between, named), (other, second) = self.through("blob"), self.through("tree")
+        admission, falsely = self.queued(self.naming(named)), self.naming(second)
+        blob, tree = self.file(f"{between}:blob.md"), self.file(f"{other}^{{tree}}")
+        blob.chmod(0)
+        self.halted(admission)
+        blob.chmod(0o444)
+        self.accepted(admission)
+        tree.chmod(0)
+        self.refused(falsely)
+        tree.chmod(0o444)
+        self.refused_for_good(falsely)
+
+    def refused_for_good(self, request: dict) -> None:
+        before = len(self.entries())
+        (decision,) = self.process(self.queued(request))
+        self.assertEqual((decision.decision, decision.appended, len(self.entries())), ("REJECT", False, before))
+
+
+class ImportForABase(FailedImport, l7c.Publishing):
+    """A request on an equivalent publication of a pending effect's commit (R100)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.n, self.base, self.cand = self.effect()
+
+    def importing(self) -> Any:
+        return engine.Admission(self.home, "demo", self.trees, ancestry=self.ancestry, product=self.product)
+
+    def process(self, admission: Any) -> list[Any]:
+        return admission.process(self.cand)
+
+    def through(self, name: str) -> tuple[str, str]:
+        between = self.child(self.base, f"{name}\n", f"{name}.md")
+        return between, self.same_tree(self.cand, between, f"an equivalent request base through {name}")
+
+    def naming(self, commit_id: str) -> dict:
+        return self.human_request(commit_id, self.n)
+
+    def refusal(self, decision: Any, request: dict) -> tuple[str, ...]:
+        return decision.reasons
+
+    def test_an_old_position_first_in_the_queue(self) -> None:
+        self.accepted(self.queued(self.human_request()))  # the head moves on, and the publication at n has settled
+        self.assertEqual(self.classes()[self.n], l7c.PUBLISHED)
+        old, healthy = self.naming(self.through("between")[1]), self.human_request()
+        admission = self.queued(old, healthy)
+        for _ in range(2):
+            with self.cut("full"):
+                self.halted(admission, "File too large")
+            self.assertEqual(admission.queue, [old, healthy])
+        self.accepted(admission)
+
+    def test_an_observed_commit(self) -> None:
+        observed, before = self.child(self.cand, "observed\n"), len(self.entries())
+        for fetch, one, said in (("full", observed, "File too large"), ("killed", observed, KILLED.format(-9)),
+                                 ("''", "f" * 40, "f" * 40)):
+            with self.subTest(fetch=fetch, observed=one), self.cut(fetch), self.assertRaises(AdmissionHalted) as why:
+                self.importing().absorb(self.entries(), one)
+            head, _, text = str(why.exception).partition(" could not be imported from the product repository: ")
+            self.assertEqual(head, one)
+            self.assertIn(said, text)
+            self.assertNotIn("is not a commit", str(why.exception))
+        self.assertEqual(len(self.entries()), before)
+        self.importing().absorb(self.entries(), observed)
+        self.assertEqual((len(self.entries()), self.entries()[-1].entry["obs"]), (before + 1, observed))
+
+
+class ImportForAnOffer(FailedImport, l8l.SignedOffer):
+    """A human's signed offer of a product commit (the fixture route)."""
+
+    def importing(self) -> Any:
+        return self.composed()
+
+    def process(self, admission: Any) -> list[Any]:
+        return admission.process()
+
+    def through(self, name: str) -> tuple[str, str]:
+        between = self.candidate_on(self.head(), {f"{name}.md": f"{name}\n"})
+        return between, self.candidate_on(between, {"offered.md": f"offered through {name}\n"})
+
+    def naming(self, commit_id: str) -> dict:
+        offer = record("INTAKE_OFFER", target={"commit": commit_id, "base": self.head()}, actor=self.human())
+        return self.human_request([with_id({**offer, "provenance": {"locator": "fixture:isolated-human-offer"}})])
+
+    def refusal(self, decision: Any, request: dict) -> tuple[str, ...]:
+        return dict(decision.refused)[request["records"][0]["id"]]
+
+
+for _name in set(dir(l8l.SignedOffer)) - set(dir(FailedImport)):
+    if _name.startswith("test"):
+        setattr(ImportForAnOffer, _name, None)  # run only this part's cases, not L8l's again
 
 
 if __name__ == "__main__":

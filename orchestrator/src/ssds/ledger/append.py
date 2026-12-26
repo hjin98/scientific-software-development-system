@@ -54,8 +54,9 @@ class AppendFailed(RuntimeError):
 
 
 class AppendUnavailable(AppendFailed):
-    """Git could not be started at all (an operating-system failure): an ``AppendFailed`` for every existing caller,
-    which a caller may tell apart as retryable rather than as an answer about the repository's content."""
+    """Git could not be started at all (an operating-system failure), or an import failed that the product's history does
+    not explain (:func:`import_commits`): an ``AppendFailed`` for every existing caller, which a caller may tell apart
+    as retryable rather than as an answer about the repository's content."""
 
 
 def _said(result: subprocess.CompletedProcess[bytes]) -> str:
@@ -104,16 +105,26 @@ def import_commits(ledger_repo: Path, source_repo: Path, commits: Sequence[str],
     With ``home``, the SSDS home the ledger lies in, the import takes its disk gate first (Phase G GR58): the estimate
     is :func:`import_estimate`, and after the import the home is measured again, an overrun of the cap or the floor
     stopping the command before any entry is appended; the fetched objects stay unreferenced for 13c. Genesis takes
-    one gate for itself and imports without ``home``."""
+    one gate for itself and imports without ``home``.
+
+    A failed import is an answer about the commits only where the product's own Git cannot walk their whole history:
+    ``AppendFailed``. Where it can, or was killed or could not start, it is ``AppendUnavailable`` (Phase H H9R5)."""
 
     missing = _missing(ledger_repo, commits)
     if not missing:
         return
-    if home is not None:
-        from . import resources
+    try:
+        if home is not None:
+            from . import resources
 
-        resources.check_disk(home, import_estimate(ledger_repo, source_repo, missing), "the object import")
-    _fetch_product(ledger_repo, source_repo, missing)
+            resources.check_disk(home, import_estimate(ledger_repo, source_repo, missing), "the object import")
+        _fetch_product(ledger_repo, source_repo, missing)
+    except AppendUnavailable:
+        raise
+    except AppendFailed as why:
+        if _product_git(source_repo, ["rev-list", "--quiet", "--objects", *missing]).returncode > 0:
+            raise
+        raise AppendUnavailable(str(why)) from None
     if home is not None:
         resources.disk_gate(home).verify("the object import")
 
@@ -134,13 +145,13 @@ def import_estimate(ledger_repo: Path | None, source_repo: Path, commits: Sequen
     objects = _product_git(source_repo, ["rev-list", "--objects", "--ignore-missing", "--stdin"],
                            revisions.encode("ascii"))
     if objects.returncode != 0:
-        raise AppendFailed(objects.stderr.decode("utf-8", "replace").strip())
+        raise AppendFailed(_said(objects))
     oids = [line.split(b" ", 1)[0] for line in objects.stdout.splitlines() if line]
     if not oids:
         return 0
     sizes = _product_git(source_repo, ["cat-file", "--batch-check=%(objectsize)"], b"\n".join(oids) + b"\n")
     if sizes.returncode != 0:
-        raise AppendFailed(sizes.stderr.decode("utf-8", "replace").strip())
+        raise AppendFailed(_said(sizes))
     total = 0
     for line in sizes.stdout.splitlines():
         if not line.isdigit():
@@ -175,7 +186,7 @@ def _fetch_product(ledger_repo: Path, source_repo: Path, commits: Sequence[str])
     source = Path(source_repo).absolute()
     found = _product_git(source, ["rev-parse", "--path-format=absolute", "--git-common-dir"])
     if found.returncode != 0:
-        raise AppendFailed(found.stderr.decode("utf-8", "replace").strip())
+        raise AppendFailed(_said(found))
     common = Path(found.stdout.decode("utf-8", "replace").strip())
     for name in ("shallow", "info/grafts"):
         if os.path.lexists(common / name):
@@ -186,11 +197,10 @@ def _fetch_product(ledger_repo: Path, source_repo: Path, commits: Sequence[str])
                                 "-c", "core.alternateRefsCommand=:", "fetch", "--quiet", "--no-tags", "--", str(source), *commits],
                   extra={"GIT_ALLOW_PROTOCOL": "file"}, check=False)
     if result.returncode != 0:
-        raise AppendFailed(result.stderr.decode("utf-8", "replace").strip())
+        raise AppendFailed(_said(result))
     complete = _git(ledger_repo, ["rev-list", "--quiet", "--objects", *commits, "--not", "--all"], check=False)
     if complete.returncode != 0:
-        raise AppendFailed("a fetched commit's history is incomplete in the ledger: "
-                           + complete.stderr.decode("utf-8", "replace").strip())
+        raise AppendFailed(f"a fetched commit's history is incomplete in the ledger: {_said(complete)}")
 
 
 def _blob(repo: Path, data: bytes) -> str:

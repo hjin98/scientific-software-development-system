@@ -475,7 +475,8 @@ class FetchMutants(Hostile):
 
 class FailsClosed(GenesisFixture):
     """GR41: a fetch the product repository refuses (as Git's ownership check does once the user's
-    ``safe.directory`` is no longer read) halts a retention and leaves a base unproven."""
+    ``safe.directory`` is no longer read) halts a retention. A base is left unproven where the product cannot be read,
+    and halts Admission where it can (Phase H H9R5)."""
 
     def test_a_refused_fetch_halts_retention_and_proves_no_base(self) -> None:
         from ssds.admission.engine import Admission, AdmissionHalted
@@ -489,7 +490,13 @@ class FailsClosed(GenesisFixture):
         with mock.patch.object(append, "_fetch_product", side_effect=refusal):
             with self.assertRaises(AdmissionHalted):
                 admission._retain([moved])
-            self.assertIsNone(admission._make_available(moved))
+            with self.assertRaises(AdmissionHalted):
+                admission._make_available(moved)
+        (self.product / ".git").chmod(0)
+        self.addCleanup((self.product / ".git").chmod, 0o755)
+        with self.assertRaises(AdmissionHalted):
+            admission._retain([moved])
+        self.assertIsNone(admission._make_available(moved))
         ledger = self.home.ledger_repository("demo")
         self.assertNotEqual(run(ledger, "cat-file", "-e", moved).returncode, 0, "nothing was imported")
 

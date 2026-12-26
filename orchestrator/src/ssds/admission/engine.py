@@ -560,8 +560,9 @@ class Admission:
             raise AdmissionHalted(f"{commits[0]} needs retention and no product repository is read")
         try:
             import_commits(self.repository, self.product, commits, home=self.home.root)  # gated (GR58)
-        except AppendFailed:
-            raise AdmissionHalted(f"{', '.join(commits)} is not a commit of the product repository") from None
+        except AppendFailed as why:
+            raise AdmissionHalted(f"{', '.join(commits)} could not be imported from the product repository: {why}") \
+                from None
         return commits
 
     def _integration_commit(self, request: Any, support: Any, obs: str) -> list[str]:
@@ -2972,8 +2973,9 @@ class Admission:
             return
         try:
             import_commits(self.repository, self.product, [commit], home=self.home.root)  # gated (GR58)
-        except AppendUnavailable as exc:  # Git could not start: no answer about the base, so Admission halts and
-            # the request stays queued (L7c's re-check, Codex M1; §22.4 fail closed)
+        except AppendUnavailable as exc:  # Git could not start, or failed on a history the product can walk: no answer
+            # about the base, so Admission halts and the request stays queued (L7c's re-check, Codex M1; §22.4 fail
+            # closed; Phase H H9R5)
             raise AdmissionHalted(f"the base {commit} could not be fetched from the product repository: {exc}") \
                 from None
         except AppendFailed:
