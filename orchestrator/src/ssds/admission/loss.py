@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from ssds.core.api.v1 import canonical_json
-from ssds.derivation import History, TreeSource, trust_roots
+from ssds.derivation import Finding, History, Obligation, TreeSource, abandoned_surfaced, trust_roots
 from ssds.ledger.qualification import (ABANDONED, Checkpoint, HighWaterMark, Scope, Unjudged, WitnessModel, WitnessSpec,
                                        abandonments, enclosing_repository, host_keys, is_recovery, loss_status,
                                        named_set, noticed, qualify_segments, retires, scope_of, segments)
@@ -402,12 +402,12 @@ class Reading:
         return position >= len(self.entries) or self.entries[position].digest != digest
 
     def status(self, position: int, digest: str) -> str:
-        """The admission status of a head off the replica's chain (HR13 *Statuses*). On the chain it lies on it is
-        *known* admitted when it or a later entry is, and *proved never* only when all of them are; the mark at it or
-        after it leaves it at least *possibly* admitted, and so does an entry from that chain's first faulty place on that
-        may have been (HR29). With no such chain at hand, its own may have declared the very
-        set that admitted it, so no count proves that it never was, except for a change whose notice is at hand and the
-        entry beneath it (HR23)."""
+        """The admission status of a head off the replica's chain, or of an entry on it (HR13 *Statuses*). On the chain
+        it lies on it is *known* admitted when it or a later entry is, and *proved never* only when all of them are; the
+        mark at it or after it leaves it at least *possibly* admitted, and so does an entry from that chain's first
+        faulty place on that may have been (HR29). With no such chain at hand, its own may have declared the very set
+        that admitted it, so no count proves that it never was, except for a change whose notice is at hand and the entry
+        beneath it (HR23)."""
 
         at = (position, digest)
         if at not in self._statuses:
@@ -416,7 +416,7 @@ class Reading:
 
     def _status(self, position: int, digest: str) -> str:
         ranks = [1 if self._under_a_possible_head(position, digest) else 0]
-        chains = [side for side in self.sides if side.holds(position, digest)]
+        chains = [side for side in self._asked(position, digest) if side.holds(position, digest)]
         for side in chains:
             counted = [_STATUSES.index(self._count(side, p)) for p in range(position, side.last + 1)]
             own = side.end(position) + 1 - position
@@ -429,6 +429,11 @@ class Reading:
         if digest in self._followed:
             ranks.append(1)
         return _STATUSES[max(ranks)]
+
+    def _asked(self, position: int, digest: str) -> tuple[_Side, ...]:
+        """The chains at hand that may hold the entry: the replica's among them only for an entry of its own."""
+
+        return self.sides if self.off_chain(position, digest) else (self.replica, *self.sides)
 
     def _alone(self, position: int, digest: str) -> str:
         """The status of a head whose chain is not at hand, from its own checkpoints and notices (HR23)."""
@@ -484,10 +489,12 @@ class Reading:
         return self._records + [(e, a) for side in self.sides for e, a in _abandonments(side.entries)
                                 if self.admitted_on(side, e.position)]
 
-    def beneath(self, position: int, digest: str) -> list[Any] | None:
-        """The entries up to the one at ``position`` on the chain at hand that holds it; None where none does."""
+    def beneath(self, position: int, digest: str, sides: Iterable[_Side] | None = None) -> list[Any] | None:
+        """The entries up to the one at ``position`` on the chain at hand that holds it; None where none does. ``sides``
+        are the chains looked in, by default all but the replica's."""
 
-        return next((list(side.chain.entries[: position + 1]) for side in self.sides if side.holds(position, digest)), None)
+        return next((list(side.chain.entries[: position + 1]) for side in (self.sides if sides is None else sides)
+                     if side.holds(position, digest)), None)
 
     @cached_property
     def _gone(self) -> set[Any]:
@@ -515,8 +522,9 @@ class Reading:
         hand is counted over the set it names, so nothing over it is asked, and one proved never admitted says nothing of
         what lies under it (HR23)."""
 
+        sides = self._asked(position, digest)
         change = self._change((position, digest)) is not None or any(
-            position in side.changes and side.holds(position, digest) for side in self.sides)
+            position in side.changes and side.holds(position, digest) for side in sides)
         named = {a["digest"] for _, a in self._records}
         if any(p > position and d not in named and self.beneath(p, d) is None
                and (self._marked((p, d)) or not change and not (
@@ -525,12 +533,33 @@ class Reading:
             return True
         for record, a in self._records_at_hand:
             if a["status"] != "PROVED_NEVER_ADMITTED" and a["position"] >= position:
-                under = self.beneath(a["position"], a["digest"])
+                under = self.beneath(a["position"], a["digest"], sides)
                 if a["digest"] == digest or (digest in {e.digest for e in under} if under is not None else
                                              a["position"] > position and not change and not any(
-                        s.holds(position, digest) and s.holds(record.position, record.digest) for s in self.sides)):
+                        s.holds(position, digest) and s.holds(record.position, record.digest) for s in sides)):
                     return True
         return False
+
+    def abandons(self, entry: Any) -> bool:
+        """Whether a record of the chain that is shown admitted names ``entry``, which a chain at hand holds, or a head at
+        hand that lies over it (§23.8)."""
+
+        return any(entry.digest in {e.digest for e in self.beneath(a["position"], a["digest"]) or ()}
+                   for _, a in self._records)
+
+    def surfaced(self, record: Any) -> list[Any]:
+        """The chain's own entries that the recovery entry ``record`` abandons, in chain order: each head it names, and
+        what lies beneath one on the chain at hand that holds it; beneath a head it names as proved never admitted, only
+        what is proved so too (§23.8; Phase H HR33)."""
+
+        out = {}
+        for a in abandoned_by(record):
+            for e in self.beneath(a["position"], a["digest"], (self.replica, *self.sides)) or ():
+                if not self.off_chain(e.position, e.digest) and (
+                        e.digest == a["digest"] or a["status"] != "PROVED_NEVER_ADMITTED"
+                        or self.status(e.position, e.digest) == "PROVED_NEVER_ADMITTED"):
+                    out[e.position] = e
+        return [out[position] for position in sorted(out)]
 
     @cached_property
     def _claimed(self) -> set[tuple[int, str]]:
@@ -796,6 +825,20 @@ class Choice:
             problems.append(f"the replica is QUALIFIED: no {self.route} is admitted over it"
                             + ("" if self.route == "LEDGER_LOSS" else ", and nothing observed lies on the source's side"))
         return problems
+
+    def surfaced(self) -> tuple[tuple[Finding, Obligation], ...]:
+        """§23.8's finding and obligation for each recovery record of ``L`` that is shown admitted there and abandons an
+        entry only ``S`` has, by position (HR33). ``refused`` refuses each of them; one that a record of ``S`` shown
+        admitted abandons in its turn says nothing here."""
+
+        side, gained, found = self.reading.beside[0], {e.digest for e in self.gained}, []
+        for e in self.dropped:
+            if is_recovery(e) and e.position <= side.through and self.reading.admitted_on(side, e.position) \
+                    and not self.reading.abandons(e):
+                entries = [x for x in self.reading.surfaced(e) if x.digest in gained]
+                if entries:
+                    found.append(abandoned_surfaced(e, entries))
+        return tuple(found)
 
     def unrestorable(self) -> list[str]:
         """Why this is no restore."""

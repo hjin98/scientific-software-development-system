@@ -22,14 +22,19 @@ from collections.abc import Mapping
 from typing import Any
 
 from ssds.core.api.v1 import canonical_json
-from ssds.derivation import adverse
+from ssds.derivation import Finding, Obligation, adverse
 from ssds.ledger.append import AppendRefused  # a lost compare-and-swap, re-exported for the composition root
 from ssds.ledger.qualification import JSON_DEPTH, too_deep
 from ssds.ledger.read import with_id
 
 
 class AdmissionHalted(RuntimeError):
-    """Admission does not append: the observed head is not the expected head (absorption is step 6's)."""
+    """Admission does not append: the observed head is not the expected head (absorption is step 6's). ``surfaced`` is the
+    finding and the obligation for each record whose abandoned entries the refused source holds (Phase H HR33)."""
+
+    def __init__(self, why: str, surfaced: tuple[tuple[Finding, Obligation], ...] = ()) -> None:
+        super().__init__(why)
+        self.surfaced = surfaced
 
 
 class PublicationWaiting(RuntimeError):
