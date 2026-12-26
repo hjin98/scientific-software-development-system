@@ -669,6 +669,8 @@ def replay_steps(pilot: Path, map_path: Path, counters: Counters) -> list[dict]:
             composition = Composition(LEDGER, pilot)
             served = composition.serve("pilot")
             step["serve_s"] = time.perf_counter() - started
+            if "refused" in served:
+                raise Refused(served["refused"])
             step["absorbed"] = served["absorbed"]
         else:
             composition = Composition(LEDGER, pilot)

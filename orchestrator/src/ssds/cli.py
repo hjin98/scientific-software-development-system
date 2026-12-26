@@ -443,11 +443,15 @@ class Composition:
                                           "previous": last}
         return head, line
 
-    def _record_ref(self, line: dict | None) -> None:
+    def _record_ref(self, line: dict | None) -> str | None:
         if line is not None:
-            self.state().append_line(("state", self.access.ledger_id, "observed-ref.jsonl"),
-                                     json.dumps(line, sort_keys=True).encode() + b"\n",
-                                     gated=False)  # bounded by appends and name changes (GR58, TN2)
+            try:
+                self.state().append_line(("state", self.access.ledger_id, "observed-ref.jsonl"),
+                                         json.dumps(line, sort_keys=True).encode() + b"\n",
+                                         gated=False)  # bounded by appends and name changes (GR58, TN2)
+            except (OSError, HomeRefused) as why:
+                return f"could not record the observed branch in observed-ref.jsonl: {why}"
+        return None
 
     def _pass(self, name: str, rebind: bool):
         """The checks every pass makes before Admission acts: the observed ref (``observed``), the held head
@@ -468,7 +472,7 @@ class Composition:
         return admission, entries, expected, obs, line
 
     def _taking_effect(self, expected: str | None, obs: str, line: dict | None, action):
-        """``action``'s result, the observed ref recorded only once the pass took effect: when ``action`` returns,
+        """``action``'s result and any branch log failure. Record the ref only once the pass took effect: when it returns,
         or when it raises after ``obs``'s absorption was appended, so the ledger observes ``obs`` (review of
         6de6cf0d, B1). A pass refused before that records nothing. "Took effect" means the ledger observes ``obs``,
         not that this process appended it: a concurrent pass that absorbed the same ``obs`` counts, as an immediate
@@ -478,19 +482,28 @@ class Composition:
 
         try:
             result = action()
-        except BaseException:
+        except BaseException as why:
             if line is not None and obs != expected:
                 try:
                     chain = self.access.chain()
-                    took = expected_head(chain.entries[: chain.readable_through + 1], self.trees,
-                                         self.access.ancestry()) == obs
+                    entries = chain.entries[: chain.readable_through + 1]
+                    took = expected_head(entries, self.trees, self.access.ancestry()) == obs
                 except Exception:  # an unreadable ledger proves nothing took effect
                     took = False
                 if took:
-                    self._record_ref(line)
+                    failure = self._record_ref(line)
+                    if failure is not None:
+                        absorption = next((e.position for e in reversed(entries)
+                                           if e.entry["entry_kind"] == "ABSORPTION" and e.entry["obs"] == obs), None)
+                        status = (f"the ledger holds the absorption of {obs} at entry {absorption}"
+                                  if absorption is not None else
+                                  f"at entry {chain.readable_through} the ledger observes {obs}")
+                        if isinstance(why, PASS_REFUSALS):
+                            cause = str(why).removeprefix("nothing is appended: ")
+                            raise Refused(f"{status}; {cause}; {failure}") from None
+                        why.add_note(f"{status}; {failure}")
             raise
-        self._record_ref(line)
-        return result
+        return result, self._record_ref(line)
 
     def serve(self, name: str, rebind: bool = False) -> dict:
         """One observe-only pass (F120): the observed head absorbed when it moved; nothing else."""
@@ -499,10 +512,17 @@ class Composition:
         report = {"ledger_id": self.access.ledger_id, "observed_ref": name, "obs": obs, "expected": expected,
                   "absorbed": False, "mode": "observe-only: nothing is published (F1)"}
         if obs == expected:
-            self._record_ref(line)
-            return {**report, "position": len(entries) - 1}
-        self._taking_effect(expected, obs, line, lambda: admission.absorb(entries, obs))
-        return {**report, "absorbed": True, "position": len(entries)}
+            position, status = len(entries) - 1, "nothing is appended"
+            failure = self._record_ref(line)
+        else:
+            position = len(entries)
+            status = f"entry {position} was admitted"
+            _, failure = self._taking_effect(expected, obs, line, lambda: admission.absorb(entries, obs))
+            report["absorbed"] = True
+        report["position"] = position
+        if failure is not None:
+            report["refused"] = f"{status}; {failure}"
+        return report
 
     # -- records-only requests (step 10c; reading F121) ---------------------------------------------------------
 
@@ -596,13 +616,19 @@ class Composition:
         actor = actors.pop()
         signed = {**request, "binding": {"human": {"actor": actor, "signature": signature}}}
         admission, _, expected, obs, line = self._pass(name, rebind)
-        decision = self._taking_effect(expected, obs, line, lambda: admission.admit(signed, obs))
+        decision, failure = self._taking_effect(expected, obs, line, lambda: admission.admit(signed, obs))
         try:
             summary = _summary(self.access.ledger_id, request_id(request), request, actor)
         except (KeyError, TypeError):  # a request Admission rejected need not be summarizable
             summary = None
-        return {"ledger_id": self.access.ledger_id, "observed_ref": name, "submitted": summary,
-                **dataclasses.asdict(decision)}
+        report = {"ledger_id": self.access.ledger_id, "observed_ref": name, "submitted": summary,
+                  **dataclasses.asdict(decision)}
+        if failure is not None:
+            status = f"entry {decision.position} was admitted" if decision.appended else "nothing is appended"
+            if decision.appended and decision.decision == "REJECT":
+                status += " and records a REJECT"
+            return {"refused": f"{status}; {failure}", "result": report}
+        return report
 
     # -- recovery (Phase H HR15) --------------------------------------------------------------------------------
 
@@ -790,7 +816,7 @@ def request_command(command: str, purpose: str) -> CommandInfo:
             typer.echo(json.dumps({"refused": str(exc)}, indent=2, sort_keys=True))
             raise typer.Exit(1) from None
         typer.echo(json.dumps(report, indent=2, sort_keys=True))
-        raise typer.Exit(0 if report["decision"] == "ACCEPT" else 1)
+        raise typer.Exit(0 if report.get("decision") == "ACCEPT" else 1)
 
     run.__doc__ = (f"{purpose}: --prepare writes an unsigned records-only request and its summary; --admit submits "
                    f"it once you have signed it. Nothing here signs: the key stays yours (F121).")
@@ -865,6 +891,8 @@ def admission_serve(ledger: str = typer.Option(..., "--ledger", help="the ledger
         typer.echo(json.dumps({"refused": str(exc)}, indent=2, sort_keys=True))
         raise typer.Exit(1) from None
     typer.echo(json.dumps(report, indent=2, sort_keys=True))
+    if "refused" in report:
+        raise typer.Exit(1)
 
 
 #: The records ``admission recover`` prepares and admits (Phase H HR15, HR26).

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ast
 import contextlib
+import errno
 import io
 import json
 import os
@@ -667,6 +668,22 @@ class Stops(Admitted):
         qualification.reset_resources()
         self.assertEqual(self.branch(), self.line[3], "the branch is one ahead of the ledger")
         self.resumes(skipped=True)
+
+    def test_an_observed_branch_log_failure_stops_after_the_absorption(self) -> None:
+        path = self.pilot_home / "state" / LEDGER / "observed-ref.jsonl"
+        real = os.write
+
+        def write(fd, data):
+            if os.readlink(f"/proc/self/fd/{fd}") == str(path):
+                raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+            return real(fd, data)
+
+        with mock.patch.object(os, "write", write):
+            end = self.stop_line(1, "ssds_refused", 1, True, self.replay())
+        self.assertIn("entry 1 was admitted", end["why"])
+        self.assertIn("observed-ref.jsonl", end["why"])
+        self.assertIn(os.strerror(errno.ENOSPC), end["why"])
+        self.assertEqual(self.replay(), 0, self.err + self.out)
 
     def test_halt_after_the_append(self) -> None:
         """Step 3's entry is appended but its checkpoint is not distributed: Admission halts with the entry

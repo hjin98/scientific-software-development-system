@@ -323,7 +323,10 @@ class AdmissionHome(Home):
     def write_workspace(self, ledger_id: str, name: str, data: bytes) -> Path:
         path = self.workspace_file(ledger_id, name)
         resources.check_disk(self.root, len(data), f"writing the genesis draft {name}")  # GR58, SB1
-        publish_private(path, data)  # never through an existing file
+        try:
+            publish_private(path, data)
+        except OSError as why:
+            raise GenesisRefused([f"the genesis workspace write of {path} failed: {why}"]) from None
         return path
 
     def judged(self, ledger_id: str, record_id: str) -> Path:
