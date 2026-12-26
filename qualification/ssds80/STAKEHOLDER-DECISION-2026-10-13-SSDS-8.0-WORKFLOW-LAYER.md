@@ -3482,6 +3482,14 @@ so that I apply it to the Manual and its catalogue on my branch and build H6c, o
 
 It authorizes no merge, no push and no use of a real ledger.
 
+**220. The limit of H7b for older ledgers (2026-12-26).** Q-H7-4 asked what happens to an older ledger whose project description file (the manifest) has identifiers that are not text, which H7b now refuses. Claude Opus 5.6 put it as: "should I accept the limit that an older
+ledger with non-text identifiers in its project description file can stop for good (a, which I recommend), or keep the old reading for old entries (b)?" It said that with (a) it would ask to check the mdstats pilot's file once, read-only, before any merge, and that (b)
+takes more code. It then asked: "For H7b, do you accept that some rare older ledgers can stop for good?" The stakeholder answered "Accept the limit".
+
+- **SD-420 (Q-H7-4, H7b):** option (a). The limit is accepted and disclosed. Before H7b is merged, the stakeholder is asked for one read-only check of the pilot's manifest.
+
+It authorizes no merge, no push, and no reading of the pilot's files.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
