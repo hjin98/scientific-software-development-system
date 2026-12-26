@@ -873,5 +873,80 @@ for _name in set(dir(l8l.SignedOffer)) - set(dir(FailedImport)):
         setattr(ImportForAnOffer, _name, None)  # run only this part's cases, not L8l's again
 
 
+class ResourceHarness(unittest.TestCase):
+    """H9c's interval, serial control and underestimate calibration, through the real resource owners."""
+
+    def setUp(self) -> None:
+        from tempfile import TemporaryDirectory
+
+        from . import resource_harness
+
+        self.harness = resource_harness
+        directory = self.enterContext(TemporaryDirectory())
+        self.scratch = self.harness.new_scratch(Path(directory))
+        self.enterContext(self.harness.isolated(self.scratch))
+
+    def test_four_walks_end_before_any_import(self) -> None:
+        report = self.harness.import_trial(self.scratch / "staggered", 4, 1_000_000, schedule="staggered")
+        workers = report["workers"]
+        self.assertEqual(len({worker["pid"] for worker in workers}), 4)
+        self.assertEqual(report["commits_present"], [True] * 4)
+        self.assertEqual([worker["result"] for worker in workers], ["passed"] + ["ResourceExhausted"] * 3)
+        self.assertEqual([worker["gate_checks"][-1]["stage"] for worker in workers], ["after"] * 4)
+        self.assertEqual([worker["gate_checks"][-1]["passed"] for worker in workers], [True, False, False, False])
+        writes = [worker["writes"][0] for worker in workers]
+        estimates = report["estimates_bytes"]
+        self.assertEqual([write["estimate"] for write in writes], estimates)
+        self.assertTrue(all(write["start"] <= write["walked"] < write["passed"] < write["end"] for write in writes))
+        self.assertLess(max(write["walked"] for write in writes), writes[0]["passed"])
+        self.assertTrue(all(left["end"] < right["passed"] for left, right in zip(writes, writes[1:])))
+        self.assertEqual(report["in_flight_estimate_bytes"], sum(estimates))
+        self.assertEqual(self.harness.in_flight(writes, start="passed"), max(estimates))
+        self.assertLess(max(estimates), report["cap_overshoot_sampled_bytes"])
+        self.assertLess(report["cap_overshoot_sampled_bytes"], sum(estimates))
+
+    def test_four_complete_import_commands_one_after_another(self) -> None:
+        report = self.harness.import_trial(self.scratch / "serial", 4, 1_000_000, schedule="serial")
+        workers = report["workers"]
+        self.assertEqual(len({worker["pid"] for worker in workers}), 4)
+        self.assertEqual(report["commits_present"], [True, False, False, False])
+        self.assertEqual([worker["result"] for worker in workers], ["passed"] + ["ResourceExhausted"] * 3)
+        self.assertEqual([worker["gate_checks"][-1]["stage"] for worker in workers], ["after"] + ["before"] * 3)
+        self.assertEqual([worker["gate_checks"][-1]["passed"] for worker in workers], [True, False, False, False])
+        self.assertEqual(report["in_flight_estimate_bytes"], report["estimates_bytes"][0])
+        self.assertEqual(report["cap_overshoot_sampled_bytes"], 0)
+
+    def test_one_byte_private_write_reports_the_growth_beyond_its_estimate(self) -> None:
+        path = self.scratch / "private"
+        report = self.harness.private_trial(path)
+        folder = path / "home" / "new"
+        data = folder / "payload"
+        self.assertEqual(data.read_bytes(), b"x")
+        self.assertEqual(report["result"], "passed")
+        self.assertEqual(report["estimate_bytes"], 1)
+        self.assertEqual(report["cap_bytes"], 1)
+        self.assertEqual(report["writes"][0]["estimate"], 1)
+        self.assertEqual(report["home_growth_bytes"], folder.stat().st_size + data.stat().st_size)
+        self.assertEqual(report["above_estimate_bytes"], folder.stat().st_size)
+        self.assertGreater(report["above_estimate_bytes"], 0)
+
+    def test_refuses_nonempty_scratch_and_ignores_an_ambient_home(self) -> None:
+        probe = self.scratch / "probe"
+        probe.mkdir()
+        sentinel = probe / "keep"
+        sentinel.write_bytes(b"keep")
+        with self.assertRaisesRegex(ValueError, "empty"):
+            self.harness.new_scratch(probe)
+        self.assertEqual(list(probe.iterdir()), [sentinel])
+        with mock.patch.dict(os.environ, {"SSDS_HOME": str(probe)}):
+            with self.assertRaisesRegex(ValueError, "configured SSDS home"):
+                self.harness.new_scratch(probe / "new")
+            nested = self.harness.new_scratch(self.scratch / "empty")
+            with self.harness.isolated(nested):
+                home = Path(os.environ["SSDS_HOME"])
+                self.assertEqual(home.parent, nested)
+                self.assertEqual(list(home.iterdir()), [])
+        self.assertEqual(sentinel.read_bytes(), b"keep")
+
 if __name__ == "__main__":
     unittest.main()
