@@ -602,6 +602,11 @@ class Admission:
         H6R7), and nothing is concluded from a tree that cannot be read (R100)."""
 
         self._retain([obs])
+        self._readable(obs)
+
+    def _readable(self, obs: str) -> None:
+        """``_observed`` for a head that is imported already."""
+
         try:
             self.trees(obs)
         except UnrepresentablePath as why:
@@ -698,8 +703,14 @@ class Admission:
             self._retain([obs])
         answer = publication_accepts(history, obs)
         if answer is None:
-            raise self._refusal(obs, Undecidable(
-                f"whether {obs} is an equivalent publication cannot be decided (§22.2; R100)"))
+            undecided = f"whether {obs} is an equivalent publication cannot be decided (§22.2; R100)"
+            try:
+                self._readable(obs)
+            except AdmissionHalted:
+                raise
+            except Exception as why:  # the reader gave no answer
+                raise Undecidable(f"{undecided}: {why}") from None
+            raise Undecidable(undecided)
         return answer
 
     def _halt_if_corrupt(self, history: History) -> None:
