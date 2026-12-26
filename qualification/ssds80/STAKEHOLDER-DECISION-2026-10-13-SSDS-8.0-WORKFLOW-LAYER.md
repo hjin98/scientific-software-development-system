@@ -3497,6 +3497,20 @@ It was the only other decision open in that message. The stakeholder, having ans
 
 It is not read as an answer to questions that had not been put to the stakeholder. It authorizes no merge, no push and no use of a real ledger.
 
+**222. Nine open questions of Phase H (2026-12-26).** Claude Opus 5.6 listed nine questions with a recommendation each and asked: "Do you accept my recommendation on all nine questions?" The stakeholder answered "Accept all nine". In the order and words of the list:
+
+- **SD-422 (Q-H2-1, main copy outside the SSDS folder):** "don't build it." Option (a): `REPLICA_REDESIGNATION` stays refused and is reported as unsupported.
+- **SD-423 (Q-H2-2, copies holding entries the ledger gave up):** "warn each time, keep nothing." Option (a).
+- **SD-424 (Q-H2-3, an old human key after a faulty entry):** "it may approve the recovery, only when no other key can and it was never recorded as compromised." Option (a), with both cases as the plan states them.
+- **SD-425 (Q-H9-1, disk space estimates):** "they may stay slightly too low." A known limit.
+- **SD-426 (Q-H7-1, more password and token types):** "recognize them, after searching the real ledgers first. I'd ask you before that search." The search is not authorized by this answer.
+- **SD-427 (Q-H7-2, an old witness address with a password in it):** "SSDS may copy it to new witnesses, as today. The password must be revoked."
+- **SD-428 (Q-H3-1, a Git witness on this computer):** "a record counts as accepted once SSDS has written it there." Option (a).
+- **SD-429 (part H9h, rule H9R11, called H9g in the question):** "let Gemini check the repaired text once, and build it only if that passes." Otherwise it is a known limit.
+- **SD-430 (part H2d):** "narrow it so it never adds a refusal, and only adds the warning to refusals SSDS already makes. After one Claude check of that text I build it, and Codex checks the code."
+
+It authorizes no merge, no push, no use of a real ledger and no search of one.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
