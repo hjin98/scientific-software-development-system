@@ -200,7 +200,7 @@ class Mcp(RequestFixture):
                  json.dumps({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
                              "params": {"name": "status", "arguments": {"ledger": "../evil"}}}).encode(),
                  json.dumps({"jsonrpc": "2.0", "id": 2, "method": "ping"}).encode()]
-        mcp.serve(self.connect(), lines, out)
+        mcp.serve(self.connect(), io.BytesIO(b"\n".join(lines)), out)
         responses = [json.loads(line) for line in out.getvalue().splitlines()]
         self.assertEqual([r.get("id") for r in responses], [1, None, None, 3, 2], "it keeps serving")
         self.assertEqual((responses[1]["error"]["code"], responses[2]["error"]["code"]), (-32700, -32700))

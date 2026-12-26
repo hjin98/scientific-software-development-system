@@ -61,7 +61,7 @@ from ssds.ledger.qualification import (NOTICE_BOUND, RECOVERY_RECORDS, SETTLE_AT
                                        checkpoint_message, currentness, host_keys, is_recovery, lineage_witnesses,
                                        noticed, publish_private, qualify, qualify_segments, readable_ledger, retires,
                                        scope_of, segments, stages)
-from ssds.ledger.read import (ChainRejected, CUTOVER_RULESET, JOINT_FIXTURE_SYSTEMS, is_rollback, is_subject_cutover, is_unit_cutover, rollback_form_refusal, MODE_INHERITANCE_SYSTEMS, LedgerEntry, entry_violations, is_commit, read_chain, record_id, record_violations,
+from ssds.ledger.read import (ChainRejected, CUTOVER_RULESET, JOINT_FIXTURE_SYSTEMS, TARGET_TYPES, is_rollback, is_subject_cutover, is_unit_cutover, rollback_form_refusal, MODE_INHERITANCE_SYSTEMS, LedgerEntry, entry_violations, is_commit, read_chain, record_id, record_violations,
                               submits, transformation_id, verify_sshsig, with_id)
 
 from .authenticate import authenticate, reissued_tasks, retained, retained_attestations, stored_attestations
@@ -83,7 +83,7 @@ from .publish import PublicationFailed, PublishRefused
 from .ruleset import (AdoptionInvalid, LifecycleRefused, impact as adoption_impact,
                       record_guard as adoption_record_guard, selected_policy)
 from .request import (REPORT_KINDS, AdmissionHalted, BoundaryRefused, EntryInvalid, PublicationWaiting, never_lost,
-                      request_id, snapshot_secret_detected)
+                      request_id, snapshot_secret_detected, without_request_id)
 
 #: How many times a writer that loses the ledger's compare-and-swap re-reads and revalidates before it halts.
 _CAS_ATTEMPTS = 3
@@ -250,28 +250,30 @@ def shadow_boundary(request: Any) -> str | None:
 
     if not isinstance(request, Mapping):
         return None
+    for name in ("candidates", "records", "adopted_deltas"):
+        if not isinstance(request.get(name, []), list):
+            return f"{name}: not a list (F1)"
     if request.get("candidates"):
         return "a candidate: the real shadow ledger observes and never publishes (F1)"
-    records = request.get("records") if isinstance(request.get("records"), list) else []
+    records, deltas = request.get("records", []), request.get("adopted_deltas", [])
     for record in records:
-        if isinstance(record, Mapping) and record.get("kind") not in _BOUNDARY_KINDS:
-            return f"a {record.get('kind')} record: its checks belong to a later phase (F1)"
-        if isinstance(record, Mapping) and record.get("kind") == "INTAKE_DISPOSITION" and (
+        if not isinstance(record, Mapping) or not isinstance(record.get("kind"), str):
+            return "a record that is no object with a kind (F1)"
+        if record["kind"] not in _BOUNDARY_KINDS:
+            return f"a {record['kind']} record: its checks belong to a later phase (F1)"
+        if record["kind"] == "INTAKE_DISPOSITION" and (
                 record.get("outcome") != "ABSORB" or target_type(record) != {"delta"}):
             return "a disposition beyond SD-69's ABSORB of a delta: not on the real shadow ledger (F1; GR13)"
-    absorbed = [r.get("target") for r in records if isinstance(r, Mapping) and r.get("kind") == "INTAKE_DISPOSITION"
-                and r.get("outcome") == "ABSORB"]
-    adopted = [{"absorption": d.get("absorption"), "key": d.get("key")} for d in request.get("adopted_deltas") or []
-               if isinstance(d, Mapping)]
+    absorbed = [r["target"] for r in records if r["kind"] == "INTAKE_DISPOSITION"]
+    adopted = [{"absorption": d.get("absorption"), "key": d.get("key")} for d in deltas if isinstance(d, Mapping)]
+    adopted = [d for d in adopted if TARGET_TYPES["delta"](d)]  # flat, so comparing it needs no stack
     if any(target not in adopted for target in absorbed):
         return ("an ABSORB beyond SD-69's adoption, with no adopted delta of its own: not on the real shadow ledger "
                 "(F1; GR13)")
-    for delta in request.get("adopted_deltas") or []:
-        key = delta.get("key") if isinstance(delta, Mapping) else None
-        target = {"absorption": delta.get("absorption"), "key": key} if isinstance(delta, Mapping) else None
-        if not (isinstance(key, list) and len(key) == 2 and key[0] in RESERVED_LEAVES and key[1] in LEAF_FIELDS
-                and target in absorbed):
-            return "an adoption beyond SD-69's repair of the reserved leaves: Phase G's, or the stakeholder's (F120)"
+    if len(adopted) < len(deltas) or any(
+            len(d["key"]) != 2 or d["key"][0] not in RESERVED_LEAVES or d["key"][1] not in LEAF_FIELDS
+            or d not in absorbed for d in adopted):
+        return "an adoption beyond SD-69's repair of the reserved leaves: Phase G's, or the stakeholder's (F120)"
     return None
 
 
@@ -410,6 +412,7 @@ class Admission:
     # -- the queue (§8.2) ---------------------------------------------------------------------------------------
 
     def submit(self, request: Mapping[str, Any]) -> None:
+        request = without_request_id(request)
         self._entry(request)  # before any queue (F120)
         self.queue.append(request)
 
@@ -435,7 +438,8 @@ class Admission:
 
         decisions = []
         for request in self.order():
-            self.queue.remove(request)
+            # by identity: comparing two deep bodies would exhaust the stack
+            self.queue = [queued for queued in self.queue if queued is not request]
             try:
                 decisions.append(self.admit(request, obs))
             except (AdmissionHalted, PublicationWaiting, Undecidable):
@@ -1647,6 +1651,7 @@ class Admission:
         Without a publisher ``obs`` is the caller's, as built. With one, Admission reads the live ref itself (R93),
         and ``obs`` must not be given. ``PublicationWaiting`` (R102) leaves at once and spends no retry."""
 
+        request = without_request_id(request)
         self._entry(request)
         if self.publisher is not None and obs is not None:
             raise ValueError("composed with a publisher, Admission reads the live integration ref itself (R93)")

@@ -14,14 +14,13 @@ H6R1, H6R3).
 
 from __future__ import annotations
 
-import json
 import subprocess
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 from ssds.core.api.v1 import canonical_json
-from ssds.ledger.qualification import HARDENED, git_environment, scratch_refusal
+from ssds.ledger.qualification import HARDENED, JSON_BYTES, decode_json, git_environment, scratch_refusal
 
 RUN_REF = "refs/heads/ssds/run/"
 _IDENTITY = {"GIT_AUTHOR_NAME": "ssds", "GIT_AUTHOR_EMAIL": "ssds@localhost", "GIT_COMMITTER_NAME": "ssds",
@@ -88,11 +87,15 @@ def fetch(scratch: Path, product: Path, task_id: str) -> dict[str, Any] | None:
     if tip.returncode != 0:
         return None
     commit = tip.stdout.decode().strip()
-    shown = _git(scratch, ["cat-file", "-p", f"{commit}:result.json"], check=False)
+    name = f"{commit}:result.json"
+    size = _git(scratch, ["cat-file", "-s", name], check=False)
+    if size.returncode != 0 or int(size.stdout) > JSON_BYTES:
+        return None
+    shown = _git(scratch, ["cat-file", "blob", name], check=False)
     if shown.returncode != 0:
         return None
     try:
-        result = json.loads(shown.stdout)
+        result = decode_json(shown.stdout)
     except ValueError:
         return None
     return {"commit": commit, "result": result} if isinstance(result, dict) else None

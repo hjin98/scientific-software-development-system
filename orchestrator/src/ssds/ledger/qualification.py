@@ -273,6 +273,38 @@ class Checkpoint:
 WITNESS_FILE_BOUND, NOTICE_BOUND = 1 << 20, 16 << 20
 
 
+#: The levels of a request and of an object's text; of any JSON text that may carry one, since a wrapper adds levels;
+#: and that text's bytes, six times a request's 8 MiB, since JSON may write one byte as six (Phase H H7R5).
+MAX_DEPTH, JSON_DEPTH, JSON_BYTES = 64, 128, 48 << 20
+
+
+def too_deep(value: Any, limit: int = MAX_DEPTH) -> bool:
+    """Nesting deeper than the bound, measured without recursion, so no input can exhaust the stack."""
+
+    stack = [(value, 1)]
+    while stack:
+        item, depth = stack.pop()
+        if isinstance(item, (Mapping, list, tuple)):
+            if depth > limit:
+                return True
+            children = item.values() if isinstance(item, Mapping) else item
+            stack.extend((child, depth + 1) for child in children)
+    return False
+
+
+def decode_json(data: bytes) -> Any:
+    """The value of JSON text from outside; ``ValueError`` for text that is none, or that is nested deeper than
+    ``JSON_DEPTH`` (Phase H H7R5). Its caller bounds the text's size before reading it."""
+
+    try:
+        value = json.loads(data)
+        if not too_deep(value, JSON_DEPTH):
+            return value
+    except RecursionError:
+        pass
+    raise ValueError(f"JSON nested deeper than {JSON_DEPTH} levels")
+
+
 def read_whole(path: Path, bound: int) -> bytes:
     """The bytes of the regular file ``path``, at most ``bound`` of them; ``OSError`` for anything else (Phase H H7R3).
     It is opened once, through no link, and never waited for, as a pipe would be."""

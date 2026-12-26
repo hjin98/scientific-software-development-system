@@ -24,6 +24,7 @@ entry's Git mode and bytes, and imports no content model.
 from __future__ import annotations
 
 import ctypes
+import errno
 import hashlib
 import inspect
 import json
@@ -42,7 +43,7 @@ from typing import Any
 
 from ssds.ledger import qualification as resources  # the home's resource limits (GR57, GR58)
 from ssds.derivation import collection_tree
-from ssds.ledger.qualification import HomeRefused, write_all
+from ssds.ledger.qualification import HomeRefused, decode_json, write_all
 
 from .home import DispatcherHome
 
@@ -264,6 +265,10 @@ def _write(top: int, path: str, entry: Any) -> None:
                 os.mkdir(name, 0o755, dir_fd=directory)
         except FileExistsError:
             raise MaterializeRefused(f"{path!r} collides with another entry") from None
+    except OSError as exc:
+        if exc.errno == errno.ENAMETOOLONG:
+            raise MaterializeRefused(f"{path!r} has a name too long for the workspace") from None
+        raise
     finally:
         os.close(directory)
 
@@ -680,8 +685,8 @@ class Sandbox:
                 return Execution(None, "CRASHED", exit_status, "ended by a signal with no outputs")
             return Execution(None, "MALFORMED_OUTPUT", exit_status, "no outputs")
         try:
-            outcome = json.loads(raw)
-        except (ValueError, UnicodeDecodeError):
+            outcome = decode_json(raw)
+        except ValueError:
             return Execution(None, "MALFORMED_OUTPUT", exit_status, "outputs are not JSON", raw=raw)
         if not isinstance(outcome, dict):
             return Execution(None, "MALFORMED_OUTPUT", exit_status, "outputs are not an object", raw=raw)
@@ -727,15 +732,16 @@ def _status(descriptor: int) -> dict[str, Any]:
     """bwrap's JSON status lines, merged; empty when it could not set the sandbox up."""
 
     data = b""
-    while len(data) < 1 << 16:  # read to end of file; the caller owns and closes the descriptor
-        chunk = os.read(descriptor, 1 << 16)
+    bound = 1 << 16
+    while len(data) < bound:  # the caller owns and closes the descriptor
+        chunk = os.read(descriptor, bound - len(data))
         if not chunk:
             break
         data += chunk
     out: dict[str, Any] = {}
     for line in data.splitlines():
         try:
-            item = json.loads(line)
+            item = decode_json(line)
         except ValueError:
             continue
         if isinstance(item, dict):
