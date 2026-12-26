@@ -12,17 +12,20 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from ssds import cli
 from ssds.admission.request import BoundaryRefused, request_id, request_message, shadow_boundary
 from ssds.content import read_tree
 from ssds.core.api.v1 import canonical_json
+from ssds.derivation import structural
 from ssds.dispatcher import runner
 from ssds.interface import envelope, mcp
 from ssds.ledger import qualification
 from ssds.ledger.qualification import HomeRefused
 from ssds.ledger.read import with_id
+from ssds.ledger.schema import submits, transformation_id
 
 from . import test_admission_requests as requests
 from . import test_gate_lift_l5c as frames
@@ -34,6 +37,7 @@ from ._fixtures import git, sshsig
 from .test_phase_h_h7a import files
 
 WIRE_BYTES = 48 << 20
+DIGEST = "sha256:" + "1" * 64
 
 
 def nested(depth: int, leaf: bytes = b"0") -> bytes:
@@ -138,6 +142,55 @@ class Admission(requests.RequestFixture):
                 self.assertIn("SCHEMA_REQUEST", refused.reasons)
                 self.assertEqual([(d.decision, d.appended) for d in decided.values()], [("ACCEPT", True)])
 
+    def test_an_adopted_change_of_a_wrong_shape_gets_recorded_and_the_queue_continues(self):
+        sound = {"absorption": "sha256:" + "0" * 64, "key": ["ssds.manifest", "kind"], "value": 1}
+        for change, reason in (
+                ({"value": 1.5}, "SCHEMA_REQUEST"), ({"value": 10 ** 20}, "SCHEMA_REQUEST"),
+                ({"value": "\ud800"}, "SCHEMA_REQUEST"), ({"key": [[], "kind"]}, "REF_ADOPTION"),
+                ({"key": [{}, "kind"]}, "REF_ADOPTION"), ({"key": ["ssds.manifest", []]}, "REF_ADOPTION"),
+                ({"absorption": []}, "REF_ADOPTION"), ({"value": [[]]}, "REF_ADOPTION"), ({"value": {"a": 1}}, "REF_ADOPTION"),
+                ({"key": ["governed", "ignore"], "value": 5}, "REF_ADOPTION"),
+                ({"key": ["governed", "ignore"], "value": [None]}, "REF_ADOPTION")):
+            with self.subTest(change=ascii(change)):
+                bad = self.good_request(ascii(change), adopted_deltas=[{**sound, **change}])
+                refused, good = self.process(bad, self.good_request(f"after {ascii(change)}"))
+                self.assertEqual((refused.decision, refused.appended), ("REJECT", True))
+                self.assertIn(reason, refused.reasons)
+                self.assertEqual((good.decision, good.appended), ("ACCEPT", True))
+
+    def test_a_result_with_an_element_that_no_record_can_hold_gets_recorded(self):
+        for value in (1.5, 10 ** 20, "\ud800"):
+            with self.subTest(value=ascii(value)):
+                target = {"task": "t-1", "base": self.baseline, "candidate": self.baseline, "transformation": DIGEST,
+                          "adopts": [{"absorption": DIGEST, "key": ["guide", "kind"], "value": value}]}
+                self.assertFalse(submits(target))
+                bad = self.request([{**requests.finding(), "kind": "TASK_RESULT", "actor": self.human(), "target": target}],
+                                   base_position=len(self.entries()) - 1)
+                refused, good = self.process(bad, self.good_request(f"after {ascii(value)}"))
+                self.assertEqual((refused.decision, refused.appended), ("REJECT", True))
+                self.assertEqual((good.decision, good.appended), ("ACCEPT", True))
+
+    def test_a_result_whose_binding_is_no_object_gets_recorded(self):
+        for binding in ("x", 5, [[]]):
+            with self.subTest(binding=binding):
+                target = {"task": "t-1", "base": self.baseline, "candidate": self.baseline,
+                          "transformation": transformation_id(self.baseline, self.baseline)}
+                bad = self.request([{**requests.finding(), "kind": "TASK_RESULT", "actor": self.human(),
+                                     "target": target, "binding": binding}],
+                                   base_position=len(self.entries()) - 1)
+                refused, good = self.process(bad, self.good_request(f"after {binding}"))
+                self.assertEqual((refused.decision, refused.appended), ("REJECT", True))
+                self.assertEqual((good.decision, good.appended), ("ACCEPT", True))
+
+    def test_an_equal_value_that_no_record_can_hold_adopts_nothing(self):
+        """``1.0 == True``: the element names the current value, and has no identity."""
+
+        name, key = "sha256:" + "0" * 64, ("guide", "kind")
+        state = SimpleNamespace(current_delta=lambda asked: (name, True) if asked == key else None)
+        element = {"absorption": name, "key": list(key), "value": 1.0}
+        self.assertTrue(structural.adopted_elements_ok(state, [element]))
+        self.assertEqual(structural.adoption_codes(state, self.baseline, [element], {(name, key)}), {"REF_ADOPTION"})
+
     def test_an_actor_of_any_depth_is_no_runner_and_the_queue_continues(self):
         runner = {"kind": "REALIZATION", "actor": stacked(20000, 0)}
         bad, good = self.request([runner]), self.good_request("after-actor")
@@ -220,8 +273,6 @@ class Admission(requests.RequestFixture):
 
 class RetainedObjects(unittest.TestCase):
     def test_a_previously_admitted_deep_object_is_withheld(self):
-        from types import SimpleNamespace
-
         from ssds.admission.request import retained_object_check
         from ssds.interface.render import GATE_UNCHECKED, gate_core_display
 

@@ -2875,7 +2875,9 @@ class Admission:
                     if integrating is not None:
                         reasons |= pending_codes(integrating, request.get("claims"), support)  # step 7 (R98)
                 elif adopting:
-                    change = adoption_frame(support.s, head(), request.get("adopted_deltas"))
+                    elements = request.get("adopted_deltas")
+                    if adopted_elements_ok(support.s, elements):  # else REF_ADOPTION, and no check reads its tree
+                        change = adoption_frame(support.s, head(), elements)
                 change = change if isinstance(change, Frame) and change.exists else None
                 native_wait = (change is not None
                                and bool(reasons & {"ENACTMENT_MISSING", "ENACTMENT_CUTOVER", "ENACTMENT_RELEASE"})

@@ -378,6 +378,7 @@ class EngineWiring(unittest.TestCase):
         element = {"absorption": "sha256:" + "4" * 64, "key": ["guide", "kind"], "value": "D3"}
         seen = self.frames_passed({"adopted_deltas": [element]}, {"adoption_frame": lambda *a: frame,
                                                                   "adoptable": lambda *a: True,
+                                                                  "adopted_elements_ok": lambda *a: True,
                                                                   "adoption_codes": lambda *a, **k: set()})
         self.assert_frame_then_head(seen, frame)
 
