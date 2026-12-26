@@ -592,6 +592,7 @@ class EvasionTests(_Discriminator):
             (f"{S}/content/linked", Path("/tmp"), "F9"),
             (f"{S}/content/linked.py", Path("__init__.py"), "F9"),
             ("orchestrator/src/alias.txt", Path("target.txt"), "F9"),
+            (f"{S}/content/dangling.py", Path("nowhere.py"), "F9"),
         ):
             with self.subTest(path=path):
                 self.assertViolations({path: content}, {(code, path)})
@@ -614,6 +615,13 @@ class EvasionTests(_Discriminator):
                         "from shutil import os as o\ndef f():\n    return o.system")
         self.assertViolations({f"{S}/core/resources/pyproject.toml": Path("/tmp")}, {("F9", f"{S}/core/resources/pyproject.toml")})
         self.assertEach(CHECKS, "F10", "def f(n):\n    return f'{n == \"__main__\"}'")
+
+    def test_a_link_is_reported_and_not_read(self) -> None:
+        data = f"{S}/core/resources/template.py"
+        for path in (f"{S}/core/document.py", f"{S}/core/pyproject.toml", f"{S}/content/pyproject.toml"):
+            with self.subTest(path=path):
+                up = "resources" if "/core/" in path else "../core/resources"
+                self.assertViolations({data: "{% template %}\n", path: Path(f"{up}/template.py")}, {("F9", path)})
 
     def test_models_and_dependencies(self) -> None:
         self.assertEach(PURE, "F13", "import framework")

@@ -189,7 +189,7 @@ def _module_name(root: Path, path: Path) -> str:
 def _load(root: Path) -> list[_Module]:
     modules = []
     for path in sorted(root.rglob("*.py")):
-        if path.is_relative_to(root / SSDS / "core" / "resources"):  # CORE_RESOURCES
+        if path.is_relative_to(root / SSDS / "core" / "resources") or path.is_symlink():  # data; a link is an F9 itself
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         modules.append(_Module(_module_name(root, path), path, tree))
@@ -807,6 +807,8 @@ def _check_packaging(repo_root: Path, repo_files: list[str]) -> list[Violation]:
     programs = []
     for relative in repo_files:
         if Path(relative).name != "pyproject.toml" or relative.startswith(CORE_RESOURCES):
+            continue
+        if relative.startswith(f"{PROGRAM_SRC}/") and (repo_root / relative).is_symlink():  # an F9 itself
             continue
         config = tomllib.loads((repo_root / relative).read_text(encoding="utf-8"))
         project = config.get("project", {})
