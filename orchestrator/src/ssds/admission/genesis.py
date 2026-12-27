@@ -706,7 +706,8 @@ def prepare_genesis(spec: GenesisSpec, home: "AdmissionHome", trees: TreeSource)
                     {"policy": policy.decode("utf-8"), "analyzers": list(SYSTEM_ANALYZERS)}))
                 home.write_workspace(spec.ledger_id, "approval-message.txt", message)
                 home.write_workspace(spec.ledger_id, "source.json", canonical_json(
-                    {"product_repository": str(spec.product_repository), "baseline_commit": spec.baseline_commit}))
+                    {"product_repository": str(spec.product_repository), "baseline_commit": spec.baseline_commit,
+                     "proposal": _digest(canonical_json(genesis))}))
             report = home.write_workspace(spec.ledger_id, "report.json", json.dumps({
                 "ledger_id": spec.ledger_id, "valid": not problems, "genesis_digest": digest, "problems": problems,
                 "findings": findings, "subjects": sorted((structure or {}).get("units", {})) if structure else [],
@@ -789,8 +790,6 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str, *,
     message = files["approval-message.txt"]
     if canonical_json(genesis) != files["proposal.json"] or genesis_approval_message(genesis) != message:
         raise GenesisRefused(["the prepared proposal changed after it was prepared"])
-    if source["baseline_commit"] != genesis["fields"]["baseline_commit"]:  # a preparation over an older one was cut
-        raise GenesisRefused(["the prepared files are of two preparations: prepare this genesis again and sign that one"])
     supported = SUPPORTED_SYSTEMS if fixture_ruleset else {SYSTEM_RULESET}
     if genesis["ruleset"].get("system") not in supported:
         raise GenesisRefused(["the signed genesis system ruleset is unsupported or disabled here"])
@@ -824,6 +823,9 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str, *,
         problems.append(f"policy: {exc}")
     if problems:
         raise GenesisRefused(problems)
+    prepared = _digest(files["proposal.json"])  # a preparation over an older one was cut; an earlier SSDS named none
+    if (source["baseline_commit"], source.get("proposal", prepared)) != (genesis["fields"]["baseline_commit"], prepared):
+        raise GenesisRefused(["the prepared files are of two preparations: prepare this genesis again and sign that one"])
 
     try:
         home.check(ledger_id)  # again before the first write of all, the lock's own file

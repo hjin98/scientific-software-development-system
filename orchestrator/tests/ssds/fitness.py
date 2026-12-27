@@ -449,15 +449,16 @@ def _git_readers(module: _Module) -> list[tuple[str, int]]:
     return found
 
 
-def durable_calls(src: Path, shared: frozenset[str]) -> dict[str, Counter[str]]:
+def durable_calls(src: Path, shared: frozenset[str], *scripts: Path) -> dict[str, Counter[str]]:
     """Every call that can change a file, a folder or a repository, by the outermost function it stands in, in ``src/ssds``
-    outside ``core/`` (Phase H H4R7): of ``MUTATIONS``, of an opener that may write, of a function of ``shared`` (as
+    outside ``core/`` and in ``scripts``, as ``scripts.<name>`` (Phase H H4R7): of ``MUTATIONS``, of an opener that may write, of a function of ``shared`` (as
     ``module:name``, those named ``...git`` start Git), and of whatever starts a process, under any name an import gives.
     A Git process that only reads is left out. What cannot be told has a ``?``: a subcommand or flags that are no literal;
     one of them passed on and not called is a ``value``. A sensor, not a proof: a method is known by its name alone, but
     in ``derivation``, which can reach no file (F8), and a name an assignment gives shows as a value."""
 
-    modules = {m.name: m for m in _load(src) if m.name.split(".")[0] == SSDS and _owner(m.name) != "core"}
+    beside = [_Module(f"{SSDS}.scripts.{p.stem}", p, ast.parse(p.read_text(encoding="utf-8"))) for p in scripts]
+    modules = {m.name: m for m in [*_load(src), *beside] if m.name.split(".")[0] == SSDS and _owner(m.name) != "core"}
     bound = {name: _bound(module) for name, module in modules.items()}
     own = {name: {node.name for node in module.tree.body if isinstance(node, (ast.FunctionDef, ast.ClassDef))}
            for name, module in modules.items()}
@@ -536,7 +537,7 @@ def durable_calls(src: Path, shared: frozenset[str]) -> dict[str, Counter[str]]:
                 last = node.attr if isinstance(node, ast.Attribute) else ""
                 if known:
                     what = f"value {min(known).rpartition('.')[2] if known <= writers else min(known)}"
-                elif not names and reaches and last in (MUTATING_METHODS | methods) - {"replace"}:
+                elif not names and reaches and last in MUTATING_METHODS | methods:
                     what = f"value .{last}"
                 children = [node.value] if isinstance(node, ast.Attribute) and not names else []
             else:
@@ -569,9 +570,12 @@ def durable_problems(found: Mapping[str, Mapping[str, int]], table: Iterable[tup
 def _git_verb(argv: ast.expr | None, git: bool) -> str | None:
     """``git <subcommand>`` of an argument list that can write, or None; ``git ?`` where it is no literal."""
 
-    if isinstance(argv, ast.BinOp):
-        return _git_verb(argv.left, git)
-    rest = list(argv.elts) if isinstance(argv, (ast.List, ast.Tuple)) else []
+    def words_of(node: ast.expr | None) -> list[ast.expr]:
+        if isinstance(node, ast.BinOp):
+            return [*words_of(node.left), node.right]
+        return list(node.elts) if isinstance(node, (ast.List, ast.Tuple)) else []
+
+    rest = words_of(argv)
     if not git:
         if not rest or not _literal(rest[0]):
             return "process ?"
@@ -588,7 +592,9 @@ def _git_verb(argv: ast.expr | None, git: bool) -> str | None:
     verb = _literal(rest[0]) if rest else ""
     if not verb:
         return "git ?"
-    return f"git {verb}" if verb in WRITING_GIT and (verb != "hash-object" or "-w" in words) else None
+    if verb == "hash-object" and "-w" not in words:  # only with that option does it write
+        return None if all(map(_literal, rest)) else "git hash-object ?"
+    return f"git {verb}" if verb in WRITING_GIT else None
 
 
 def _opening(node: ast.Call, name: str, at: int) -> str | None:
