@@ -764,10 +764,12 @@ class Composition:
                               "the record again")
         return directory, summary
 
-    def admit_recovery(self, directory: Path) -> dict:
+    def admit_recovery(self, directory: Path, genesis: str | None = None) -> dict:
         """The prepared record in ``directory``, its message rebuilt from ``record.json`` and the human's signature
         attached, admitted only if everything computed again under the writer's lock still equals it. Where the
-        witnesses answered otherwise than at the preparation, without changing the record, both reports are shown."""
+        witnesses answered otherwise than at the preparation, without changing the record, both reports are shown.
+        ``genesis`` is the operator's own word, as at a restore: a folder never says which ledger this home takes up
+        (Phase H HR31)."""
 
         record, signature = _read_signed(directory, "record.json")
         source, objects, excused = None, {}, None
@@ -776,13 +778,14 @@ class Composition:
                 excused = _read_json(directory / "approver.json")
             if (directory / "source.json").exists():
                 named = _read_json(directory / "source.json")
-                source = recovery_source(None if named["path"] is None else Path(named["path"]), named["commit"],
-                                         named.get("genesis"))
+                source = recovery_source(None if named["path"] is None else Path(named["path"]), named["commit"], genesis)
             if (directory / "scope.json").exists():
                 objects["scope"] = read_whole(directory / "scope.json", JSON_BYTES)
                 decode_json(objects["scope"])
         except (OSError, ValueError, KeyError, TypeError) as exc:
             raise Refused(f"cannot read the prepared recovery in {directory}: {exc}") from None
+        if source is None and genesis is not None:
+            raise Refused("--genesis says which ledger another copy must be of, and this record continues from none")
         if not isinstance(record, dict) or record.get("kind") not in RECOVERY_KINDS:
             raise Refused(f"{directory}/record.json is no prepared {' or '.join(RECOVERY_KINDS)}")
         admission = self.admission()
@@ -1064,9 +1067,9 @@ def admission_recover(kind: str | None = typer.Argument(None, help=" or ".join(R
         if (kind is None) == (admit is None):
             raise Refused("give exactly one of KIND, to prepare a record, and --admit DIR")
         if admit is not None:
-            if any(given is not None for given in (source, head, actor, witnesses, genesis)) or lost:
-                raise Refused("--admit takes everything else from the prepared record")
-            typer.echo(json.dumps(Composition.recovering(ledger).admit_recovery(admit), indent=2, sort_keys=True))
+            if any(given is not None for given in (source, head, actor, witnesses)) or lost:
+                raise Refused("--admit takes everything but --genesis from the prepared record")
+            typer.echo(json.dumps(Composition.recovering(ledger).admit_recovery(admit, genesis), indent=2, sort_keys=True))
             return
         if kind not in RECOVERY_KINDS:
             raise Refused(f"this KIND is not prepared here: only {' or '.join(RECOVERY_KINDS)}")
@@ -1081,7 +1084,8 @@ def admission_recover(kind: str | None = typer.Argument(None, help=" or ".join(R
         raise typer.Exit(1) from None
     typer.echo(summary + f"\nprepared in {directory}\nsign it with your own key:\n"
                f"  ssh-keygen -Y sign -f <your key> -n ssds {directory / 'request-message.txt'}\n"
-               f"then admit it:\n  ssds admission recover --ledger {ledger} --admit {directory}")
+               f"then admit it:\n  ssds admission recover --ledger {ledger} --admit {directory}"
+               + ("" if genesis is None else f" --genesis {genesis}"))
 
 
 #: The MCP transport (Phase F step 8f, reading F70): JSON-RPC 2.0 over stdio, the CLI's operations through ``connect``.

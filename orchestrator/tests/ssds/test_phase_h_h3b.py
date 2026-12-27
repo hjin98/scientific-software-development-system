@@ -1134,6 +1134,8 @@ class Views(OnStores, h1c.Fixture):
                                 "reason": NOT_SHOWN + "; the witness 'w0' lies in the SSDS home"})
         said = deployment(model("LOCAL_TRUST", "FILE", str(self.root / "w")), self.home.root)
         self.assertEqual(said["reason"], NOT_SHOWN)
+        said = deployment(model("LOCAL_TRUST", "FILE", "/no\0place"), self.home.root)
+        self.assertEqual(said["reason"], NOT_SHOWN)
         said = deployment(model("TEAM", "LOG", "log:"), self.home.root)
         self.assertEqual((said["established"], said["reason"]),
                          (False, "this SSDS cannot reach the LOG witnesses ['w0', 'w1', 'w2']"))
