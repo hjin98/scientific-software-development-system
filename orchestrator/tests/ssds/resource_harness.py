@@ -2,7 +2,7 @@
 
     python -m tests.ssds.resource_harness M3 /path/to/empty-scratch
 
-M1–M4 use separate, newly made homes under scratch. JSON on stdout records each
+M1–M5 use separate, newly made homes under scratch. JSON on stdout records each
 trial. Scratch remains available for inspection. Byte counts are logical home
 sizes unless labeled free space. Sampled peaks are observations, never bounds.
 """
@@ -16,6 +16,7 @@ import multiprocessing
 import os
 import platform
 import pwd
+import re
 import shutil
 import signal
 import subprocess
@@ -36,6 +37,7 @@ from ssds.ledger import append, qualification, resources
 
 from . import test_phase_f_step9f_ii_iii as runs
 from . import test_phase_h_h1b as ledgers
+from . import test_phase_h_h3b as git_witnesses
 from ._fixtures import commit, entry, git, human_key, init_repo
 
 REPOSITORY = Path(__file__).resolve().parents[3]
@@ -456,9 +458,56 @@ def seed(ledger: ledgers.Ledger, length: int) -> None:
         raise RuntimeError("fixture prefix did not qualify")
 
 
-def measure_length(ledger: ledgers.Ledger, length: int) -> dict:
+class GitFixture(ledgers.Fixture):
+    Ledger = git_witnesses.Stores
+
+
+def witness_storage(fixture_ledgers: list[ledgers.Ledger]) -> dict:
+    return {repo.name: {"bytes": resources.home_size(repo),
+                        "loose_objects": sum(1 for obj in (repo / "objects").glob("??/*")
+                                             if re.fullmatch(r"[0-9a-f]{40}", obj.parent.name + obj.name)
+                                             and obj.is_file())}
+            for ledger in fixture_ledgers for repo in ledger.folders.values()}
+
+
+def witness_growth(before: dict, after: dict) -> dict:
+    return {"witness_stores": {name: {"before": start, "after": after[name]} for name, start in before.items()}}
+
+
+@contextlib.contextmanager
+def witness_clock(timings: dict):
+    """Time the real witness looks and writer, charging the writer's full looks to reads."""
+
+    real_look = qualification.GitWitness._look
+    real_write = append._write_witness
+    read_s = write_s = 0.0
+
+    def look(*args):
+        nonlocal read_s
+        start = time.perf_counter()
+        try:
+            return real_look(*args)
+        finally:
+            read_s += time.perf_counter() - start
+
+    def write(*args):
+        nonlocal write_s
+        start, reads_before = time.perf_counter(), read_s
+        try:
+            return real_write(*args)
+        finally:
+            write_s += time.perf_counter() - start - (read_s - reads_before)
+
+    with mock.patch.object(qualification.GitWitness, "_look", look), mock.patch.object(append, "_write_witness", write):
+        start = time.perf_counter()
+        yield
+        timings.update(ordinary_s=time.perf_counter() - start,
+                       admission_witness_read_s=read_s, admission_witness_write_s=write_s)
+
+
+def measure_length(ledger: ledgers.Ledger, length: int, *, witnesses: str | None = None) -> dict:
     root = ledger.home.root
-    access = ledgers.Access(ledger)
+    access = ledger.access()
     timings = {}
 
     def measure(name, call, *args, **kwargs):
@@ -480,7 +529,8 @@ def measure_length(ledger: ledgers.Ledger, length: int) -> dict:
 
     def ordinary():
         nonlocal position
-        position = ledger.ordinary()
+        with witness_clock(timings) if witnesses == "GIT" else contextlib.nullcontext():
+            position = ledger.ordinary()
 
     admission = measure("admission_s", calibrate, root, ordinary)
     if admission["result"] != "passed" or position != length:
@@ -502,21 +552,25 @@ def length_worker(target, *args):
         child.close()
 
 
-def length_trials(path: Path, deployment: str, length: int, repeats: int):
-    with fixture(ledgers.Fixture, path) as case:
+def length_trials(path: Path, deployment: str, length: int, repeats: int, *, witnesses: str | None = None):
+    on_git = witnesses == "GIT"
+    with fixture(GitFixture if on_git else ledgers.Fixture, path) as case:
         ledger = case.ledger(deployment)
+        start = time.perf_counter()
         with length_worker(seed, ledger, length) as child:
             child.join()
             if child.exitcode != 0:
                 raise RuntimeError(f"fixture seeding exited with {child.exitcode}")
+        seed_s = time.perf_counter() - start
         root = ledger.home.root
         settings = resources.settings(root)
         snapshot = case.root.rename(path / "seed")
 
         for repeat in range(1, repeats + 1):
             observed_context = context(path)
-            # Restore the whole fixture at its original path, including the signed FILE witness paths.
+            # Restore the whole fixture at the paths signed in the genesis, including every witness.
             shutil.copytree(snapshot, case.root)
+            before = witness_storage([ledger]) if on_git else {}
             samples = Samples(root)
             samples.begin()
             reader, sender = multiprocessing.get_context("fork").Pipe(duplex=False)
@@ -524,7 +578,7 @@ def length_trials(path: Path, deployment: str, length: int, repeats: int):
             def run():
                 reader.close()
                 with sender:
-                    sender.send(measure_length(ledger, length))
+                    sender.send(measure_length(ledger, length, witnesses=witnesses))
 
             with reader, sender, length_worker(run) as child:
                 sender.close()
@@ -535,19 +589,26 @@ def length_trials(path: Path, deployment: str, length: int, repeats: int):
                 if child.exitcode != 0:
                     raise RuntimeError(f"fixture measurement exited with {child.exitcode}")
                 samples.finish()
+            external = {"seed_s": seed_s, **witness_growth(before, witness_storage([ledger]))} if on_git else {}
             yield {"repeat": repeat, **observed_context,
                    **writer_values(samples, settings.disk_cap, settings.disk_floor, [result["calibration"]]), **result,
                    "deployment": deployment, "entries_before": length,
                    "memory_ceiling_bytes": resources.configured_ceiling(root),
-                   "witnesses": "FILE" if deployment == "LOCAL_TRUST" else "fixture folders for quorum witnesses"}
+                   "witnesses": witnesses or ("FILE" if deployment == "LOCAL_TRUST" else
+                                              "fixture folders for quorum witnesses"), **external}
             case.root.rename(path / f"repeat-{repeat}")
 
 
-def admission_trial(path: Path, count: int, *, shared: bool) -> dict:
-    with fixture(ledgers.Fixture, path) as case:
-        led = [case.ledger() for _ in range(1 if shared else count)]
+def admission_trial(path: Path, count: int, *, shared: bool, deployment: str = "LOCAL_TRUST",
+                    witnesses: str | None = None) -> dict:
+    on_git = witnesses == "GIT"
+    kind = GitFixture if on_git else ledgers.Fixture
+    external = {}
+    with fixture(kind, path) as case:
+        led = [case.ledger(deployment) for _ in range(1 if shared else count)]
         for ledger in led:
             ledger.read()
+        before = witness_storage(led) if on_git else {}
         root = case.home.root
         settings = resources.settings(root)
         operations = [ledger.ordinary for ledger in (led * count if shared else led)]
@@ -556,13 +617,19 @@ def admission_trial(path: Path, count: int, *, shared: bool) -> dict:
         reports = processes(root, operations, settings.disk_cap, settings.disk_floor,
                             schedule="concurrent", samples=samples)
         samples.finish()
+        if on_git:
+            external = {"deployment": deployment, "witnesses": witnesses, **witness_growth(before, witness_storage(led))}
         final = [ledger.chain().entries[-1].position for ledger in led]
-    with fixture(ledgers.Fixture, path / "calibration") as case:
-        ledger = case.ledger()
+    with fixture(kind, path / "calibration") as case:
+        ledger = case.ledger(deployment)
         ledger.read()
+        before = witness_storage([ledger]) if on_git else {}
         calibration = calibrate(case.home.root, ledger.ordinary)
+        if on_git:
+            calibration.update(witness_growth(before, witness_storage([ledger])))
     return {**writer_values(samples, settings.disk_cap, settings.disk_floor, reports),
-            "shared_ledger": shared, "ledger_count": len(led), "positions_after": final, "calibration": calibration}
+            "shared_ledger": shared, "ledger_count": len(led), "positions_after": final,
+            "calibration": calibration, **external}
 
 
 def run_trial(path: Path, excess: int) -> dict:
@@ -681,14 +748,23 @@ def perf_trial(checkout: Path, path: Path, excluded: Path, shape: tuple[str, ...
 
 
 def workload(which: str, scratch: Path, revision: str) -> None:
-    if which == "M1":
+    if which in ("M1", "M5"):
         if context(scratch)["filesystem"] in {"tmpfs", "ramfs"}:
-            raise ValueError("M1 requires a scratch directory on disk")
-        for deployment, length in [("LOCAL_TRUST", n) for n in (100, 400, 1600)] + [
-                ("TEAM", 400), ("HARDENED", 400)]:
+            raise ValueError(f"{which} requires a scratch directory on disk")
+        lengths = [("LOCAL_TRUST", n) for n in (100, 400, 1600)] if which == "M1" else []
+        lengths += [("TEAM", 400), ("HARDENED", 400)]
+        witnesses = "GIT" if which == "M5" else None
+        for deployment, length in lengths:
             path = scratch / f"{deployment}-{length}"
-            for result in length_trials(path, deployment, length, 5):
+            for result in length_trials(path, deployment, length, 5, witnesses=witnesses):
                 emit({"M": which, **result})
+        if which == "M5":
+            for deployment in ("TEAM", "HARDENED"):
+                for count in (2, 4, 8):
+                    for shared in (True, False):
+                        path = scratch / f"{deployment}-{count}-{'one' if shared else 'many'}"
+                        emit({"M": which, "case": "ordinary admission", "K": count, **context(scratch),
+                              **admission_trial(path, count, shared=shared, deployment=deployment, witnesses=witnesses)})
     elif which == "M2":
         old = git(REPOSITORY, "rev-parse", f"{BEFORE_H1}^{{commit}}")
         checkouts = {old: scratch / "before-h1", revision: scratch / "current"}
@@ -716,7 +792,7 @@ def workload(which: str, scratch: Path, revision: str) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("workload", choices=("M1", "M2", "M3", "M4"))
+    parser.add_argument("workload", choices=("M1", "M2", "M3", "M4", "M5"))
     parser.add_argument("scratch", type=Path, help="new or empty directory outside a ledger home")
     args = parser.parse_args(argv)
 
@@ -728,10 +804,15 @@ def main(argv: list[str] | None = None) -> int:
         scratch = new_scratch(args.scratch)
         with isolated(scratch):
             revision = git(REPOSITORY, "rev-parse", "HEAD")
+            limits_note = LIMITS
+            if args.workload == "M5":
+                limits_note += (" M5 uses M1's admission and warm-cache setup. External store sizes are logical "
+                                "lstat bytes below each store root. Witness write time excludes full witness looks "
+                                "and includes verification of new objects and ref handling.")
             emit({"M": args.workload, "scratch": str(scratch), "commit": revision,
                   "worktree_dirty": bool(git(REPOSITORY, "status", "--porcelain")),
                   "python": platform.python_version(),
-                  "git": git(REPOSITORY, "--version"), "sample_interval_s": INTERVAL, "limits": LIMITS,
+                  "git": git(REPOSITORY, "--version"), "sample_interval_s": INTERVAL, "limits": limits_note,
                   **hardware(), **context(scratch)})
             workload(args.workload, scratch, revision)
     except (OSError, ValueError, RuntimeError, resources.ResourceExhausted, subprocess.CalledProcessError) as why:
