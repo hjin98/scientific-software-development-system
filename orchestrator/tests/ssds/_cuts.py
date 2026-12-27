@@ -52,8 +52,8 @@ CALLS = {
 
 class Site(NamedTuple):
     """A line of ``DURABLE``: the row of the plan's inventory, the function, what it calls and how often, what that
-    writes, and what covers it: a class of ``test_phase_h_h4b1`` that reaches it, a test elsewhere, or a part that is still to
-    come (``-``: only the static check does)."""
+    writes, and what covers it: a class of ``test_phase_h_h4b1`` that reaches it, a class or a test elsewhere, or a part
+    that is still to come (``-``: only the static check does)."""
 
     row: str
     site: str
@@ -374,7 +374,8 @@ DURABLE = _lines("""
     A1 | ledger.qualification:Home.writer | exclusive | writer.lock | EntryAlone
     A1 | ledger.qualification:HighWaterStore.moving | exclusive | high-water.lock | EntryAlone
     A1 | ledger.qualification:HighWaterStore.advance | exclusive | high-water.lock | EntryAlone
-    A2 | ledger.append:import_commits | _fetch_product | imported objects | EntryImport
+    A2 | ledger.append:import_commits | _fetch_product | imported objects | EntryImport, test_phase_h_h4b2.Restore, \
+        test_phase_h_h4b2.OnASide
     A2 | ledger.append:_fetch_product | git fetch | a pack or loose objects | EntryImport
     A3 | ledger.append:build_entry | _blob x3, _tree x2, git ? | the entry's objects; the subcommand is commit-tree | \
         EntryAlone
@@ -385,29 +386,36 @@ DURABLE = _lines("""
     A5 | admission.engine:Admission._noticing | write_checkpoint | a notice that is missing | \
         test_phase_h_h1d1.Rest.test_a_new_witness_that_kept_its_checkpoint_gets_its_notice_back
     A6 | admission.engine:Admission._distribute | write_checkpoint | the entry's checkpoint, and with a recovery \
-        record its notice (h1d2) | EntryAlone, test_phase_h_h1d2.Older.test_it_is_offered_to_the_other_witnesses_once
+        record its notice (h1d2) | EntryAlone, test_phase_h_h4b2.GitChange, \
+        test_phase_h_h1d2.Older.test_it_is_offered_to_the_other_witnesses_once
     A6 | admission.engine:Admission._offer | write_checkpoint | a recovery record at other witnesses | \
         test_phase_h_h1d2.Older.test_it_is_offered_to_the_other_witnesses_once
     A5 A6 | ledger.append:write_checkpoint | _write_witness, retain x2 | the notice, where there is one (h1d1), then \
-        the checkpoint | EntryAlone, \
+        the checkpoint | EntryAlone, test_phase_h_h1d1.Killing, \
         test_phase_h_h1d1.Rest.test_a_new_witness_that_kept_its_checkpoint_gets_its_notice_back
     A7 | ledger.append:retain | os.open, write_all, os.fsync x2, os.link, .unlink | a file that is never replaced | \
         EntryAlone
     A8 | admission.engine:Admission.publish_retirement | write_retirement | the statement | Retirement
     A8 | ledger.append:write_retirement | _write_witness, retain | the statement | Retirement
-    A5 A6 A8 | ledger.append:_write_witness | _write_witness_object x3, git update-ref | a local Git witness | H4b-2
-    A5 A6 A8 | ledger.append:_write_witness_object | git hash-object | an object of a local Git witness | H4b-2
+    A5 A6 A8 | ledger.append:_write_witness | _write_witness_object x3, git update-ref | a local Git witness: \
+        its files in one commit | test_phase_h_h4b2.GitEntry, test_phase_h_h4b2.GitChange, \
+        test_phase_h_h4b2.GitRetirement, test_phase_h_h4b2.LateMove.test_an_entry
+    A5 A6 A8 | ledger.append:_write_witness_object | git hash-object | an object of a local Git witness | \
+        test_phase_h_h4b2.GitEntry, test_phase_h_h4b2.GitChange, test_phase_h_h4b2.GitRetirement
     A9 | admission.engine:Admission._note | publish_private | the note of a judged resolution | \
+        test_phase_h_h4b2.OnASide, test_phase_h_h1c.Ended, \
         test_phase_h_h1b.Judged.test_a_record_over_an_unheld_entry_completes_at_one_start
-    A10 | ledger.restore:source_view | git update-ref | the private view's ref | H4b-2
-    A10 | ledger.restore:borrowing | tempfile.TemporaryDirectory, .mkdir, .write_bytes | the private view, whose \
-        cuts a recovery from a source has | Recoveries
+    A10 | ledger.restore:source_view | git update-ref | the private view's ref | test_phase_h_h4b2.Restore, \
+        test_phase_h_h4b2.OnASide
+    A10 | ledger.restore:borrowing | tempfile.TemporaryDirectory, .mkdir, .write_bytes | the private view of a \
+        source, or of a damaged folder | Recoveries, test_phase_h_h4b2.Restore, test_phase_h_h4b2.Damaged
     B4 | ledger.restore:_remove | .unlink, shutil.rmtree | a new repository that an earlier request left | \
-        test_phase_h_h2c.Crashes.test_a_leftover_new_folder
+        test_phase_h_h4b2.Damaged, test_phase_h_h2c.Crashes.test_a_leftover_new_folder
     B4 | ledger.restore:replace_repository | os.rename x3 | the new repository takes the place of the lost one, which \
-        is kept | test_phase_h_h2c.Crashes.test_a_restore, test_phase_h_h2c.Crashes.test_a_record
-    B4 | ledger.restore:settle_replacement | os.rename, shutil.rmtree | a replacement that was cut, finished or undone | \
+        is kept | test_phase_h_h4b2.Damaged, test_phase_h_h4b2.Lost, \
         test_phase_h_h2c.Crashes.test_a_restore, test_phase_h_h2c.Crashes.test_a_record
+    B4 | ledger.restore:settle_replacement | os.rename, shutil.rmtree | a replacement that was cut, finished or undone | \
+        test_phase_h_h4b2.Settled, test_phase_h_h2c.Crashes.test_a_restore, test_phase_h_h2c.Crashes.test_a_record
     B4 | ledger.restore:_sync | os.fsync | the folder after each of them, no boundary (H4R6) | -
     B1 | ledger.qualification:Home.settle | publish_private | genesis.json, the pin | GenesisAdmission
     B2 | ledger.qualification:HighWaterStore.advance | publish_private | high-water.json, the mark | EntryAlone
@@ -417,7 +425,7 @@ DURABLE = _lines("""
     B4 | ledger.append:create_ledger_repository | .mkdir, git init | the ledger's repository | GenesisAdmission
     B4 | admission.genesis:_append_genesis | .rename | an unfinished repository, moved aside | GenesisRepeats
     B5 | admission.genesis:_append_genesis | write_checkpoint | the first checkpoint, after the ref moves or where \
-        it is there already | GenesisAdmission, GenesisRepeats
+        it is there already | GenesisAdmission, GenesisRepeats, test_phase_h_h4b2.NamedGenesis
     B6 | admission.genesis:host_key | .mkdir, retain | the Admission key | GenesisPreparation
     B6 | dispatcher.issue:Issuer._load_or_create | create_private | the issue key | Keys
     B6 | dispatcher.realize:RunnerKey | create_private | a runner's key | Keys
@@ -489,8 +497,8 @@ DURABLE = _lines("""
     - | ledger.append:_git | git ? | starts Git: the subcommand is its caller's | EntryAlone
     - | ledger.append:_product_git | git ? | starts Git: its callers only read | -
     - | ledger.read:_git | git ? | starts Git: its callers only read | -
-    - | ledger.read:_WitnessProcess | git ? | starts Git: the subcommand is its caller's | H4b-2
-    - | ledger.read:witness_git | _WitnessProcess, .write | starts Git, and feeds its pipe | H4b-2
+    - | ledger.read:_WitnessProcess | git ? | starts Git: the subcommand is its caller's | test_phase_h_h4b2.GitEntry
+    - | ledger.read:witness_git | _WitnessProcess, .write | starts Git, and feeds its pipe | test_phase_h_h4b2.GitEntry
     - | ledger.read:witness_tip | git ? | only reads: show-ref | -
     - | ledger.read:_WitnessProcess._exchange | os.write | a pipe | -
     - | ledger.read:_Objects | _WitnessProcess | only reads: cat-file | -

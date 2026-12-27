@@ -12,6 +12,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -44,7 +45,7 @@ from ._fixtures import commit, git, sshsig
 from .fitness import durable_calls, durable_problems
 from .test_phase_f_step10c import availability
 from .test_phase_h_h1a import Child
-from .test_phase_h_h1b import SHAPE, SUCCESSOR, Access, Killed, Ledger
+from .test_phase_h_h1b import SHAPE, SUCCESSOR, Killed, Ledger
 from .test_phase_h_h1c import LOSS
 
 SRC = Path(__file__).resolve().parents[2] / "src"
@@ -106,6 +107,7 @@ class Covers(Sweeps):
     """Each line of ``DURABLE`` that names a class as its sweep is reached by that class."""
 
     ran: frozenset[str] = frozenset()
+    PUT = 3  # the boundaries of one file at a witness
 
     def setUp(self) -> None:
         super().setUp()
@@ -114,9 +116,18 @@ class Covers(Sweeps):
     @classmethod
     def tearDownClass(cls) -> None:
         super().tearDownClass()
-        missing = {line.site for line in DURABLE if cls.__name__ in line.where.split(", ")} - set(cls.lines)
+        names = {cls.__name__ if cls.__module__ == __name__ else f"{cls.__module__.rpartition('.')[2]}.{cls.__name__}"}
+        missing = {line.site for line in DURABLE if names & {*line.where.split(", ")}} - set(cls.lines)
         if missing and cls.ran == set(unittest.defaultTestLoader.getTestCaseNames(cls)):
             raise AssertionError(f"{cls.__name__} does not reach {sorted(missing)}")
+
+    def moved(self, done: list[Effect]) -> int:
+        return through(done, "git update-ref", site="move_ref")
+
+    def put(self, done: list[Effect], site: str) -> int:
+        """How many witnesses the function ``site`` has written whole."""
+
+        return through(done, "os.link", site=site)
 
     def stood(self, done: list[Effect], changes: dict[Path, bytes], besides: str = r"\Z.") -> None:
         """The raw state (H4R7): each file that was there has its bytes and its mode, but for ``changes``, whose new ones
@@ -148,20 +159,22 @@ class Covers(Sweeps):
                 "genesis.json": canonical_json({"entry": e.data.decode(), "signature": e.signature.hex(),
                                                 "digest": e.digest})}
 
-    def beside(self, run: Callable, whole: list[Effect], first: int, read: Callable, folders: list[Path], q_a: int,
+    def beside(self, run: Callable, whole: list[Effect], first: int, read: Callable, holders: Callable, q_a: int,
                stands: Callable[[list[Effect], bool], tuple]) -> None:
         """H4R9 (C-H1). ``run`` stands still before each boundary from number ``first`` on, and a reader in another
         process runs. ``stands`` asserts the raw state there, before the reader and after it, and gives the verdict that
         is right and the head's digest. The reader waits exactly where the writer holds the mark's lock, which it then
-        lets go. ``q_a`` witnesses hold what it reports, by their own files, all the time that it reads."""
+        lets go. ``q_a`` witnesses hold what it reports, by their own files, all the time that it reads: ``holders`` gives
+        those that hold a digest."""
 
         def reading(say, wait) -> None:
             real, waits = time.sleep, []
 
             def sleep(seconds: float) -> None:
-                if not waits:
-                    say("waiting")
-                waits.append(seconds)
+                if sys._getframe(1).f_globals["__name__"] == qualification.__name__:  # not one that waits for its Git
+                    if not waits:
+                        say("waiting")
+                    waits.append(seconds)
                 real(seconds)
 
             with mock.patch.object(qualification.time, "sleep", sleep):
@@ -183,7 +196,7 @@ class Covers(Sweeps):
                 if said == "waiting":
                     waited.append(cut)
                 verdict, digest = stands(whole[:cut], said != "waiting")
-                holding = [f for f in folders if digest and [*f.glob(f"*-{digest[7:]}.json")]]
+                holding = holders(digest) if digest else []
                 writer.go()
                 if said == "waiting":
                     said = reader.hear()
@@ -197,6 +210,8 @@ class Covers(Sweeps):
 class Case(Covers, h4a3.Fixture):
     #: what the sweep's entry must say, beside its place
     sent: dict = {}
+    #: the sets that must hold it, in order, each by its letter; with more than one the entry has a notice (HR17, HR20)
+    stages = "a"
 
     def of(self, cls: str) -> Ledger:
         """A ledger at its genesis, whose reader has kept the pin and the mark, beside a second home of it."""
@@ -204,8 +219,23 @@ class Case(Covers, h4a3.Fixture):
         led = self.ledger(cls)
         led.read()
         led.second = self.second(led)
-        led.first = entered(led.repository, led.ref)
+        led.first, led.base, led.left = entered(led.repository, led.ref), 0, []
         return led
+
+    def needed(self, led: Ledger) -> tuple[list[str], int]:
+        """The witnesses in the order in which they get the entry, and how many of them admit it."""
+
+        n, q_a, *_ = SHAPE[led.cls]
+        return [w for prefix in self.stages for w in self.ids(led, prefix)], (len(self.stages) - 1) * n + q_a
+
+    def at_witness(self, led: Ledger, w: str, additions: list[dict[str, bytes]]) -> dict[Path, bytes]:
+        """The files that ``w`` has got once each of ``additions`` was written there, one after the other."""
+
+        folder = led.at(w).directory(led.name)
+        return {folder / name: data for files in additions for name, data in files.items()}
+
+    def repositories(self, led: Ledger) -> list[Path]:
+        return [led.repository]
 
     def approved(self, rec: dict, signature: str) -> dict:
         """The lifecycle entry that ``rec``'s signed approval makes."""
@@ -216,30 +246,37 @@ class Case(Covers, h4a3.Fixture):
 
     def standing(self, led: Ledger, done: list[Effect], position: int, holding: Sequence[str], mark: int,
                  statements: Sequence[str] = (), more: dict[Path, bytes] | None = None) -> Entered:
-        """The raw state: where ``position`` is 1 the ref names an entry over the first one that says what was ``sent``.
+        """The raw state: where ``position`` is 1 the ref names an entry over ``led.first``, which has the place
+        ``led.base``, that says what was ``sent``; beside it ``led.left`` are its parents.
         ``holding`` has its checkpoint, the mark is at ``mark`` and ``statements`` has the statement; nothing else is
         changed but by ``more``. The last entry."""
 
         first, state, changes = led.first, led.home.root / "state" / led.name, dict(more or {})
         ref = led.repository / ledger_ref(led.name)
-        last, folders = first, {s.id: f / led.name for s, f in led.folders.items()}
+        last, put = first, {}
         if position:
             last = entered(led.repository, ref.read_text().strip())
-            self.assertEqual(git(led.repository, "rev-parse", f"{last.commit}^1"), first.commit)
-            body = {"ledger_id": led.name, "position": 1, "prev": first.digest, "host_key_id": led.key.key_id, **self.sent}
+            self.assertEqual(git(led.repository, "rev-parse", f"{last.commit}^@").split(), [first.commit, *led.left])
+            body = {"ledger_id": led.name, "position": led.base + 1, "prev": first.digest,
+                    "host_key_id": led.key.key_id, **self.sent}
             self.assertEqual({k: json.loads(last.data)[k] for k in body}, body)
             changes[ref] = last.commit.encode() + b"\n"
-        files = self.kept_at(led.key, led.name, position, last)
+        files = self.kept_at(led.key, led.name, led.base + position, last)
+        (name, checkpoint), *_ = files.items()
+        notice = {} if len(self.stages) == 1 else {name.replace(".json", ".notice"): canonical_json(
+            {"entry": last.data.decode(), "signature": last.signature.hex()})}
         for w in holding:
-            changes.update({folders[w] / n: data for n, data in files.items() if n.endswith(f"{last.digest[7:]}.json")})
+            put[w] = [{**notice, name: checkpoint}]
         if mark:
-            self.assertGreaterEqual(len(holding), SHAPE[led.cls][1], "a mark that no admission quorum holds")
+            self.assertGreaterEqual(len(holding), self.needed(led)[1], "a mark that no admission quorum holds")
             changes[state / "high-water.json"] = files["high-water.json"]
         for w in statements:
             body = {"ledger_id": led.name, "kind": "RETIREMENT", "last_position": 1, "last_entry_digest": last.digest,
                     "successor_ledger_id": SUCCESSOR["ledger_id"], "successor_genesis_digest": SUCCESSOR["genesis_digest"]}
-            changes[folders[w] / "RETIREMENT"] = canonical_json({**body, "signatures": [
-                {"key_id": led.key.key_id, "signature": led.key.sign(retirement_message(body)).hex()}]})
+            put.setdefault(w, []).append({"RETIREMENT": canonical_json({**body, "signatures": [
+                {"key_id": led.key.key_id, "signature": led.key.sign(retirement_message(body)).hex()}]})})
+        for w, additions in put.items():
+            changes.update(self.at_witness(led, w, additions))
         self.stood(done, changes)
         return last
 
@@ -248,19 +285,20 @@ class Case(Covers, h4a3.Fixture):
         reads. Nothing is kept."""
 
         chain = led.chain()
-        held = currentness(chain, *Access(led).witness_reports(lineage_witnesses(chain)), None)
+        held = currentness(chain, *led.access().witness_reports(lineage_witnesses(chain)), None)
         return [self.verdict(led), (held.state, held.head, held.provisional), self.verdict(led.second)]
 
     def reads(self, led: Ledger, moved: int, count: int, said: int = 0) -> None:
         """H4R8: each reader's whole verdict, and the same on a copy without a cut's temporary files and loose objects."""
 
-        read = RETIRED if said else self.reading(moved, count, SHAPE[led.cls][1])
+        read = RETIRED if said else self.reading(moved, count, self.needed(led)[1])
         expected = [read, read, RETIRED if said else ("ROLLBACK", None, None) if count else ("QUALIFIED", 0, None)]
         self.assertEqual(self.seen(led), expected)
         with self.on_a_copy():
             for path in self.root.rglob("*.tmp"):
                 path.unlink()
-            git(led.repository, "prune", "--expire=now")
+            for repository in self.repositories(led):
+                git(repository, "prune", "--expire=now")
             self.assertEqual(self.seen(led), expected)
 
     def reading(self, moved: int, count: int, q_a: int) -> tuple[str, int | None, int | None]:
@@ -275,15 +313,15 @@ class Entry(Case):
 
     def rows(self, cls: str) -> dict[str, int]:
         n = SHAPE[cls][0]
-        return {"B7": 1, "A1": 6, "A3": 4, "A4": 1, "A6": 3 * n, "B2": 3}
+        return {"B7": 1, "A1": 6, "A3": 4, "A4": 1, "A6": self.PUT * n, "B2": 3}
 
     def after(self, led: Ledger, done: list[Effect], again: Callable) -> None:
         """Rows A4 and A6: before the ref moves nothing has happened, and the request is sent again. After it one start
         completes the entry, with no other one and no boundary, and the request gives its recorded decision. What the cut
         left lies there all the time."""
 
-        ids, q_a = self.ids(led, "a"), SHAPE[led.cls][1]
-        moved, count = through(done, "git update-ref"), through(done, "os.link", site="_distribute")
+        ids, q_a = self.needed(led)
+        moved, count = self.moved(done), self.put(done, "_distribute")
         last = self.standing(led, done, moved, ids[:count], through(done, "os.rename", "high-water.json"))
         self.reads(led, moved, count)
 
@@ -334,6 +372,7 @@ class EntryImport(Entry):
         led = self.of("LOCAL_TRUST")
         (self.product / "guide.md").write_text("# Guide\n\nnewer\n")
         newer = commit(self.product, "newer")
+        led.left = [newer]
         self.sent = {"entry_kind": "ABSORPTION", "obs": newer, "lifecycle": None, "records": []}
 
         def send() -> None:
@@ -356,7 +395,7 @@ class EntryImport(Entry):
         self.sweep(send, {**self.rows("LOCAL_TRUST"), "A2": 1}, lambda: self.standing(led, [], 1, ["a0"], 1), after)
 
 
-class Retirement(Case):
+class Retiring(Case):
     """Row A8 after rows A4 to A6: one statement is enough for a reader, and a start writes the rest."""
 
     def retired(self, cls: str) -> None:
@@ -370,8 +409,8 @@ class Retirement(Case):
             return led.admission().admit_lifecycle(rec, signature, None)
 
         def after(done: list[Effect]) -> None:
-            moved, count = through(done, "git update-ref"), through(done, "os.link", site="_distribute")
-            said = through(done, "os.link", "RETIREMENT")
+            moved, count = self.moved(done), self.put(done, "_distribute")
+            said = self.put(done, "publish_retirement")
             last = self.standing(led, done, moved, ids[:count], through(done, "os.rename", "high-water.json"), ids[:said])
             self.reads(led, moved, count, said)
             if not moved:
@@ -389,9 +428,11 @@ class Retirement(Case):
                 led.ordinary()
             self.assertEqual(self.standing(led, done, 1, holders, 1, stating), now)
 
-        self.sweep(send, {"B7": 1, "A1": 6, "A3": 4, "A4": 1, "A6": 3 * n, "B2": 3, "A8": 3 * n},
+        self.sweep(send, {"B7": 1, "A1": 6, "A3": 4, "A4": 1, "A6": self.PUT * n, "B2": 3, "A8": self.PUT * n},
                    lambda: self.standing(led, [], 1, ids, 1, ids), after)
 
+
+class Retirement(Retiring):
     def test_local_trust(self) -> None:
         self.retired("LOCAL_TRUST")
 
@@ -522,11 +563,17 @@ class GenesisPreparation(Genesis):
 class Admitting(Genesis):
     """Rows B1, B2, B4 and B5 (H4R2): the same command with the same signature finishes it."""
 
+    N = Q_A = 1  # the witnesses, and how many of them admit it
     ROWS = {"A1": 6, "A2": 1, "A3": 7, "A4": 1, "B1": 3, "B2": 3, "B4": 4, "B5": 3, "B7": 1}
 
-    def standing(self, done: list[Effect], signature: str, ref: bool, holds: bool, pin: bool, mark: bool) -> Entered | None:
-        """The raw state: the one entry, which is the proposal and the approval of it, its checkpoint, the pin and the mark,
-        each where it says so."""
+    def held_by(self, name: str, checkpoint: bytes, holds: int) -> dict[Path, bytes]:
+        """What the first ``holds`` witnesses have got with the checkpoint."""
+
+        return {self.folder_ / name: checkpoint} if holds else {}
+
+    def standing(self, done: list[Effect], signature: str, ref: bool, holds: int, pin: bool, mark: bool) -> Entered | None:
+        """The raw state: the one entry, which is the proposal and the approval of it, its checkpoint at ``holds``
+        witnesses, the pin and the mark, each where it says so."""
 
         changes: dict[Path, bytes] = {}
         path, state, e = self.ledger / ledger_ref("demo"), self.home.root / "state" / "demo", None
@@ -539,17 +586,19 @@ class Admitting(Genesis):
                     "obs": None, "lifecycle": with_id(record), "records": []}
             self.assertEqual({k: json.loads(e.data)[k] for k in body}, body)
             (name, checkpoint), *files = self.kept_at(key, "demo", 0, e).items()
-            changes = {path: e.commit.encode() + b"\n", **({self.folder_ / name: checkpoint} if holds else {})}
+            changes = {path: e.commit.encode() + b"\n", **self.held_by(name, checkpoint, holds)}
             changes.update({state / name: data for (name, data), there in zip(files, (mark, pin), strict=True) if there})
         self.stood(done, changes, r"/ledgers/(?!demo\.git/(refs/|packed-refs))")  # the ledger has no other ref
         return e
 
-    def admitted(self, signature: str, rows: dict[str, int], entry: bool = False, held: bool = False) -> None:
-        """``entry`` is there from the start, and its checkpoint where it is ``held``."""
+    def admitted(self, signature: str, rows: dict[str, int], entry: bool = False, held: int = 0,
+                 other: Callable = lambda *state: None) -> None:
+        """``entry`` is there from the start, and its checkpoint at ``held`` witnesses. ``other`` tries another way on
+        from each cut, on a copy."""
 
         def after(done: list[Effect]) -> None:
             ref = entry or bool(through(done, "git update-ref"))
-            holds = held or bool(through(done, "os.link", site="_append_genesis"))
+            holds = held + self.put(done, "_append_genesis")
             pin, mark = (bool(through(done, "os.rename", name)) for name in ("/genesis.json", "high-water.json"))
             e = self.standing(done, signature, ref, holds, pin, mark)
             aside = {p.name: h4a1.tree(p) for p in self.ledger.parent.glob("*.unfinished-*")}
@@ -561,7 +610,9 @@ class Admitting(Genesis):
                 for known in ({}, kept):
                     read = currentness(chain, *asked, **known)
                     self.assertEqual((read.state, read.head, read.provisional),
-                                     ("QUALIFIED" if holds else "UNQUALIFIED", 0 if holds else None, None))
+                                     ("QUALIFIED", 0, None) if holds >= self.Q_A else ("UNQUALIFIED", None, None))
+            with self.on_a_copy():
+                other(done, ref, holds, pin, mark)
             before, here = everything(self.root), h4a1.tree(self.ledger)
             if pin or mark:
                 with self.assertRaises(GenesisRefused) as why:
@@ -576,11 +627,11 @@ class Admitting(Genesis):
                 self.assertEqual({n: now[n] for n in aside}, aside, "what was moved aside is kept whole")
                 self.assertEqual([now[n] for n in now if n not in aside], [] if here is None else [here])
             self.finished()  # by a start, where the command is refused
-            self.assertIn(self.standing(done, signature, True, True, True, True), (e,) if ref else (
+            self.assertIn(self.standing(done, signature, True, self.N, True, True), (e,) if ref else (
                 entered(self.ledger, git(self.ledger, "rev-parse", ledger_ref("demo"))),))
 
         self.sweep(lambda: self.admit(signature), rows,
-                   lambda: self.standing([], signature, True, True, True, True), after)
+                   lambda: self.standing([], signature, True, self.N, True, True), after)
 
 
 class GenesisAdmission(Admitting):
@@ -594,11 +645,12 @@ class GenesisAdmission(Admitting):
 
         def stands(done: list[Effect], read: bool) -> tuple:
             pin, mark = (read or bool(through(done, "os.rename", name)) for name in ("/genesis.json", "high-water.json"))
-            return ("QUALIFIED", 0, None), self.standing(done, signature, True, True, pin, mark).digest
+            return ("QUALIFIED", 0, None), self.standing(done, signature, True, 1, pin, mark).digest
 
         whole = self.whole(lambda: self.admit(signature), self.ROWS, lambda: stands([], True))
         self.beside(lambda: self.admit(signature), whole, next(i for i, e in enumerate(whole) if e.site.endswith("settle")),
-                    lambda: qualified(HomeAccess(self.home, "demo"))[-1], [self.folder_], 1, stands)
+                    lambda: qualified(HomeAccess(self.home, "demo"))[-1],
+                    lambda digest: [*self.folder_.glob(f"*-{digest[7:]}.json")], 1, stands)
 
 
 class GenesisRepeats(Admitting):
@@ -618,7 +670,7 @@ class GenesisRepeats(Admitting):
         signature = self.ready()
         with mock.patch.object(genesis, "_settle_genesis", side_effect=Killed), self.assertRaises(Killed):
             self.admit(signature)
-        self.admitted(signature, {"A1": 6, "B1": 3, "B2": 3, "B7": 1}, entry=True, held=True)
+        self.admitted(signature, {"A1": 6, "B1": 3, "B2": 3, "B7": 1}, entry=True, held=1)
 
 
 class Operator(Case):
@@ -842,8 +894,11 @@ class Logs(Operator):
         self.composition._record_ref(self.composition.observed("main", rebind=True)[1])
 
 
-class Marks(Entry):
-    def test_a_reader_beside_an_entry(self) -> None:
+class Beside(Entry):
+    def holding(self, led: Ledger, digest: str) -> list[Path]:
+        return [p for f in led.folders.values() for p in (f / led.name).glob(f"*-{digest[7:]}.json")]
+
+    def reader(self) -> None:
         """From the move of the ref to the write of the mark (H4R9). Where the ref moves the reader needs no lock, for its
         mark is at the head already."""
 
@@ -851,7 +906,7 @@ class Marks(Entry):
         send, ids = self.request_to(led), self.ids(led, "a")
 
         def stands(done: list[Effect], read: bool) -> tuple:
-            moved, count = through(done, "git update-ref"), through(done, "os.link", site="_distribute")
+            moved, count = self.moved(done), self.put(done, "_distribute")
             mark = read and count >= q_a or through(done, "os.rename", "high-water.json")
             last = self.standing(led, done, moved, ids[:count], int(mark))
             verdict = self.reading(moved, count, q_a)
@@ -859,7 +914,12 @@ class Marks(Entry):
 
         whole = self.whole(send, self.rows("TEAM"), lambda: self.standing(led, [], 1, ids, 1))
         self.beside(send, whole, next(i for i, e in enumerate(whole) if e.kind == "git update-ref"), led.read,
-                    [f / led.name for f in led.folders.values()], q_a, stands)
+                    lambda digest: self.holding(led, digest), q_a, stands)
+
+
+class Marks(Beside):
+    def test_a_reader_beside_an_entry(self) -> None:
+        self.reader()
 
 
 #: Where the self-tests put a call: just before the ledger's ref moves, with ``home`` the SSDS home.
@@ -1053,7 +1113,7 @@ class Table(unittest.TestCase):
         for site, where in ((line.site, where) for line in DURABLE for where in line.where.split(", ")):
             with self.subTest(site, where=where):
                 module, _, name = where.partition(".") if "." in where else (__name__.rpartition(".")[2], "", where)
-                if where not in ("-", "H4b-2", "H4c"):  # a class, or one of its tests
+                if where not in ("-", "H4c"):  # a class, or one of its tests
                     case, _, test = name.partition(".")
                     named = getattr(importlib.import_module(f"{__package__}.{module}"), case)
                     self.assertTrue(issubclass(named, unittest.TestCase))

@@ -17,7 +17,7 @@ from ssds.ledger.read import entry_digest
 
 from ._fixtures import commit, entry, git
 from . import test_phase_h_h7a as h7a
-from .test_phase_h_h1b import QUORUMS, SHAPE, Access, Ledger, each
+from .test_phase_h_h1b import QUORUMS, SHAPE, Ledger, each
 from .test_phase_h_h1c import RESOLUTION
 from .test_phase_h_h1d1 import Durable
 from .test_phase_h_h1d2 import CHANGE, Homes
@@ -28,7 +28,7 @@ class Fixture(h7a.Keys, Homes):
         """What a reader finds now; nothing is kept."""
 
         chain = led.chain()
-        held = currentness(chain, *Access(led).witness_reports(lineage_witnesses(chain)),
+        held = currentness(chain, *led.access().witness_reports(lineage_witnesses(chain)),
                            led.home.high_water(led.name).get(), pin=led.home.pinned(led.name))
         return held.state, held.head, held.provisional
 
