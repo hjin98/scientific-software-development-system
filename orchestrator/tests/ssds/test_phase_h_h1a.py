@@ -759,14 +759,14 @@ class LiveObservation(Publishing):
         self.assertEqual(len(self.entries()), before)
 
     def test_every_observing_append_passes_its_observation(self) -> None:
-        """The six calls of the one commit point, the refused adoption's and H1c's included; H1c's records none."""
+        """The seven calls of the one commit point, the refused adoption's, H1c's and H2c's included; the last two record none."""
 
         import ast
         import inspect
 
         calls = [node for node in ast.walk(ast.parse(inspect.getsource(engine))) if isinstance(node, ast.Call)
                  and ast.unparse(node.func) == "self.commit"]
-        self.assertEqual(len(calls), 6)
+        self.assertEqual(len(calls), 7)
         for call in calls:
             self.assertIn("observed", [k.arg for k in call.keywords], ast.unparse(call))
 

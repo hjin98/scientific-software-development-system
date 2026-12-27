@@ -30,7 +30,7 @@ from ssds.derivation import Finding, History, Obligation, TreeSource, abandoned_
 from ssds.ledger.qualification import (ABANDONED, Checkpoint, HighWaterMark, Scope, Unjudged, WitnessModel, WitnessSpec,
                                        abandonments, enclosing_repository, host_keys, is_recovery, loss_status,
                                        named_set, noticed, qualify_segments, retires, scope_of, segments)
-from ssds.ledger.read import Chain, is_digest
+from ssds.ledger.read import Chain, Remnant, is_digest
 
 
 def _sorted_keys(keys: Mapping[str, str]) -> list[dict[str, str]]:
@@ -104,6 +104,17 @@ class Checked(Chain):
     a source has, until it is imported."""
 
     decided: bool = True
+
+
+@dataclass(frozen=True)
+class Lost(Chain):
+    """A replica that is lost or damaged (Phase H HR31): none of its entries is taken as read. ``ref`` is what stands for
+    its ledger ref, ``last`` the entry of it that was read last, and ``broken`` how many of its objects could not be."""
+
+    entries: tuple[Any, ...] = ()
+    ref: str | None = None
+    last: Remnant | None = None
+    broken: int = 0
 
 
 class _Side:
@@ -187,7 +198,8 @@ class Reading:
     first faulty place, and those of every side from that place on are ``dropped``: whatever is continued from ``chain``
     replaces them, and all they had left behind stays in evidence (HR25, HR29). The argument ``unread`` holds the
     files for which a witness gave no report (H7R3); the attribute of that name, the dropped records that could not be
-    followed.
+    followed. ``kept`` is given where a new repository takes the replica's place: it reads as ``side`` does, but only a
+    chain that the new one will hold, and it alone decides which heads count, and with what status (HR31).
 
     Silence never loosens: whatever relaxes a check needs *shown admitted* or *proved never admitted*, and everything
     between them keeps the stricter side."""
@@ -195,9 +207,10 @@ class Reading:
     def __init__(self, chain: Any, reports: Mapping[WitnessSpec, Any], statements: Mapping[WitnessSpec, Any],
                  mark: HighWaterMark | None, side: Callable[[str], Any],
                  judged: Callable[[Any], bool] = lambda entry: False, beside: Iterable[Any] = (),
-                 unread: Mapping[WitnessSpec, Iterable[Unjudged]] | None = None) -> None:
+                 unread: Mapping[WitnessSpec, Iterable[Unjudged]] | None = None,
+                 kept: Callable[[str], Any] | None = None) -> None:
         self.chain, self.reports, self.statements, self.mark, self._read = chain, reports, statements, mark, side
-        self._judged, self._unread = judged, unread or {}
+        self._judged, self._unread, self._kept = judged, unread or {}, kept
         self.keys = host_keys(chain)
         self.entries = chain.entries[: chain.readable_through + 1]
         self.held = {w: sorted((c for c in cps if c.ledger_id == chain.ledger_id and c.authentic(self.keys)),
@@ -276,7 +289,24 @@ class Reading:
                                                 if (c.position, c.entry_digest) != (last.position, last.digest)]
                    for w, cps in self.reports.items()}
         return Reading(replace(self.chain, entries=self.chain.entries[:-1]), reports, self.statements, self.mark,
-                       self._read, self._judged, beside, self._unread)
+                       self._read, self._judged, beside, self._unread, self._kept)
+
+    @cached_property
+    def _apart(self) -> Reading:
+        """The same look, with no chain at hand but those that the ledger's new repository will hold: what a start counts
+        after a crash (HR31). The heads in evidence are this one's."""
+
+        found = Reading(self.chain, self.reports, self.statements, self.mark, self._kept, self._judged, (), self._unread)
+        found.heads = self.heads
+        return found
+
+    @property
+    def aside(self) -> bool:
+        """Whether the chain may itself be a side that the ledger abandoned: a head off it that may have been admitted
+        stands at or before its last entry, and the new repository will not hold that head's chain (HR31)."""
+
+        return any(n["status"] != "PROVED_NEVER_ADMITTED" and n["position"] <= self.entries[-1].position
+                   and self._apart.beneath(n["position"], n["digest"]) is None for n in self.named)
 
     @property
     def unjudged(self) -> list[str]:
@@ -426,6 +456,8 @@ class Reading:
         return self._statuses[at]
 
     def _status(self, position: int, digest: str) -> str:
+        if self._kept is not None:
+            return self._apart.status(position, digest)
         ranks = [1 if self._under_a_possible_head(position, digest) else 0]
         chains = [side for side in self._asked(position, digest) if side.holds(position, digest)]
         for side in chains:
@@ -514,6 +546,8 @@ class Reading:
         or the mark shows it, for qualification still reads it; while a resolution nobody judged names it (HR11); and
         before a head proved never admitted unless that is proved of it too."""
 
+        if self._kept is not None:
+            return self._apart._gone
         gone = {a.get("digest") for _, a in self._records}
         kept = {(c.position, c.entry_digest) for cps in self.held.values() for c in cps} | self._claimed
         if self.mark is not None:
@@ -551,6 +585,23 @@ class Reading:
                     return True
         return False
 
+    def abandoned(self, remnants: Mapping[str, Remnant]) -> set[str]:
+        """The digests of those ``remnants`` of a damaged repository, by commit, that a record of the chain which is shown
+        admitted abandons: a head it names and what lies beneath that one; beneath a head it names as proved never
+        admitted, only what is proved so too (HR13, HR31). An entry lies beneath another where that one's ``prev`` says
+        so."""
+
+        out = set()
+        for _, a in self._records:
+            for at in [r for r in remnants.values() if r.digest == a["digest"]]:
+                while at is not None:
+                    if at.digest == a["digest"] or a["status"] != "PROVED_NEVER_ADMITTED" or type(at.position) is int \
+                            and self.status(at.position, at.digest) == "PROVED_NEVER_ADMITTED":
+                        out.add(at.digest)
+                    under = remnants.get(at.parents[0]) if at.parents else None
+                    at = under if under is not None and at.entry.get("prev") == under.digest else None
+        return out
+
     def abandons(self, entry: Any) -> bool:
         """Whether a record of the chain that is shown admitted names ``entry``, which a chain at hand holds, or a head at
         hand that lies over it (§23.8)."""
@@ -587,6 +638,8 @@ class Reading:
     def named(self) -> list[dict[str, Any]]:
         """The named set: every head that continuing from the replica's chain would abandon, with its status (HR13)."""
 
+        if self._kept is not None:
+            return self._apart.named
         return [{"position": p, "digest": d, "status": self.status(p, d)}
                 for p, d in sorted(self._claimed.union(self.heads)) if d not in self._gone]
 
@@ -768,15 +821,16 @@ class Reading:
     def fields(self, trees: TreeSource, replica: Any = None, **found: Any) -> tuple[dict[str, Any], bytes]:
         """A ``LEDGER_LOSS``'s fields and its report object. The report names each witness whole, and those that did
         not respond, and says what that leaves open (HR8). With ``replica``, the chain this one is chosen over (HR14),
-        the report names both heads. ``found`` is what else it says, where there is something: the changes that were
-        found (HR24), and the heads a redesignation leaves behind (HR22)."""
+        the report names both heads; that of a lost or damaged one is the last entry of it that was read, or null (HR31).
+        ``found`` is what else it says, where there is something: the changes that were found (HR24), and the heads a
+        redesignation leaves behind (HR22)."""
 
         last, mark = self.entries[-1], self.mark
         witnesses = sorted(self.reports, key=_order)
-        own = last if replica is None else replica.entries[-1]
+        own = last if replica is None else replica.last if isinstance(replica, Lost) else replica.entries[-1]
         report = canonical_json({
             "ledger_id": self.chain.ledger_id,
-            "replica_head": {"position": own.position, "digest": own.digest},
+            "replica_head": None if own is None else {"position": own.position, "digest": own.digest},
             **({} if replica is None else {"chosen_head": {"position": last.position, "digest": last.digest}}),
             "high_water": {"position": mark.position, "entry_digest": mark.entry_digest} if mark is not None else None,
             "witnesses": [{"id": w.id, "kind": w.kind, "location": w.location,
@@ -798,7 +852,8 @@ class Choice:
     none is a restore, all proved never admitted a ``FORK_RESOLUTION``, and anything else a ``LEDGER_LOSS``. ``S`` has no
     fault and all begin with one genesis; the caller has seen to that. ``L`` and ``own`` may be halted, at a fault that
     any check finds, and are cut there (HR28). In a step ``back`` ``S`` is ``L`` without what lies from its fault on and
-    the unfinished recovery records beneath, and any of the three records may be made (HR25)."""
+    the unfinished recovery records beneath, and any of the three records may be made (HR25). A ``Lost`` ``L`` has no
+    entry, and the caller has seen to it that ``S`` lacks none that ``L`` still shows (HR31)."""
 
     def __init__(self, reading: Reading, replica: Any, own: Any = None, back: bool = False) -> None:
         self.reading, self.chosen, self.replica, self.back, self.own = reading, reading.chain, replica, back, own
@@ -817,8 +872,10 @@ class Choice:
     @property
     def approving(self) -> tuple[Any, ...]:
         """``L`` as an approver's key is looked up in it (HR29, *Keys*): what it shares with ``S`` as ``S`` has it, and the
-        rest to its end or its fault."""
+        rest to its end or its fault. Where ``L`` is lost it is ``S`` (HR31)."""
 
+        if isinstance(self.replica, Lost):
+            return self.chosen.entries
         common = sum(1 for a, b in zip(self.chosen.entries, self.replica.entries, strict=False) if a.digest == b.digest)
         return (*self.chosen.entries[:common], *self.replica.entries[common: self.replica.readable_through + 1])
 
@@ -846,7 +903,7 @@ class Choice:
     def refused(self) -> list[str]:
         """Why no route is open at all, whatever the named set is."""
 
-        if self.back:
+        if self.back and not isinstance(self.replica, Lost):
             through, own = self.replica.readable_through, self.reading.beside[0]
             return [] if self.dropped and not self.gained and all(
                 e.position > through or is_recovery(e) and not self.reading.admitted_on(own, e.position)
@@ -895,6 +952,8 @@ class Choice:
         entry only ``S`` has, by position (HR33). ``refused`` refuses each of them; one that a record of ``S`` shown
         admitted abandons in its turn says nothing here."""
 
+        if not self.dropped:
+            return ()
         side, gained, found = self.reading.beside[0], {e.digest for e in self.gained}, []
         for e in self.dropped:
             if is_recovery(e) and e.position <= side.through and self.reading.admitted_on(side, e.position) \
@@ -1117,6 +1176,6 @@ def resolution_problems(fields: Any, expected: Mapping[str, Any]) -> list[str]:
     return problems
 
 
-__all__ = ["Checked", "Choice", "NO_RETIREMENT_SHOWN", "Reading", "abandoned_by", "controls", "controls_problems",
+__all__ = ["Checked", "Choice", "Lost", "NO_RETIREMENT_SHOWN", "Reading", "abandoned_by", "controls", "controls_problems",
            "entries_shown", "in_force", "loss_problems", "names_read", "new_model", "redesignation_problems", "report_ref",
            "resolution_problems", "witnesses_named"]
