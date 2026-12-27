@@ -20,7 +20,7 @@ import selectors
 import stat
 import subprocess
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -1014,6 +1014,178 @@ def entry_commits(repo: Path, ledger_id: str) -> list[str]:
     return found
 
 
+# -- what a damaged repository still holds (Phase H HR31) ----------------------------------
+
+
+@dataclass(frozen=True)
+class Remnant:
+    """An entry found in a damaged repository: it names the ledger and is signed by an Admission key of its genesis.
+    Nothing else about it is proved, its place included. ``entry`` is empty where the signed bytes are no JSON object."""
+
+    commit: str
+    parents: tuple[str, ...]
+    digest: str
+    entry: Mapping[str, Any]
+
+    @property
+    def position(self) -> Any:
+        return self.entry.get("position")
+
+
+def stored_files(repo: Path) -> dict[str, tuple[int, ...]] | None:
+    """Every file and folder of ``repo`` with its size, time and number, or None where nothing is there. Git answers for an
+    object it may not open as for none, so each file is opened and each folder listed, the parent too: ``OSError`` where
+    one cannot be."""
+
+    def told(why: OSError) -> None:
+        raise why
+
+    if not repo.parent.exists() or repo.name not in os.listdir(repo.parent):
+        return None
+    found = {}
+    for folder, _, names in os.walk(repo, onerror=told):
+        for path in (folder, *(os.path.join(folder, name) for name in names)):
+            descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            try:
+                info = os.fstat(descriptor)
+            finally:
+                os.close(descriptor)
+            found[path] = (info.st_size, info.st_mtime_ns, info.st_ino)
+    return found
+
+
+def stored_ref(repo: Path, ledger_id: str) -> str | None:
+    """What stands in ``repo`` for the ledger ref, whatever it is, or None where nothing does. Git is not asked: it says
+    "none" for one it cannot read."""
+
+    ref = ledger_ref(ledger_id)
+    try:
+        return (repo / ref).read_bytes()[:200].decode("utf-8", "backslashreplace").strip()
+    except FileNotFoundError:
+        pass
+    try:
+        lines = (repo / "packed-refs").read_bytes().decode("utf-8", "backslashreplace").splitlines()
+    except FileNotFoundError:
+        return None
+    return next((line.partition(" ")[0] for line in lines if line.partition(" ")[2] == ref), None)
+
+
+def unusable_packs(repo: Path) -> list[str]:
+    """Each pack of ``repo`` that Git cannot use, with the reason. Git passes over one without a sound index and says
+    nothing, and calls every object missing in one that is not its index's."""
+
+    folder, out = repo / "objects" / "pack", []
+    for pack in sorted({path.with_suffix(".pack") for kind in ("*.pack", "*.idx") for path in folder.glob(kind)}):
+        index = pack.with_suffix(".idx")
+        if not index.exists():
+            out.append(f"{pack} has no index")
+            continue
+        listed = index.read_bytes()
+        table = 8 if listed[:4] == b"\xfftOc" else 0  # version 2 has a header before its table
+        if len(listed) < table + 1064 or hashlib.sha1(listed[:-20], usedforsecurity=False).digest() != listed[-20:]:
+            out.append(f"the index of {pack} is damaged")
+            continue
+        if not pack.exists():
+            out.append(f"{index} has no pack")
+            continue
+        with open(pack, "rb") as opened:
+            head, size = opened.read(12), opened.seek(0, os.SEEK_END)
+            opened.seek(max(size - 20, 0))
+            end = opened.read()
+        if size < 32 or head[:4] != b"PACK" or head[4:8] not in (b"\0\0\0\2", b"\0\0\0\3") \
+                or head[8:] != listed[table + 1020: table + 1024] or end != listed[-40:-20]:
+            out.append(f"{pack} does not match its index")
+    return out
+
+
+class _Remains:
+    """Object reads from a damaged repository: one that is missing or broken gives None, is noted in ``broken``, and stops
+    nothing."""
+
+    def __init__(self, repo: Path) -> None:
+        self.repo, self.broken, self._objects = repo, set(), None
+
+    def _asked(self, name: str, ask: Callable[[_Objects], Any]) -> Any:
+        self._objects = self._objects or _Objects(self.repo)
+        try:
+            return ask(self._objects)
+        except ChainRejected:  # Git may have ended, or not have been read to the end of its answer
+            self.close()
+            self.broken.add(name)
+            return None
+
+    def read(self, name: str, kind: str) -> bytes | None:
+        return self._asked(name, lambda objects: objects.read(name, kind)[1])
+
+    def files(self, tree: str) -> dict[bytes, tuple[int, str]]:
+        return {path: (mode, oid) for mode, path, oid in self._asked(tree, lambda o: o._entries(tree, b"")) or ()}
+
+    def close(self) -> None:
+        if self._objects is not None:
+            self._objects.close()
+            self._objects = None
+
+
+def remnants(repo: Path, ledger_id: str, keys: Mapping[str, str], ref: str | None = None, starts: Iterable[str] = (),
+             every: bool | None = None) -> tuple[dict[str, Remnant], set[str]]:
+    """The entries by commit that can still be read in ``repo``, and the objects found missing or broken. Looked at is
+    every commit that the commit ``ref`` and each of ``starts`` that is there lead to, over every gap that lets the walk go
+    on. Where ``ref`` is None or does not read as an entry, nothing says what the ledger's ref reached: then every commit
+    that ``repo`` holds is looked at (SD-434), unless ``every`` says otherwise."""
+
+    look, found, seen = _Remains(repo), {}, set()
+
+    def kind(oid: str) -> bytes | None:
+        said = _git(repo, ["cat-file", "-t", oid], check=False)
+        return said.stdout.strip() if said.returncode == 0 else None
+
+    def walk(waiting: list[str]) -> None:
+        while waiting:
+            commit = waiting.pop()
+            if commit in seen:
+                continue
+            seen.add(commit)
+            lines = (look.read(commit, "commit") or b"").partition(b"\n\n")[0].decode("ascii", "replace").split("\n")
+            parents = tuple(line[7:] for line in lines if line.startswith("parent ") and is_commit(line[7:]))
+            waiting += parents
+            files = look.files(lines[0][5:]) if lines[0].startswith("tree ") else {}
+            if not files.keys() >= {b"entry.json", b"entry.sig"}:
+                continue
+            for _, oid in look.files(files[b"objects"][1]).values() if b"objects" in files else ():
+                look.read(oid, "blob")
+            entry_json, signature = (look.read(files[name][1], "blob") for name in (b"entry.json", b"entry.sig"))
+            if entry_json is None or signature is None \
+                    or not any(verify_host(key, entry_message(entry_json), signature) for key in keys.values()):
+                continue
+            try:
+                entry = json.loads(entry_json)
+            except (ValueError, RecursionError):
+                entry = None
+            entry = entry if isinstance(entry, dict) else {}
+            if not entry or entry.get("ledger_id") == ledger_id:
+                found[commit] = Remnant(commit, parents, entry_digest(entry_json, signature), entry)
+
+    try:
+        what = None if ref is None else kind(ref)
+        if ref is not None and what is None:
+            look.broken.add(ref)
+        walk([oid for oid in starts if kind(oid) == b"commit"] + ([ref] if what == b"commit" else []))
+        if every or every is None and ref not in found:
+            listed = [line.split() for line in _git(repo, ["cat-file", "--batch-all-objects", "--batch-check"]
+                                                    ).stdout.decode("ascii", "replace").splitlines()]
+            look.broken.update(fields[0] for fields in listed if len(fields) != 3)
+            walk([fields[0] for fields in listed if len(fields) == 3 and fields[1] == "commit"])
+    finally:
+        look.close()
+    return found, look.broken
+
+
+def reachable(repo: Path, commit: str) -> frozenset[str]:
+    """Every commit that ``commit`` leads to, itself included."""
+
+    return frozenset(_git(repo, ["rev-list", commit]).stdout.decode("ascii").split())
+
+
 def read_chain(repo: Path, ledger_id: str, head: str | None = None) -> Chain:
     """The verified chain of ``ledger_id`` in ``repo``, at ``head`` or at the ledger ref."""
 
@@ -1050,11 +1222,12 @@ __all__ = [
     "HARDENED", "git_environment",  # every Git process outside Core
     "ACTOR_RE", "CONSULTATION_REASONS", "TARGET_TYPES",  # L8e: the member guards' and the policy's (R156-R160)
     "MEMORY_NONE_REASON", "MEMORY_SLOTS",
-    "OBSERVATION_TIER", "PEM_READER_CAUSES", "PEM_TRIGGERS", "RECOVERY_LIFECYCLE", "RawEntry", "RecordIndex", "SCHEMA_VERSION", "SUPPORT_TIER",
+    "OBSERVATION_TIER", "PEM_READER_CAUSES", "PEM_TRIGGERS", "RECOVERY_LIFECYCLE", "RawEntry", "RecordIndex", "Remnant", "SCHEMA_VERSION", "SUPPORT_TIER",
     "CUTOVER_RULESET", "JOINT_FIXTURE_SYSTEMS", "is_subject_cutover", "is_baseline", "is_rollback",
     "is_subject_rollback", "is_unit_rollback", "rollback_form_refusal", "CONTROL_RE", "HUMAN_CARRIER_PREFIX", "L8I_RULESET", "L8KN_RULESET", "MODE_INHERITANCE_SYSTEMS", "SUPPORTED_SYSTEMS", "SYSTEM_RULESET", "SchemaViolation", "entry_commits", "entry_digest", "entry_violations", "human_key_id", "is_commit", "is_digest", "is_mode", "is_token", "index_records",
-    "is_unit", "ledger_head", "ledger_ref", "read_chain", "read_raw", "record_id", "record_violations", "submits", "tier", "transformation_id",
-    "lifecycle_message", "verify_chain", "verify_sshsig", "with_id",
+    "is_unit", "ledger_head", "ledger_ref", "newer_version", "reachable", "read_chain", "read_raw", "record_id", "record_violations", "remnants",
+    "stored_files", "stored_ref", "submits", "tier", "transformation_id",
+    "lifecycle_message", "unusable_packs", "verify_chain", "verify_sshsig", "with_id",
 ]
 
 from .schema import is_frame, source_ref

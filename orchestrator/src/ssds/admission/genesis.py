@@ -66,6 +66,7 @@ from ssds.ledger.read import (
     verify_sshsig,
     with_id,
 )
+from ssds.ledger.restore import settle_replacement
 from .checks import CREDENTIAL_PATTERNS, ENTROPY_BITS, _TOKEN, _entropy, genesis_refusal, guarded_member, secret_detected
 from .request import AdmissionHalted
 
@@ -416,6 +417,15 @@ def signing_key(home: "AdmissionHome", ledger_id: str, known: Iterable[str] | No
     return key
 
 
+def _put_back(home: "AdmissionHome", ledger_id: str) -> None:
+    """Settle a replacement of the ledger's repository that a crash interrupted: that ledger exists (Phase H HR31)."""
+
+    try:
+        settle_replacement(home.ledger_repository(ledger_id))
+    except (OSError, AppendFailed) as why:
+        raise HomeRefused(f"an interrupted replacement of the ledger's repository cannot be settled: {why}") from None
+
+
 def _existing(home: "AdmissionHome", ledger_id: str) -> str | None:
     """What this home shows of a ledger ``ledger_id`` that was already there: its repository, a high-water mark or a
     pinned genesis, or that one of these cannot be read; None when it shows nothing. It says so only for as long as the
@@ -673,6 +683,7 @@ def prepare_genesis(spec: GenesisSpec, home: "AdmissionHome", trees: TreeSource)
     genesis = digest = message = None
     try:
         with home.writer(spec.ledger_id):
+            _put_back(home, spec.ledger_id)
             existing = _existing(home, spec.ledger_id)
             if existing is not None:
                 raise HomeRefused(existing)
@@ -830,6 +841,7 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str, *,
         # (SN1). The entry counts again for the copy the home pins, a JSON string of it (HR10).
         resources.check_disk(home.root, _own_growth(entry, policy, analyzers), "the genesis")
         with home.writer(ledger_id) as writer:  # the first writer of this ledger (Phase H HR6)
+            _put_back(home, ledger_id)
             # both locks before the first question, so that no answer is older than a wait (Phase H H4R2)
             with home.high_water(ledger_id).moving(writer) as locks:
                 # a preparation may have written since: what was verified before the wait must still be there (H7R1)
