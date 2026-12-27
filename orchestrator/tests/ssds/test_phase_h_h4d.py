@@ -12,6 +12,7 @@ from ssds.admission.genesis import AdmissionHome, admit_genesis
 from ssds.admission.request import request_id, request_message
 from ssds.cli import HomeAccess
 from ssds.derivation import Consequences, F, T, Workflow, derive
+from ssds.derivation.state import triple_key
 from ssds.interface.operations import Session, qualified
 from ssds.ledger.qualification import GitWitness, currentness, lineage_witnesses
 from ssds.ledger.read import ChainRejected, ledger_ref, read_chain, with_id
@@ -21,10 +22,15 @@ from . import test_phase_h_h3b as h3b
 from . import _rollback_fixture, test_admission_genesis
 from . import test_gate_lift_l8i_integration as l8i
 from ._fixtures import admission_body, commit, git, record, sshsig
-from ._scenario import adjudication, attested, challenge, content
+from ._scenario import adjudication, attested, challenge, content, on_record
 from .test_admission_requests import RequestFixture, finding
 from .test_gate_lift_l9h_adoption import AdoptionFixture
 from .test_phase_g_step8c_ii import External
+
+
+def requalify(support):
+    """The records S3's ``REQUALIFY`` obligations name, one each (Manual §23.6)."""
+    return sorted(rid for o in Consequences(support).obligations if o.kind == "REQUALIFY" for rid in o.about)
 
 
 class Currentness(h3b.OnStores, h2c.Fixture):
@@ -356,8 +362,9 @@ class KnownLoss(h3b.GenesisFixture, External):
         self.assertEqual(self.state().current(rec["id"]), T)
         return rec
 
-    def lose_suffix(self, *, position=None, newer_product=False, surfaced=False):
-        """Plan §3.8, Manual §23.6. Actually admit the suffix, lose its replica, and sign a real loss."""
+    def lose_suffix(self, change=None, *, position=None, newer_product=False, surfaced=False):
+        """Plan §3.8, Manual §23.6. Actually admit the suffix, lose its replica, and sign a real loss. ``change``
+        admits the lost entries, one or more; without it they are one absorption."""
         if position is not None:
             while self.entries()[-1].position < position:
                 n = self.entries()[-1].position + 1
@@ -366,12 +373,18 @@ class KnownLoss(h3b.GenesisFixture, External):
         if position is not None:
             self.assertEqual(retained.position, position)
         product_at_r = git(self.product, "rev-parse", "HEAD")
-        (self.product / "src" / "tool.py").write_text("import sys\n")
-        newer = commit(self.product, "the product read by the lost entry")
+        branches = [line.split() for line in git(self.product, "for-each-ref", "--format=%(refname) %(objectname)",
+                                                 "refs/heads").splitlines()]
         self.addCleanup(git, self.product, "reset", "--hard", product_at_r)
-        self.admission.absorb(self.entries(), newer)
-        lost = self.entries()[-1]
-        self.assertEqual((lost.position, lost.entry["obs"]), (retained.position + 1, newer))
+        if change is None:
+            (self.product / "src" / "tool.py").write_text("import sys\n")
+            newer = commit(self.product, "the product read by the lost entry")
+            self.admission.absorb(self.entries(), newer)
+            self.assertEqual(self.entries()[-1].entry["obs"], newer)
+        else:
+            change()
+        suffix = self.entries()[retained.position + 1:]
+        lost = suffix[-1]
         self.assertEqual(qualified(self.access)[-1].head_digest, lost.digest)
         repository = self.home.ledger_repository("demo")
         side = None
@@ -379,16 +392,19 @@ class KnownLoss(h3b.GenesisFixture, External):
             side = self.root / f"{self.home.root.name}-abandoned.git"
             git(self.root, "clone", "--mirror", "--quiet", str(repository), str(side))
         git(repository, "update-ref", ledger_ref("demo"), retained.commit)
-        (repository / "objects" / lost.commit[:2] / lost.commit[2:]).unlink()
+        for entry in suffix:
+            (repository / "objects" / entry.commit[:2] / entry.commit[2:]).unlink()
         if not newer_product:
+            for ref, at in branches:
+                git(self.product, "update-ref", ref, at)
             git(self.product, "reset", "--hard", product_at_r)
             self.assertEqual(git(self.product, "rev-parse", "HEAD"), product_at_r)
         self.assertEqual(qualified(self.access)[-1].state, "ROLLBACK")
         prepared = self.admission.prepare_recovery("LEDGER_LOSS", self.human())
         fields = prepared.record["fields"]
         self.assertEqual(fields["retained"], {"position": retained.position, "digest": retained.digest})
-        self.assertEqual(fields["abandoned"], [{"position": lost.position, "digest": lost.digest,
-                                                "status": "KNOWN_ADMITTED"}])
+        self.assertEqual(fields["abandoned"], [{"position": entry.position, "digest": entry.digest,
+                                                "status": "KNOWN_ADMITTED"} for entry in suffix])
         objects = {} if prepared.scope is None else {"scope": prepared.scope}
         boundary = self.admission.admit_lifecycle(prepared.record, sshsig(self.private, prepared.message), None,
                                                   objects=objects, source=prepared.source)
@@ -415,8 +431,7 @@ class KnownLoss(h3b.GenesisFixture, External):
                 self.assertFalse(after.s.cont(acceptance["id"]))
                 prior = derive(self.access.chain(), self.trees, position=10)
                 self.assertEqual((prior.current(older["id"]), prior.current(acceptance["id"])), (F, T))
-                self.assertEqual([o.about for o in Consequences(after).obligations if o.kind == "REQUALIFY"],
-                                 [(acceptance["id"],)])
+                self.assertEqual(requalify(after), [acceptance["id"]])
                 history = Session(self.access, self.trees).ask("history", "guide")
                 self.assertEqual(history["head"]["digest"], boundary.digest)
                 self.assertIn((acceptance["id"], "HISTORICAL"),
@@ -424,7 +439,37 @@ class KnownLoss(h3b.GenesisFixture, External):
                 self.assertNotIn(lost.digest, str(history))
                 fresh = self.acceptance(note=("renewed",))
                 self.assertEqual(self.state().current(fresh["id"]), T)
-                self.assertEqual([o.about for o in Consequences(self.state()).obligations if o.kind == "REQUALIFY"], [])
+                self.assertEqual(requalify(self.state()), [])
+
+    def test_a_lost_challenge_or_upholding_leaves_the_judgment_withheld(self):
+        # The workplan: "L11 raised a blocking challenge on, or upheld one against, (A, S, R). j_A is not current."
+        # What was lost blocks nothing after the boundary, so only the boundary withholds j_A. That is derivation alone.
+        for lost in ("challenge", "upholding", "both"):
+            with self.subTest(lost=lost):
+                self.start("TEAM")
+                a = self.acceptance()
+                key = triple_key(**a["target"])
+                c = challenge(a["target"], blocking=lost != "upholding", actor=self.human())
+                upholding = adjudication(c["id"], "UPHELD", actor=self.human())
+                if lost == "upholding":
+                    self.admit_records(c)
+                self.assertEqual(self.state().current(a["id"]), T)
+
+                def change():
+                    if lost != "upholding":
+                        self.admit_records(c)
+                    if lost != "challenge":
+                        self.admit_records(upholding)
+                    self.assertEqual(self.state().s.status1(key), "BLOCKED" if lost == "challenge" else "REVOKED")
+
+                self.lose_suffix(change)
+                after = self.state()
+                self.assertEqual((after.current(a["id"]), after.s.status1(key)), (F, "CLEAR"))
+                self.assertEqual((c["id"] in after.s.records, upholding["id"] in after.s.records),
+                                 (lost == "upholding", False))
+                self.assertEqual(requalify(after), [a["id"]])
+                fresh = self.acceptance(note=("renewed",))
+                self.assertEqual((self.state().current(fresh["id"]), self.state().current(a["id"])), (T, F))
 
     def test_product_newer_is_absorbed_without_reviving_authority(self):
         for cls in h1b.SHAPE:
@@ -454,6 +499,15 @@ class KnownLoss(h3b.GenesisFixture, External):
                                  (F, F, F))
                 self.assertFalse(after.s.cont(consultation))
                 self.assertIn(imported, after.s.records)
+                # "withheld until re-consulted": the old consultation carries no import, a new one does
+                stale = self.importing(consultation, n=1)
+                self.assertFalse(self.admitted(self.as_human(stale), stale["id"])[0])
+                again = self.consultation(n=2)
+                self.assertEqual(self.dispatch(again), (True, ()))
+                self.assertEqual(self.state().valid("model"), F)
+                renewed = self.importing(again["id"], n=2)
+                self.assertEqual(self.admitted(self.as_human(renewed), renewed["id"]), (True, ()))
+                self.assertEqual((self.state().valid("model"), self.state().current(imported)), (T, F))
 
     def test_dismissal_withheld_but_restrictive_upholding_stays(self):
         for cls, outcome in itertools.product(h1b.SHAPE, ("DISMISSED", "UPHELD")):
@@ -472,13 +526,17 @@ class KnownLoss(h3b.GenesisFixture, External):
                 self.assertEqual(after.s.open(c["id"]), outcome == "DISMISSED")
                 self.assertEqual(after.s.in_force(disposition["id"]), outcome == "UPHELD")
                 self.assertEqual(after.s.status1(a["id"]), "BLOCKED" if outcome == "DISMISSED" else "REVOKED")
+                # one per permissive record or relaxer in effect at R: a revoked acceptance is not, nor an upholding
+                self.assertEqual(requalify(after),
+                                 sorted((a["id"], disposition["id"])) if outcome == "DISMISSED" else [])
 
     def test_only_counter_challenge_upholding_is_withheld(self):
         for cls, outcome in itertools.product(h1b.SHAPE, ("DISMISSED", "UPHELD")):
             with self.subTest(cls=cls, outcome=outcome):
                 self.start(cls)
                 a = self.acceptance()
-                c = challenge({"record": a["id"]}, actor=self.human())
+                key = triple_key(**a["target"])
+                c = challenge(a["target"], blocking=False, actor=self.human())
                 self.admit_records(c)
                 upholding = adjudication(c["id"], "UPHELD", actor=self.human())
                 self.admit_records(upholding)
@@ -487,7 +545,10 @@ class KnownLoss(h3b.GenesisFixture, External):
                 answer = adjudication(counter["id"], outcome, actor=self.human())
                 self.admit_records(answer)
                 self.assertFalse(self.state().s.open(counter["id"]))
-                self.assertEqual(self.state().s.status1(a["id"]), "REVOKED" if outcome == "DISMISSED" else "BLOCKED")
+                self.assertEqual(self.state().s.status1(key), "REVOKED" if outcome == "DISMISSED" else "CLEAR")
+                # the workplan names the triple: its status is the subject's, beside the record's own currentness
+                self.assertEqual((self.state().valid("guide"), self.state().current(a["id"])),
+                                 (F if outcome == "DISMISSED" else T, T))
                 self.lose_suffix()
                 after = self.state()
                 self.assertIn(counter["id"], after.s.records)
@@ -495,7 +556,10 @@ class KnownLoss(h3b.GenesisFixture, External):
                 self.assertEqual(after.s.open(counter["id"]), outcome == "UPHELD")
                 self.assertEqual(after.s.in_force(answer["id"]), outcome == "DISMISSED")
                 self.assertTrue(after.s.in_force(upholding["id"]))
-                self.assertEqual(after.s.status1(a["id"]), "REVOKED")
+                self.assertEqual(after.s.status1(key), "REVOKED")
+                self.assertEqual((after.valid("guide"), after.current(a["id"])), (F, F))
+                self.assertEqual(requalify(after),
+                                 sorted([a["id"]] + [answer["id"]] * (outcome == "UPHELD")))
 
     def test_attestation_scope_challenge_and_second_boundary(self):
         from ssds.ledger.append import append_entry, write_checkpoint
@@ -513,10 +577,14 @@ class KnownLoss(h3b.GenesisFixture, External):
                 self.assertIn("SCHEMA_UNSUPPORTED", dict(decision.refused).get(attestation["id"], decision.reasons))
                 # The workplan reserves continuity for derivation. Seed an authenticated fixture entry after
                 # demonstrating the Admission refusal, and keep the boundary itself on the real recovery path.
-                c = challenge({"record": attestation["id"]}, actor=self.human())
+                # The second challenge does not block, so only its upholding withdraws the attestation (Manual §23.7).
+                blocking, c = (challenge({"record": attestation["id"]}, blocking=blocks, actor=self.human())
+                               for blocks in (True, False))
+                dismissed, upheld = (adjudication(rec["id"], outcome, actor=self.human())
+                                     for rec, outcome in ((blocking, "DISMISSED"), (c, "UPHELD")))
                 records_at_head = [([attestation], T)]
                 if form == "COMPLEMENT":
-                    records_at_head.append(([c], F))
+                    records_at_head += [([blocking], F), ([dismissed, c], T), ([upheld], F)]
                 for records, expected in records_at_head:
                     last = self.entries()[-1]
                     body = admission_body(last.position + 1, self.baseline, self.baseline, records=records)
@@ -630,30 +698,46 @@ class KnownLoss(h3b.GenesisFixture, External):
                                 sig = sshsig(producer.private, producer.admission.lifecycle_message(retirement))
                                 producer.admission.admit_lifecycle(retirement, sig, None)
 
-    def test_acknowledged_or_reclassified_report_reopens(self):
+    def test_answered_and_reclassified_reports_reopen(self):
+        # The workplan: "a CRITICAL human question and a MATERIAL finding are pending at R; one was acknowledged by a
+        # human, one was reclassified [...] After the boundary, all are open in the inspector view".
         from .test_gate_lift_l8m_derivation import find
         from ssds.derivation.reports import Reports
 
-        for cls, kind in itertools.product(h1b.SHAPE, ("HUMAN_DECISION", "MATERIALITY_RECLASSIFICATION")):
-            with self.subTest(cls=cls, kind=kind):
+        for cls in h1b.SHAPE:
+            with self.subTest(cls=cls):
                 self.start(cls, system="ssds-rules/3")
                 acceptance = self.acceptance()
-                report = with_id({**finding(materiality="MATERIAL", note=kind), "actor": self.human()})
-                self.admit_records(report)
-                before = find(Workflow(self.state()), report=report["id"])
-                self.assertIsNotNone(before)
-                if kind == "HUMAN_DECISION":
-                    closing = record(kind, target={"obligation": before.id}, actor=self.human(), outcome="ACKNOWLEDGE")
-                else:
-                    closing = record(kind, target={"record": report["id"]}, actor=self.human(), outcome="ROUTINE")
-                self.admit_records(closing)
-                self.assertIsNone(find(Workflow(self.state()), report=report["id"]))
+                question = record("HUMAN_QUESTION", target={"units": ["guide"]}, actor=self.human(),
+                                  fields={"materiality": "ROUTINE"}, reason=["DECISION_NEEDED"])
+                known, lowered = (with_id({**finding(materiality="MATERIAL", note=note), "actor": self.human()})
+                                  for note in ("acknowledged", "reclassified"))
+                reports = [question["id"], known["id"], lowered["id"]]
+                pending = ["CRITICAL", "MATERIAL", "MATERIAL"]
+
+                def shown():
+                    view = Session(self.access, self.trees).inspect()["answer"]
+                    rows = {(e["evidence_core"].get("record") or {}).get("id"): e["key"]["c"] for e in view["entries"]}
+                    return [rows.get(report) for report in reports]
+
+                self.admit_records(question, known, lowered)
+                self.assertEqual(shown(), pending)
+                attention = {report: find(Workflow(self.state()), report=report).id for report in reports}
+                closing = [record("HUMAN_DECISION", target={"obligation": attention[question["id"]]},
+                                  actor=self.human(), outcome="MOOT"),  # a question is answered or moot
+                           record("HUMAN_DECISION", target={"obligation": attention[known["id"]]}, actor=self.human(),
+                                  outcome="ACKNOWLEDGE"),
+                           record("MATERIALITY_RECLASSIFICATION", target={"record": lowered["id"]}, actor=self.human(),
+                                  outcome="ROUTINE")]
+                self.admit_records(*closing)
+                self.assertEqual(shown(), [None, None, None])
                 self.lose_suffix()
                 after = Workflow(self.state())
                 self.assertEqual(after.d.current(acceptance["id"]), F)
-                self.assertEqual(find(after, report=report["id"]).id, before.id)
-                self.assertEqual(Reports(after).materiality(report["id"])[0], "MATERIAL")
-                self.assertFalse(after.s.cont(closing["id"]))
+                self.assertEqual(shown(), pending)
+                self.assertEqual({report: find(after, report=report).id for report in reports}, attention)
+                self.assertEqual(Reports(after).materiality(lowered["id"])[0], "MATERIAL")
+                self.assertFalse(any(after.s.cont(rec["id"]) for rec in closing))
 
 
 class GitGenesis(h3b.Spoiled):
@@ -678,7 +762,18 @@ class DemotionOnGit(GitGenesis, l8i.SignedCarrier):
 
 
 class AdoptionOnGit(GitGenesis, AdoptionFixture):
-    pass
+    def accepted(self, note=()):
+        from .test_gate_source_schema2 import at_schema
+
+        target = self.triple()
+        acceptance = self.as_human(record("ACCEPTANCE", target=target, outcome="PASS",
+                                          basis=[content("guide", target["rev"])], reason=list(note)))
+        acceptance, attestation = map(at_schema, attested(acceptance))
+        attestation = with_id({**attestation, "target": {"record": acceptance["id"]}})
+        decision = self.send(acceptance, attestation)
+        self.assertIn(acceptance["id"], decision.admitted, decision)
+        self.assertEqual(self.workflow().d.current(acceptance["id"]), T)
+        return acceptance
 
 
 class RetainedChanges(unittest.TestCase):
@@ -724,9 +819,102 @@ class RetainedChanges(unittest.TestCase):
                     self.assertEqual(after.s.tenure("p"), restored_at if restored else None)
                     self.assertEqual(after.current(former["id"]), F)
 
+    def test_a_lost_demotion_leaves_the_retained_judgment_withheld(self):
+        # The workplan: "L11 demoted A into part of P. j_A is not current; no ACC counts it; A requalifies only by a
+        # fresh acceptance after the boundary (which may cite j_A by identity)"; with the restoration lost too, "j_A
+        # and nothing else is in the retained ledger, and it stays withheld". With the product still at the demotion,
+        # "the next entry absorbs it, adding drift and quarantine; the authority outcome is identical".
+        for variant in ("demoted", "restored", "newer product"):
+            with self.subTest(variant=variant):
+                with _rollback_fixture.fixture(partial(DemotionOnGit, deployment_class="TEAM")) as f:
+                    parent, former = f.acceptance("s1"), f.acceptance("p")
+                    plan, = f.derive().s.of_kind("PLAN_ACCEPTANCE")
+                    before, tenure, newer = f.derive().s.view.structure.decl, f.derive().s.tenure("p"), []
+
+                    def change():
+                        f.prepare_change("demote", l8i.PROMOTED, l8i.NESTED)
+                        f.review()
+                        f.publish_change()
+                        self.assertEqual(f.derive().s.view.structure.subj("p"), "s1")
+                        if variant == "restored":
+                            f.prepare_change("restore", l8i.NESTED, l8i.PROMOTED)
+                            newer.append(f.acceptance("p", frame=f.frame(), basis=f.source_basis(parent))["id"])
+                            f.review()
+                            f.publish_change()
+                            self.assertEqual(f.derive().s.view.structure.subj("p"), "p")
+
+                    f.access = HomeAccess(f.home, "demo")
+                    _, lost, boundary, _ = KnownLoss.lose_suffix(f, change, newer_product=variant == "newer product")
+                    self.assertGreater(lost.position, boundary.position)
+                    self.assertFalse(f.derive().s.s0.quarantine)
+                    if variant == "newer product":
+                        observed = git(f.product, "rev-parse", "HEAD")
+                        f.admission.absorb(f.entries(), observed)
+                        self.assertEqual(f.last().entry["obs"], observed)
+                        self.assertIn(("p", "subject"), f.derive().s.s0.quarantine)
+                    after = f.derive()
+                    self.assertEqual((after.s.view.structure.decl, after.s.tenure("p")), (before, tenure))
+                    self.assertEqual((after.current(former["id"]), after.valid("p")), (F, F))
+                    self.assertFalse(set(newer) & set(after.s.records))
+                    self.assertEqual(requalify(after), sorted((plan, parent["id"], former["id"])))
+                    if variant != "newer product":
+                        fresh = f.acceptance("p", basis=[on_record(former["id"], "identity")])
+                        self.assertEqual((f.derive().current(fresh["id"]), f.derive().current(former["id"])), (T, F))
+
+    def test_a_lost_stricter_ruleset_is_not_in_force(self):
+        # The workplan: "L11 adopted a stricter ruleset. The LEDGER_LOSS re-establishes the ruleset by human gate;
+        # retained acceptances are withheld; requalified acceptances must satisfy the re-established ruleset."
+        with _rollback_fixture.fixture(partial(AdoptionOnGit, deployment_class="TEAM")) as f:
+            data, retained = f.policy([f.human()]), f.history().ruleset(f.history().last)
+            acceptance = f.accepted()
+            f.access = HomeAccess(f.home, "demo")
+
+            def change():
+                f.enact(data)
+                self.assertEqual(f.workflow().s.policy.get("D3", "missing_record_stakeholders"), [f.human()])
+
+            _, _, boundary, _ = KnownLoss.lose_suffix(f, change)
+            self.assertEqual(boundary.lifecycle["fields"]["controls"]["ruleset"], retained)
+            self.assertEqual(f.history().ruleset(boundary.position), retained)
+            self.assertFalse(f.workflow().s.policy.get("D3", "missing_record_stakeholders"))
+            self.assertEqual(f.workflow().d.current(acceptance["id"]), F)
+            f.accepted(note=("renewed",))
+            self.assertEqual(f.workflow().d.current(acceptance["id"]), F)
+
+    def test_a_lost_superseding_assessment_leaves_the_retained_evidence_withheld(self):
+        # The workplan: "L11 superseded a passing assessment. The retained assessment and realization are withheld;
+        # the evidence obligation reopens; a fresh realization or assessment after the boundary discharges it."
+        from ssds.dispatcher import realize
+        from . import test_gate_slice2b as gates
+
+        class EvidenceOnGit(GitGenesis, gates.Evidence):
+            pass
+
+        with _rollback_fixture.fixture(partial(EvidenceOnGit, deployment_class="TEAM")) as f:
+            real = f.realized(gates.runs.GOOD)
+            passing = f.assess(real, "PASS")
+            self.assertEqual(f.status(), "holding")
+            newer = []
+
+            def change():
+                newer.append(f.assess(real, "FAIL", supersedes=[passing["id"]])["id"])
+                self.assertTrue(f.gate_workflow().s.superseded(passing["id"]))
+                self.assertNotEqual(f.status(), "holding")
+
+            f.access = HomeAccess(f.home, "demo")
+            KnownLoss.lose_suffix(f, change)
+            after = f.gate_workflow()
+            self.assertNotIn(newer[0], after.s.records)
+            self.assertFalse(after.s.cont(real["id"]) or after.s.cont(passing["id"]))
+            self.assertEqual(f.status(), "UNAVAILABLE")
+            with mock.patch.object(realize.Budget, "not_before", return_value=0):  # not the retry's delay
+                again = f.realized(gates.runs.GOOD)
+            self.assertNotEqual(again["id"], real["id"])
+            f.assess(again, "PASS")
+            self.assertEqual(f.status(), "holding")
+
     def test_ruleset_adoption_is_reestablished_by_loss(self):
         from ssds.admission.ruleset import digest
-        from .test_gate_source_schema2 import at_schema
 
         for cls in h1b.SHAPE:
             with self.subTest(cls=cls):
@@ -736,14 +924,7 @@ class RetainedChanges(unittest.TestCase):
                     adoption, prepared = f.enact(data)
                     self.assertNotEqual(digest(data), old_policy)
                     self.assertEqual(f.history().ruleset(adoption)["policy"], digest(data))
-                    target = f.triple()
-                    acceptance = f.as_human(record("ACCEPTANCE", target=target, outcome="PASS",
-                                                   basis=[content("guide", target["rev"])]))
-                    acceptance, attestation = map(at_schema, attested(acceptance))
-                    attestation = with_id({**attestation, "target": {"record": acceptance["id"]}})
-                    decision = f.send(acceptance, attestation)
-                    self.assertIn(acceptance["id"], decision.admitted, decision)
-                    self.assertEqual(f.workflow().d.current(acceptance["id"]), T)
+                    acceptance = f.accepted()
                     f.access = HomeAccess(f.home, "demo")
                     change = f.admission.prepare_recovery("WITNESS_SET_REDESIGNATION", f.human(),
                                                           witnesses=f.named(cls, "n"))
