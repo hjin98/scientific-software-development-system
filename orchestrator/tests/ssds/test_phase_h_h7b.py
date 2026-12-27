@@ -492,7 +492,7 @@ def every_reader(sc) -> dict:
     w = Workflow(sc.derive())
     session = Session.__new__(Session)  # over a fixture chain, with no home
     session.presented = SimpleNamespace(ledger_id="demo", entries=1, state="CURRENT", head={}, current=True,
-                                        withheld=(), qualification=None, workflow=w, gate_receipt=None)
+                                        withheld=(), qualification=None, workflow=w, gate_receipt=None, witness_set=None)
     session.doctrine = lambda _commit, _path: None
     out = {"status": session.status(), "inspect": Renderer(w, {}, lambda *_: None).inspector(),
            "open": {o.id: session.open(o.id) for o in w.obligations},
