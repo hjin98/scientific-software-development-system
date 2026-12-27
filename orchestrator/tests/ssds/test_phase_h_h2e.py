@@ -8,7 +8,9 @@ from __future__ import annotations
 import contextlib
 import copy
 import json
+import os
 import shutil
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from unittest import mock
@@ -17,8 +19,9 @@ from typer.testing import CliRunner
 
 from ssds import cli
 from ssds.admission import engine
-from ssds.admission.engine import EntryInvalid, Source
+from ssds.admission.engine import Admission, EntryInvalid, Source
 from ssds.admission.loss import Reading
+from ssds.dispatcher import home
 from ssds.ledger.append import import_commits
 from ssds.ledger.read import human_key_id, with_id
 
@@ -535,6 +538,30 @@ class OnlyInTheSource(Unread):
                                      places(revoked) if sound else [])
 
 
+    @each("TEAM")
+    def test_the_gate_asks_again_after_the_import(self, led: Ledger) -> None:
+        """The check decides just after the import, and no more when the gate looks again: it does not go by its first look."""
+
+        led, source, revoked, later = self.scene(led.cls, True)
+        directory, before = self.signs(self.prepares(led, RESOLUTION, [revoked], source=source)), self.evidence(led)
+        recordable, evidence, again = Admission._recordable, Admission._evidence, []
+
+        def looks(admission, kind, at, imported):
+            again.append(imported)
+            return recordable(admission, kind, at, imported)
+
+        def undecided(admission, chain, commit):
+            found = evidence(admission, chain, commit)
+            return replace(found, decided=False) if again == [False, True] and found is not None else found
+
+        with mock.patch.object(Admission, "_recordable", looks), mock.patch.object(Admission, "_evidence", undecided):
+            said = json.loads(self.run_command(led, "--admit", directory, code=1))["refused"]
+        self.assertEqual(again, [False, True])
+        self.assertEqual(said, UNAPPROVED)
+        self.assertEqual(self.evidence(led), before)
+        self.assertEqual(self.admits(led, directory), 2)
+
+
 class Shown(Approval):
     """The list of entries is what the human was shown, and the gate goes by no other."""
 
@@ -618,6 +645,42 @@ class Shown(Approval):
                 self.assertEqual(refused, {"refused": f"{directory} holds another preparation of this record, and nothing is "
                                                       "added to it: prepare the record again"})
                 self.assertEqual(self.files(directory), first)
+
+    def test_two_preparations_at_the_same_moment(self) -> None:
+        """The second one runs whole just before the first one's directory gets its name."""
+
+        for same in (True, False):
+            with self.subTest(same=same), self.one_second():
+                led, (chain,) = self.scene("ROTATE")
+                rename, inner = os.rename, []
+
+                def late(*args, led=led, chain=chain, same=same, rename=rename, inner=inner, **kwargs):
+                    if not inner:
+                        inner.append(None)
+                        if not same:
+                            self.bring(led, chain)
+                        inner[0] = self.prepares(led, LOSS, [] if same else [chain[0]])
+                        inner.append(self.files(inner[0]))
+                    return rename(*args, **kwargs)
+
+                with mock.patch.object(home.os, "rename", late):
+                    if same:
+                        self.assertEqual(self.prepares(led, LOSS, []), inner[0])
+                    else:
+                        refused = json.loads(self.run_command(led, *self.asked(LOSS), code=1))
+                        self.assertIn("holds another preparation of this record", refused["refused"])
+                self.assertEqual(self.files(inner[0]), inner[1])
+                self.assertEqual([p.name for p in inner[0].parent.iterdir()], [inner[0].name])
+
+    def test_a_preparation_that_is_cut_short(self) -> None:
+        """Until the directory has its name there is none, and the same preparation then succeeds."""
+
+        with self.one_second():
+            led, _ = self.scene("ROTATE")
+            with mock.patch.object(home.os, "rename", side_effect=KeyboardInterrupt):
+                self.run_command(led, *self.asked(LOSS), code=130)
+            directory = self.prepares(led, LOSS, [])
+            self.assertEqual([p.name for p in directory.parent.iterdir()], [directory.name])
 
     def test_the_same_preparation_twice(self) -> None:
         for brought in (False, True):

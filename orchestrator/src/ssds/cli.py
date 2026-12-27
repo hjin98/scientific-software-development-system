@@ -689,10 +689,7 @@ class Composition:
             files["approver.json"] = json.dumps(prepared.showing["excused"], indent=2, sort_keys=True).encode() + b"\n"
         state, identity = self.state(), prepared.record["id"]
         directory = state.path(self._recovery_parts(identity, "record.json")).parent
-        # who creates the first file writes the others too; whoever finds it there only compares
-        if state.create_private(self._recovery_parts(identity, "record.json"), files["record.json"]):
-            for name, data in files.items():
-                state.create_private(self._recovery_parts(identity, name), data)
+        state.create_private_directory(self._recovery_parts(identity, "record.json")[:-1], files)
         for name in (*files, "approver.json"):
             path = directory / name
             if (path.read_bytes() if path.exists() else None) != files.get(name):
