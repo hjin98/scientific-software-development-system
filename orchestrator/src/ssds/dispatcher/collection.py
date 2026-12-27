@@ -66,10 +66,11 @@ class Collector:
         workspace = self.workspaces.materialize(state.h.ledger_id, state.h.tree(position))
         try:
             saved = {"run": workspace.run_id, "base": base, "location": self.publisher.collection_location()}
-            created = self.journal.home.create_private(parts, canonical_json(saved))
         except BaseException:
             self.workspaces.remove(workspace)
             raise
+        # A failed sync can leave the binding visible. Keep the workspace when publication is uncertain (D9).
+        created = self.journal.home.create_private(parts, canonical_json(saved))
         if not created:
             self.workspaces.remove(workspace)
             return self._handoff_from(state, issued["envelope"], base, self.journal.home.read_private(parts))
