@@ -102,13 +102,14 @@ def _missing(ledger_repo: Path, commits: Sequence[str]) -> list[str]:
             or _git(ledger_repo, ["rev-list", "--quiet", "--objects", c, "--not", "--all"], check=False).returncode != 0]
 
 
-def import_commits(ledger_repo: Path, source_repo: Path, commits: Sequence[str], *, home: Path | None = None) -> None:
+def import_commits(ledger_repo: Path, source_repo: Path, commits: Sequence[str], *, home: Path | None = None,
+                   locks: Sequence[int] = ()) -> None:
     """Copy referenced content commits into a dedicated ledger repository so entries can keep them reachable.
 
     With ``home``, the SSDS home the ledger lies in, the import takes its disk gate first (Phase G GR58): the estimate
     is :func:`import_estimate`, and after the import the home is measured again, an overrun of the cap or the floor
     stopping the command before any entry is appended; the fetched objects stay unreferenced for 13c. Genesis takes
-    one gate for itself and imports without ``home``.
+    one gate for itself and imports without ``home``. The Git process that writes holds ``locks`` until it ends.
 
     A failed import is an answer about the commits only where the product's own Git cannot walk their whole history:
     ``AppendFailed``. Where it can, or was killed or could not start, it is ``AppendUnavailable`` (Phase H H9R5)."""
@@ -121,7 +122,7 @@ def import_commits(ledger_repo: Path, source_repo: Path, commits: Sequence[str],
             from . import resources
 
             resources.check_disk(home, import_estimate(ledger_repo, source_repo, missing), "the object import")
-        _fetch_product(ledger_repo, source_repo, missing)
+        _fetch_product(ledger_repo, source_repo, missing, locks)
     except AppendUnavailable:
         raise
     except AppendFailed as why:
@@ -175,7 +176,7 @@ def _product_git(repo: Path, args: list[str], data: bytes | None = None) -> subp
         raise AppendUnavailable(f"git could not run: {exc}") from None
 
 
-def _fetch_product(ledger_repo: Path, source_repo: Path, commits: Sequence[str]) -> None:
+def _fetch_product(ledger_repo: Path, source_repo: Path, commits: Sequence[str], locks: Sequence[int] = ()) -> None:
     """The one read of the product repository here (Phase G GR41, F-G11-1). A local-path fetch starts
     ``upload-pack`` inside the product repository. Git strips command-line ``-c`` values and the graft, shallow and
     replace overrides before starting it, so only ``HOME``, ``GIT_CONFIG_GLOBAL`` and ``GIT_CONFIG_NOSYSTEM`` reach
@@ -198,7 +199,7 @@ def _fetch_product(ledger_repo: Path, source_repo: Path, commits: Sequence[str])
     # owns the controlled repack (Phase G GR58, RN5).
     result = _git(ledger_repo, ["-c", "protocol.file.allow=always", "-c", "gc.auto=0", "-c", "maintenance.auto=false",
                                 "-c", "core.alternateRefsCommand=:", "fetch", "--quiet", "--no-tags", "--", str(source), *commits],
-                  extra={"GIT_ALLOW_PROTOCOL": "file"}, check=False)
+                  extra={"GIT_ALLOW_PROTOCOL": "file"}, check=False, locks=locks)
     if result.returncode != 0:
         raise AppendFailed(_said(result))
     complete = _git(ledger_repo, ["rev-list", "--quiet", "--objects", *commits, "--not", "--all"], check=False)

@@ -22,8 +22,10 @@ every candidate and ``TASK_RESULT`` (F1, ``shadow_boundary``).
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import secrets
+from bisect import bisect_left
 from itertools import chain as contexts_in_order
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
@@ -55,15 +57,16 @@ from ssds.derivation import rollback_problems  # 7b-iii's shared lifecycle owner
 from ssds.derivation import rollback_exits, unit_rollback_codes  # 7b-iii-R5/R7: native unit exits at integration
 from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, HostKey, append_entry, import_commits,
                                 retirement_body, retirement_statement, seal, write_checkpoint, write_retirement)
-from ssds.ledger.restore import append_on_side, restore_head, source_view
+from ssds.ledger.restore import (append_on_side, borrowing, discard_rebuilt, rebuild, replace_repository, replacing,
+                                 restore_head, settle_replacement, source_view)
 from ssds.ledger.qualification import (NOTICE_BOUND, RECOVERY_RECORDS, SETTLE_ATTEMPTS, Checkpoint, FileWitness,
                                        HighWaterMark, HomeRefused, Notice, PinnedGenesis, Qualification, Scope,
                                        StateRefused, WitnessModel, WitnessSpec, asked, checkpoint_body,
                                        checkpoint_message, currentness, host_keys, is_recovery, lineage_witnesses,
                                        noticed, publish_private, qualify, qualify_segments, readable_ledger, retires,
                                        same_ledger, scope_of, segments, stages)
-from ssds.ledger.read import (ChainRejected, CUTOVER_RULESET, JOINT_FIXTURE_SYSTEMS, TARGET_TYPES, is_rollback, is_subject_cutover, is_unit_cutover, rollback_form_refusal, MODE_INHERITANCE_SYSTEMS, LedgerEntry, entry_violations, is_commit, read_chain, record_id, record_violations,
-                              submits, transformation_id, verify_sshsig, with_id)
+from ssds.ledger.read import (ChainRejected, CUTOVER_RULESET, JOINT_FIXTURE_SYSTEMS, TARGET_TYPES, is_rollback, is_subject_cutover, is_unit_cutover, rollback_form_refusal, MODE_INHERITANCE_SYSTEMS, LedgerEntry, Remnant, entry_violations, is_commit, newer_version, reachable, read_chain, record_id, record_violations, remnants,
+                              stored_files, stored_ref, submits, transformation_id, torn_packs, unusable_packs, verify_sshsig, with_id)
 
 from .authenticate import authenticate, reissued_tasks, retained, retained_attestations, stored_attestations
 from .authorize import authorize
@@ -73,7 +76,7 @@ from .checks import (changes_content, content_identity, gate_reference_diagnosti
 from .genesis import NOTHING_SIGNED, AdmissionHome, KeyUnusable, kept_for_ledger, signing_key
 from .lifecycle import (IDENTITY_KINDS, identity_problems, lifecycle_message, lifecycle_problems, migration_problems,
                         redaction_problems, retirement_problems)
-from .loss import Checked, Choice, Reading, entries_shown, in_force as loss_in_force, new_model, controls_problems, \
+from .loss import Checked, Choice, Lost, Reading, entries_shown, in_force as loss_in_force, new_model, controls_problems, \
     misplaced, _reordered, statements_shown, witnesses_named
 from .reach import Reach, Wanted
 from .currency import Currency
@@ -298,10 +301,32 @@ class Decision:
 class Source:
     """Another chain of the ledger, as an operator names it (Phase H HR13): an absolute local path to a replica or a
     clone, and the entry commit to continue from, by default the one its ledger ref is at. With no path it is the
-    replica's own chain up to that commit: a step back (HR25)."""
+    replica's own chain up to that commit: a step back (HR25). ``genesis`` is the digest of the ledger's genesis entry, for
+    a home that pins none and whose replica does not show it (HR31)."""
 
     path: Path | None
     head: str | None = None
+    genesis: str | None = None
+
+
+#: What gives the trees, the commit graph and the parent reader of a repository, while it is open.
+Readers = Callable[[Path], contextlib.AbstractContextManager[tuple[Any, Any, Any]]]
+
+
+@dataclass
+class _Damaged:
+    """A replica that is lost or damaged, while a request puts a new repository in its place (Phase H HR31)."""
+
+    why: str
+    held: contextlib.ExitStack  # everything that is open meanwhile
+    files: dict[str, tuple[int, ...]] | None = None  # what the folder held when it was first read; None without one
+    torn: int = 0  # how many of its packs are damaged
+    ref: str | None = None  # what stands for its ledger ref
+    remains: Path | None = None  # a private view of the objects it still holds
+    view: Path | None = None  # the one of the source, or that same one
+    pin: PinnedGenesis | None = None
+    kept: frozenset[str] = frozenset()  # the commits that the new repository will hold
+    rebuilt: Path | None = None  # the new repository
 
 
 @dataclass(frozen=True)
@@ -354,6 +379,11 @@ class Admission:
     #: ``OPT_IN_LIFECYCLE``; no production composition passes it, so they stay refused on every real ledger
     lifecycle_kinds: frozenset[str] = field(default=frozenset(), kw_only=True)
     fixture_offers: bool = field(default=False, kw_only=True)
+    #: the readers of another repository, which the composition root supplies: a chain is judged in one before it takes
+    #: the place of a lost or damaged replica (Phase H HR31); unset, such a replica stays refused
+    readers: Readers | None = field(default=None, kw_only=True)
+    #: is given what :meth:`_damage_shown` says, before anything of such a replica is replaced
+    tell: Callable[[Mapping[str, Any]], None] = field(default=lambda shown: None, kw_only=True)
 
     def __post_init__(self) -> None:
         self.home.check(self.ledger_id)
@@ -365,6 +395,9 @@ class Admission:
         #: a retirement is never undone (C-RET, "anything read during the attempt"; HR12)
         self._retirement: dict[bytes, dict[str, Any]] = {}
         self._view: Path | None = None  # a named source's, while it is open: chains are looked up there too (HR28)
+        self._lost: _Damaged | None = None
+        #: what :meth:`_damage_shown` said of the replica that was replaced last, for the command's report
+        self.damage: dict[str, Any] | None = None
         #: a chain, the verdict on it, and the answers, the mark and the pin that gave it (:meth:`qualification`; H4R1)
         self._answers: tuple[Any, Any, tuple[Any, ...]] = (None, None, ())
         self._noticed = False  # whether this start has looked for witnesses that lack a change's notice (HR21)
@@ -381,6 +414,7 @@ class Admission:
                 self.product = scratch
             elif Path(self.product).resolve() != scratch.resolve():
                 raise ValueError("Admission's product repository is its publisher's scratch repository (R94, R95)")
+        self._resumed()
 
     # -- the Admission key (§23.2, §25.2; Phase H H7R1) --------------------------------------------------------------
 
@@ -856,6 +890,8 @@ class Admission:
             raise RetirementRefused(tuple(self._retirement.values()), trial) from why
 
     def _pinned(self) -> PinnedGenesis | None:
+        if self._lost is not None:
+            return self._lost.pin
         try:
             return self.home.pinned(self.ledger_id)
         except StateRefused as why:
@@ -865,7 +901,8 @@ class Admission:
     def _writer(self) -> Iterator[bool]:
         """The writer's lock (Phase H HR6, S-14), over every write that can admit something. The outermost operation
         takes it and what it calls runs inside; the value says whether it was taken here, so that whatever was read
-        before is read again. A wait that ends without it halts."""
+        before is read again. A wait that ends without it halts. A replacement of the repository that a crash interrupted
+        is settled first (HR31)."""
 
         if self._writing is not None:
             yield False
@@ -876,10 +913,22 @@ class Admission:
         except (OSError, HomeRefused) as why:
             raise AdmissionHalted(f"no writer's lock: {why}") from None
         try:
+            try:
+                settle_replacement(self.repository)
+            except (OSError, AppendFailed) as why:
+                raise AdmissionHalted("an interrupted replacement of the ledger's repository cannot be settled: "
+                                      f"{why}") from None
             yield True
         finally:
             self._writing = None
             held.__exit__(None, None, None)
+
+    def _resumed(self) -> None:
+        """What every start and request looks at first: whether a crash left a replacement of the repository (HR31)."""
+
+        if replacing(self.repository):
+            with self._writer():
+                pass
 
     def _mark(self) -> HighWaterMark | None:
         try:
@@ -958,21 +1007,28 @@ class Admission:
         statements: dict[WitnessSpec, Any] = {}
         unread: dict[WitnessSpec, Any] = {}
         seen: dict[str, Any] = {}
+        lost = self._lost
 
         def side(commit: str) -> Any:
             if commit not in seen:
                 found = self._evidence(chain, commit)
                 if found is None and self._view is not None:  # the content it retains is checked once it is imported
                     found = self._side(chain, commit, self._view)
+                if found is None and lost is not None and lost.remains is not None:
+                    found = self._side(chain, commit, lost.remains)
                 seen[commit] = found
             return seen[commit]
+
+        def kept(commit: str) -> Any:
+            return side(commit) if commit in lost.kept else None
 
         waiting = dict.fromkeys((*lineage_witnesses(chain), *witnesses))
         while True:  # each witness is asked once
             for known, answers in zip((reports, statements, unread), self._ask(chain, waiting, self._pinned()),
                                       strict=True):
                 known.update(answers)
-            found = Reading(chain, reports, statements, self._mark(), side, self._was_judged, beside, unread)
+            found = Reading(chain, reports, statements, self._mark(), side, self._was_judged, beside, unread,
+                            None if lost is None else kept)
             waiting = dict.fromkeys(w for m in (Reach(found).reached if follow else ()) for w in m.witnesses
                                     if w not in reports)
             if not waiting:
@@ -1050,6 +1106,8 @@ class Admission:
         try:
             yield
         except RetirementRefused as why:
+            if self._lost is not None:  # nothing in place can be completed
+                raise
             with self._refusing(why.trial):
                 chain = chain or self.chain()
                 if chain.entries and _retiring(chain.entries[-1]):
@@ -1292,6 +1350,7 @@ class Admission:
         ``UNQUALIFIED``, ``ROLLBACK`` or ``FORK`` (§23.4). What a crash of this host interrupted is completed first
         (:meth:`_completed`); a request a completed entry decided is then found by its identity."""
 
+        self._resumed()
         chain, held, _ = self._completed(*self._settled())
         if self._ends_retired(chain):
             # a held LINEAGE_RETIREMENT is the ledger's last entry: its statement's publication is completed, also when
@@ -1678,7 +1737,8 @@ class Admission:
     def commit(self, entry: Mapping[str, Any], head: LedgerEntry, objects: Mapping[str, bytes] | None = None,
                referenced: Iterable[str] = (), *, observed: str | None = None, evidence: Any = _STORED,
                judged: Mapping[str, Any] | None = None, replaced: str | None = None,
-               fresh: WitnessModel | None = None, notices: int = 0) -> Any:
+               fresh: WitnessModel | None = None, notices: int = 0,
+               placing: Callable[[Callable[[], Any]], Any] | None = None) -> Any:
         """Append ``entry`` by the ledger's single-ref compare-and-swap (§21.3; a loss raises ``AppendRefused``),
         distribute its checkpoint, and report it only once a witness quorum holds it, raising the high-water mark
         (§22.4: "only then is the request reported admitted"). An entry not yet held stays provisional: Admission
@@ -1702,16 +1762,14 @@ class Admission:
         ``judged`` is a ``FORK_RESOLUTION`` this gate has just judged: its note is written before the append (HR11).
         ``replaced`` is the replica's head where ``head`` ends another side: the ref moves from it (HR14). ``fresh`` is
         the new set the entry puts in force: it is asked again after the last wait, whether it answers and holds nothing
-        (HR19). ``notices`` are the bytes of the notices the entry leaves in this home.
+        (HR19). ``notices`` are the bytes of the notices the entry leaves in this home. ``placing`` is given where a new
+        repository holds the entry already: it puts that one in the ledger's place, after the note (HR31).
 
         One key is loaded once the lock is held and the ledger found where it was. It must be the one the entry names,
         and it alone signs all that this call signs, whatever happens to its file meanwhile (H7R1)."""
 
         resources.check_memory(self.home.root)
-        estimate = len(canonical_json(dict(entry))) + resources.APPEND_MARGIN + notices + sum(
-            len(v.encode("utf-8") if isinstance(v, str) else v) + resources.OBJECT_MARGIN
-            for v in (objects or {}).values())
-        resources.check_disk(self.home.root, estimate, f"appending entry {head.entry['position'] + 1}")
+        self._appending(entry, objects, notices)
         with self._writer():
             if evidence is _STORED:
                 self._still_held(head)
@@ -1720,11 +1778,13 @@ class Admission:
                     raise KeyUnusable(f"The entry was made for key {entry['host_key_id']}, and the file of the Admission "
                                       f"key of {self.ledger_id}, {self.home.admission_key(self.ledger_id)}, now holds "
                                       f"{self.key.key_id}. Ask again.")
-                if judged is not None:
+                if judged is not None and placing is None:
                     self._note(judged, head.digest)
                 moving = lambda: self._moving(evidence, observed, fresh)  # noqa: E731
                 try:
-                    if replaced is None:
+                    if placing is not None:
+                        appended = placing(moving)
+                    elif replaced is None:
                         appended = append_entry(self.repository, entry, self.key, head.commit, objects=objects,
                                                 referenced=list(referenced), moving=moving)
                     else:
@@ -1751,6 +1811,14 @@ class Admission:
                                           "(§22.4)" + _lacking(held))
                 self._offer(chain, chain.entries[appended.position])
         return appended
+
+    def _appending(self, entry: Mapping[str, Any], objects: Mapping[str, bytes] | None, notices: int) -> None:
+        """The disk gate of appending ``entry`` (Phase G GR58)."""
+
+        estimate = len(canonical_json(dict(entry))) + resources.APPEND_MARGIN + notices + sum(
+            len(v.encode("utf-8") if isinstance(v, str) else v) + resources.OBJECT_MARGIN
+            for v in (objects or {}).values())
+        resources.check_disk(self.home.root, estimate, f"appending entry {entry['position']}")
 
     def _offer(self, chain, entry: LedgerEntry) -> None:
         """Give a recovery record that its sets hold, once, to every other witness of a chain at hand that answers, so
@@ -2033,6 +2101,7 @@ class Admission:
 
         The record is scanned before anything else is done with it or its ``source`` (Phase H H7R4)."""
 
+        self._resumed()
         self._scan(record, lambda: self._continued_from(source))
         kind = record.get("kind") if isinstance(record, Mapping) else None
         if source is not None and (kind not in RECOVERY_RECORDS or guarded_member(record)):
@@ -2064,11 +2133,14 @@ class Admission:
         """The chain that a record with this ``source`` goes on from, read for :meth:`_scan` alone: no witness is asked,
         and nothing is imported."""
 
-        replica = self.chain()
         if source is None:
-            return replica
+            return self.chain()
         if source.head is not None and not is_commit(source.head):
             raise AdmissionHalted("the head that is named is no entry commit")
+        with self._replacing(source) as lost:
+            if lost is not None:
+                return read_chain(lost.view, self.ledger_id, source.head)
+        replica = self.chain()
         with contextlib.nullcontext(self.repository) if source.path is None else self._viewing(source) as view:
             chain = read_chain(view, self.ledger_id, source.head)
         if chain.entries[0].digest != replica.entries[0].digest:
@@ -2303,12 +2375,15 @@ class Admission:
         ``imported``: the chosen chain is read from the ledger's own repository, and its retained content checked. For a
         ``recovery`` anything read that shows a retirement refuses first (HR12), and what is read is followed (HR22); a
         restore is no recovery kind. A source without a path is a step back on the replica's own chain (HR25). The
-        replica, and the source beyond the chosen entry, may be halted: they are cut at their first faulty place (HR28)."""
+        replica, and the source beyond the chosen entry, may be halted: they are cut at their first faulty place (HR28).
+        Over a replica that is lost or damaged everything lies in the views that :meth:`_replacing` opened, and the chosen
+        chain, once ``imported``, in the new repository (HR31)."""
 
         with self._refusing() if recovery else contextlib.nullcontext(), contextlib.ExitStack() as held:
-            pin = self._pinned()
+            pin, lost, left = self._pinned(), self._lost, None
             back = source.path is None
-            replica = self._cut("the replica", self._whole("the replica", pin, lambda: self.chain(), begun=not recovery))
+            replica = Lost(self.ledger_id) if lost is not None else self._cut("the replica", self._whole(
+                "the replica", pin, lambda: self.chain(), begun=not recovery))
             view = self.repository if back else held.enter_context(self._viewing(source))
             own = replica if back else self._whole("the source's own head", pin, lambda: read_chain(view, self.ledger_id),
                                                    True)
@@ -2317,30 +2392,36 @@ class Admission:
                 raise AdmissionHalted(f"the source {source.path} holds no ledger ref of {self.ledger_id}, and no entry "
                                       "commit is named" if head is None else f"{head!r} is no entry commit")
             chosen = self._whole("the source", pin, lambda: read_chain(
-                self.repository if imported else view, self.ledger_id, head))
+                view if not imported else self.repository if lost is None else lost.rebuilt, self.ledger_id, head))
             for name, chain in (("the replica" if back else "the source", chosen),
                                 *([] if back or source.head else [("the source's own head", own)])):
                 if chain.halt is not None:
                     raise AdmissionHalted(_ends_before(name, chain))
-            if any(c.entries[0].digest != replica.entries[0].digest for c in (chosen, own) if c.entries):
+            if lost is None and any(c.entries[0].digest != replica.entries[0].digest for c in (chosen, own) if c.entries):
                 raise AdmissionHalted("the source begins with another genesis: it is not this ledger's (§23.8)")
-            beside = [replica]
-            if own.entries and own.entries[-1].commit not in (replica.entries[-1].commit, head):
+            beside = [replica] if lost is None else []
+            if own.entries and own.entries[-1].commit not in (*(e.commit for e in replica.entries[-1:]), head):
                 here = self._side(chosen, own.entries[-1].commit, self.repository)  # its content is there once imported
                 own = own if here is None else self._cut("the source's own chain", here)
+                left = own
                 beside.append(own)
             if imported and recovery:
                 held.close()  # as after the append, only the ledger's own repository has the chains that are looked up
+            if lost is not None:
+                lost.kept = reachable(view, head)
             reading = self.reading(chosen, [w for c in beside for w in witnesses_named(c)], beside, follow=recovery)
+            if lost is not None:
+                replica = self._remaining(reading)
             if recovery and not self._retirement:
                 self._whole_look(reading)
-            choice = Choice(reading, replica, own if len(beside) > 1 else None, back)
+            choice = Choice(reading, replica, left, back)
             if not (recovery and self._retirement):
                 self._judgeable(reading)
                 problems = choice.refused()
                 if problems:
                     raise AdmissionHalted(f"the source is refused: {'; '.join(problems)}", choice.surfaced())
-                if imported and not back and self._corrupt(chosen):
+                if (self._corrupt_in(chosen, imported) if lost is not None else
+                        imported and not back and self._corrupt(chosen)):
                     raise AdmissionHalted("the source holds a corrupt entry, or its retained content cannot be checked "
                                           f"(R116): {_ends_before('the source', self._cut('the source', chosen))}")
         if recovery and self._retirement:
@@ -2405,42 +2486,56 @@ class Admission:
         """Move the ledger to the chain ``source`` names, where that abandons nothing (Phase H HR13): no record, no
         signature. It is judged where it lies, imported, and judged again from the ledger's own repository under the
         writer's lock; the ref then moves by one compare-and-swap from the head first read. The result is qualified as
-        any other read is. Returns what moved."""
+        any other read is. Returns what moved. A replica that is lost or damaged is replaced instead (HR31)."""
 
+        self._resumed()
         with contextlib.ExitStack() as held_lock:
             try:
-                choice = self._restorable(source)
-                source = replace(source, head=choice.chosen.entries[-1].commit)
-                first = choice.replica.entries[-1].commit
-                self._import(source)
-                held_lock.enter_context(self._writer())
-                for _ in range(_CAS_ATTEMPTS):
-                    choice = self._restorable(source, imported=True)
-                    if choice.replica.entries[-1].commit != first:
-                        raise AdmissionHalted(f"the ledger moved from {first} while the source was imported")
-                    mark = choice.reading.mark
-                    try:
-                        restore_head(self.repository, self.ledger_id, source.head, first,
-                                     moving=lambda: self._moving(mark, None))
-                        break
-                    except _MarkMoved:
-                        continue
-                else:
-                    raise AdmissionHalted("the high-water mark kept moving under this restore (§23.4)")
+                if self._damage() is not None:  # what is judged of it holds only while no other request replaces it
+                    held_lock.enter_context(self._writer())
+                lost = held_lock.enter_context(self._replacing(source))
+                choice = self._restored(source, held_lock) if lost is None else self._restored_over_lost(source)
             except AppendRefused as why:
                 raise AdmissionHalted(str(why)) from None
             except resources.ResourceExhausted as why:
                 raise resources.ResourceExhausted(f"nothing is restored: {why}") from None
             except (AdmissionHalted, ChainRejected, HomeRefused, AppendFailed, OSError) as why:
                 raise AdmissionHalted(f"nothing is restored: {why}", getattr(why, "surfaced", ())) from None
+            source = replace(source, head=choice.chosen.entries[-1].commit)
             report = {"ledger_id": self.ledger_id, "restored": _names(choice.chosen.entries[-1]),
-                      "replaced": _names(choice.replica.entries[-1]), "gained": len(choice.gained),
-                      "dropped": [_names(e) for e in choice.dropped], "left_out": [_names(e) for e in choice.left_out]}
+                      "replaced": _names(choice.replica.entries[-1]) if lost is None else self.damage["last"],
+                      "gained": len(choice.gained),
+                      "dropped": [_names(e) for e in choice.dropped], "left_out": [_names(e) for e in choice.left_out],
+                      **({} if lost is None else {"damage": self.damage})}
             try:
                 _, held, _ = self._settled()
             except (AdmissionHalted, ChainRejected, OSError) as why:
                 raise AdmissionHalted(f"the ledger is restored to {source.head}, but {why}") from None
         return {**report, "state": held.state, "head": held.head, "provisional": held.provisional}
+
+    def _restored(self, source: Source, held_lock: contextlib.ExitStack) -> Choice:
+        """:meth:`restore` up to the move of the ref, over a replica that reads whole."""
+
+        if source.path is None:
+            raise AdmissionHalted("a restore without a source goes on from before the damage of a replica, and this one is "
+                                  "not damaged")
+        choice = self._restorable(source)
+        source = replace(source, head=choice.chosen.entries[-1].commit)
+        first = choice.replica.entries[-1].commit
+        self._import(source)
+        held_lock.enter_context(self._writer())
+        for _ in range(_CAS_ATTEMPTS):
+            choice = self._restorable(source, imported=True)
+            if choice.replica.entries[-1].commit != first:
+                raise AdmissionHalted(f"the ledger moved from {first} while the source was imported")
+            mark = choice.reading.mark
+            try:
+                restore_head(self.repository, self.ledger_id, source.head, first,
+                             moving=lambda: self._moving(mark, None))
+                return choice
+            except _MarkMoved:
+                continue
+        raise AdmissionHalted("the high-water mark kept moving under this restore (§23.4)")
 
     def _restorable(self, source: Source, imported: bool = False) -> Choice:
         choice = self._compared(source, imported=imported)
@@ -2463,7 +2558,8 @@ class Admission:
             raise AdmissionHalted(f"the {kind} is refused: {'; '.join(problems)}")
         if choice.back:
             with self._refusing():
-                if self._completable(choice.replica, self.qualification(choice.replica), reader=True) is not None:
+                if self._lost is None and self._completable(choice.replica, self.qualification(choice.replica),
+                                                            reader=True) is not None:
                     raise AdmissionHalted(_INTERRUPTED)
             return choice
         last, shown = choice.chosen.entries[-1], choice.last_shown
@@ -2472,6 +2568,8 @@ class Admission:
             if shown is not None and shown > choice.shared:
                 raise AdmissionHalted(f"{why}. Its last entry that is shown admitted is {shown}: name it with --head "
                                       f"{choice.chosen.entries[shown].commit}")
+            if self._lost is not None:
+                raise AdmissionHalted(f"{why}, and neither is an earlier one" if shown is None else why)
             if choice.replica.halt is not None:
                 here = self._cut_short(self.reading(choice.replica))
             else:
@@ -2505,6 +2603,13 @@ class Admission:
             raise EntryInvalid(f"a {kind} is not prepared here: only a {' or a '.join(sorted(RECOVERY_RECORDS))} is")
         if witnesses is None and kind == "WITNESS_SET_REDESIGNATION" or witnesses is not None and kind == "FORK_RESOLUTION":
             raise EntryInvalid("a new witness set is named by a WITNESS_SET_REDESIGNATION, always, and by a LEDGER_LOSS")
+        self._resumed()
+        with self._replacing(source):
+            return self._prepare(kind, actor, source, witnesses, lost)
+
+    def _prepare(self, kind: str, actor: str, source: Source | None, witnesses: Any, lost: list[str]) -> PreparedRecovery:
+        """:meth:`prepare_recovery`, once a replica that is lost or damaged was found to be so."""
+
         replica = choice = None
         if source is None:
             with self._refusing():
@@ -2527,8 +2632,10 @@ class Admission:
                 choice = self._recordable(kind, source)
             reading, chain, sides, state = choice.reading, choice.chosen, [choice.chosen, choice.replica], choice.state
             source, replica = replace(source, head=chain.entries[-1].commit), choice.replica
-            showing = {"source": {"path": None if source.path is None else str(source.path), **_names(chain.entries[-1])},
-                       "left_out": [_names(e) for e in choice.left_out]}
+            showing = {"source": {"path": None if source.path is None else str(source.path), **_names(chain.entries[-1]),
+                                  **({} if source.genesis is None else {"genesis": source.genesis})},
+                       "left_out": [_names(e) for e in choice.left_out],
+                       **({} if self._lost is None else {"damage": self._damage_shown(choice)})}
         reach, models, stated = Reach(reading), [], []
         unreadable = {digest: (position, digest) for position, digest in reach.unreadable}
         for digest in lost:
@@ -2551,7 +2658,7 @@ class Admission:
         self._proposed(reading, wanted, problems if wanted.new is not None else [])
         # as the gate's look before the import, this one finds in the source the chains that only it has (HR28)
         with contextlib.nullcontext() if source is None or source.path is None else self._viewing(source):
-            excused = reading.excused(actor, choice, imported=source is None or source.path is None)
+            excused = reading.excused(actor, choice, source is None or source.path is None and self._lost is None)
         if not excused:
             approving = [entries] if source is None else [entries, choice.approving]
             if any(actor not in trust_roots(side).humans for side in approving):
@@ -2561,15 +2668,280 @@ class Admission:
         if problems:
             raise EntryInvalid(f"the {kind} cannot be prepared: {problems}")
         self.signer()  # last, and before a person is asked to sign what could not be admitted (Phase H H7R1)
-        head, own = entries[-1], sides[-1].entries[-1]
+        head, own = entries[-1], sides[-1].entries[-1:]
         return PreparedRecovery(
             record, lifecycle_message(self.ledger_id, head.position + 1, head.digest, record), wanted.report, {
-                "follows": _names(head), "replica": {**_names(own), "state": state},
+                "follows": _names(head), "replica": {**(_names(own[0]) if own else {}), "state": state},
                 "abandoned": wanted.evidence["abandoned"], "sets": wanted.sets, "changes": wanted.reach.changes,
                 "replaces": wanted.replaces, "unreadable": wanted.reach.unreadable, "lifecycle": _lifecycles(reading),
                 "faults": _faults(reading, choice), "excused": excused,
                 "silent": [{"id": w.id, "kind": w.kind, "location": w.location} for w in reading.silent], **showing},
             source, wanted.scope)
+
+    # -- a replica that is lost or damaged (Phase H HR31) -----------------------------------------------------------
+
+    def _damage(self) -> str | None:
+        """Why the replica is lost or damaged, or None: whether it reads as a chain of this ledger's genesis."""
+
+        pin = self._pinned()
+        if self.readers is None or pin is not None and pin.digest is None:
+            return None
+        try:
+            chain = self.chain()
+        except ChainRejected as why:
+            return f"its chain cannot be read: {why}"
+        if not chain.entries:
+            return "its ledger ref names no commit that can be read" if os.path.lexists(self.repository) else \
+                "its folder is not there"
+        return None if same_ledger(chain, pin) else "it begins with another genesis than the one this home pins"
+
+    @contextlib.contextmanager
+    def _replacing(self, source: Source | None) -> Iterator[_Damaged | None]:
+        """Where a ``source`` is named over a replica that is lost or damaged, everything inside is judged on a private view
+        of that source, and on nothing in place, until :meth:`_put_in_place`. None where the replica is neither."""
+
+        if source is None or self._lost is not None:
+            yield self._lost
+            return
+        pin, why, folder = self._pinned(), self._damage(), self.repository
+        begins = pin.digest if pin is not None else source.genesis if why is not None or source.genesis is None else \
+            self.chain().entries[0].digest
+        if source.genesis not in (None, begins):
+            raise AdmissionHalted(f"in this home ledger {self.ledger_id} begins with the genesis {begins}, not with "
+                                  f"{source.genesis}")
+        if why is None:
+            yield None
+            return
+        with contextlib.ExitStack() as held:
+            held.callback(self.__dict__.update, {name: getattr(self, name) for name in (
+                "repository", "trees", "retained_trees", "ancestry", "parents", "_view", "_lost")})
+            try:
+                lost = self._opened(source, pin, _Damaged(why, held))
+            except (AdmissionHalted, ValueError, OSError, AppendFailed) as failed:
+                raise AdmissionHalted(f"the replica is lost or damaged: {why}. It is not replaced: {failed}") from None
+            try:
+                yield lost
+            except (Exception, resources.ResourceExhausted):
+                if self._writing is not None:
+                    discard_rebuilt(folder)
+                raise
+
+    def _opened(self, source: Source, pin: PinnedGenesis | None, lost: _Damaged) -> _Damaged:
+        """Read what the damaged folder holds, open the views, and judge from now on where the source lies."""
+
+        folder = self.repository
+        if pin is None and source.genesis is None:
+            raise AdmissionHalted(f"this home has no readable genesis of ledger {self.ledger_id}, so nothing says which copy is "
+                                  "right. Give the digest of its genesis entry, from your own records, with --genesis")
+        lost.files = stored_files(folder)
+        if lost.files is not None:
+            packs = unusable_packs(folder)
+            if packs:
+                raise AdmissionHalted(f"{'; '.join(packs)}. It may hold entries that nobody has seen. Repair it (git "
+                                      "index-pack, git unpack-objects -r), or move the folder away")
+            lost.torn, lost.ref = torn_packs(folder), stored_ref(folder, self.ledger_id)
+            if (folder / "objects").is_dir():
+                lost.remains = lost.held.enter_context(borrowing(folder / "objects"))
+        if source.path is not None:
+            lost.view = lost.held.enter_context(self._viewing(source))
+        elif lost.remains is None:
+            raise AdmissionHalted("its folder holds nothing to continue from: name another copy of the ledger with --from")
+        else:
+            lost.view = self._view = lost.remains
+        lost.pin = pin
+        if pin is None:
+            entries = read_chain(lost.view, self.ledger_id, source.head).entries
+            if not entries or entries[0].digest != source.genesis:
+                raise AdmissionHalted(f"the source does not begin with the genesis {source.genesis}")
+            lost.pin = PinnedGenesis.decode(PinnedGenesis.encode(entries[0]), self.ledger_id)
+        lost.held.enter_context(self._reading_in(lost.view))
+        self.repository, self._lost = lost.view, lost
+        return lost
+
+    @contextlib.contextmanager
+    def _reading_in(self, repository: Path) -> Iterator[None]:
+        """Trees, commit graph and parents are those of ``repository``."""
+
+        before = {name: getattr(self, name) for name in ("trees", "retained_trees", "ancestry", "parents")}
+        with self.readers(repository) as (trees, ancestry, parents):
+            self.trees, self.retained_trees, self.ancestry, self.parents = trees, trees, ancestry, parents
+            try:
+                yield
+            finally:
+                self.__dict__.update(before)
+
+    def _corrupt_in(self, chosen, imported: bool) -> bool:
+        """:meth:`_corrupt` over the content that the source retains or, once ``imported``, the new repository."""
+
+        try:
+            with self._reading_in(self._lost.rebuilt) if imported else contextlib.nullcontext():
+                return self._corrupt(chosen)
+        except ValueError:
+            return True
+
+    def _remaining(self, reading: Reading) -> Lost:
+        """The replica as what its folder still shows, beside ``reading``, the look at the chosen chain. Refused where the
+        folder holds an entry that the chain has not: SSDS weighs none, for its place may not be known (HR31)."""
+
+        lost, chosen = self._lost, reading.chain
+        if lost.remains is None:
+            return Lost(self.ledger_id, ref=lost.ref)
+        ref, keys = lost.ref if is_commit(lost.ref) else None, lost.pin.keys
+        off = {c.entry_commit for cps in reading.held.values() for c in cps if reading.off_chain(c.position, c.entry_digest)}
+        found, broken = remnants(lost.remains, self.ledger_id, keys, ref, off)
+        having = {e.digest for e in chosen.entries}
+        others = {r.digest: r for r in found.values() if r.digest not in having}
+        if others:  # one a record left behind counts too; if it had only the digest, it did not see what forbids going on
+            own, _ = remnants(lost.view, self.ledger_id, keys, starts=[chosen.entries[-1].commit], every=False)
+            having, named = having | {r.digest for r in own.values()}, reading.abandoned(found)
+            others = {d: r for d, r in others.items() if d not in having and (d not in named or _forbidding(r))}
+        if others:
+            raise AdmissionHalted(self._still_there(chosen, list(others.values()), {r.digest for r in found.values()}))
+        return Lost(self.ledger_id, ref=lost.ref, last=found.get(ref), broken=len(broken) + lost.torn)
+
+    def _still_there(self, chosen, entries: list[Remnant], found: set[str]) -> str:
+        """The refusal over ``entries`` that a damaged folder holds and the ``chosen`` chain has not, with the ways on.
+        ``found`` are the digests of all that was looked at there."""
+
+        said = ["its folder still holds what the chain to continue from has not: "
+                f"{'; '.join(sorted(map(_remnant, entries)))}. Any of these may also be an entry that was cut short before "
+                "it ever counted, which SSDS does not decide. Continue from a copy that has them"]
+        newer, retiring = next((r for r in entries if newer_version(r.entry)), None), any(
+            _said_of(r)[0].get("kind") == "LINEAGE_RETIREMENT" for r in entries)
+        for end in self._whole_ends(chosen):
+            way = f"its commit is {end[-1].commit}"
+            if not retiring and newer is None:
+                way = f"--head {end[-1].commit}, without --from, continues from there" \
+                    if found <= {e.digest for e in end} else f"{way}. A person who repairs the folder can go on from there"
+            said.append(f"Entry {end[-1].position} {end[-1].digest} of the replica reads whole, with all before it: {way}")
+        if retiring:
+            said.append("One of them retires the ledger: it is retired, and nothing continues it (§24.2)")
+        if newer is not None:
+            said.append(_NEWER.format(json.dumps(newer.position)))
+        if not retiring and newer is None and all(r.entry for r in entries):
+            said.append("Or a person who has read this list repairs the folder with Git, or moves "
+                        f"{self.home.ledger_repository(self.ledger_id)} away: the replica is then a lost one")
+        return f"the replica is damaged: {self._lost.why}, and {'. '.join(said)}"
+
+    def _whole_ends(self, chosen) -> list[tuple[LedgerEntry, ...]]:
+        """Each chain in the damaged folder that reads whole from the genesis on, as far as it does."""
+
+        lost, ends = self._lost, {}
+        found, _ = remnants(lost.remains, self.ledger_id, lost.pin.keys, every=True)
+
+        def whole(remnant: Remnant) -> tuple[LedgerEntry, ...]:
+            chain = self._side(chosen, remnant.commit, lost.remains)
+            return () if chain is None else chain.entries[: chain.readable_through + 1]
+
+        for commit in found.keys() - {r.parents[0] for r in found.values() if r.parents}:
+            line = [found[commit]]
+            while line[-1].parents and line[-1].parents[0] in found:
+                line.append(found[line[-1].parents[0]])
+            at = bisect_left(line, True, key=lambda remnant: bool(whole(remnant)))
+            if at < len(line):
+                entries = whole(line[at])
+                ends[entries[-1].commit] = entries
+        beneath = {e.commit for entries in ends.values() for e in entries[:-1]}
+        return sorted((entries for commit, entries in ends.items() if commit not in beneath),
+                      key=lambda entries: (entries[-1].position, entries[-1].digest))
+
+    def _damage_shown(self, choice: Choice) -> dict[str, Any]:
+        """What a person is told of the replica, and of what did not answer, before it is replaced."""
+
+        lost, replica, reading = self._lost, choice.replica, choice.reading
+        return {"why": lost.why, "ref": lost.ref, "broken_objects": replica.broken,
+                "last": None if replica.last is None else {"position": replica.last.position, "digest": replica.last.digest},
+                "silent": [{"id": w.id, "kind": w.kind, "location": w.location} for w in reading.silent],
+                "unread": reading.unjudged, "new_home": self.home.pinned(self.ledger_id) is None, "aside": reading.aside}
+
+    def _rebuilt(self, source: Source, choice: Choice, entry: Mapping[str, Any] | None = None,
+                 objects: Mapping[str, bytes] | None = None) -> Any:
+        """Tell what the replica is, and make the new repository beside it, with the record's ``entry`` where there is one."""
+
+        self.damage = self._damage_shown(choice)
+        self.tell(self.damage)
+        try:
+            self._lost.rebuilt, appended = rebuild(
+                self.home.ledger_repository(self.ledger_id), self._lost.view, self.ledger_id, source.head,
+                home=self.home.root, locks=(self._writing,), entry=entry, key=None if entry is None else self.key,
+                objects=objects)
+        except (AppendFailed, AppendRefused, ChainRejected, OSError) as why:
+            raise AdmissionHalted(f"the ledger's new repository could not be made: {why}") from None
+        return appended
+
+    def _put_in_place(self, moving: Callable[[], Any], judged: Mapping[str, Any] | None = None, after: str = "") -> None:
+        """Under the mark's lock, and over the old folder as it was first read: the note of a resolution that was
+        ``judged``, then the names (HR11, HR31). From here on the ledger is the one in place."""
+
+        lost, folder = self._lost, self.home.ledger_repository(self.ledger_id)
+        with moving():
+            try:
+                if stored_files(folder) != lost.files:
+                    raise AdmissionHalted("the ledger's folder changed while it was judged: nothing is replaced")
+                if judged is not None:
+                    self._note(judged, after)
+                moved = replace_repository(folder)
+            except OSError as why:
+                raise AdmissionHalted(f"the ledger's repository is not replaced: {why}" + (
+                    ". The next start finishes this or undoes it" if replacing(folder) else "")) from None
+        self.damage["kept_as"] = None if moved is None else str(moved)
+        lost.held.close()
+
+    def _restored_over_lost(self, source: Source) -> Choice:
+        """:meth:`restore` over a replica that is lost or damaged, up to the last rename."""
+
+        choice = self._restorable(source)
+        source = replace(source, head=choice.chosen.entries[-1].commit)
+        self._rebuilt(source, choice)
+        for _ in range(_CAS_ATTEMPTS):
+            choice = self._restorable(source, imported=True)
+            try:
+                self._put_in_place(lambda: self._moving(choice.reading.mark, None))
+                return choice
+            except _MarkMoved:
+                continue
+        raise AdmissionHalted("the high-water mark kept moving under this restore (§23.4)")
+
+    def _admit_over_lost(self, record: Mapping[str, Any], signature: str, source: Source,
+                         objects: Mapping[str, bytes] | None, shown: Any) -> int:
+        """:meth:`_admit_on_side` over a replica that is lost or damaged: the record follows the chosen chain in a new
+        repository, with no second parent, and everything is judged again before that one is put in place (HR31)."""
+
+        choice, wanted, entry, extended = self._judged_on_side(record, signature, source, objects, shown, False)
+        head, notices = choice.chosen.entries[-1], self._notice_bytes(extended)
+        source = replace(source, head=head.commit)
+        with self._signing():
+            self._appending(entry, wanted.objects, notices)
+            appended = self._rebuilt(source, choice, entry, wanted.objects)
+            choice, wanted, again, _ = self._judged_on_side(record, signature, source, objects, shown, True)
+            if again != entry:
+                raise AdmissionHalted("nothing is appended: what the entry must be changed while the source was imported")
+
+            def placing(moving: Callable[[], Any]) -> Any:
+                self._put_in_place(moving, entry["lifecycle"] if record["kind"] == "FORK_RESOLUTION" else None, head.digest)
+                return appended
+
+            return self.commit(entry, head, objects=wanted.objects, observed=None, evidence=choice.reading.mark,
+                               fresh=wanted.new, notices=notices, placing=placing).position
+
+    def _judged_on_side(self, record: Mapping[str, Any], signature: str, source: Source,
+                        objects: Mapping[str, bytes] | None, shown: Any,
+                        imported: bool) -> tuple[Choice, Wanted, dict[str, Any], Any]:
+        """The ``record`` judged on the chain ``source`` names, its approval and its trial included: the choice, what the
+        record must be, its entry, and that chain extended by it."""
+
+        # until the import every look, the trial's too, finds in the source the chains that only it has (HR28)
+        with self._finishing(), contextlib.nullcontext() if imported else self._viewing(source):
+            choice = self._recordable(record["kind"], source, imported)
+            chain, entries, lost = choice.chosen, choice.chosen.entries, self._lost is not None
+            excused = self._excused(record, choice.reading, shown, choice, imported and not lost)
+            self._approved(record, signature, entries[-1], trust_roots(entries).humans,
+                           *([] if excused else [trust_roots(choice.approving).humans]))
+            wanted, problems = self._matched(record, choice.reading, objects, choice.replica, excused)
+            entry = self._lifecycle_entry(record, signature, None, entries, problems)
+            extended = self._extended(chain, entry, wanted.objects, None if lost else choice.replica.entries[-1].commit)
+            self._tried(record["kind"], extended, wanted.new, choice.reading)
+        return choice, wanted, entry, extended
 
     def _admit_on_side(self, record: Mapping[str, Any], signature: str, obs: str | None, source: Source,
                        objects: Mapping[str, bytes] | None, shown: Any) -> int:
@@ -2581,18 +2953,12 @@ class Admission:
         kind = record["kind"]
         if obs is not None:
             raise EntryInvalid("a recovery lifecycle entry carries obs = null (§22.1)")
+        with self._replacing(source) as lost:
+            if lost is not None:
+                return self._admit_over_lost(record, signature, source, objects, shown)
         for imported in (False, True) if source.path is not None else (True,):
-            # until the import every look, the trial's too, finds in the source the chains that only it has (HR28)
-            with self._finishing(), contextlib.nullcontext() if imported else self._viewing(source):
-                choice = self._recordable(kind, source, imported)
-                chain, entries, replaced = choice.chosen, choice.chosen.entries, choice.replica.entries[-1].commit
-                excused = self._excused(record, choice.reading, shown, choice, imported)
-                self._approved(record, signature, entries[-1], trust_roots(entries).humans,
-                               *([] if excused else [trust_roots(choice.approving).humans]))
-                wanted, problems = self._matched(record, choice.reading, objects, choice.replica, excused)
-                entry = self._lifecycle_entry(record, signature, None, entries, problems)
-                extended = self._extended(chain, entry, wanted.objects, replaced)
-                self._tried(kind, extended, wanted.new, choice.reading)
+            choice, wanted, entry, extended = self._judged_on_side(record, signature, source, objects, shown, imported)
+            chain, entries, replaced = choice.chosen, choice.chosen.entries, choice.replica.entries[-1].commit
             if not imported:
                 source = replace(source, head=entries[-1].commit)
                 read = {side.entries[-1].commit: side.through for side in choice.reading.sides}
@@ -3664,6 +4030,34 @@ def _repeats(record: Mapping[str, Any], part: tuple, read: Callable[[], Any]) ->
         return trust_roots(chain.entries[: chain.readable_through + 1]).humans.get(key["id"]) == key["public_key"]
     except (AdmissionHalted, ValueError, OSError, TypeError, AttributeError, KeyError, IndexError, RecursionError):
         return False  # another's bytes may have any shape
+
+
+def _said_of(remnant: Remnant) -> tuple[Mapping[str, Any], Mapping[str, Any]]:
+    """The lifecycle record of an entry that a damaged folder holds, and its fields, each empty where it has none."""
+
+    record = remnant.entry.get("lifecycle") if isinstance(remnant.entry.get("lifecycle"), Mapping) else {}
+    return record, record.get("fields") if isinstance(record.get("fields"), Mapping) else {}
+
+
+def _forbidding(remnant: Remnant) -> bool:
+    """A retirement, an entry of a newer version, or one that revokes or replaces a key: a record that abandons it by its
+    digest alone need not have seen what it says (Phase H HR31)."""
+
+    record, fields = _said_of(remnant)
+    return newer_version(remnant.entry) or record.get("kind") == "LINEAGE_RETIREMENT" \
+        or record.get("kind") == "KEY_LIFECYCLE" and fields.get("action") != "REGISTER"
+
+
+def _remnant(remnant: Remnant) -> str:
+    """An entry that a damaged folder holds, by what it says of itself (Phase H HR31)."""
+
+    record, fields = _said_of(remnant)
+    said = f"{json.dumps(record.get('kind', remnant.entry.get('entry_kind')))} at position {json.dumps(remnant.position)}"
+    if record.get("kind") == "KEY_LIFECYCLE":
+        key = fields.get("key") if isinstance(fields.get("key"), Mapping) else {}
+        said += f", {json.dumps(fields.get('action'))} of key {json.dumps(key.get('id'))}" + (
+            f" in the place of {json.dumps(key['retires'])}" if "retires" in key else "")
+    return f"{said}, {remnant.digest}"
 
 
 def _names(entry: LedgerEntry) -> dict[str, Any]:

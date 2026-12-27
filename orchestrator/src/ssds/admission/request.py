@@ -67,13 +67,13 @@ def observe_only(home_root: Any, ledger_id: str, trees: Any, product: Any, ances
                      retained_trees=retained_trees, entry_policy=entry_policy, parents=parents)
 
 
-def recovery_source(path: Any, head: str | None) -> Any:
+def recovery_source(path: Any, head: str | None, genesis: str | None = None) -> Any:
     """Another chain of the ledger to continue from, as the operator names it (Phase H HR13), or with no ``path`` the
-    replica's own up to ``head`` (HR25): ``engine.Source``."""
+    replica's own up to ``head`` (HR25); ``genesis`` names the ledger where the home does not (HR31): ``engine.Source``."""
 
     from .engine import Source
 
-    return Source(path, head)
+    return Source(path, head, genesis)
 
 
 def shadow_boundary(request: Any) -> str | None:
