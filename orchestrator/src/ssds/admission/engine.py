@@ -365,6 +365,8 @@ class Admission:
         #: a retirement is never undone (C-RET, "anything read during the attempt"; HR12)
         self._retirement: dict[bytes, dict[str, Any]] = {}
         self._view: Path | None = None  # a named source's, while it is open: chains are looked up there too (HR28)
+        #: a chain, the verdict on it, and the answers and the mark that gave it (:meth:`qualification`; Phase H H4R1)
+        self._answers: tuple[Any, Any, tuple[Any, ...]] = (None, None, ())
         self._noticed = False  # whether this start has looked for witnesses that lack a change's notice (HR21)
         #: the qualification report the last ``LEDGER_LOSS`` or ``FORK_RESOLUTION`` was prepared from or judged on
         self.judged_report: bytes | None = None
@@ -921,13 +923,17 @@ class Admission:
         raise AdmissionHalted("the ledger kept moving while it was read (§23.4)")
 
     def qualification(self, chain, *, seen: Any = _STORED) -> Qualification:
-        """The ledger's qualification (§23.4), with the stored high-water mark or the one ``seen``."""
+        """The ledger's qualification (§23.4), with the stored high-water mark or the one ``seen``. What it was read
+        from is kept with it, for :meth:`_unfinished`."""
 
         pin = self._pinned()
         if readable_ledger(chain, pin):
             self._keep(entries_shown([chain]))
         reports, statements, _ = self._ask(chain, asked(chain, pin), pin)
-        return currentness(chain, reports, statements, self._mark() if seen is _STORED else seen, pin=pin)
+        mark = self._mark() if seen is _STORED else seen
+        held = currentness(chain, reports, statements, mark, pin=pin)
+        self._answers = chain, held, (reports, statements, mark)
+        return held
 
     def _verdict(self, chain) -> Qualification:
         """The checkpoint rules' verdict alone, beneath any retirement (Phase H HR9)."""
@@ -1170,13 +1176,18 @@ class Admission:
         return Checkpoint(**body, signature=key.sign(checkpoint_message(body)).hex(),
                           notice=Notice.of(entry) if entry.position in noticed(chain) else None)
 
-    def _look(self, chain, models: Iterable[WitnessModel]) -> Reading:
+    def _look(self, chain, models: Iterable[WitnessModel], completing: bool = False) -> Reading:
         """What is read around a write of ``chain``'s last entry, ``models`` included (HR20). What a recovery record may
-        leave behind rests on every count (HR13); any other entry goes to one set, and only that one is asked."""
+        leave behind rests on every count (HR13); any other entry goes to one set, and only that one is asked, but where
+        a start is ``completing`` it: then all is read that :meth:`qualification` reads (H4R1)."""
 
         last, witnesses = chain.entries[-1], [w for model in models for w in model.witnesses]
         if is_recovery(last):
             return self.reading(chain, witnesses, self._replaced(chain, last) or ())
+        if completing:
+            pin = self._pinned()
+            reports, statements, _ = self._ask(chain, asked(chain, pin), pin)
+            return Reading(chain, reports, statements, self._mark(), lambda commit: None)
         files = self._files(witnesses)
         return Reading(chain, {w: files[w].read(self.ledger_id) if w in files else None for w in witnesses}, {}, None,
                        lambda commit: None)
@@ -1348,7 +1359,7 @@ class Admission:
                 with contextlib.suppress(KeyUnusable), self._signing():
                     entry = self._completable(chain, held)
                     if entry is not None:
-                        self.distribute(entry, chain)
+                        self.distribute(entry, chain, completing=not (is_recovery(entry) or _retiring(entry)))
                         chain, held, mark = self._settled()
         return self._noticing(chain, held, mark)
 
@@ -1397,18 +1408,20 @@ class Admission:
                 out += [(files[w], source) for w in lacking] if source is not None else []
         return [] if self._retirement or out and self._corrupt(chain) else out
 
-    def _completable(self, chain, held: Qualification) -> LedgerEntry | None:
+    def _completable(self, chain, held: Qualification, *, reader: bool = False) -> LedgerEntry | None:
         """The entry whose missing checkpoints this host writes now, or None: only the last entry of a chain of this
         ledger, its admission settling what lies beneath it (§22.4), and only one of this host's own, with no halt, no
         unreadable entry, no earlier retirement and no corrupt entry (R116). Whether there is a usable key, and it signed
         the entry, is asked first (Phase H H7R1). Once a retirement statement was read, nothing but the retirement is
         completed; that is asked last, so that every look made here counts. It is
 
-        1. an ordinary entry that is provisional; or
+        1. an ordinary entry that is provisional, or that :meth:`_entry_interrupted` finds partly held (H4R1), unless
+           ``reader``: a preparation goes by the reader's verdict alone, so that the human gate stays open where no
+           start can complete the entry; or
         2. a retirement not yet held, when the trial with its checkpoint holds it and no statement names another one; or
         3. a recovery record, when :meth:`_record_interrupted` says so."""
 
-        last = self._unfinished(chain, held)
+        last = self._unfinished(chain, held, reader=reader)
         if last is None:
             return None
         with contextlib.suppress(KeyUnusable), self._signing():
@@ -1416,25 +1429,46 @@ class Admission:
                 return None
             interrupted = self._retirement_interrupted(chain) if _retiring(last) else \
                 self._record_interrupted(chain, held.current and held.provisional == last.position) \
-                if is_recovery(last) else held.provisional == last.position
+                if is_recovery(last) else not held.current or held.provisional == last.position
             if not interrupted or self._corrupt(chain):
                 return None
             stated = any("statement" in e for e in self._retirement.values())
             return None if stated and not _retiring(last) else last
         return None
 
-    def _unfinished(self, chain, held: Qualification) -> LedgerEntry | None:
+    def _unfinished(self, chain, held: Qualification, *, reader: bool = False) -> LedgerEntry | None:
         """The chain's last entry, where by its kind and by ``held`` some of its checkpoints may still have to be
-        written."""
+        written. An ordinary one that is partly held is judged on the answers that gave ``held``, and on no others; not
+        for a ``reader``."""
 
         if not chain.entries or chain.halt is not None or chain.unreadable is not None:
             return None
         last, pending = chain.entries[-1], held.provisional if held.current else None
         if pending is None and not _retiring(last) and (held.current or not is_recovery(last)):
-            return None
+            read, verdict, answers = self._answers
+            if held.current or reader or read is not chain or verdict is not held \
+                    or not self._entry_interrupted(chain, *answers):
+                return None
         if any(_retiring(e) for e in chain.entries[:-1]) or not readable_ledger(chain, self._pinned()):
             return None
         return last
+
+    def _entry_interrupted(self, chain, reports: Mapping[WitnessSpec, Any], statements: Mapping[WitnessSpec, Any],
+                           mark: HighWaterMark | None) -> bool:
+        """Whether an ordinary entry at the chain's end, which one look does not show admitted, is held back by nothing
+        but its own missing checkpoints (Phase H H4R1; SD-432): the same look with only the checkpoints of its exact
+        position and digest left out is ``QUALIFIED`` at the entry before it, with it provisional. A silent witness stays
+        silent, and a genesis has no entry before it. That second verdict decides this and nothing else: no reader, no
+        message and no other gate is given it."""
+
+        last, pin = chain.entries[-1], self._pinned()
+        held = currentness(chain, reports, statements, mark, pin=pin)
+        if held.current and held.head == last.position:
+            return False
+        without = {w: None if cps is None else [c for c in cps if not (
+            c.position == last.position and c.entry_digest == last.digest)] for w, cps in reports.items()}
+        held = currentness(chain, without, statements, mark, pin=pin)
+        return held.current and held.provisional == last.position
 
     def _retirement_interrupted(self, chain) -> bool:
         """HR11's case 2, for the ``LINEAGE_RETIREMENT`` at the chain's end: not held, and held once every witness this
@@ -1584,9 +1618,10 @@ class Admission:
         _, statements, _ = self._ask(chain, model.witnesses, self._pinned())
         return sum(1 for s in statements.values() if retires(s, self.ledger_id, keys) and s.body == body) >= model.q_a
 
-    def distribute(self, appended: LedgerEntry, chain=None) -> None:
+    def distribute(self, appended: LedgerEntry, chain=None, *, completing: bool = False) -> None:
         """Write ``appended``, the last entry, to the sets that must hold it, as :meth:`_distribute` says. Only under the
-        writer's lock, and only for an entry of the chain read since it was taken (Phase H HR6, S-14)."""
+        writer's lock, and only for an entry of the chain read since it was taken (Phase H HR6, S-14). ``completing``: a
+        start completes an ordinary entry (H4R1)."""
 
         with self._writer() as taken:
             if taken or chain is None:
@@ -1595,16 +1630,19 @@ class Admission:
             if not (position < len(chain.entries) and chain.entries[position].digest == appended.digest):
                 raise AdmissionHalted(f"entry {position} is no longer in the ledger: its checkpoint is not written")
             with self._signing(_UNHELD.format(position)):
-                self._distribute(appended, replace(chain, entries=chain.entries[: position + 1]))
+                self._distribute(appended, replace(chain, entries=chain.entries[: position + 1]), completing)
 
-    def _distribute(self, appended: LedgerEntry, chain) -> None:
+    def _distribute(self, appended: LedgerEntry, chain, completing: bool = False) -> None:
         """Write the checkpoint of ``chain``'s last entry, with its notice where it has one, to one set after another
         (:func:`stages`; Phase H HR20). Each set is read before its first write, and each but the last again after its
         writes; the next one gets nothing until that reading shows that this one holds the entry, and no head that stops
         it. What the last set holds is read by the caller. Only a witness that answered is written, and one that fails
         holds nothing. A retirement that one of these looks is the first to show stops it too (HR12), and so does a set
         that the record states lost and that answers by then (HR21), and, for a recovery record, a file at a witness
-        that cannot be read (H7R3). What is not reached stays provisional."""
+        that cannot be read (H7R3). What is not reached stays provisional.
+
+        Where a start is ``completing`` an ordinary entry, the look before the first write is a full one, and
+        :meth:`_entry_interrupted` is asked again of it: witnesses may have lost since what they held (H4R1)."""
 
         if appended.entry["host_key_id"] != self.key.key_id:
             raise AdmissionHalted("a provisional entry appended under another host key: its checkpoint is that key's (§22.4)")
@@ -1613,7 +1651,9 @@ class Admission:
             return
         known, scope = set(self._retirement), scope_of(appended) if is_recovery(appended) else None
         models = [stage.model for stage in written] + list(scope.lost if scope is not None else ())
-        look = self._look(chain, models)
+        look = self._look(chain, models, completing)
+        if completing and not self._entry_interrupted(chain, look.reports, look.statements, look.mark):
+            return
         for i, stage in enumerate(written):
             witnesses = sorted(stage.model.witnesses, key=lambda w: (w.id, w.kind, w.location))
             if look.stopping(appended, look.heads_at(witnesses)) or set(self._retirement) - known \
@@ -2423,7 +2463,7 @@ class Admission:
             raise AdmissionHalted(f"the {kind} is refused: {'; '.join(problems)}")
         if choice.back:
             with self._refusing():
-                if self._completable(choice.replica, self.qualification(choice.replica)) is not None:
+                if self._completable(choice.replica, self.qualification(choice.replica), reader=True) is not None:
                     raise AdmissionHalted(_INTERRUPTED)
             return choice
         last, shown = choice.chosen.entries[-1], choice.last_shown
@@ -2469,7 +2509,7 @@ class Admission:
         if source is None:
             with self._refusing():
                 chain = self.chain()
-                interrupted = self._completable(chain, self.qualification(chain)) is not None
+                interrupted = self._completable(chain, self.qualification(chain), reader=True) is not None
             reading = self._prepared()  # the last look, so a retirement either look showed refuses (HR12)
             chain, sides, showing = reading.chain, [reading.chain], {}
             held = currentness(chain, reading.reports, reading.statements, reading.mark, pin=self._pinned())

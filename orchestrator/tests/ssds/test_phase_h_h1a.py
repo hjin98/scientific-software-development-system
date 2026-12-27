@@ -626,7 +626,7 @@ class Races(DemoLedger):
         repository, base = self.home.ledger_repository("demo"), self.entries()[-1]
         witness = FileWitness(self.home.witness_root)
 
-        def elsewhere(admission, appended, chain):
+        def elsewhere(admission, appended, chain, completing):
             git(repository, "update-ref", ledger_ref("demo"), base.commit)
             prev = base
             for i in range(1, 3):
