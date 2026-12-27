@@ -3516,6 +3516,13 @@ It authorizes no merge, no push, no use of a real ledger and no search of one.
 - *Result.* `ssdp-shadow-3`: 1,058 entries, 17,052 Git objects read. `mdstats-pilot`: 132 entries, 5,527 objects read. In neither was any of the eleven token shapes of Q-H7-1 found, nor any of their wider forms. The pilot's branches hold one version of the manifest, and H7b's version of the program reads it as today's does. The files of both ledgers were the same before and after.
 - *Limits.* The check knows the shapes it was given; a secret of another kind would not show. It says nothing about the two retired ledgers or about entries admitted later.
 
+**224. Interrupted entries, and the false alarms of the new token types (2026-12-26).** Claude Opus 5.6 put two decisions with a recommendation each and asked: "Accept both recommendations, on interrupted entries and on H7g?" The stakeholder answered "Accept both". In the order and words of the list:
+
+- **SD-432 (Q-H4-1, with the SERIOUS CHALLENGE SC-H4-1):** "let SSDS finish an entry it was interrupted while writing, if enough witnesses answer and nothing contradicts it." Option (a). The message named its cost: "In one rare case, an entry could count as valid for a while and then be dropped, if a second copy of the ledger's data is being used to drop it at the same time." Rule H4R1 therefore applies, and it replaces HR11's last sentence and F61's paragraph on a partly held entry, for this host's own entry. SC-H4-1 is answered. It closes when part H4a-3 is built and qualified; until then no `TEAM` or `HARDENED` ledger is used.
+- **SD-433 (part H7g, the eleven token types of SD-426):** "keep the extra token types as built, and list the harmless texts they refuse as a known limit." This answers the SERIOUS CHALLENGE that the GPT-family review raised to H7R4's PGP row: the row stays, although a text that only quotes the header of a PGP private key is refused. The same review's two other cases are kept with it: a name made of `ASIA` and sixteen capitals or digits, and a Redis address whose password is masked with asterisks. The older patterns refuse the same kinds of text.
+
+It authorizes no merge into the working branch, no push and no use of a real ledger.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
