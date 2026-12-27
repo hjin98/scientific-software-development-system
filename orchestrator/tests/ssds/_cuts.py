@@ -15,7 +15,7 @@ import sys
 import tempfile
 import types
 from collections import Counter
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -321,13 +321,17 @@ class Sweeps:
         return whole.done
 
     def sweep(self, run: Callable[[], Any], rows: Mapping[str, int], finished: Callable[[], None],
-              after: Callable[[list[Effect]], None], how: str = "kill", change: Change | None = None) -> None:
+              after: Callable[[list[Effect]], None], how: str = "kill", change: Change | None = None, *,
+              select: Callable[[list[Effect]], Iterable[int]] | None = None) -> None:
         """H4R7: ``whole``, and then, from the same start, each cut and one behind the last boundary (none for
         ``refuse``). The child names the boundary it was cut at, which is the whole run's, as are those before it. What it
-        passed later, to tidy up or to go on, ``DURABLE`` lists too. ``after`` asserts what they must have left."""
+        passed later, to tidy up or to go on, ``DURABLE`` lists too. ``after`` asserts what they must have left.
+        A targeted case can select cut positions from the whole run's effects."""
 
         whole = [*self.whole(run, rows, finished, change), END]
-        for cut, step in enumerate(whole[:-1] if how == "refuse" else whole):
+        points = whole[:-1] if how == "refuse" else whole
+        for cut in range(len(points)) if select is None else select(points):
+            step = points[cut]
             self.restore()
             ran = self.told(self.started(run, cut, how, change))
             place = f"cut {cut} of {len(whole) - 1}, before {step}"

@@ -244,6 +244,19 @@ class Case(Covers, h4a3.Fixture):
         return {"entry_kind": "LIFECYCLE", "obs": None, "records": [],
                 "lifecycle": with_id({**rec, "provenance": {"approval": approval}})}
 
+    def checkpoint_files(self, name: str, data: bytes, last: Entered) -> dict[str, bytes]:
+        files = {}
+        if len(self.stages) > 1:
+            files[name.replace(".json", ".notice")] = canonical_json(
+                {"entry": last.data.decode(), "signature": last.signature.hex()})
+        return {**files, name: data}
+
+    def retirement_files(self, led: Ledger, last: Entered) -> dict[str, bytes]:
+        body = {"ledger_id": led.name, "kind": "RETIREMENT", "last_position": 1, "last_entry_digest": last.digest,
+                "successor_ledger_id": SUCCESSOR["ledger_id"], "successor_genesis_digest": SUCCESSOR["genesis_digest"]}
+        return {"RETIREMENT": canonical_json({**body, "signatures": [
+            {"key_id": led.key.key_id, "signature": led.key.sign(retirement_message(body)).hex()}]})}
+
     def standing(self, led: Ledger, done: list[Effect], position: int, holding: Sequence[str], mark: int,
                  statements: Sequence[str] = (), more: dict[Path, bytes] | None = None) -> Entered:
         """The raw state: where ``position`` is 1 the ref names an entry over ``led.first``, which has the place
@@ -263,30 +276,32 @@ class Case(Covers, h4a3.Fixture):
             changes[ref] = last.commit.encode() + b"\n"
         files = self.kept_at(led.key, led.name, led.base + position, last)
         (name, checkpoint), *_ = files.items()
-        notice = {} if len(self.stages) == 1 else {name.replace(".json", ".notice"): canonical_json(
-            {"entry": last.data.decode(), "signature": last.signature.hex()})}
         for w in holding:
-            put[w] = [{**notice, name: checkpoint}]
+            put[w] = [self.checkpoint_files(name, checkpoint, last)]
         if mark:
             self.assertGreaterEqual(len(holding), self.needed(led)[1], "a mark that no admission quorum holds")
             changes[state / "high-water.json"] = files["high-water.json"]
         for w in statements:
-            body = {"ledger_id": led.name, "kind": "RETIREMENT", "last_position": 1, "last_entry_digest": last.digest,
-                    "successor_ledger_id": SUCCESSOR["ledger_id"], "successor_genesis_digest": SUCCESSOR["genesis_digest"]}
-            put.setdefault(w, []).append({"RETIREMENT": canonical_json({**body, "signatures": [
-                {"key_id": led.key.key_id, "signature": led.key.sign(retirement_message(body)).hex()}]})})
+            put.setdefault(w, []).append(self.retirement_files(led, last))
         for w, additions in put.items():
             changes.update(self.at_witness(led, w, additions))
         self.stood(done, changes)
         return last
 
+    def home_and_clone(self, led: Ledger) -> list[tuple]:
+        """Give the home and the mark-free clone the same fixture snapshot."""
+
+        chain = led.chain()
+        evidence = led.access().witness_reports(lineage_witnesses(chain))
+        home = currentness(chain, *evidence, led.home.high_water(led.name).get(), pin=led.home.pinned(led.name))
+        clone = currentness(chain, *evidence)
+        return [(read.state, read.head, read.provisional) for read in (home, clone)]
+
     def seen(self, led: Ledger) -> list[tuple]:
         """What the home reads, what a clone reads, which has neither the mark nor the pin, and what the older copy
         reads. Nothing is kept."""
 
-        chain = led.chain()
-        held = currentness(chain, *led.access().witness_reports(lineage_witnesses(chain)), None)
-        return [self.verdict(led), (held.state, held.head, held.provisional), self.verdict(led.second)]
+        return [*self.home_and_clone(led), self.verdict(led.second)]
 
     def reads(self, led: Ledger, moved: int, count: int, said: int = 0) -> None:
         """H4R8: each reader's whole verdict, and the same on a copy without a cut's temporary files and loose objects."""
@@ -331,7 +346,8 @@ class Entry(Case):
         self.reads(led, moved, len(holders))
         again(moved)
         self.assertIn(self.standing(led, done, 1, holders or ids, 1).commit, (last.commit,) if moved else (led.ref,))
-        self.reads(led, 1, len(holders or ids))
+        if not moved:
+            self.reads(led, 1, len(ids))
 
     def request_to(self, led: Ledger) -> Callable:
         what = self.request("one")
@@ -398,15 +414,16 @@ class EntryImport(Entry):
 class Retiring(Case):
     """Row A8 after rows A4 to A6: one statement is enough for a reader, and a start writes the rest."""
 
-    def retired(self, cls: str) -> None:
-        led = self.of(cls)
-        ids, (n, q_a, *_) = self.ids(led, "a"), SHAPE[cls]
+    def retirement_to(self, led: Ledger) -> Callable:
         rec = led.retirement()
         signature = sshsig(self.private, led.admission().lifecycle_message(rec))
         self.sent = self.approved(rec, signature)
+        return lambda: led.admission().admit_lifecycle(rec, signature, None)
 
-        def send():
-            return led.admission().admit_lifecycle(rec, signature, None)
+    def retired(self, cls: str) -> None:
+        led = self.of(cls)
+        ids, (n, q_a, *_) = self.ids(led, "a"), SHAPE[cls]
+        send = self.retirement_to(led)
 
         def after(done: list[Effect]) -> None:
             moved, count = self.moved(done), self.stored(done, "_distribute")
@@ -577,6 +594,9 @@ class Admitting(Genesis):
 
         changes: dict[Path, bytes] = {}
         path, state, e = self.ledger / ledger_ref("demo"), self.home.root / "state" / "demo", None
+        if (state / "high-water.json").exists():
+            self.assertTrue((state / "genesis.json").is_file(), "a genesis mark precedes its pin")
+            self.assertGreaterEqual(holds, self.Q_A, "a genesis mark precedes its witness quorum")
         self.assertEqual(path.exists(), ref)
         if ref:
             e, key = entered(self.ledger, path.read_text().strip()), host_key(self.home, "demo")

@@ -9,6 +9,7 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -18,10 +19,12 @@ from pathlib import Path
 from unittest import mock
 
 from ssds.admission import engine
+from ssds.admission.checks import secret_detected
 from ssds.admission.engine import Admission, AdmissionHalted, Source
-from ssds.admission.genesis import GenesisRefused
+from ssds.admission.genesis import GenesisRefused, host_key
 from ssds.core.api.v1 import canonical_json
-from ssds.ledger.append import AppendFailed, import_commits, write_checkpoint
+from ssds.ledger import restore as restoring
+from ssds.ledger.append import AppendFailed, import_commits, write_checkpoint, write_retirement
 from ssds.ledger.read import ledger_ref
 
 from . import test_phase_h_h2b as h2b, test_phase_h_h2c as h2c, test_phase_h_h4a1 as h4a1, test_phase_h_h4b1 as h4b1
@@ -40,23 +43,39 @@ def oid(kind: str, data: bytes) -> str:
     return hashlib.sha1(f"{kind} {len(data)}\0".encode() + data).hexdigest()
 
 
-def tip(before: str | None, additions: list[dict[str, bytes]]) -> str:
-    """The commit that a store's ref names after ``additions``, each one commit over the one before that holds its new files
-    alone: computed by Git's object format, not asked of Git."""
+def addition(before: str | None, files: dict[str, bytes]) -> list[str]:
+    """H3R1's write order: blobs (notice first), tree, commit, with names sorted in the tree."""
 
+    blobs = {name: oid("blob", data) for name, data in files.items()}
+    tree = oid("tree", b"".join(b"100644 " + name.encode() + b"\0" + bytes.fromhex(blob)
+                                for name, blob in sorted(blobs.items())))
+    parent = b"" if before is None else f"parent {before}\n".encode()
+    commit = oid("commit", b"tree " + tree.encode() + b"\n" + parent + b"author " + SIGNED
+                 + b"\ncommitter " + SIGNED + b"\n\nSSDS witness append\n")
+    return [*blobs.values(), tree, commit]
+
+
+def tip(before: str | None, additions: list[dict[str, bytes]]) -> str:
     for files in additions:
-        tree = b"".join(b"100644 " + name.encode() + b"\0" + bytes.fromhex(oid("blob", data))
-                        for name, data in sorted(files.items()))
-        parent = b"" if before is None else f"parent {before}\n".encode()
-        before = oid("commit", b"tree " + oid("tree", tree).encode() + b"\n" + parent + b"author " + SIGNED
-                     + b"\ncommitter " + SIGNED + b"\n\nSSDS witness append\n")
+        before = addition(before, files)[-1]
     return before
 
 
-class OnGit:
+class ShortFixture:
+    def setUp(self) -> None:
+        # A private, short path whose shape stays below the scanner's entropy threshold, even with the fixture suffixes.
+        with mock.patch.object(tempfile, "tempdir", "/tmp"):
+            super().setUp()
+
+
+class OnGit(ShortFixture):
     """The witnesses are bare repositories. What one has got is its ref's one new value, over the value from before."""
 
     PUT = 4  # blob, tree, commit, and the move of the ref
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.named_objects: dict[tuple[bytes, ...], set[str]] = {}
 
     def stored(self, done: list[Effect], site: str) -> int:
         return through(done, "git update-ref", site=site)
@@ -69,29 +88,79 @@ class OnGit:
     def stores(self) -> list[Path]:
         return sorted(p.parent for p in self.root.glob("*/HEAD") if p.parent.name != "product")
 
+    def loose_objects(self, repo: Path) -> tuple[set[str], set[str]]:
+        # The sweep's bare fixtures only write loose objects. A fixed set of tips names the same Git objects at
+        # every check, but their presence and the unreferenced names are checked afresh.
+        refs = tuple(sorted({p.read_bytes() for p in (repo / "refs").rglob("*") if p.is_file()}))
+        if refs not in self.named_objects:
+            named = raw(repo, "rev-list", "--objects", "--no-object-names", "--all").decode().splitlines()
+            self.named_objects[refs] = set(named)
+        named = self.named_objects[refs]
+        present = {p.parent.name + p.name for p in (repo / "objects").glob("??/*") if p.is_file()}
+        self.assertFalse(list((repo / "objects" / "pack").glob("*.pack")), repo)
+        self.assertLessEqual(named, present, repo)
+        return present - named, named
+
+    def sweep(self, run, rows, finished, after, **kw) -> None:
+        def inspect(done: list[Effect]) -> None:
+            self.loose_at_cut(done)
+            after(done)
+
+        super().sweep(run, rows, finished, inspect, **kw)
+
+    def loose_at_cut(self, done: list[Effect]) -> None:
+        for repo in self.stores():
+            writes = [e for e in done if e.place.partition(" ")[0] == repo.name and e.kind.startswith("git ")]
+            pending = []
+            for effect in reversed(writes):
+                if effect.kind == "git update-ref":
+                    break
+                pending.append(effect)
+            if pending:
+                name, files = self.witness_delta(pending[0].site)
+                ref = repo / (SSDS + name)
+                before = ref.read_text().strip() if ref.is_file() else None
+                expected = set(addition(before, files)[:len(pending)])
+                loose, reachable = self.loose_objects(repo)
+                self.assertEqual(loose, expected - reachable, f"loose objects at {repo.name}")
+
     def stood(self, done: list[Effect], changes: dict[Path, bytes], besides: str = r"\Z.") -> None:
         """Beside the files: every ref names what is there whole, and an addition that was cut has left no more than the
         objects it had made, which nothing names."""
 
         super().stood(done, changes, besides)
+        self.dangling = []
         for repo in self.stores():
             made = 0
             for e in done:
                 if e.place.split(" ")[0] == repo.name and e.kind.startswith("git "):
                     made = 0 if e.kind == "git update-ref" else made + 1
-            named = raw(repo, "rev-list", "--objects", "--all").decode().splitlines()
-            there = raw(repo, "cat-file", "--batch-all-objects", "--batch-check").splitlines()
-            self.assertLessEqual(len(there) - len(named), made, repo)
+            loose, _ = self.loose_objects(repo)
+            self.assertLessEqual(len(loose), made, repo)
+            if loose:
+                self.dangling.append(repo)
 
 
 class Stored(OnGit, h4b1.Case):
     Ledger = Stores
 
+    def of(self, cls: str) -> Ledger:
+        self.led = super().of(cls)
+        return self.led
+
+    def witness_delta(self, site: str) -> tuple[str, dict[str, bytes]]:
+        led = self.led
+        last = entered(led.repository, led.ref)
+        if site.endswith("publish_retirement"):
+            return led.name, self.retirement_files(led, last)
+        (name, data), *_ = self.kept_at(led.key, led.name, led.base + 1, last).items()
+        return led.name, self.checkpoint_files(name, data, last)
+
     def at_witness(self, led: Ledger, w: str, additions: list[dict[str, bytes]]) -> dict[Path, bytes]:
         return self.added(led.at(w).root, led.name, additions)
 
     def repositories(self, led: Ledger) -> list[Path]:
-        return [led.repository, *led.folders.values()]
+        return [led.repository, *self.dangling]
 
 
 # -- rows A5, A6 and A8 at a local Git witness -------------------------------------------------------------------------
@@ -142,13 +211,13 @@ class GitChange(Changing):
                    lambda done: self.after(led, done, again))
 
 
-class LateMove(Changing):
+class LateMove(Changing, h4b1.Retiring):
     """The Git process that moves a witness's ref is killed once it has moved it, so nobody hears of it. What the ref names
     decides (H3R2). Where the store does not answer any more either, the write counts as failed, and is there all the
     same."""
 
     @contextlib.contextmanager
-    def killed_late(self, stores: list[Path], gone: bool) -> Iterator[None]:
+    def killed_late(self, stores: list[Path], gone: bool, writer: Callable = write_checkpoint) -> Iterator[None]:
         """At each of ``stores``, which with ``gone`` is not there from then on, until this ends."""
 
         real, killed, unknown = subprocess.Popen, [], []
@@ -162,16 +231,19 @@ class LateMove(Changing):
             return real(["sh", "-c", f'"$@"; {away}kill -9 $$', "sh", *argv], *args, **kw)
 
         def write(*args) -> None:
-            try:
-                write_checkpoint(*args)
-            except AppendFailed as why:
-                unknown.append(str(why))
-                raise
+            with mock.patch.object(subprocess, "Popen", start):
+                try:
+                    writer(*args)
+                except AppendFailed as why:
+                    unknown.append(str(why))
+                    raise
 
-        with mock.patch.object(subprocess, "Popen", start), mock.patch.object(engine, "write_checkpoint", write):
-            yield
-        for repo in stores if gone else ():
-            repo.with_name(f"{repo.name}-gone").rename(repo)
+        try:
+            with mock.patch.object(engine, writer.__name__, write):
+                yield
+        finally:
+            for repo in killed if gone else ():
+                repo.with_name(f"{repo.name}-gone").rename(repo)
         self.assertEqual(killed, stores, "each once, and it is not tried again")
         self.assertEqual(["it is not known whether" in why for why in unknown], [True] * len(stores) * gone)
 
@@ -202,6 +274,20 @@ class LateMove(Changing):
     def test_a_change_with_its_notice(self) -> None:
         self.late(self.change_to, "ab")
 
+    def test_a_retirement_statement_not_known_after_its_move(self) -> None:
+        self.stages = "a"
+        led = self.of("TEAM")
+        send = self.retirement_to(led)
+        ids = self.ids(led, "a")
+        self.begun = self.copy()
+        with self.killed_late([led.at(ids[-1]).root], True, write_retirement):
+            self.assertEqual(send(), 1)
+        last = self.standing(led, [], 1, ids, 1, ids)
+        self.reads(led, 1, len(ids), len(ids))
+        with self.assertRaisesRegex(AdmissionHalted, "RETIRED"):
+            led.admission().held_head()
+        self.assertEqual(self.standing(led, [], 1, ids, 1, ids), last)
+
 
 class GitMarks(Stored, h4b1.Beside):
     def holding(self, led: Ledger, digest: str) -> list[Path]:
@@ -224,6 +310,11 @@ class NamedGenesis(OnGit, h4b1.Admitting):
     def held_by(self, name: str, checkpoint: bytes, holds: int) -> dict[Path, bytes]:
         return {path: data for repo in self.named[:holds] for path, data in self.added(
             repo, "demo", [{name: checkpoint}]).items()}
+
+    def witness_delta(self, site: str) -> tuple[str, dict[str, bytes]]:
+        last = entered(self.ledger, git(self.ledger, "rev-parse", ledger_ref("demo")))
+        (name, data), *_ = self.kept_at(host_key(self.home, "demo"), "demo", 0, last).items()
+        return "demo", {name: data}
 
     def finished(self) -> None:
         Admission(self.home, "demo", self.trees).held_head()
@@ -256,7 +347,7 @@ class NamedGenesis(OnGit, h4b1.Admitting):
 # -- a recovery that goes on from another copy ----------------------------------------------------------------------------
 
 
-class Viewing(h4b1.Case, h2b.Halts):
+class Viewing(ShortFixture, h4b1.Case, h2b.Halts):
     """The other copy is read through a private view (row A10), which a killed process leaves behind."""
 
     def setUp(self) -> None:
@@ -290,12 +381,40 @@ class Viewing(h4b1.Case, h2b.Halts):
         for path in self.views.iterdir():
             shutil.rmtree(path)
 
+    def debris(self) -> list[Path]:
+        return [*self.views.iterdir(), *self.root.rglob("*.tmp")]
+
+    def read_with_and_without_debris(self, read: Callable, expected, *repositories: Path) -> None:
+        self.assertEqual(read(), expected)
+        debris = self.debris()
+        if not debris and not repositories:
+            return
+        with self.on_a_copy():
+            for path in debris:
+                if path.is_dir():
+                    shutil.rmtree(path)
+                else:
+                    path.unlink(missing_ok=True)
+            for repository in repositories:
+                git(repository, "prune", "--expire=now")
+            self.assertEqual(read(), expected)
+
+    @contextlib.contextmanager
+    def source_away(self, source: Path) -> Iterator[None]:
+        away = source.rename(source.with_name(source.name + "-away"))
+        try:
+            yield
+        finally:
+            away.rename(source)
+
 
 def whole(repository: Path, commit: str) -> bool:
     """Whether everything that ``commit`` leads to is in ``repository``."""
 
-    listed = subprocess.run(["git", "-C", str(repository), "rev-list", "--objects", commit], capture_output=True)
-    return listed.returncode == 0
+    listed = subprocess.run(
+        ["git", "-C", str(repository), "rev-list", "--objects", "--no-object-names", "--missing=print", commit],
+        capture_output=True)
+    return listed.returncode == 0 and not any(line.startswith(b"?") for line in listed.stdout.splitlines())
 
 
 class Restore(Viewing):
@@ -306,6 +425,7 @@ class Restore(Viewing):
         kept = self.grown(newer)
         self.fault(newer, None, *self.all(newer))
         self.led = led = self.second(newer)
+        led.second = newer
         self.step(newer, LOSS, kept)  # and one ordinary entry after it
         last, state = entered(newer.repository, newer.ref), led.home.root / "state" / led.name
         self.assertEqual(json.loads(last.data)["position"], 3)
@@ -314,21 +434,20 @@ class Restore(Viewing):
         def restore() -> None:
             self.assertEqual(led.admission().restore(Source(newer.repository))["state"], "QUALIFIED")
 
-        def stands(done: list[Effect], moved: int, mark: int) -> None:
+        def stands(done: list[Effect], moved: int, mark: int, *, readers: bool = True) -> None:
             changes = {ref: f"{last.commit}\n".encode()} if moved else {}
             if mark:
                 changes[state / "high-water.json"] = self.kept_at(led.key, led.name, 3, last)["high-water.json"]
             self.stood(done, changes)
-            read = ("QUALIFIED", 3, None) if moved else halted
-            self.assertEqual((self.verdict(led), self.verdict(newer)), (read, ("QUALIFIED", 3, None)))
-            with self.on_a_copy():
-                self.without_views()
-                git(led.repository, "prune", "--expire=now")
-                self.assertEqual(self.verdict(led), read)
+            if readers:
+                read = ("QUALIFIED", 3, None) if moved else halted
+                self.read_with_and_without_debris(lambda: self.seen(led), [read, read, ("QUALIFIED", 3, None)],
+                                                  led.repository)
 
         def after(done: list[Effect]) -> None:
             moved = self.moved(done)
-            self.assertEqual(whole(led.repository, last.commit), bool(through(done, "git fetch")))
+            with self.source_away(newer.repository):
+                self.assertEqual(whole(led.repository, last.commit), bool(through(done, "git fetch")))
             views = self.viewed(done, [newer.repository], last)
             stands(done, moved, through(done, "os.rename", "high-water.json"))
             if moved:
@@ -336,7 +455,7 @@ class Restore(Viewing):
             else:
                 with self.assertRaisesRegex(AdmissionHalted, "INTEGRITY_HALT"):
                     led.admission().held_head()
-                stands(done, 0, 0)
+                stands(done, 0, 0, readers=False)
                 restore()
             stands(done, 1, 1)
             self.assertEqual(self.viewed(done, [newer.repository], last), views, "nobody reads or removes one")
@@ -363,7 +482,8 @@ class OnASide(Viewing):
         self.sent = self.approved(prepared.record, sshsig(self.private, prepared.message))
         led.first, led.base, led.left = entered(source, y.commit), 1, [x.commit]
         name = self.sent["lifecycle"]["id"]
-        note = {led.home.root / "state" / led.name / "judged" / f"{name[7:]}.json": canonical_json(
+        note_path = led.home.root / "state" / led.name / "judged" / f"{name[7:]}.json"
+        note = {note_path: canonical_json(
             {"record": name, "after": y.digest, "heads": prepared.record["fields"]["abandoned"]})}
         ids, q_a = self.needed(led)
 
@@ -371,30 +491,26 @@ class OnASide(Viewing):
             return self.admitted(led, prepared)
 
         def stands(done: list[Effect], moved: int, count: int, mark: int, noted: int) -> Entered:
+            if moved:
+                self.assertTrue(note_path.is_file(), "ref published before its judged note")
             last = self.standing(led, done, moved, ids[:count], mark, more=note if noted else {})
             # the witnesses hold y where the home has x; the record abandons nothing before a quorum holds it (§23.4)
             read = ("QUALIFIED", 2, None) if count >= q_a else ("ROLLBACK" if moved else "FORK", None, None)
             expected = [read, read, ("ROLLBACK", None, None)]
-            self.assertEqual(self.seen(led), expected)
-            with self.on_a_copy():
-                self.without_views()
-                for path in self.root.rglob("*.tmp"):
-                    path.unlink()
-                git(led.repository, "prune", "--expire=now")
-                self.assertEqual(self.seen(led), expected)
+            self.read_with_and_without_debris(lambda: self.seen(led), expected, led.repository)
             return last
 
         def after(done: list[Effect]) -> None:
             moved, count = self.moved(done), self.stored(done, "_distribute")
-            self.assertEqual(whole(led.repository, z.commit), bool(through(done, "git fetch")))
+            with self.source_away(source):
+                self.assertEqual(whole(led.repository, z.commit), bool(through(done, "git fetch")))
             self.assertEqual(git(led.repository, "for-each-ref", "--contains", x.commit).count("\n"), 0)
             views = self.viewed(done, [source], led.first)
             last = stands(done, moved, count, through(done, "os.rename", "high-water.json"),
                           through(done, "os.rename", site="_note"))
             if moved:
-                away = source.rename(self.root / "tmp-away")  # the start needs it no more
-                led.admission().held_head()
-                away.rename(source)
+                with self.source_away(source):
+                    led.admission().held_head()
             else:
                 self.assertEqual(send(), 2)
             now = stands(done, 1, count if count >= q_a else len(ids), 1, 1)
@@ -433,17 +549,23 @@ class Replaced(Viewing, h2c.Fixture):
         self.old = h4a1.tree(led.repository)
         self.record, self.state = more, led.home.root / "state" / led.name
 
-    def beside(self) -> dict[str, dict]:
+    def beside(self) -> dict[str, dict | bytes]:
         """Each folder with the ledger's name, by what follows it."""
 
-        return {p.name.removeprefix(f"{self.led.name}.git"): h4a1.tree(p) for p in self.led.repository.parent.iterdir()}
+        return {p.name.removeprefix(f"{self.led.name}.git"): p.read_bytes() if p.is_file() else h4a1.tree(p)
+                for p in self.led.repository.parent.iterdir()}
+
+    def debris(self) -> list[Path]:
+        repo = self.led.repository
+        return [*super().debris(), *repo.parent.glob(repo.name + ".new"), *repo.parent.glob(repo.name + ".ready")]
 
     def at(self, passed: list[str]) -> str:
         """Where the renames that were ``passed`` have put the new repository."""
 
         return "" if passed[-1:] == [""] else ".ready" if passed else ".new"
 
-    def stands(self, done: list[Effect], names: dict[str, dict | None], new: str | None, count: int, mark: int) -> None:
+    def stands(self, done: list[Effect], names: dict[str, dict | bytes], new: str | None, count: int, mark: int,
+               *, readers: bool = True) -> None:
         """The raw state: ``names`` are there with what they had, and beside them the new repository, whole, at ``new``.
         ``count`` witnesses hold the record that it ends in."""
 
@@ -465,13 +587,21 @@ class Replaced(Viewing, h2c.Fixture):
                 self.assertEqual(last, led.first)
         self.assertEqual(there, names)
         self.stood(done, changes, r"/ledgers/")
-        with self.on_a_copy():  # it keeps what it reads
-            self.without_views()
-            held = led.read()
-        current = new == "" and (count or not self.record)
-        self.assertEqual((held.current, held.head), (bool(current), led.base + self.record if current else None))
+        if not readers:
+            return
+        if new == "" and (count or not self.record):
+            expected = ("QUALIFIED", led.base + self.record, None)
+        elif new == "":
+            expected = ("FORK", None, None)
+        else:
+            expected = ("UNQUALIFIED", None, None)
 
-    def swept(self, run: Callable, damaged: bool, rows: dict[str, int], before: dict[str, dict | None]) -> None:
+        # The second home still sees the old head at position 2 once the loss record adds another digest there.
+        second = ("FORK" if self.record and count else "ROLLBACK", None, None)
+        repositories = (led.repository,) if new == "" else ()
+        self.read_with_and_without_debris(lambda: self.seen(led), [expected, expected, second], *repositories)
+
+    def swept(self, run: Callable, damaged: bool, rows: dict[str, int], before: dict[str, dict | bytes]) -> None:
         """``before`` is what the folder of the ledgers holds at the start beside the old repository; a rest of an earlier
         request is no longer there once the new one is made."""
 
@@ -479,6 +609,7 @@ class Replaced(Viewing, h2c.Fixture):
         rest = {name: held for name, held in before.items() if name != ".new"}
         lost = {f".lost-{len(rest) + 1}": self.old} if damaged else {}
         stores = [self.source, led.repository]
+        regular_new = isinstance(before.get(".new"), bytes)
 
         def after(done: list[Effect]) -> None:
             passed = [e.place.rpartition(f"{led.name}.git")[2] for e in done if e.kind == "os.rename" and
@@ -490,18 +621,30 @@ class Replaced(Viewing, h2c.Fixture):
             if passed:
                 self.stands(done, here, self.at(passed), count, mark)
             else:
-                self.stands(done, {**here, **{n: held for n, held in self.beside().items() if n == ".new"}}, None, 0, 0)
+                remnant = {n: held for n, held in self.beside().items() if n == ".new"}
+                if regular_new:
+                    removed = through(done, "os.remove", ".git.new", site="_remove")
+                    created = through(done, "os.mkdir", ".git.new", site="create_ledger_repository")
+                    if not created:
+                        self.assertEqual(remnant, {} if removed else {".new": before[".new"]})
+                self.stands(done, {**here, **remnant}, None, 0, 0)
             if gone:
                 led.admission().held_head()
             else:
                 with self.assertRaises(AdmissionHalted):
                     led.admission().held_head()
-                self.stands(done, {**here, **{n: held for n, held in self.beside().items() if n == ".new"}}, None, 0, 0)
+                self.stands(done, {**here, **{n: held for n, held in self.beside().items() if n == ".new"}}, None, 0, 0,
+                            readers=False)
                 self.assertEqual(run(), 2 if self.record else "QUALIFIED")
             self.stands(done, {**rest, **lost}, "", 1, 1)
             self.assertEqual(self.viewed(done, stores, led.first), views, "nobody reads or removes one")
 
-        self.sweep(run, rows, lambda: (self.stands([], {**rest, **lost}, "", 1, 1), self.no_view()), after)
+        def around_unlink(effects: list[Effect]) -> tuple[int, int]:
+            cut, = [i for i, e in enumerate(effects) if through([e], "os.remove", ".git.new", site="_remove")]
+            return cut, cut + 1
+
+        self.sweep(run, rows, lambda: (self.stands([], {**rest, **lost}, "", 1, 1), self.no_view()), after,
+                   select=around_unlink if regular_new else None)
 
     #: what every one has: the locks, the view of the source with its ref, the import and the ref of the new repository
     ROWS = {"A1": 4, "A2": 1, "A4": 1, "A10": 19, "B4": 2 + 2 + 2, "B7": 1}
@@ -529,6 +672,13 @@ class Damaged(Replaced):
         (rest / "HEAD").write_text("torn")
         self.swept(self.restoring, True, {**self.DAMAGED, "B4": self.DAMAGED["B4"] + 4}, {".new": h4a1.tree(rest)})
 
+    def test_a_restore_with_a_regular_new_file(self) -> None:
+        self.scene(True, False)
+        rest = self.led.repository.with_name(f"{self.led.name}.git.new")
+        data = b"interrupted fixture"
+        rest.write_bytes(data)
+        self.swept(self.restoring, True, {**self.DAMAGED, "B4": self.DAMAGED["B4"] + 1}, {".new": data})
+
     def test_a_record(self) -> None:
         """Beside a folder that was replaced earlier, which nobody touches."""
 
@@ -542,9 +692,44 @@ class Lost(Replaced):
         self.scene(False, False)
         self.swept(self.restoring, False, self.ROWS, {})
 
-    def test_a_record(self) -> None:
-        self.scene(False, True)
-        self.swept(self.recording(), False, {**self.ROWS, **self.RECORD}, {})
+    def test_a_record_rechecks_the_source_before_taking_the_writer_lock(self) -> None:
+        class InheritedLocation(Ledger):
+            def witnesses(self, cls: str, prefix: str) -> dict:
+                # Synthetic text with distinct characters so the real entropy check fires.
+                parent = self.case.root / "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+                with mock.patch.object(self.case, "root", parent):
+                    return super().witnesses(cls, prefix)
+
+        with mock.patch.object(self, "Ledger", InheritedLocation):
+            self.scene(False, True)
+        self.assertTrue(secret_detected(self.led.model["witnesses"][0]["location"]))
+        rows = {**self.ROWS, **self.RECORD, "A10": self.ROWS["A10"] + 19, "B4": self.ROWS["B4"] + 2}
+        run = self.recording()
+        continued_from = Admission._continued_from
+
+        def checked(admission: Admission, source: Source):
+            self.assertIsNone(admission._writing, "the scanner rechecks before taking the writer lock")
+            chain = continued_from(admission, source)
+            self.assertEqual(chain.entries[-1].commit, self.led.first.commit)
+            return chain
+
+        with mock.patch.object(Admission, "_continued_from", checked):
+            self.swept(run, False, rows, {})
+
+    def test_the_final_parent_sync_follows_the_rename(self) -> None:
+        self.scene(False, False)
+        repo = self.led.repository
+        calls = mock.Mock()
+        calls.rename.side_effect = os.rename
+        calls.sync.side_effect = restoring._sync
+        with mock.patch.object(os, "rename", calls.rename), mock.patch.object(restoring, "_sync", calls.sync):
+            self.assertEqual(self.restoring(), "QUALIFIED")
+        self.assertEqual(calls.mock_calls, [
+            mock.call.rename(repo.with_suffix(".git.new"), repo.with_suffix(".git.ready")),
+            mock.call.sync(repo.parent),
+            mock.call.rename(repo.with_suffix(".git.ready"), repo),
+            mock.call.sync(repo.parent),
+        ])
 
 
 class Settled(Replaced):
