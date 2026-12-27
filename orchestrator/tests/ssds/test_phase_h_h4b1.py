@@ -425,10 +425,7 @@ class GenesisPreparation(Genesis):
                 shown = self.ready(**newer)
             self.assertEqual(self.admit(shown).qualification, "QUALIFIED")
 
-        # Open: row B7 has a mixture refused, and nothing compares ``source.json`` with the proposal. Cut before the new
-        # one has its name, the new genesis is admitted with the old file, whose product repository it then reads.
-        with self.assertRaisesRegex(AssertionError, r"\Acut 12 of 18, .*GenesisRefused not raised"):
-            self.sweep(lambda: self.prepared(**newer), {"A1": 2, "B7": 16}, finished, after)
+        self.sweep(lambda: self.prepared(**newer), {"A1": 2, "B7": 16}, finished, after)
 
 
 class Admitting(Genesis):
