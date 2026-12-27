@@ -679,7 +679,10 @@ class Shown(Approval):
             led, _ = self.scene("ROTATE")
             with mock.patch.object(home.os, "rename", side_effect=KeyboardInterrupt):
                 self.run_command(led, *self.asked(LOSS), code=130)
+            above = led.home.root / "state" / led.name / "recovery"
+            self.assertEqual(list(above.iterdir()), [])
             directory = self.prepares(led, LOSS, [])
+            self.assertEqual(directory.parent, above)
             self.assertEqual([p.name for p in directory.parent.iterdir()], [directory.name])
             shutil.rmtree(directory)
             directory.write_bytes(b"")
@@ -696,7 +699,8 @@ class Shown(Approval):
                 shown = [chain[0]] if brought else []
                 directory = self.signs(self.prepares(led, LOSS, shown))
                 first = self.files(directory)
-                self.assertEqual(self.prepares(led, LOSS, shown), directory)
+                with mock.patch.object(home.resources, "check_disk", side_effect=home.HomeRefused("no room")):
+                    self.assertEqual(self.prepares(led, LOSS, shown), directory)
                 self.assertEqual(self.files(directory), first)
                 self.assertEqual(self.admits(led, directory), 2)
 

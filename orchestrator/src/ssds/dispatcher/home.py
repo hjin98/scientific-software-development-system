@@ -172,10 +172,17 @@ class DispatcherHome(Home):
     def create_private_directory(self, parts: tuple[str, ...], files: Mapping[str, bytes]) -> bool:
         """Create the directory with its private ``files``, unless one that holds a file exists, in one step: they are
         written whole into a fresh directory beside it, which then takes the name. Returns whether this call created it.
-        A process killed before that leaves only the directory beside it, which nothing reads."""
+        Where one is there already nothing is written, and no room is asked for. A process killed before it has its name
+        leaves only the directory beside it, which nothing reads."""
 
-        resources.check_disk(self.root, sum(map(len, files.values())), f"writing {'/'.join(parts)}")
         self.path(parts)
+        if (there := self._directory(parts, create=False)) is not None:
+            try:
+                if os.listdir(there):
+                    return False
+            finally:
+                os.close(there)
+        resources.check_disk(self.root, sum(map(len, files.values())), f"writing {'/'.join(parts)}")
         above, beside = parts[:-1], f".{parts[-1]}.{secrets.token_hex(8)}.tmp"
         try:
             for name, data in files.items():
@@ -188,8 +195,6 @@ class DispatcherHome(Home):
                 os.close(directory)
             return True
         except OSError as exc:
-            if exc.errno == errno.ENOTDIR:
-                raise HomeRefused(f"{parts[-1]} under the SSDS home is not a directory of its own ({exc.strerror})") from None
             if exc.errno not in (errno.EEXIST, errno.ENOTEMPTY):
                 raise
             return False
