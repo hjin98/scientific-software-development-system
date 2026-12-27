@@ -638,10 +638,10 @@ class Replaced(Viewing, h2c.Fixture):
             if gone:
                 led.admission().held_head()
             else:
+                remnant = {n: held for n, held in self.beside().items() if n == ".new"}
                 with self.assertRaises(AdmissionHalted):
                     led.admission().held_head()
-                self.stands(done, {**here, **{n: held for n, held in self.beside().items() if n == ".new"}}, None, 0, 0,
-                            readers=False)
+                self.stands(done, {**here, **remnant}, None, 0, 0, readers=False)  # a refused start changes nothing
                 self.assertEqual(run(), 2 if self.record else "QUALIFIED")
             self.stands(done, {**rest, **lost}, "", 1, 1)
             self.assertEqual(self.viewed(done, stores, led.first), views, "nobody reads or removes one")
