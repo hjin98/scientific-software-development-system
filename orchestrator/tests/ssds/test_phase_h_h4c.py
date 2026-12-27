@@ -711,6 +711,7 @@ class Collection(CollectionFixture):
             self.assertEqual(completion.exists(), saved)
             self.assertEqual(latest.read_text().strip() != previous, appended)
             self.assertEqual(journal_lines(self.journal.path), prefix + ([finished] if closed else []))
+            self.assertLessEqual(closed, appended, "D10: FINISHED only after the offer is admitted")
             self.assertEqual(self.ref(), candidate)
             if target:
                 self.assertEqual(git(self.product, "rev-parse", target + "^1"), candidate)
