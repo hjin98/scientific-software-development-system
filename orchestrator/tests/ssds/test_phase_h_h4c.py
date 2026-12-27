@@ -788,7 +788,7 @@ class RecoveryDisconnected(PublicationFixture):
     """§3.8 reconciliation: a recovery lifecycle entry can follow a pending effect with the integration host down."""
 
     def test_redesignation_with_no_product_repository(self):
-        from .test_phase_f_step7e import TEAM_NEW, redesignation
+        from .test_phase_f_step7e import redesignation, team_new
 
         self.publication_setup()
         with mock.patch.object(Admission, "_published"):
@@ -807,7 +807,7 @@ class RecoveryDisconnected(PublicationFixture):
             with self.assertRaisesRegex(AdmissionHalted, "integration ref"):
                 recovering.admit(ordinary)
             self.assertEqual(self.ledger_tip, previous)
-            fields, refs = recovering.prepare_redesignation(TEAM_NEW)
+            fields, refs = recovering.prepare_redesignation(team_new(new))
             record = redesignation(self.human(), fields, refs)
             signature = sshsig(self.private, recovering.lifecycle_message(record))
             self.assertEqual(recovering.admit_lifecycle(record, signature, None), self.position + 1)
