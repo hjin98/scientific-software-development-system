@@ -1274,7 +1274,8 @@ class RerunWriter(ExecutionCuts, checks.Fixture):
 def loose_objects(repo: Path) -> set[str]:
     """Object names from the filesystem, independent of an isolated ref's existence."""
     objects = repo / ".git" / "objects"
-    return {path.parent.name + path.name for path in objects.glob("[0-9a-f][0-9a-f]/*")}
+    return {path.parent.name + path.name for path in objects.glob("[0-9a-f][0-9a-f]/*")
+            if re.fullmatch(r"[0-9a-f]{38}|[0-9a-f]{62}", path.name)}
 
 
 class ServeDecision(dispatcher_pass.Pass):
