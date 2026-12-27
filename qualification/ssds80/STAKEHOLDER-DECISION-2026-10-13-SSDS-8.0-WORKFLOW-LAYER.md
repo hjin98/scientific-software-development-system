@@ -3523,6 +3523,12 @@ It authorizes no merge, no push, no use of a real ledger and no search of one.
 
 It authorizes no merge into the working branch, no push and no use of a real ledger.
 
+**225. The rule for a lost or damaged copy, a third repair (2026-12-26).** While reading HR31 before building it, the GPT-family reviewer noted a gap, and Claude Opus 5.6 confirmed it on the text: where the ledger's ref is gone, HR31 looks only at what a checkpoint reaches, so a signed entry that is still in the folder and that no witness holds could be dropped without a word. Items 213 and 216 had each allowed one named repair, so Claude Opus 5.6 asked: "Should I repair the damaged-copy rule once more and then build H2c?" The alternative put was to leave H2c out as a known gap. The stakeholder answered "Repair and build".
+
+- **SD-434 (H2c, HR31):** where the ref names no commit that can be read, SSDS looks at every commit still in the folder. The cost was named: "A harmless leftover entry could then also stop the replacement until a person looks at it." Claude checks the sentence, then the part is built, and the other model family checks the code. SD-409's order stands: H2c is built after the other parts of step H2, and they are built.
+
+It authorizes no merge, no push and no use of a real ledger.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
