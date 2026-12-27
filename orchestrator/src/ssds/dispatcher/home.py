@@ -188,6 +188,8 @@ class DispatcherHome(Home):
                 os.close(directory)
             return True
         except OSError as exc:
+            if exc.errno == errno.ENOTDIR:
+                raise HomeRefused(f"{parts[-1]} under the SSDS home is not a directory of its own ({exc.strerror})") from None
             if exc.errno not in (errno.EEXIST, errno.ENOTEMPTY):
                 raise
             return False

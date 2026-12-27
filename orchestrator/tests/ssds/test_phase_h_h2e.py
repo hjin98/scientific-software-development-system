@@ -681,6 +681,11 @@ class Shown(Approval):
                 self.run_command(led, *self.asked(LOSS), code=130)
             directory = self.prepares(led, LOSS, [])
             self.assertEqual([p.name for p in directory.parent.iterdir()], [directory.name])
+            shutil.rmtree(directory)
+            directory.write_bytes(b"")
+            refused = json.loads(self.run_command(led, *self.asked(LOSS), code=1))["refused"]
+            self.assertIn(f"{directory.name} under the SSDS home is not a directory of its own", refused)
+            self.assertEqual([p.name for p in directory.parent.iterdir()], [directory.name])
 
     def test_the_same_preparation_twice(self) -> None:
         for brought in (False, True):
