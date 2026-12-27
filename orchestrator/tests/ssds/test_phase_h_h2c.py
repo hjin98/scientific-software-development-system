@@ -24,7 +24,7 @@ from ssds.admission.engine import AdmissionHalted, EntryInvalid, RetirementRefus
 from ssds.admission.genesis import AdmissionHome
 from ssds.ledger import append, resources, restore
 from ssds.ledger.append import HostKey, append_entry, create_ledger_repository, import_commits
-from ssds.ledger.read import ledger_head, ledger_ref, read_chain, with_id
+from ssds.ledger.read import ChainRejected, ledger_head, ledger_ref, read_chain, with_id
 
 from ._fixtures import approve, entry, genesis_record, git, sshsig
 from .test_phase_h_h1b import Killed, Ledger, each
@@ -209,6 +209,23 @@ class Restores(Fixture):
         self.ref_file(led).unlink()
         self.restored(led, Source(whole), git(whole, "rev-parse", ledger_ref(led.name)))
 
+    def test_a_key_entry_that_the_recovery_had_before_it(self) -> None:
+        """It lies on the record's second parent's side: the source has it, so nothing is asked for again."""
+
+        led = self.ledger("TEAM")
+        second = self.registered(led)
+        led.read()
+        self.grow(led)
+        source = self.clone(led)
+        led.rewind()
+        led.hold(led.append(self.key("COMPROMISED", second[1]), obs=self.baseline), "a0")
+        self.recover(led, RESOLUTION, source)
+        self.grow(led)
+        led.read()
+        whole = self.clone(led, "whole")
+        self.gap(led)
+        self.restored(led, Source(whole), git(whole, "rev-parse", ledger_ref(led.name)))
+
     def test_a_record_that_no_witness_holds_yet(self) -> None:
         """What it abandons lies on its second parent's side, and the restored ledger's next start completes it."""
 
@@ -336,12 +353,12 @@ class Remains(Fixture):
             led.admission().restore(Source(source))
 
     def test_the_last_whole_entry_is_named(self) -> None:
-        """With a ref, and without one, where there are two ends."""
+        """With a ref, and without one, where there are two ends. Going on from there would meet the same refusal."""
 
         led, entries, source = self.grown(n=3)
         self.above(led)
         self.gap(led, 3)
-        with self.refused(led, f"--head {entries[1].commit}"):
+        with self.refused(led, f"its commit is {entries[1].commit}. A person who repairs", never="--head"):
             led.admission().restore(Source(source))
         other = self.ledger()
         self.grow(other)
@@ -351,8 +368,98 @@ class Remains(Fixture):
         other.rewind()
         second = other.append()
         self.ref_file(other).unlink()
-        with self.refused(other, f"--head {first.commit}", f"--head {second.commit}"):
+        with self.refused(other, f"its commit is {first.commit}", f"its commit is {second.commit}", never="--head"):
             other.admission().restore(Source(source))
+
+    def test_a_whole_end_that_holds_every_entry_is_a_way_on(self) -> None:
+        """Named as ``--head``, and it is one; not over a retirement."""
+
+        for rec, way in ((None, True), ("retirement", False)):
+            with self.subTest(retired=not way):
+                led, _, source = self.grown()
+                self.above(led, self.kinds(led).get(rec))
+                tip = led.ref
+                self.unref(led)
+                if way:
+                    with self.refused(led, f"--head {tip}, without --from, continues from there"):
+                        led.admission().restore(Source(source))
+                    self.restored(led, Source(None, tip), tip)
+                else:
+                    with self.refused(led, f"its commit is {tip}", "it is retired", never="--head|go on from there"):
+                        led.admission().restore(Source(source))
+
+    def abandoned_unseen(self, *recs, missing: int = 0, last: dict | None = None):
+        """A folder of the entries ``recs`` after genesis, the last held by one witness, with one commit ``missing``; and a
+        copy that never had them, where a loss abandons that last one and the ledger went on."""
+
+        led = self.ledger("TEAM")
+        led.read()
+        aside, folder, digests, commits = self.clone(led), led.repository.with_name("aside"), [], [led.ref]
+        for n, rec in enumerate(recs):
+            at = led.chain().entries[-1] if last is None or n + 1 < len(recs) else None
+            changes = {"schema": 99} if rec == "newer" else last if at is None else {}
+            body = {**entry(led.name, n + 1, digests[-1] if digests else led.chain().entries[0].digest, led.key,
+                            lifecycle=led.register() if rec in (None, "newer") else rec, obs=self.baseline), **changes}
+            made = append_entry(led.repository, body, led.key, led.ref)
+            digests.append(made.digest), commits.append(made.commit)
+        led.hold(made, "a0")
+        led.repository.rename(folder)
+        shutil.copytree(aside, led.repository)
+        self.assertEqual(self.recover(led, LOSS), 1)
+        head = led.ref
+        self.grow(led)
+        led.read()
+        whole = self.clone(led, "whole")
+        shutil.rmtree(led.repository)
+        folder.rename(led.repository)
+        self.object(led, commits[missing]).unlink()
+        return led, whole, head, digests
+
+    def test_what_an_abandoning_record_did_not_see(self) -> None:
+        """A retirement, an entry of a newer version and one that revokes or replaces a key are asked for again; any other
+        entry the record left behind is had."""
+
+        led = self.ledger("TEAM")
+        cases = {"retirement": led.retirement(), "newer": "newer", "compromised": self.key("COMPROMISED", self.public),
+                 "rotated": self.revoking("ROTATE"), "ordinary": None}
+        for name, rec in cases.items():
+            with self.subTest(entry=name):
+                led, whole, head, digests = self.abandoned_unseen(rec)
+                if name == "ordinary":
+                    self.restored(led, Source(whole), git(whole, "rev-parse", ledger_ref(led.name)))
+                    continue
+                for call in (lambda: led.admission().restore(Source(whole)),
+                             lambda: self.prepared(led, LOSS, whole, head)):
+                    with self.refused(led, digests[0], never=MOVING_AWAY if name in ("retirement", "newer") else ""):
+                        call()
+
+    def test_a_retirement_beneath_an_abandoned_head(self) -> None:
+        led = self.ledger("TEAM")
+        led, whole, _, digests = self.abandoned_unseen(None, led.retirement(), None, missing=1)
+        with self.refused(led, digests[1], never=MOVING_AWAY):
+            led.admission().restore(Source(whole))
+
+    def test_a_parent_that_the_abandoned_head_does_not_name(self) -> None:
+        """Its commit leads to an entry, and its ``prev`` names another: that entry was never abandoned."""
+
+        led, whole, _, digests = self.abandoned_unseen(None, None, last={"prev": "sha256:" + "5" * 64})
+        with self.refused(led, digests[0], never=digests[1]):
+            led.admission().restore(Source(whole))
+
+    def test_a_git_that_was_stopped_is_no_answer(self) -> None:
+        led, entries, source = self.grown()
+        self.gap(led)
+        stopped = self.root / "stopped"
+        stopped.mkdir()
+        (stopped / "git").write_text('#!/bin/sh\ncase "$*" in *"cat-file -t "*|*objecttype*) kill -9 $$;; esac\n'
+                                     f'exec {shutil.which("git")} "$@"\n')
+        (stopped / "git").chmod(0o755)
+        with mock.patch.dict(os.environ, PATH=f"{stopped}:{os.environ['PATH']}"):
+            with self.refused(led, "git ended with -9"):
+                led.admission().restore(Source(source))
+            with self.refused(led, "git ended with -9", error=(AdmissionHalted, ChainRejected)):
+                self.prepared(led, LOSS, source)
+        self.restored(led, Source(source), entries[-1].commit)
 
     def test_an_older_source_with_the_ref_on_a_missing_commit(self) -> None:
         for kind in ("compromised", "retirement"):
@@ -439,7 +546,7 @@ class Remains(Fixture):
                     led.admission().restore(Source(source))
 
     def test_a_pack_that_git_cannot_use(self) -> None:
-        for case in ("no index", "damaged index", "cut short", "no pack"):
+        for case in ("no index", "damaged index", "index of another version", "cut short", "no pack"):
             with self.subTest(case=case):
                 led, entries, source = self.grown()
                 git(led.repository, "repack", "-a", "-d", "--quiet")
@@ -450,6 +557,9 @@ class Remains(Fixture):
                     index.unlink()
                 elif case == "damaged index":
                     self.broken(index, index.read_bytes()[:-30])
+                elif case == "index of another version":
+                    other = index.read_bytes()[:4] + b"\0\0\0\x63" + index.read_bytes()[8:-20]
+                    self.broken(index, other + hashlib.sha1(other).digest())
                 elif case == "cut short":
                     self.broken(pack, whole[:-40])
                 else:
@@ -461,6 +571,28 @@ class Remains(Fixture):
                 index.unlink(missing_ok=True)
                 git(pack.parent, "index-pack", pack.name)
                 self.restored(led, Source(source), entries[-1].commit)
+
+    def test_a_damaged_pack_is_told(self) -> None:
+        """One byte makes a packed entry's commit another kind of object: Git notices nothing, and the person is told."""
+
+        led, entries, source = self.grown()
+        tip, digest = led.ref, self.above(led, led.retirement())
+        above = led.ref
+        git(led.repository, "repack", "-a", "-d", "--quiet")
+        led.move(tip)
+        self.unref(led)
+        with self.refused(led, digest):
+            led.admission().restore(Source(source))
+        [pack] = (led.repository / "objects" / "pack").glob("*.pack")
+        at = next(int(line.split()[4]) for line in git(pack.parent, "verify-pack", "-v", pack.name).splitlines()
+                  if line.startswith(above))
+        whole = bytearray(pack.read_bytes())
+        self.assertEqual(whole[at] >> 4 & 7, 1, "a commit")
+        whole[at] ^= 0x20
+        self.broken(pack, bytes(whole))
+        self.assertEqual(git(led.repository, "cat-file", "-t", above), "blob")
+        report = self.restored(led, Source(source), entries[-1].commit)
+        self.assertEqual(report["damage"]["broken_objects"], 1)
 
     def test_a_lost_folder_is_never_read(self) -> None:
         led, entries, source = self.grown()

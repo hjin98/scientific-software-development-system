@@ -66,7 +66,7 @@ from ssds.ledger.qualification import (NOTICE_BOUND, RECOVERY_RECORDS, SETTLE_AT
                                        noticed, publish_private, qualify, qualify_segments, readable_ledger, retires,
                                        same_ledger, scope_of, segments, stages)
 from ssds.ledger.read import (ChainRejected, CUTOVER_RULESET, JOINT_FIXTURE_SYSTEMS, TARGET_TYPES, is_rollback, is_subject_cutover, is_unit_cutover, rollback_form_refusal, MODE_INHERITANCE_SYSTEMS, LedgerEntry, Remnant, entry_violations, is_commit, newer_version, reachable, read_chain, record_id, record_violations, remnants,
-                              stored_files, stored_ref, submits, transformation_id, unusable_packs, verify_sshsig, with_id)
+                              stored_files, stored_ref, submits, transformation_id, torn_packs, unusable_packs, verify_sshsig, with_id)
 
 from .authenticate import authenticate, reissued_tasks, retained, retained_attestations, stored_attestations
 from .authorize import authorize
@@ -320,6 +320,7 @@ class _Damaged:
     why: str
     held: contextlib.ExitStack  # everything that is open meanwhile
     files: dict[str, tuple[int, ...]] | None = None  # what the folder held when it was first read; None without one
+    torn: int = 0  # how many of its packs are damaged
     ref: str | None = None  # what stands for its ledger ref
     remains: Path | None = None  # a private view of the objects it still holds
     view: Path | None = None  # the one of the source, or that same one
@@ -2738,7 +2739,7 @@ class Admission:
             if packs:
                 raise AdmissionHalted(f"{'; '.join(packs)}. It may hold entries that nobody has seen. Repair it (git "
                                       "index-pack, git unpack-objects -r), or move the folder away")
-            lost.ref = stored_ref(folder, self.ledger_id)
+            lost.torn, lost.ref = torn_packs(folder), stored_ref(folder, self.ledger_id)
             if (folder / "objects").is_dir():
                 lost.remains = lost.held.enter_context(borrowing(folder / "objects"))
         if source.path is not None:
@@ -2789,25 +2790,30 @@ class Admission:
         off = {c.entry_commit for cps in reading.held.values() for c in cps if reading.off_chain(c.position, c.entry_digest)}
         found, broken = remnants(lost.remains, self.ledger_id, keys, ref, off)
         having = {e.digest for e in chosen.entries}
-        if any(r.digest not in having for r in found.values()):  # one a record had left behind counts too
-            own, _ = remnants(lost.view, self.ledger_id, keys, starts=[chosen.entries[-1].commit], every=False)
-            having |= {r.digest for r in own.values()} | reading.abandoned(found)
         others = {r.digest: r for r in found.values() if r.digest not in having}
+        if others:  # one a record left behind counts too; if it had only the digest, it did not see what forbids going on
+            own, _ = remnants(lost.view, self.ledger_id, keys, starts=[chosen.entries[-1].commit], every=False)
+            having, named = having | {r.digest for r in own.values()}, reading.abandoned(found)
+            others = {d: r for d, r in others.items() if d not in having and (d not in named or _forbidding(r))}
         if others:
-            raise AdmissionHalted(self._still_there(chosen, list(others.values())))
-        return Lost(self.ledger_id, ref=lost.ref, last=found.get(ref), broken=len(broken))
+            raise AdmissionHalted(self._still_there(chosen, list(others.values()), {r.digest for r in found.values()}))
+        return Lost(self.ledger_id, ref=lost.ref, last=found.get(ref), broken=len(broken) + lost.torn)
 
-    def _still_there(self, chosen, entries: list[Remnant]) -> str:
-        """The refusal over ``entries`` that a damaged folder holds and the ``chosen`` chain has not, with the ways on."""
+    def _still_there(self, chosen, entries: list[Remnant], found: set[str]) -> str:
+        """The refusal over ``entries`` that a damaged folder holds and the ``chosen`` chain has not, with the ways on.
+        ``found`` are the digests of all that was looked at there."""
 
         said = ["its folder still holds what the chain to continue from has not: "
                 f"{'; '.join(sorted(map(_remnant, entries)))}. Any of these may also be an entry that was cut short before "
                 "it ever counted, which SSDS does not decide. Continue from a copy that has them"]
-        said += [f"Entry {e.position} {e.digest} of the replica reads whole, with all before it: --head {e.commit}, without "
-                 "--from, continues from there" for e in self._whole_ends(chosen)]
         newer, retiring = next((r for r in entries if newer_version(r.entry)), None), any(
-            isinstance(r.entry.get("lifecycle"), Mapping) and r.entry["lifecycle"].get("kind") == "LINEAGE_RETIREMENT"
-            for r in entries)
+            _said_of(r)[0].get("kind") == "LINEAGE_RETIREMENT" for r in entries)
+        for end in self._whole_ends(chosen):
+            way = f"its commit is {end[-1].commit}"
+            if not retiring and newer is None:
+                way = f"--head {end[-1].commit}, without --from, continues from there" \
+                    if found <= {e.digest for e in end} else f"{way}. A person who repairs the folder can go on from there"
+            said.append(f"Entry {end[-1].position} {end[-1].digest} of the replica reads whole, with all before it: {way}")
         if retiring:
             said.append("One of them retires the ledger: it is retired, and nothing continues it (§24.2)")
         if newer is not None:
@@ -2817,8 +2823,8 @@ class Admission:
                         f"{self.home.ledger_repository(self.ledger_id)} away: the replica is then a lost one")
         return f"the replica is damaged: {self._lost.why}, and {'. '.join(said)}"
 
-    def _whole_ends(self, chosen) -> list[LedgerEntry]:
-        """The last entry of each chain in the damaged folder that reads whole from the genesis on."""
+    def _whole_ends(self, chosen) -> list[tuple[LedgerEntry, ...]]:
+        """Each chain in the damaged folder that reads whole from the genesis on, as far as it does."""
 
         lost, ends = self._lost, {}
         found, _ = remnants(lost.remains, self.ledger_id, lost.pin.keys, every=True)
@@ -2836,8 +2842,8 @@ class Admission:
                 entries = whole(line[at])
                 ends[entries[-1].commit] = entries
         beneath = {e.commit for entries in ends.values() for e in entries[:-1]}
-        return sorted((entries[-1] for commit, entries in ends.items() if commit not in beneath),
-                      key=lambda e: (e.position, e.digest))
+        return sorted((entries for commit, entries in ends.items() if commit not in beneath),
+                      key=lambda entries: (entries[-1].position, entries[-1].digest))
 
     def _damage_shown(self, choice: Choice) -> dict[str, Any]:
         """What a person is told of the replica, and of what did not answer, before it is replaced."""
@@ -4026,13 +4032,27 @@ def _repeats(record: Mapping[str, Any], part: tuple, read: Callable[[], Any]) ->
         return False  # another's bytes may have any shape
 
 
+def _said_of(remnant: Remnant) -> tuple[Mapping[str, Any], Mapping[str, Any]]:
+    """The lifecycle record of an entry that a damaged folder holds, and its fields, each empty where it has none."""
+
+    record = remnant.entry.get("lifecycle") if isinstance(remnant.entry.get("lifecycle"), Mapping) else {}
+    return record, record.get("fields") if isinstance(record.get("fields"), Mapping) else {}
+
+
+def _forbidding(remnant: Remnant) -> bool:
+    """A retirement, an entry of a newer version, or one that revokes or replaces a key: a record that abandons it by its
+    digest alone need not have seen what it says (Phase H HR31)."""
+
+    record, fields = _said_of(remnant)
+    return newer_version(remnant.entry) or record.get("kind") == "LINEAGE_RETIREMENT" \
+        or record.get("kind") == "KEY_LIFECYCLE" and fields.get("action") != "REGISTER"
+
+
 def _remnant(remnant: Remnant) -> str:
     """An entry that a damaged folder holds, by what it says of itself (Phase H HR31)."""
 
-    entry = remnant.entry
-    record = entry.get("lifecycle") if isinstance(entry.get("lifecycle"), Mapping) else {}
-    fields = record.get("fields") if isinstance(record.get("fields"), Mapping) else {}
-    said = f"{json.dumps(record.get('kind', entry.get('entry_kind')))} at position {json.dumps(remnant.position)}"
+    record, fields = _said_of(remnant)
+    said = f"{json.dumps(record.get('kind', remnant.entry.get('entry_kind')))} at position {json.dumps(remnant.position)}"
     if record.get("kind") == "KEY_LIFECYCLE":
         key = fields.get("key") if isinstance(fields.get("key"), Mapping) else {}
         said += f", {json.dumps(fields.get('action'))} of key {json.dumps(key.get('id'))}" + (

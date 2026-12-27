@@ -588,7 +588,8 @@ class Reading:
     def abandoned(self, remnants: Mapping[str, Remnant]) -> set[str]:
         """The digests of those ``remnants`` of a damaged repository, by commit, that a record of the chain which is shown
         admitted abandons: a head it names and what lies beneath that one; beneath a head it names as proved never
-        admitted, only what is proved so too (HR13, HR31)."""
+        admitted, only what is proved so too (HR13, HR31). An entry lies beneath another where that one's ``prev`` says
+        so."""
 
         out = set()
         for _, a in self._records:
@@ -597,7 +598,8 @@ class Reading:
                     if at.digest == a["digest"] or a["status"] != "PROVED_NEVER_ADMITTED" or type(at.position) is int \
                             and self.status(at.position, at.digest) == "PROVED_NEVER_ADMITTED":
                         out.add(at.digest)
-                    at = remnants.get(at.parents[0]) if at.parents else None
+                    under = remnants.get(at.parents[0]) if at.parents else None
+                    at = under if under is not None and at.entry.get("prev") == under.digest else None
         return out
 
     def abandons(self, entry: Any) -> bool:

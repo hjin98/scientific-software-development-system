@@ -185,7 +185,7 @@ def _damage_lines(shown: dict) -> list[str]:
              f"  its ledger ref: {'none' if shown['ref'] is None else json.dumps(shown['ref'])}",
              "  its last entry that was read: " + ("none" if shown["last"] is None else
                                                     f"{shown['last']['position']} {shown['last']['digest']}"),
-             f"  objects of it that are missing or broken: {shown['broken_objects']}",
+             f"  objects and packs of it that are missing or broken: {shown['broken_objects']}",
              "A new repository takes its place. The old folder, if there is one, is kept beside it under another name."]
     lines += [f"A file at a witness cannot be read: {unread}" for unread in shown["unread"]]
     if shown["new_home"]:
