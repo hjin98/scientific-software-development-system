@@ -10,6 +10,7 @@ import contextlib
 import hashlib
 import json
 import os
+import random
 import shutil
 import subprocess
 import tempfile
@@ -61,14 +62,20 @@ def tip(before: str | None, additions: list[dict[str, bytes]]) -> str:
     return before
 
 
-class ShortFixture:
+class PlainNames:
     def setUp(self) -> None:
-        # A private, short path whose shape stays below the scanner's entropy threshold, even with the fixture suffixes.
-        with mock.patch.object(tempfile, "tempdir", "/tmp"):
+        # The scanner of secrets now and then takes a random folder name for one, and then there are more boundaries.
+        # Few different letters keep a name below its threshold wherever the temporary folders are.
+        with mock.patch.object(tempfile, "_name_sequence", self.names()):
             super().setUp()
 
+    @staticmethod
+    def names() -> Iterator[str]:
+        while True:
+            yield "".join(random.choices("amp", k=16))
 
-class OnGit(ShortFixture):
+
+class OnGit(PlainNames):
     """The witnesses are bare repositories. What one has got is its ref's one new value, over the value from before."""
 
     PUT = 4  # blob, tree, commit, and the move of the ref
@@ -347,7 +354,7 @@ class NamedGenesis(OnGit, h4b1.Admitting):
 # -- a recovery that goes on from another copy ----------------------------------------------------------------------------
 
 
-class Viewing(ShortFixture, h4b1.Case, h2b.Halts):
+class Viewing(PlainNames, h4b1.Case, h2b.Halts):
     """The other copy is read through a private view (row A10), which a killed process leaves behind."""
 
     def setUp(self) -> None:
