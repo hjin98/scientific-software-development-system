@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import mmap
 import os
 import re
 import selectors
@@ -319,7 +320,7 @@ def _git(repo: Path, args: list[str], data: bytes | None = None, check: bool = T
         env=git_environment(),
     )
     if check and result.returncode != 0:
-        raise ChainRejected(result.stderr.decode("utf-8", "replace").strip())
+        raise ChainRejected(result.stderr.decode("utf-8", "replace").strip() or f"git ended with {result.returncode}")
     return result
 
 
@@ -1082,6 +1083,9 @@ def unusable_packs(repo: Path) -> list[str]:
             continue
         listed = index.read_bytes()
         table = 8 if listed[:4] == b"\xfftOc" else 0  # version 2 has a header before its table
+        if table and listed[4:8] != b"\0\0\0\2":
+            out.append(f"the index of {pack} is of a version that Git does not know")
+            continue
         if len(listed) < table + 1064 or hashlib.sha1(listed[:-20], usedforsecurity=False).digest() != listed[-20:]:
             out.append(f"the index of {pack} is damaged")
             continue
@@ -1096,6 +1100,20 @@ def unusable_packs(repo: Path) -> list[str]:
                 or head[8:] != listed[table + 1020: table + 1024] or end != listed[-40:-20]:
             out.append(f"{pack} does not match its index")
     return out
+
+
+def torn_packs(repo: Path) -> int:
+    """How many packs of ``repo`` have not the bytes of their own checksum. Git reads on in one and says nothing, even where
+    an object has become one of another kind."""
+
+    torn = 0
+    for path in (repo / "objects" / "pack").glob("*.pack"):
+        with open(path, "rb") as opened, mmap.mmap(opened.fileno(), 0, access=mmap.ACCESS_READ) as data:
+            summed = hashlib.sha1(usedforsecurity=False)
+            for at in range(0, len(data) - 20, 1 << 20):
+                summed.update(data[at: min(at + (1 << 20), len(data) - 20)])
+            torn += summed.digest() != data[-20:]
+    return torn
 
 
 class _Remains:
@@ -1136,8 +1154,9 @@ def remnants(repo: Path, ledger_id: str, keys: Mapping[str, str], ref: str | Non
     look, found, seen = _Remains(repo), {}, set()
 
     def kind(oid: str) -> bytes | None:
-        said = _git(repo, ["cat-file", "-t", oid], check=False)
-        return said.stdout.strip() if said.returncode == 0 else None
+        # it says "missing" and succeeds for an object that is missing or broken, so a failure is no answer: it refuses
+        said = _git(repo, ["cat-file", "--batch-check=%(objecttype)"], oid.encode("ascii") + b"\n").stdout.strip()
+        return None if said.endswith(b" missing") else said
 
     def walk(waiting: list[str]) -> None:
         while waiting:
