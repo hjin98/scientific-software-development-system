@@ -15,6 +15,8 @@ import ast
 import re
 import sys
 import tomllib
+from collections import Counter
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -151,6 +153,27 @@ GIT_ONLY_WORDS = frozenset(word for word in WRITING_GIT if "-" in word) | {"push
 GIT_VALUE_OPTIONS = frozenset({"-C", "-c", "--git-dir", "--work-tree", "--namespace"})
 #: The shared options of a Git process (Phase H H6R1, H6R2): ``ledger/read.py``'s, and ``content/git.py``'s own copy.
 GIT_OPTIONS = frozenset({"HARDENED", "_NO_REPLACE"})
+#: What the durable-write check lists beside a Git process that can write (Phase H H4R7): the functions, and the methods
+#: of a path or an open file, that change a file or a folder, those of an open descriptor included.
+MUTATIONS = frozenset(
+    {f"os.{name}" for name in (
+        "write", "writev", "pwrite", "pwritev", "sendfile", "copy_file_range", "fsync", "fdatasync", "sync", "mkdir",
+        "makedirs", "link", "rename", "renames", "replace", "remove", "unlink", "rmdir", "removedirs", "truncate",
+        "ftruncate", "symlink", "chmod", "fchmod", "lchmod", "chown", "fchown", "lchown", "mkfifo", "mknod", "utime",
+        "posix_fallocate", "setxattr", "removexattr")}
+    | {f"shutil.{name}" for name in ("rmtree", "move", "copy", "copy2", "copyfile", "copyfileobj", "copymode", "copystat",
+                                     "copytree", "make_archive", "unpack_archive")}
+    | {f"tempfile.{name}" for name in ("TemporaryDirectory", "TemporaryFile", "NamedTemporaryFile", "SpooledTemporaryFile",
+                                       "mkdtemp", "mkstemp")}
+)
+MUTATING_METHODS = frozenset({"write", "flush", "writelines", "truncate", "write_text", "write_bytes", "mkdir", "touch",
+                              "unlink", "rename", "replace", "rmdir", "chmod", "symlink_to", "hardlink_to"})
+OPENERS = frozenset({"open", "io.open", "os.open", "io.FileIO", "codecs.open"})
+READING_FLAGS = frozenset({"O_RDONLY", "O_NOFOLLOW", "O_NONBLOCK", "O_DIRECTORY", "O_CLOEXEC"})
+PROCESS_STARTERS = frozenset({f"subprocess.{name}" for name in ("run", "Popen", "call", "check_call", "check_output")}
+                             | {f"os.{name}" for name in PROCESS_OS_CALLS})
+#: Lists of leading Git options that a command expands; any other expanded list may hold the subcommand.
+GIT_OPTION_LISTS = GIT_OPTIONS | {"_DURABLE", "_PINNED"}
 MODELS_MARKER = "ssds80/models"
 #: The sensor and its own discriminators name the models directory as data; their imports are still checked.
 SENSOR_FILES = frozenset({"orchestrator/tests/ssds/fitness.py", "orchestrator/tests/ssds/test_fitness.py"})
@@ -424,6 +447,170 @@ def _git_readers(module: _Module) -> list[tuple[str, int]]:
 
     visit(module.tree.body, {})
     return found
+
+
+def durable_calls(src: Path, shared: frozenset[str]) -> dict[str, Counter[str]]:
+    """Every call that can change a file, a folder or a repository, by the outermost function it stands in, in ``src/ssds``
+    outside ``core/`` (Phase H H4R7): of ``MUTATIONS``, of an opener that may write, of a function of ``shared`` (as
+    ``module:name``, those named ``...git`` start Git), and of whatever starts a process, under any name an import gives.
+    A Git process that only reads is left out. What cannot be told has a ``?``: a subcommand or flags that are no literal;
+    one of them passed on and not called is a ``value``. A sensor, not a proof: a method is known by its name alone, but
+    in ``derivation``, which can reach no file (F8), and a name an assignment gives shows as a value."""
+
+    modules = {m.name: m for m in _load(src) if m.name.split(".")[0] == SSDS and _owner(m.name) != "core"}
+    bound = {name: _bound(module) for name, module in modules.items()}
+    own = {name: {node.name for node in module.tree.body if isinstance(node, (ast.FunctionDef, ast.ClassDef))}
+           for name, module in modules.items()}
+    writers = {f"{SSDS}.{name.replace(':', '.')}" for name in shared}
+    methods = {name.rpartition(".")[2] for name in shared if "." in name.partition(":")[2]}
+
+    def given(name: str) -> str:
+        """The name's own module, where the one it is taken from only gives it on."""
+
+        module, _, last = name.rpartition(".")
+        while name not in modules and module in modules and last not in own[module] and len(bound[module].get(last, ())) == 1:
+            (name,) = bound[module][last]
+            module, _, last = name.rpartition(".")
+        return name
+
+    found: dict[str, Counter[str]] = {}
+    for module in modules.values():
+        here, reaches = module.name.removeprefix(f"{SSDS}."), _owner(module.name) != "derivation"
+
+        def denoted(node: ast.expr, defined: dict[str, str]) -> set[str]:
+            dotted = _dotted(node)
+            if dotted is None:
+                return set()
+            base, parts = dotted
+            if base == "self" and len(parts) == 1 and parts[0] in defined:
+                return {defined[parts[0]]}
+            if base in own[module.name]:
+                return {".".join([module.name, base, *parts])}
+            if base in bound[module.name]:
+                return {given(".".join([name, *parts])) for name in bound[module.name][base]}
+            return {"open"} if base == "open" and not parts else set()
+
+        def label(name: str) -> str | None:
+            if name in writers and not name.endswith("git"):
+                return name.rpartition(".")[2]
+            return name if name in MUTATIONS else None
+
+        def called(node: ast.Call, defined: dict[str, str]) -> str | None:
+            names = denoted(node.func, defined)
+            for name in names:
+                if name in PROCESS_STARTERS or name in writers and name.endswith("git"):
+                    argv = [a for a in node.args if isinstance(a, (ast.List, ast.Tuple, ast.BinOp))]
+                    return _git_verb(argv[0] if argv else None, name in writers)
+                if name in OPENERS:
+                    return _flags(node) if name == "os.open" else _opening(node, name, 1)
+                if label(name) is not None:
+                    return label(name)
+            if names or not isinstance(node.func, ast.Attribute):
+                return None
+            name = node.func.attr
+            if name in methods:
+                return name
+            if name == "open" and reaches:
+                return _opening(node, ".open", 0)
+            one = len(node.args) == 1 and not node.keywords  # ``str.replace`` takes two
+            return f".{name}" if name in MUTATING_METHODS and reaches and (name != "replace" or one) else None
+
+        def visit(node: ast.AST, where: str, defined: dict[str, str]) -> None:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and (
+                    where == "<module>" or where.endswith(".")):
+                inner = node.name if where == "<module>" else where + node.name
+                if isinstance(node, ast.ClassDef):
+                    defined = {n.name: f"{module.name}.{inner}.{n.name}" for n in node.body
+                               if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+                    inner += "."
+                where = inner
+            what = None
+            if isinstance(node, ast.Call):
+                what = called(node, defined)
+                func = node.func.value if isinstance(node.func, ast.Attribute) else node.func
+                children = [*([] if func is node.func and isinstance(func, ast.Name) else [func]), *node.args,
+                            *node.keywords]
+            elif isinstance(node, (ast.Name, ast.Attribute)) and isinstance(node.ctx, ast.Load):
+                names = denoted(node, defined)
+                known = {n for n in names if n in PROCESS_STARTERS | OPENERS | MUTATIONS | writers}
+                last = node.attr if isinstance(node, ast.Attribute) else ""
+                if known:
+                    what = f"value {min(known).rpartition('.')[2] if known <= writers else min(known)}"
+                elif not names and reaches and last in (MUTATING_METHODS | methods) - {"replace"}:
+                    what = f"value .{last}"
+                children = [node.value] if isinstance(node, ast.Attribute) and not names else []
+            else:
+                notes = ("annotation", "returns")
+                children = [child for name, value in ast.iter_fields(node) if name not in notes
+                            for child in (value if isinstance(value, list) else [value]) if isinstance(child, ast.AST)]
+            if what is not None:
+                found.setdefault(f"{here}:{where.rstrip('.').removesuffix('.__init__')}", Counter())[what] += 1
+            for child in children:
+                visit(child, where, defined)
+
+        visit(module.tree, "<module>", {})
+    return found
+
+
+def durable_problems(found: Mapping[str, Mapping[str, int]], table: Iterable[tuple[str, Mapping[str, int]]]) -> list[str]:
+    """Where :func:`durable_calls` and a table of the same calls differ; a function may have several lines there."""
+
+    named: dict[str, Counter[str]] = {}
+    for site, calls in table:
+        named.setdefault(site, Counter()).update(calls)
+    out = []
+    for site in sorted({*found, *named}):
+        there, said = Counter(found.get(site, {})), named.get(site, Counter())
+        out += [f"{site}: {call}: {there[call]} in the source, {said[call]} in the table"
+                for call in sorted({*there, *said}) if there[call] != said[call]]
+    return out
+
+
+def _git_verb(argv: ast.expr | None, git: bool) -> str | None:
+    """``git <subcommand>`` of an argument list that can write, or None; ``git ?`` where it is no literal."""
+
+    if isinstance(argv, ast.BinOp):
+        return _git_verb(argv.left, git)
+    rest = list(argv.elts) if isinstance(argv, (ast.List, ast.Tuple)) else []
+    if not git:
+        if not rest or not _literal(rest[0]):
+            return "process ?"
+        if _literal(rest[0]) != "git":
+            return f"process {_literal(rest[0])}"
+        rest = rest[1:]
+    words = [_literal(e) for e in rest]
+    while rest:
+        first = rest[0].values[0] if isinstance(rest[0], ast.JoinedStr) and rest[0].values else rest[0]
+        options = isinstance(first, ast.Starred) and isinstance(first.value, ast.Name) and first.value.id in GIT_OPTION_LISTS
+        if not options and not _literal(first).startswith("-"):
+            break
+        rest = rest[2:] if _literal(first) in GIT_VALUE_OPTIONS else rest[1:]
+    verb = _literal(rest[0]) if rest else ""
+    if not verb:
+        return "git ?"
+    return f"git {verb}" if verb in WRITING_GIT and (verb != "hash-object" or "-w" in words) else None
+
+
+def _opening(node: ast.Call, name: str, at: int) -> str | None:
+    """An ``open`` that may write: its mode is at ``at`` or named; one that is no literal has a ``?``."""
+
+    given = [*node.args[at:at + 1], *(k.value for k in node.keywords if k.arg == "mode")]
+    if not given or _literal(given[0]) and not set(_literal(given[0])) & set("wax+"):
+        return None
+    return name if _literal(given[0]) else f"{name} ?"
+
+
+def _flags(node: ast.Call) -> str | None:
+    """An ``os.open`` that may write; one whose flags are not all named has a ``?``."""
+
+    flags = node.args[1] if len(node.args) > 1 else None
+    names = [_dotted(n) for n in ast.walk(flags) if isinstance(n, ast.Attribute)] if flags else []
+    given = {n[1][-1] for n in names if n}
+    if given - READING_FLAGS:
+        return "os.open"
+    plain = {id(n.value) for n in ast.walk(flags) if isinstance(n, ast.Attribute)} if flags else set()
+    other = [n for n in ast.walk(flags) if isinstance(n, ast.Name) and id(n) not in plain] if flags else [flags]
+    return "os.open ?" if other else None
 
 
 def _docstring_nodes(tree: ast.Module) -> set[int]:
