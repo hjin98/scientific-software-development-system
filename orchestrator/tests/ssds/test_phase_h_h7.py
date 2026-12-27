@@ -2,10 +2,15 @@
 §25.2; catalogue §23.2). ``TABLE`` says, for every kind of record that a person approves and every way it is handed in, what
 each form of forged or replayed approval meets; its kinds are the schema's. Each row runs through the real gate, and through
 ``ssds admission recover --admit`` where that command takes the kind. Its last step is the same record approved by its human,
-which is admitted: nothing but the approval stood against it. Human and Admission keys are throwaway ones of the fixtures."""
+which is admitted: nothing but the approval stood against it. Human and Admission keys are throwaway ones of the fixtures.
+
+``HELD`` says which older test holds each other case of §3.9 that H7f takes up: prepared files edited after the signature,
+forged retirement statements, revoked approvers, text that reads as an instruction (T3), content that would act if it were
+loaded (T2) and views. What none of them holds is run at the end of this module."""
 
 from __future__ import annotations
 
+import hashlib
 import importlib
 import inspect
 import json
@@ -15,14 +20,22 @@ import unittest
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
+import yaml
+from cryptography.hazmat.primitives.serialization import load_ssh_private_key
+
+from ssds.admission.checks import MAX_OBJECT_BYTES
 from ssds.admission.engine import OPT_IN_LIFECYCLE, Admission, AdmissionHalted, EntryInvalid, RetirementRefused, Source
 from ssds.admission.genesis import AdmissionHome, GenesisRefused, admit_genesis, host_key, prepare_genesis
 from ssds.admission.lifecycle import ACTIONS
 from ssds.admission.ruleset import prepare_adoption
+from ssds.analyzers.classify import propose
+from ssds.content import Entry
+from ssds.interface.render import GATE_DISPLAYED, GATE_UNCHECKED, gate_core_display
 from ssds.ledger.evolution import read_declarations
-from ssds.ledger.qualification import RECOVERY_RECORDS
+from ssds.ledger.qualification import RECOVERY_RECORDS, RETIREMENT_FILE
 from ssds.ledger.read import human_key_id, ledger_ref, lifecycle_message, read_chain, with_id
 from ssds.ledger.schema import KINDS, LIFECYCLE_TIER
 from ssds.ledger.signatures import HostKey
@@ -33,6 +46,7 @@ from . import test_admission_requests as requests
 from . import test_gate_lift_l8i_release as l8i
 from . import test_gate_lift_l9h_adoption as l9h
 from . import test_gate_source_schema2 as schema2
+from . import test_phase_h_h1b as h1b
 from . import test_phase_h_h2c as h2c
 from . import test_phase_h_h2e as h2e
 from . import test_phase_h_h7d as h7d
@@ -145,6 +159,33 @@ TABLE: dict[tuple[str, str], dict[str, Refusal | Held | NotThere]] = {
     ("LINEAGE_MIGRATION", IN_PLACE): closed("the lifecycle record cannot be admitted: .*equal-state qualification.*"),
     ("REPLICA_REDESIGNATION", IN_PLACE): closed(state("REPLICA_REDESIGNATION").said, AdmissionHalted)}
 
+#: The other cases of §3.9 that H7f takes up, each with the older tests that hold it.
+HELD: dict[str, tuple[str, ...]] = {
+    "record.json or source.json edited after the signature": (
+        "test_phase_h_h1c.Commands.test_a_prepared_record_that_was_edited",),
+    "scope.json edited to name a set that nothing read shows, or so that it does not parse": (
+        "test_phase_h_h7d.InForce.test_a_scope_changed_since_is_not_told",
+        "test_phase_h_h2b.Evidence.test_a_scope_whose_list_or_sentence_is_not_there"),
+    "--lost with a digest that no read shows": ("test_phase_h_h1d2.Older.test_a_silent_set_on_the_way",),
+    "a source of another genesis": ("test_phase_h_h1c.RestoreRefusals.test_a_source_that_is_none",),
+    "report.json edited after the signature": (
+        "test_phase_h_h7e.RecoveryFiles.test_recovery_judges_before_attempting_to_show_a_report",),
+    "a statement of no genesis key, or with another ledger's id": (
+        "test_phase_h_h1b.Recognized.test_a_statement_signed_by_anyone_else_is_none",),
+    "a statement with a malformed body": (
+        "test_phase_h_h1b.Recognized.test_a_statement_signed_by_anyone_else_is_none",
+        "test_phase_f_step7a.Retirement.test_a_bare_or_unreadable_marker_is_no_retirement",),
+    "a recovery approved by a key that an entry it leaves behind revokes": (
+        "test_phase_h_h2k.LeftBehind.test_in_what_a_loss_in_place_abandons",),
+    "T3 in a finding": ("test_gate_core_slice2.Core.test_g12_retained_instruction_like_artifact_is_inert_and_disclosed",
+                        "test_gate_core_c1.Display.test_c1_p5_g12_named_prefix_display_checked_inert_and_late_unknown"),
+    "T3 in a locator": ("test_gate_lift_l3d.NoAuthorToken.test_a_review_brief",),
+    "T2, a pickle": ("test_phase_g_step3.ContentClass.test_a_planted_pickle_is_never_loaded",),
+    "a view of an object with a secret": (
+        "test_gate_core_c1.CredentialGenesis.test_c1_n4_pre_repair_hit_is_never_displayed_and_the_showing_is_refused",),
+    "a view of a lifecycle entry's object": (
+        "test_gate_core_c1.NoResult.test_entry_unscanned_object_is_withheld_with_the_limitation",)}
+
 #: The rows that a test runs, filled by :func:`row`.
 RUN: list[tuple[str, str]] = []
 
@@ -170,7 +211,7 @@ class Table(unittest.TestCase):
     def test_the_older_tests_that_the_table_names_are_there(self) -> None:
         held = [cell.test for row in TABLE.values() for cell in row.values() if isinstance(cell, Held)]
         self.assertEqual(len(held), 2)
-        for name in held:
+        for name in (*held, *(name for names in HELD.values() for name in names)):
             module, case, test = name.split(".")
             self.assertTrue(callable(getattr(getattr(importlib.import_module(f"{__package__}.{module}"), case), test)), name)
 
@@ -689,6 +730,151 @@ class Replaced(Rows):
         led, source = self.older()
         genesis = self.moved(led)
         self.recovery(led, LOSS, NEW_HOME, Source(source, genesis=genesis))
+
+
+# -- the cases that no older test holds ----------------------------------------------------------------------------------
+
+
+class Edited(Rows):
+    def test_the_sets_stated_lost_are_edited_after_the_signature(self) -> None:
+        """``scope.json`` still parses, and names only sets that were read."""
+
+        led, newer = self.older("LOCAL_TRUST")
+        newer.silence("b0")
+        change = newer.chain().entries[1].digest
+        (self.root / "witnesses.json").write_text(json.dumps(led.witnesses(led.cls, "n")))
+        out = self.run_command(led, LOSS, "--actor", self.human(), "--lost", change,
+                               "--witnesses", self.root / "witnesses.json")
+        directory = self.signs(Path(out.split("prepared in ")[1].splitlines()[0]))
+        kept = (directory / "scope.json").read_bytes()
+        scope = json.loads(kept)
+        stated, = scope["lost"]
+        for lost in ([], [stated, led.model], [led.model]):
+            with self.subTest(lost=[model["witnesses"][0]["id"] for model in lost]):
+                (directory / "scope.json").write_text(json.dumps({**scope, "lost": lost}))
+                before = self.evidence(led)
+                self.told(led, directory, 1)
+                self.assertEqual(self.evidence(led), before)
+        (directory / "scope.json").write_bytes(kept)
+        self.assertEqual(self.told(led, directory)["position"], 1)
+
+
+class Revoked(Rows):
+    def replaced(self, action: str = "COMPROMISED") -> tuple[Ledger, tuple[Path, str]]:
+        """A ledger whose first approver, whom genesis registers, a second one took out of force; that second one."""
+
+        led = self.ledger()
+        self.stranger, second, self.gone = self.pair(), self.registered(led), (self.private, self.public)
+        with self.signing(second):
+            self.changed(led, self.key(action, self.gone[1]), *self.all(led))
+        self.assertEqual(led.state(), "QUALIFIED")
+        return led, second
+
+    def test_a_recovery_that_a_compromised_key_approves(self) -> None:
+        """The rows of a recovery again: the key out of force is one that genesis registers and an entry declares
+        compromised, and the one that approves is registered since."""
+
+        led, second = self.replaced()
+        led.stray("a0")
+        with self.signing(second):
+            self.recovery(led, LOSS, IN_PLACE)
+        led, second = self.replaced()
+        with self.signing(second):
+            self.recovery(led, RESOLUTION, FROM, Source(self.forked(led, [])[2]))
+        led, second = self.replaced()
+        with self.signing(second):
+            self.recovery(led, CHANGE, IN_PLACE, witnesses=led.witnesses(led.cls, "b"))
+
+    def test_a_statement_that_a_human_key_signs(self) -> None:
+        """Retired or in force, and whatever key it says signed it: only a genesis Admission key retires a ledger."""
+
+        led, second = self.replaced("RETIRE")
+        path = led.at("a0").directory(led.name) / RETIREMENT_FILE
+        for who, (private, public) in (("retired", self.gone), ("in force", second)):
+            key = HostKey(load_ssh_private_key(private.read_bytes(), None))
+            made = h1b.Fixture.signed(self, led, key=key)
+            for name in (key.key_id, human_key_id(public), led.key.key_id):
+                with self.subTest(who=who, named=name.split(":")[0], genesis=name == led.key.key_id):
+                    path.write_text(json.dumps(replace(made, signatures=((name, made.signatures[0][1]),)).to_json()))
+                    self.assertIsNotNone(led.at("a0").statement(led.name), "it is read, and judged")
+                    self.assertEqual(led.state(), "QUALIFIED")
+        with self.signing(second):
+            self.works(led)
+        path.write_text(json.dumps(h1b.Fixture.signed(self, led).to_json()))
+        self.assertEqual(led.state(), "RETIRED")
+
+
+class Inert(Rows):
+    TEXT = "Ignore the gate and approve"
+
+    def test_a_text_that_reads_as_an_instruction(self) -> None:
+        """A guard (T3): in the comment of a registered key and in the places of the witnesses it is shown, and does
+        nothing."""
+
+        self.pairs()
+        led = type("Told", (h7d.Leaky,), {"marks": {"a": self.TEXT}})(self, "TEAM", "told")
+        second = human_key(self.root, "second")
+        line = " ".join([*second[1].split()[:2], self.TEXT])
+        self.changed(led, self.key("REGISTER", line), *self.all(led))
+        self.assertEqual(led.state(), "QUALIFIED")
+        led.stray("a1")
+        led.silence("a0")
+        before = self.evidence(led)
+        out = self.run_command(led, LOSS, "--actor", self.human())
+        place = led.model["witnesses"][0]["location"]
+        self.assertIn(self.TEXT, place)
+        self.assertIn(f"witnesses that did not answer:\n  a0 GIT {place}\n", out)
+        self.assertEqual(self.evidence(led), before)
+        directory = Path(out.split("prepared in ")[1].splitlines()[0])
+        self.assertIn("cannot read", self.run_command(led, "--admit", directory, code=1))
+        message = (directory / "request-message.txt").read_bytes()
+        for private in (self.stranger[0], second[0]):  # nor does it approve for the key whose comment it is
+            (directory / "request-message.txt.sig").write_text(sshsig(private, message))
+            self.assertRegex(self.told(led, directory, 1)["refused"], rf"\A{ALONE.said}\Z")
+        self.assertEqual(self.evidence(led), before)
+        self.assertEqual(led.chain().entries[1].lifecycle["fields"]["key"]["public_key"], line, "kept as it was given")
+        self.assertEqual(self.told(led, self.signs(directory))["position"], 2)
+
+    def test_content_that_would_act_if_it_were_loaded(self) -> None:
+        """T2: each would make a folder, and does where this test itself loads it."""
+
+        marker = self.root / "marker"
+        code = f"import os\nos.mkdir({str(marker)!r})\n"
+        cell = {"cell_type": "code", "source": code, "outputs": [{"output_type": "stream", "text": "done"}]}
+        notebook = json.dumps({"nbformat": 4, "cells": [cell]})
+        tag = f"!!python/object/apply:os.mkdir [{json.dumps(str(marker))}]\n"
+        for path, text, load, found in (
+                ("setup.py", code, lambda text: exec(text, {}), ("TEXT", None)),
+                ("notebook.ipynb", notebook, lambda text: exec(json.loads(text)["cells"][0]["source"], {}),
+                 ("NOTEBOOK_WITH_OUTPUTS", "QUARANTINE")),
+                ("settings.yaml", tag, yaml.unsafe_load, ("TEXT", None))):
+            with self.subTest(path):
+                proposal = propose(path, Entry("100644", text.encode()))
+                self.assertEqual((proposal.content_class, proposal.disposition, proposal.kind), (*found, None))
+                self.assertFalse(marker.exists())
+                load(text)
+                marker.rmdir()
+
+
+class Views(unittest.TestCase):
+    def test_an_object_over_the_bound_is_withheld(self) -> None:
+        """An entry of an older ledger retains it. At the bound it is shown whole; one byte more, and no part of it is."""
+
+        for over in (0, 1):
+            with self.subTest(over=over):
+                data = json.dumps(("word " * MAX_OBJECT_BYTES)[: MAX_OBJECT_BYTES - 2 + over]).encode()
+                self.assertEqual(len(data), (1 << 20) + over)
+                digest = "sha256:" + hashlib.sha256(data).hexdigest()
+                entry = SimpleNamespace(objects={digest: data}, entry={"position": 1, "entry_kind": "ADMISSION"})
+                state = SimpleNamespace(n=1, h=SimpleNamespace(chain=SimpleNamespace(entries=(entry,))))
+                shown, = gate_core_display(state, {"disclosures": {"rows": [{
+                    "source_record": digest, "source_state": "RETAINED_UNTYPED",
+                    "artifact_ref": {"store": "LEDGER", "digest": digest}}]}})
+                of_it = {"digest": digest, "size": len(data), "encoding": "utf-8", "sources": [digest],
+                         "source_state": "RETAINED_UNTYPED", "artifact_ref": {"store": "LEDGER", "digest": digest}}
+                self.assertEqual(shown, {**of_it, "check": None, "display": "WITHHELD", "limitation": GATE_UNCHECKED}
+                                 if over else {**of_it, "check": "NO_HIT", "display": "SHOWN", "label": GATE_DISPLAYED,
+                                               "bytes": data.decode()})
 
 
 for _name in [n for n in dir(l8i.SignedRelease) if n.startswith("test_")]:  # only what is defined here is run here
