@@ -1,9 +1,11 @@
 # SSDS ledger operator guide
 
-Run the Python scripts from the Scientific Software Development System (SSDS)
-checkout. `REPO` is the absolute path to the product repository, `LEDGER` is
-the ledger ID, and `KEY` is your OpenSSH Ed25519 private key, with public key
-`$KEY.pub`.
+You need Python 3.11 or newer with the Scientific Software Development System
+(SSDS) installed in it: `pip install ./orchestrator` from a checkout, as the
+[Core user guide](core-user-guide.md) describes. That gives you the `ssds`
+command. Run the scripts below from the checkout with the same Python. `REPO`
+is the absolute path to the product repository, `LEDGER` is the ledger ID, and
+`KEY` is your OpenSSH Ed25519 private key, with public key `$KEY.pub`.
 
 The **home** is the private data directory set by the absolute path in
 `SSDS_HOME` (default `~/.ssds`). The **ledger** is a chain of signed entries in
@@ -37,10 +39,23 @@ git init --bare --template= /srv/ssds-witness/w2.git
 git init --bare --template= /srv/ssds-witness/w3.git
 ```
 
+In each store, also run these two. SSDS recommends the settings and does not
+check them. They stop only pushes that rewrite or delete history.
+
+```sh
+git -C "$STORE" config receive.denyNonFastForwards true
+git -C "$STORE" config receive.denyDeletes true
+```
+
+A checkpoint counts as stored once SSDS has written it into the store on this
+computer. SSDS never rewrites or deletes one, but another program running
+under your account could.
+
 Save a witness set like this in `$WITNESSES`. Use the absolute paths of your
-stores. Omit `--witnesses` to use the default `LOCAL_TRUST` file witness in
-the SSDS home. A `FILE` witness serves only `LOCAL_TRUST`. Use local `GIT`
-stores for the other classes. This build cannot reach `LOG` witnesses.
+stores. Omit `--witnesses` to use the default `LOCAL_TRUST` file witness in the
+SSDS home; whoever loses that home loses the witness with it. A `FILE` witness
+serves only `LOCAL_TRUST`. Use local `GIT` stores for the other classes. This
+build cannot reach `LOG` witnesses.
 
 ```json
 {
@@ -79,7 +94,14 @@ python3 orchestrator/scripts/shadow_genesis.py --repository "$REPO" --ledger-id 
 ```
 
 Record the admitted entry digest. The earlier digest identifies the unsigned
-proposal. If interrupted, keep the prepared files and the home's signing key.
+proposal.
+
+Back up the home's own signing key now, in a private place:
+`$SSDS_HOME/keys/admission/$LEDGER.ed25519`. No copy of the ledger holds it.
+Without it you can still read and restore the ledger, but never add to it or
+recover it with a signed record.
+
+If interrupted, keep the prepared files and the home's signing key.
 Repeat `admit` with the same signature. If the baseline still needs to be
 imported and is missing, put the exact commit back in the source repository
 and retry. A ledger repository left by an interrupted attempt blocks another
@@ -101,10 +123,17 @@ on stderr means you should fix the named problem and retry.
 | `QUALIFIED` | The shown head has the required witness support and covers the observed checkpoints and the mark. Use it if `current_assertion` is true. Check `assertion_withheld` if it is false. A provisional entry is a later entry whose admission is unfinished. Check `provisional` and `critical` before proceeding. |
 | `FORK` | The evidence conflicts about which chain the ledger follows. Find copies and reconnect witnesses. Choose the recovery kind only after seeing what each side may have admitted. |
 | `ROLLBACK` | A checkpoint or the mark shows an entry later than this copy. Find a copy that reaches it and restore. If the later entries cannot be recovered, inspect a loss preparation. |
-| `UNQUALIFIED` | SSDS cannot establish a current head. Check for missing or unreadable witnesses, an unreadable retirement statement, or a missing copy or readable genesis. Bring back the original media and reread. Restore a missing copy from a verified one. |
-| `INTEGRITY_HALT` | The reader found a faulty entry. Keep the evidence. Use a sound copy if possible. If you must leave entries behind, review a recovery from an earlier sound entry. If this build cannot read a newer entry format, use the build that can. |
+| `UNQUALIFIED` | SSDS cannot establish a current head. Check for missing or unreadable witnesses, an unreadable retirement statement, or a missing copy or readable genesis. Bring back the original media and reread. Restore a missing copy from a verified one. If every store is there, an interrupted entry may be the cause: run an ordinary start (below). If `assertion_withheld` says that this SSDS does not read an entry's schema version, use the newer SSDS that wrote it; do not restore or recover over it. |
+| `INTEGRITY_HALT` | The reader found a faulty entry. Keep the evidence. Use a sound copy if possible. If you must leave entries behind, review a recovery from an earlier sound entry. |
 | `RETIRED` | This ledger has ended. Follow the recorded successor, if appropriate. |
 | `BEHIND` | A read-only copy is shorter than the observed history. Fetch a newer copy and recheck. This label is for copies that cannot admit entries. The local `status` command uses `ROLLBACK` for that condition. |
+
+An **ordinary start** finishes an interrupted entry. It also records the new
+commits of the branch that the ledger observes, if there are any.
+
+```sh
+ssds admission serve --ledger "$LEDGER" --repository "$REPO" --observed-ref "$BRANCH"
+```
 
 `witness_set` describes the set in force at the qualified head, with its
 class, counts and assumptions. `established: false` means the deployment
@@ -191,31 +220,33 @@ evidence, your loss statement, and controls undone, including key changes.
 Preparation leaves the proposed change unapplied. Missing copies and silent
 witnesses limit what it can show.
 
-Set `DIR` to the printed directory and sign when you approve. Admission also
-needs the home's original ledger signing key. If SSDS reports it missing,
-restore the original private key file from backup.
+Set `DIR` to the printed directory and sign when you approve. Preparation and
+admission both need the home's original signing key. If SSDS reports it
+missing, put the file back from your backup.
 
 ```sh
 ssh-keygen -Y sign -f "$KEY" -n ssds "$DIR/request-message.txt"
 ```
 
-Use the corresponding admission form. Include `--genesis` if you used it to prepare.
+Use the corresponding admission form. Include `--genesis` if you used it to
+prepare.
 
 ```sh
 ssds admission recover --ledger "$LEDGER" --admit "$DIR"
 ssds admission recover --ledger "$LEDGER" --admit "$DIR" --genesis "$GENESIS"
 ```
 
-When continuing from another copy, admit before another operation starts
-Admission on that ledger and possibly finishes an interrupted local entry.
-The gate rechecks the record under lock. If the situation changed enough to
-refuse the signed record, read a fresh summary before signing again. After
-admission, check status and which controls are in force. Keep replaced
-witnesses readable for older copies and retire them from use. If they were
-silent, an old copy can still appear current until Admission writes the change
-to them. Abandoned entries stay out of current history even if found again.
-A loss can undo changes to controls and withhold earlier decisions. Review
-those decisions again or use an authorized continuity judgment backed by evidence.
+If you used `--from`, admit the record before you run any other command on this
+ledger. An ordinary start may otherwise finish an interrupted entry of the
+local copy. The gate rechecks the record under lock. If the situation changed
+enough to refuse the signed record, read a fresh summary before signing again.
+After admission, check status and which controls are in force. Keep replaced
+witnesses readable, and never use them again for any ledger. An older copy
+finds the change there. If they were silent, an old copy can still appear
+current until Admission writes the change to them. Abandoned entries stay out
+of current history even if found again. A loss can undo changes to controls and
+withhold earlier decisions. Review those decisions again or use an authorized
+continuity judgment backed by evidence.
 
 ## Retire the ledger
 
