@@ -30,7 +30,7 @@ from ssds.derivation import Finding, History, Obligation, TreeSource, abandoned_
 from ssds.ledger.qualification import (ABANDONED, Checkpoint, HighWaterMark, Scope, Unjudged, WitnessModel, WitnessSpec,
                                        abandonments, enclosing_repository, host_keys, is_recovery, loss_status,
                                        named_set, noticed, qualify_segments, retires, scope_of, segments)
-from ssds.ledger.read import is_digest
+from ssds.ledger.read import Chain, is_digest
 
 
 def _sorted_keys(keys: Mapping[str, str]) -> list[dict[str, str]]:
@@ -97,12 +97,23 @@ def _sound(model: WitnessModel | None) -> bool:
         return False
 
 
+@dataclass(frozen=True)
+class Checked(Chain):
+    """A chain whose retained content R116's check was made of, cut at the first faulty place that was found (Phase H HR28);
+    ``decided`` False where that check could not decide. A chain that is none of these was not checked yet: one that only
+    a source has, until it is imported."""
+
+    decided: bool = True
+
+
 class _Side:
     """One authenticated chain that is read, with the witness sets it declares. The entries from its first faulty place on
     are evidence (Phase H HR28, HR29): what they name is read as far as it can be, whatever led to the chain."""
 
     def __init__(self, chain: Any) -> None:
         self.chain = chain
+        #: whether R116's check decided, or None where it was not made yet (HR34)
+        self.checked = chain.decided if isinstance(chain, Checked) else None
         self.through = chain.readable_through
         self.last = len(chain.entries) - 1
         self.entries = chain.entries
@@ -594,7 +605,60 @@ class Reading:
 
         return [f"{actor!r} may not approve this: the KEY_LIFECYCLE at {e.position} ({e.digest}), which it would leave "
                 "behind, retires or replaces that key or calls it compromised (HR29)"
-                for e in self.left_behind if _revokes(e, actor)]
+                for e in self.left_behind if _revocation(e, actor) is not None]
+
+    def excused(self, actor: Any, choice: Choice | None = None, imported: bool = True) -> list[dict[str, Any]]:
+        """The entries that retired or replaced the key of ``actor`` and do not stop it from approving a record that
+        continues this chain, by place, then digest: where no human key may approve one by HR14 and :meth:`revoked`, a key
+        in force at this chain's end may, if either HR34's case of a fault or its case without one holds for all of them.
+        None where another key may, or where that rule lets this one approve nothing either. ``choice`` is the one that
+        this look was made for, if any. Until its source is ``imported``, a chain that only the source has is not checked;
+        the case without a fault then goes on without that check, and the look after the import must have it."""
+
+        kept = trust_roots(self.entries).humans
+        both = kept if choice is None else trust_roots(choice.approving).humans
+        if not isinstance(actor, str) or actor not in kept or any(k in both and not self.revoked(k) for k in kept) \
+                or any(_revocation(e, actor) == "COMPROMISED" for side in self._every for e in side.entries):
+            return []
+        entries = {(e.position, e.digest): e for e in (*self.left_behind, *(() if choice is None else choice.dropped))
+                   if _revocation(e, actor) is not None}
+        if not self._past_a_fault(actor, entries) and not self._never_in_force(entries, imported):
+            return []
+        return [{"position": position, "digest": digest} for position, digest in sorted(entries)]
+
+    @cached_property
+    def _every(self) -> list[_Side]:
+        """Every chain at hand: the kept one, the sides, and what the recovery records of any of them had left behind."""
+
+        found, read = [self.replica, *self.sides], set()
+        for side in found:  # it grows while it is walked
+            for commit in (e.parents[1] for e in side.entries if is_recovery(e) and len(e.parents) > 1):
+                if commit not in read and (chain := self._read(commit)) is not None:
+                    found.append(_Side(chain))
+                read.add(commit)
+        return found
+
+    def _past_a_fault(self, actor: str, entries: Iterable[tuple[int, str]]) -> bool:
+        """HR34, *The fault*: on every chain that has one of ``entries`` a check found the first faulty place at or before
+        it, the key was in force until there, and no chain at hand has the very entry at that place whole. One whose check
+        did not decide, or was not made yet, counts as whole."""
+
+        def faulty(position: int, digest: str) -> list[_Side] | None:
+            having = [side for side in self._every if side.holds(position, digest)]
+            return having if all(side.checked and side.through < position for side in having) else None
+
+        found = [faulty(*at) for at in entries]
+        return None not in found and all(
+            actor in trust_roots(side.entries[: side.through + 1]).humans
+            and faulty(side.past[0].position, side.past[0].digest) for sides in found for side in sides)
+
+    def _never_in_force(self, entries: Iterable[tuple[int, str]], imported: bool) -> bool:
+        """HR34, *No fault*: each of ``entries`` is proved never admitted, and every chain that has it was checked and has
+        no fault up to it."""
+
+        return all(self.status(*at) == "PROVED_NEVER_ADMITTED" and all(
+            side.through >= at[0] and (side.checked or side.checked is None and not imported)
+            for side in self._every if side.holds(*at)) for at in entries)
 
     @cached_property
     def newer(self) -> int | None:
@@ -901,18 +965,18 @@ def witnesses_named(chain: Any) -> list[WitnessSpec]:
     return list(dict.fromkeys(w for _, model in _Side(chain).found if model is not None for w in model.witnesses))
 
 
-def _revokes(entry: Any, key: str) -> bool:
-    """Whether ``entry`` retires the ``key``, replaces it by another or calls it compromised (§25.2). It may lie past a
-    halt, so a member it lacks, or has with another type, says nothing."""
+def _revocation(entry: Any, key: str) -> str | None:
+    """The action by which ``entry`` retires the ``key``, replaces it by another or calls it compromised (§25.2), if it
+    does. It may lie past a halt, so a member it lacks, or has with another type, says nothing."""
 
     record = entry.lifecycle or {}
     fields = record.get("fields")
     named = fields.get("key") if record.get("kind") == "KEY_LIFECYCLE" and isinstance(fields, Mapping) else None
     if not isinstance(named, Mapping):
-        return False
+        return None
     action = fields.get("action")
-    return action in ("RETIRE", "COMPROMISED") and named.get("id") == key \
-        or action == "ROTATE" and named.get("retires") == key
+    return action if action in ("RETIRE", "COMPROMISED") and named.get("id") == key \
+        or action == "ROTATE" and named.get("retires") == key else None
 
 
 def _order(witness: WitnessSpec) -> tuple[str, str, str]:
@@ -1053,6 +1117,6 @@ def resolution_problems(fields: Any, expected: Mapping[str, Any]) -> list[str]:
     return problems
 
 
-__all__ = ["Choice", "NO_RETIREMENT_SHOWN", "Reading", "abandoned_by", "controls", "controls_problems", "entries_shown",
-           "in_force", "loss_problems", "names_read", "new_model", "redesignation_problems", "report_ref",
+__all__ = ["Checked", "Choice", "NO_RETIREMENT_SHOWN", "Reading", "abandoned_by", "controls", "controls_problems",
+           "entries_shown", "in_force", "loss_problems", "names_read", "new_model", "redesignation_problems", "report_ref",
            "resolution_problems", "witnesses_named"]

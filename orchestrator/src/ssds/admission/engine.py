@@ -73,8 +73,8 @@ from .checks import (changes_content, content_identity, gate_reference_diagnosti
 from .genesis import NOTHING_SIGNED, AdmissionHome, KeyUnusable, kept_for_ledger, signing_key
 from .lifecycle import (IDENTITY_KINDS, identity_problems, lifecycle_message, lifecycle_problems, migration_problems,
                         redaction_problems, retirement_problems)
-from .loss import Choice, Reading, entries_shown, in_force as loss_in_force, new_model, controls_problems, misplaced, \
-    _reordered, statements_shown, witnesses_named
+from .loss import Checked, Choice, Reading, entries_shown, in_force as loss_in_force, new_model, controls_problems, \
+    misplaced, _reordered, statements_shown, witnesses_named
 from .reach import Reach, Wanted
 from .currency import Currency
 from .evidence import (assessment_references, custody_problems, reading_shape, realization_references,
@@ -986,7 +986,8 @@ class Admission:
 
     def _evidence(self, chain, commit: str) -> Any:
         """:meth:`_side` in the ledger's own repository, cut at its first faulty place (Phase H HR28). It is only evidence
-        beside ``chain``, so a check that cannot decide stops nothing: it counts as faulty from its first own entry on."""
+        beside ``chain``, so a check that cannot decide stops nothing: it counts as faulty from its first own entry on, and
+        is marked as undecided, for that is no fault that was found (HR34)."""
 
         found = self._side(chain, commit, self.repository)
         if found is None:
@@ -996,7 +997,9 @@ class Admission:
         except AdmissionHalted as why:
             found, shared = _halted(found), {e.digest for e in chain.entries[: chain.readable_through + 1]}
             own = next((e.position for e in found.entries if e.digest not in shared), len(found.entries))
-            return found if own > found.readable_through else replace(found, halt=own, halt_reasons=(str(why),))
+            if own <= found.readable_through:
+                found = replace(found, halt=own, halt_reasons=(str(why),))
+            return Checked(**vars(found), decided=False)
 
     def _unretired(self, chain, witnesses: Iterable[WitnessSpec] = (), trial: Qualification | None = None,
                    follow: bool = False) -> Reading:
@@ -1088,7 +1091,7 @@ class Admission:
     def _cut(self, name: str, chain) -> Any:
         """``chain`` halted at its first faulty place, whichever check finds that: the reader's own, R116's over the
         ledger's retained content, or an entry of a version that is not in force there (Phase H HR28). A check that
-        cannot decide refuses."""
+        cannot decide refuses. What is returned is marked as checked (HR34)."""
 
         chain = _halted(chain)
         if chain.readable_through >= 0:
@@ -1098,8 +1101,8 @@ class Admission:
             except (LookupError, ValueError, OSError) as why:
                 raise AdmissionHalted(f"whether {name} holds a corrupt entry cannot be checked (R116): {why}") from None
             if corrupt is not None:
-                return replace(chain, halt=corrupt, halt_reasons=("a corrupt entry (R116)",))
-        return chain
+                chain = replace(chain, halt=corrupt, halt_reasons=("a corrupt entry (R116)",))
+        return Checked(**vars(chain))
 
     def _cut_short(self, reading: Reading) -> str:
         """Why nothing is appended in place on a chain with a faulty entry, and the step back that goes on from before
@@ -1973,7 +1976,7 @@ class Admission:
 
     def admit_lifecycle(self, record: Mapping[str, Any], signature: str, obs: str | None, *,
                         objects: Mapping[str, bytes] | None = None, showing: Mapping[str, Any] | None = None,
-                        source: Source | None = None) -> int:
+                        source: Source | None = None, excused: Any = None) -> int:
         """Admit a human-gated lifecycle record (§25.2): its actor is a registered human whose signature over the
         record, for this ledger at this position after this head, verifies, and its fields are well formed for its
         kind (:mod:`.lifecycle`). The approval is kept in the record's provenance. Returns the position.
@@ -1985,7 +1988,8 @@ class Admission:
         other recovery kind follows the replica's last readable entry, and is refused until its own part of step 7
         supplies its content check. A ``LEDGER_LOSS`` or ``FORK_RESOLUTION`` with a ``source`` follows that chain's last
         entry instead, and the ledger continues from there (Phase H HR14); so does any of the three records that change
-        or choose, on a step back (HR25). ``objects`` holds the scope of a record that references one (HR24).
+        or choose, on a step back (HR25). ``objects`` holds the scope of a record that references one (HR24), and
+        ``excused`` the entries that the human was shown to have retired or replaced the key they sign with (HR34).
 
         The record is scanned before anything else is done with it or its ``source`` (Phase H H7R4)."""
 
@@ -1994,15 +1998,15 @@ class Admission:
         if source is not None and (kind not in RECOVERY_RECORDS or guarded_member(record)):
             raise EntryInvalid(f"only a {' or a '.join(sorted(RECOVERY_RECORDS))} is appended after a named entry")
         if not isinstance(kind, str) or kind not in RECOVERY_STATES or guarded_member(record):
-            return self._admit_lifecycle(record, signature, obs, objects, showing)
+            return self._admit_lifecycle(record, signature, obs, objects, showing, excused)
         # a recovery chooses what is abandoned: the writer's lock is held from its evidence to its last write, and the
         # evidence is computed again if a reader moved the mark meanwhile (Phase H HR6, R26-3)
         with self._writer():
             for _ in range(_CAS_ATTEMPTS):
                 try:
                     if source is not None:
-                        return self._admit_on_side(record, signature, obs, source, objects)
-                    return self._admit_lifecycle(record, signature, obs, objects, showing)
+                        return self._admit_on_side(record, signature, obs, source, objects, excused)
+                    return self._admit_lifecycle(record, signature, obs, objects, showing, excused)
                 except _MarkMoved:
                     continue
         raise AdmissionHalted("the high-water mark kept moving under this recovery (§23.4)")
@@ -2032,7 +2036,7 @@ class Admission:
         return chain
 
     def _admit_lifecycle(self, record: Mapping[str, Any], signature: str, obs: str | None,
-                         objects: Mapping[str, bytes] | None, showing: Mapping[str, Any] | None) -> int:
+                         objects: Mapping[str, bytes] | None, showing: Mapping[str, Any] | None, shown: Any) -> int:
         submitted_objects = objects
         kind = record.get("kind") if isinstance(record, Mapping) else None
         evidence: Any = _STORED
@@ -2130,7 +2134,8 @@ class Admission:
             problems = schema_migration_problems(record, active_schema(entries),
                                                   history.ruleset(head.position)['system'])
         elif kind in RECOVERY_RECORDS:
-            wanted, problems = self._matched(record, self._unretired(chain, follow=True), submitted_objects)
+            reading = self._unretired(chain, follow=True)
+            wanted, problems = self._matched(record, reading, submitted_objects, None, self._excused(record, reading, shown))
             objects, fresh = wanted.objects, wanted.new  # the qualification report and the scope (F55, F60; HR24)
         elif kind == "REDACTION_NOTICE":
             stored = {d for e in entries for d in e.objects}
@@ -2504,10 +2509,15 @@ class Admission:
         self._scan(record, lambda: chain, witnesses is not None)
         problems = wanted.problems(record, self.home.root)
         self._proposed(reading, wanted, problems if wanted.new is not None else [])
-        approving = [entries] if source is None else [entries, choice.approving]
-        if any(actor not in trust_roots(side).humans for side in approving):
-            problems.append(f"{actor!r} is not a human key in force" + (" on both sides (HR14)" if source else ""))
-        problems += reading.revoked(actor) + record_violations(record)
+        # as the gate's look before the import, this one finds in the source the chains that only it has (HR28)
+        with contextlib.nullcontext() if source is None or source.path is None else self._viewing(source):
+            excused = reading.excused(actor, choice, imported=source is None or source.path is None)
+        if not excused:
+            approving = [entries] if source is None else [entries, choice.approving]
+            if any(actor not in trust_roots(side).humans for side in approving):
+                problems.append(f"{actor!r} is not a human key in force" + (" on both sides (HR14)" if source else ""))
+            problems += reading.revoked(actor)
+        problems += record_violations(record)
         if problems:
             raise EntryInvalid(f"the {kind} cannot be prepared: {problems}")
         self.signer()  # last, and before a person is asked to sign what could not be admitted (Phase H H7R1)
@@ -2517,12 +2527,12 @@ class Admission:
                 "follows": _names(head), "replica": {**_names(own), "state": state},
                 "abandoned": wanted.evidence["abandoned"], "sets": wanted.sets, "changes": wanted.reach.changes,
                 "replaces": wanted.replaces, "unreadable": wanted.reach.unreadable, "lifecycle": _lifecycles(reading),
-                "faults": _faults(reading, choice),
+                "faults": _faults(reading, choice), "excused": excused,
                 "silent": [{"id": w.id, "kind": w.kind, "location": w.location} for w in reading.silent], **showing},
             source, wanted.scope)
 
     def _admit_on_side(self, record: Mapping[str, Any], signature: str, obs: str | None, source: Source,
-                       objects: Mapping[str, bytes] | None) -> int:
+                       objects: Mapping[str, bytes] | None, shown: Any) -> int:
         """Append the recovery ``record`` after the last entry of the chain ``source`` names, and continue the ledger
         from there (Phase H HR14), under the writer's lock the caller holds. Everything, the approval and the trial
         included, is judged on the source where it lies; then it is imported, and everything is judged again. A step back
@@ -2536,9 +2546,10 @@ class Admission:
             with self._finishing(), contextlib.nullcontext() if imported else self._viewing(source):
                 choice = self._recordable(kind, source, imported)
                 chain, entries, replaced = choice.chosen, choice.chosen.entries, choice.replica.entries[-1].commit
+                excused = self._excused(record, choice.reading, shown, choice, imported)
                 self._approved(record, signature, entries[-1], trust_roots(entries).humans,
-                               trust_roots(choice.approving).humans)
-                wanted, problems = self._matched(record, choice.reading, objects, choice.replica)
+                               *([] if excused else [trust_roots(choice.approving).humans]))
+                wanted, problems = self._matched(record, choice.reading, objects, choice.replica, excused)
                 entry = self._lifecycle_entry(record, signature, None, entries, problems)
                 extended = self._extended(chain, entry, wanted.objects, replaced)
                 self._tried(kind, extended, wanted.new, choice.reading)
@@ -2562,11 +2573,22 @@ class Admission:
         except AppendRefused as why:
             raise AdmissionHalted(str(why)) from None
 
+    @staticmethod
+    def _excused(record: Mapping[str, Any], reading: Reading, shown: Any, choice: Choice | None = None,
+                 imported: bool = True) -> bool:
+        """Whether the ``record``'s actor approves it by HR34: refused unless the human was ``shown`` the very entries that
+        are excused now. Where none are, the ordinary rule goes on and says what it says without a list."""
+
+        excused = reading.excused(record.get("actor"), choice, imported)
+        if excused and shown != excused:
+            raise EntryInvalid(_NOT_SHOWN.format(record["actor"]))
+        return bool(excused)
+
     def _matched(self, record: Mapping[str, Any], reading: Reading, objects: Mapping[str, bytes] | None,
-                 replica: Any = None) -> tuple[Wanted, list[str]]:
+                 replica: Any, excused: bool) -> tuple[Wanted, list[str]]:
         """What the signed ``record`` must be, computed again over ``reading``, and why it is not that or its actor may
-        not approve it (HR29). ``objects`` may hold its scope: it says which sets the human states lost, and the
-        record's ``refs`` must name the scope that is computed from them (HR24)."""
+        not approve it (HR29), unless that one is ``excused`` (HR34). ``objects`` may hold its scope: it says which sets the
+        human states lost, and the record's ``refs`` must name the scope that is computed from them (HR24)."""
 
         scope = next(filter(None, map(Scope.decode, (objects or {}).values())), None)
         if scope is not None and not set(scope.lost) <= set(reading.models):  # refused before a message names its witnesses
@@ -2574,7 +2596,8 @@ class Admission:
                                   "computes (HR24)")
         wanted = self._wanted(record["kind"], reading, scope.lost if scope is not None else (), _set_in(record), replica,
                               scope.unreadable if scope is not None else ())
-        problems = record_violations(record) + wanted.problems(record, self.home.root) + reading.revoked(record["actor"])
+        problems = record_violations(record) + wanted.problems(record, self.home.root) \
+            + ([] if excused else reading.revoked(record["actor"]))
         return wanted, problems
 
     def _tried(self, kind: str, extended, fresh: WitnessModel | None, reading: Reading | None = None) -> None:
@@ -3455,6 +3478,9 @@ RECOVERY_STATES: dict[str, frozenset[str]] = {
 #: Why nothing is abandoned over an entry that this host appended last and may still complete.
 _INTERRUPTED = ("a crash interrupted the last entry: the next ordinary start completes it, and nothing need be abandoned "
                 "(§22.4)")
+#: Why a key that was retired or replaced does not approve by HR34 what its human was not shown to go by it.
+_NOT_SHOWN = ("The key {} was retired or replaced by entries that the preparation did not show: prepare the record "
+              "again.")
 #: Why no recovery and no restore is made over an entry of a newer version (Phase H HR28).
 _NEWER = ("this SSDS does not read the schema version of entry {}, which a newer SSDS wrote: that SSDS must judge the "
           "chain, and no recovery and no restore is made over it (§3.6; HR28)")

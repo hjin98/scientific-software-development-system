@@ -886,7 +886,7 @@ class Reading(Scanned):
 
     entry = {"position": 0, "digest": "d", "commit": "c"}
     showing = {"follows": entry, "replica": {**entry, "state": "ROLLBACK"}, "abandoned": [], "changes": [],
-               "replaces": False, "lifecycle": [], "faults": [], "unreadable": [], "sets": [
+               "replaces": False, "lifecycle": [], "faults": [], "excused": [], "unreadable": [], "sets": [
                    {"stage": 1, "witnesses": {"class": "TEAM", "r": 1, "witnesses": []}, "answers": None, "entry": None,
                     "lost": False}]}
 

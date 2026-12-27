@@ -154,6 +154,10 @@ FAULTY_ADMITTED = ("The faulty entry was or may have been admitted. A release of
                    "you abandon.")
 CANNOT_BE_READ = ("Entry {} {} names witnesses or heads that cannot be read. A copy of this ledger may still be current "
                   "there. You state that none continues it, except for the entries this record abandons.")
+#: What the human who signs is told where their key was retired or replaced and no other may approve (Phase H HR34).
+KEY_EXCUSED = ("No human key in force on both sides can approve this. The key {} is used although {} retired or replaced it. "
+               "After this recovery it is in force again, for everything, until it is replaced. If it was replaced because "
+               "someone else had it, do not sign. Replace it with the next entry.")
 #: The kinds whose effect on the ledger's controls is undone with them; a change of the witnesses is one too.
 _CONTROLLING = {"KEY_LIFECYCLE", "RULESET_ADOPTION", "SCHEMA_MIGRATION", "WITNESS_SET_REDESIGNATION"}
 
@@ -174,7 +178,8 @@ def _recovery_summary(ledger_id: str, record: dict, message: bytes, report: byte
     """A readable account of a prepared recovery record: what it follows, every head it abandons with its admission
     status, every witness that did not answer, what the report says of a retirement (C-RET, case (7)), the sets that must
     hold it, every change of the witness set that was found, and what the human states (Phase H HR26); and each faulty
-    entry, what the abandoned entries changed, and each entry that cannot be read (HR30)."""
+    entry, what the abandoned entries changed, and each entry that cannot be read (HR30); and that the key which signs
+    was retired or replaced (HR34)."""
 
     def named(entry: dict) -> str:
         return f"{entry['position']} {entry['digest']} (commit {entry['commit']})"
@@ -199,6 +204,9 @@ def _recovery_summary(ledger_id: str, record: dict, message: bytes, report: byte
             for e in showing["lifecycle"]):
         lines.append(CHANGES_UNDONE)
         lines += [SET_STAYS.format(position, digest) for digest, position in staying.items()]
+    if showing["excused"]:
+        lines.append(KEY_EXCUSED.format(record["actor"], " and ".join(
+            f"entry {e['position']} {e['digest']}" for e in showing["excused"])))
     for fault in showing["faults"]:
         lines.append(f"{fault['of']} has a faulty entry: {fault['position']} {fault['digest']}, "
                      f"{json.dumps(fault['reasons'])}")
@@ -657,7 +665,9 @@ class Composition:
     def prepare_recovery(self, kind: str, actor: str, source: Path | None, head: str | None,
                          witnesses: Path | None = None, lost: Iterable[str] = ()) -> tuple[Path, str]:
         """The recovery record ``actor`` would sign now, unsigned in its workspace with the message, the qualification
-        report itself and the summary, which this returns with the workspace. Nothing is imported or moved."""
+        report itself and the summary, which this returns with the workspace. Nothing is imported or moved. A workspace that
+        is there already is used again only where it holds this very preparation: nothing is added to what a human was
+        shown (HR34)."""
 
         try:
             named = None if witnesses is None else _read_json(witnesses)
@@ -675,10 +685,20 @@ class Composition:
             files["source.json"] = json.dumps(prepared.showing["source"], indent=2, sort_keys=True).encode() + b"\n"
         if prepared.scope is not None:
             files["scope.json"] = prepared.scope
+        if prepared.showing["excused"]:
+            files["approver.json"] = json.dumps(prepared.showing["excused"], indent=2, sort_keys=True).encode() + b"\n"
         state, identity = self.state(), prepared.record["id"]
-        for name, data in files.items():
-            state.create_private(self._recovery_parts(identity, name), data)
-        return state.path(self._recovery_parts(identity, "record.json")).parent, summary
+        directory = state.path(self._recovery_parts(identity, "record.json")).parent
+        # who creates the first file writes the others too; whoever finds it there only compares
+        if state.create_private(self._recovery_parts(identity, "record.json"), files["record.json"]):
+            for name, data in files.items():
+                state.create_private(self._recovery_parts(identity, name), data)
+        for name in (*files, "approver.json"):
+            path = directory / name
+            if (path.read_bytes() if path.exists() else None) != files.get(name):
+                raise Refused(f"{directory} holds another preparation of this record, and nothing is added to it: prepare "
+                              "the record again")
+        return directory, summary
 
     def admit_recovery(self, directory: Path) -> dict:
         """The prepared record in ``directory``, its message rebuilt from ``record.json`` and the human's signature
@@ -686,8 +706,10 @@ class Composition:
         witnesses answered otherwise than at the preparation, without changing the record, both reports are shown."""
 
         record, signature = _read_signed(directory, "record.json")
-        source, objects = None, {}
+        source, objects, excused = None, {}, None
         try:
+            if (directory / "approver.json").exists():
+                excused = _read_json(directory / "approver.json")
             if (directory / "source.json").exists():
                 named = _read_json(directory / "source.json")
                 source = recovery_source(None if named["path"] is None else Path(named["path"]), named["commit"])
@@ -699,7 +721,7 @@ class Composition:
         if not isinstance(record, dict) or record.get("kind") not in RECOVERY_KINDS:
             raise Refused(f"{directory}/record.json is no prepared {' or '.join(RECOVERY_KINDS)}")
         admission = self.admission()
-        position = admission.admit_lifecycle(record, signature, None, objects=objects, source=source)
+        position = admission.admit_lifecycle(record, signature, None, objects=objects, source=source, excused=excused)
         judged = json.loads(admission.judged_report)
         why = ("the witnesses, or the mark, answered otherwise than when this was prepared; what it abandons did not "
                "change")
