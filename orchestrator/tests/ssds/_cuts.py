@@ -416,7 +416,7 @@ DURABLE = _lines("""
     B3 | ledger.qualification:write_all | os.write | bytes of a file that is open, no boundary (H4R6) | -
     B4 | ledger.append:create_ledger_repository | .mkdir, git init | the ledger's repository | GenesisAdmission
     B4 | admission.genesis:_append_genesis | .rename | an unfinished repository, moved aside | GenesisRepeats
-    B5 | admission.genesis:_append_genesis | write_checkpoint x2 | the first checkpoint, after the ref moves or where \
+    B5 | admission.genesis:_append_genesis | write_checkpoint | the first checkpoint, after the ref moves or where \
         it is there already | GenesisAdmission, GenesisRepeats
     B6 | admission.genesis:host_key | .mkdir, retain | the Admission key | GenesisPreparation
     B6 | dispatcher.issue:Issuer._load_or_create | create_private | the issue key | Keys

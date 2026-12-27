@@ -424,7 +424,7 @@ class Genesis(Covers, h4a1.Genesis):
         self.assertEqual(message.decode(), f"ssds genesis {digest}\n")
         self.assertEqual(source, canonical_json({
             "product_repository": str(spec.get("product_repository", self.product)), "baseline_commit": baseline,
-            "proposal": digest}))
+            "proposal": digest, "home": str(self.home.root.resolve())}))
         shown = {"ledger_id": "demo", "valid": True, "genesis_digest": digest, "problems": [], "baseline_commit": baseline,
                  "approval_message": message.decode(), "before_signing": h3f.SIGNER.format(self.witness, "demo")}
         self.assertEqual({k: json.loads(report)[k] for k in shown}, shown)

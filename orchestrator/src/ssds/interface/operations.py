@@ -28,9 +28,9 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from ssds import derivation
-from ssds.ledger.qualification import (SETTLE_ATTEMPTS, Chain, ChainRejected, HighWaterMark, PinnedGenesis,
+from ssds.ledger.qualification import (SETTLE_ATTEMPTS, Chain, ChainRejected, HighWaterMark, Home, PinnedGenesis,
                                        Qualification, StateRefused, WitnessSpec, asked, currentness,
-                                       gate_qualification_receipt, qualify_gate_receipt, same_ledger)
+                                       deployment_shown, gate_qualification_receipt, qualify_gate_receipt, same_ledger)
 from ssds.core.api.v1 import canonical_json
 
 from .render import Doctrine, Renderer, gate_core_display
@@ -97,6 +97,7 @@ class LedgerAccess(Protocol):
     """What the Interface reads of one ledger, supplied by the composition root."""
 
     ledger_id: str
+    home: Home
 
     def chain(self) -> Any: ...
 
@@ -138,6 +139,7 @@ class Presented:
     workflow: Any  # a derivation.Workflow over the presented prefix, or None with no readable genesis
     withheld: tuple[str, ...]
     gate_receipt: dict | None = None
+    witness_set: dict[str, Any] | None = None  # the one in force at the qualified head (Phase H H3R12)
 
     @property
     def state(self) -> str:
@@ -207,7 +209,8 @@ def present(access: LedgerAccess, trees: Callable[[str], Any],
     else:
         return Presented(access.ledger_id, len(chain.entries), qualification, None, ("no readable entry",))
     return Presented(access.ledger_id, len(chain.entries), qualification, derivation.Workflow(view.support), withheld,
-                     gate_qualification_receipt(reports, statements, mark) if qualification.current else None)
+                     gate_qualification_receipt(reports, statements, mark) if qualification.current else None,
+                     deployment_shown(chain, qualification, access.home.root))
 
 
 _QUERIES = ("governs", "depends", "explain", "evidence", "blocked", "stale", "impact", "verify", "locate", "tensions",
@@ -232,7 +235,8 @@ class Session:
 
         p = self.presented
         out: dict[str, Any] = {"ledger_id": p.ledger_id, "entries": p.entries, "qualification": p.state, "head": p.head,
-                               "current_assertion": p.current, "assertion_withheld": list(p.withheld)}
+                               "current_assertion": p.current, "assertion_withheld": list(p.withheld),
+                               "witness_set": p.witness_set}
         if p.qualification is not None:
             out.update(provisional=p.qualification.provisional, critical=list(p.qualification.critical))
         if p.workflow is None:

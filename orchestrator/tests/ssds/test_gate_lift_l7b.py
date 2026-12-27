@@ -783,6 +783,7 @@ class ParentReaderThreaded(Threaded):
         from ssds.interface import operations
 
         access = SimpleNamespace(ledger_id="demo", chain=lambda: self.chain, witness_reports=lambda w: ({}, {}),
+                                 home=SimpleNamespace(root=Path("/nowhere")),
                                  high_water=lambda: None, pinned=lambda: None,
                                  settle=lambda chain, seen, held: True, ancestry=lambda: None)
 

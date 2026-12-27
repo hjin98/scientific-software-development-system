@@ -60,24 +60,25 @@ from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, 
 from ssds.ledger.restore import (append_on_side, borrowing, discard_rebuilt, rebuild, replace_repository, replacing,
                                  restore_head, settle_replacement, source_view)
 from ssds.ledger.qualification import (NOTICE_BOUND, RECOVERY_RECORDS, SETTLE_ATTEMPTS, Checkpoint, FileWitness,
-                                       HighWaterMark, HomeRefused, Notice, PinnedGenesis, Qualification, Scope,
-                                       StateRefused, WitnessModel, WitnessSpec, asked, checkpoint_body,
-                                       checkpoint_message, currentness, host_keys, is_recovery, lineage_witnesses,
+                                       GitWitness, HighWaterMark, HomeRefused, Notice, PinnedGenesis, Qualification,
+                                       Scope, StateRefused, WitnessModel, WitnessSpec, asked, checkpoint_body,
+                                       checkpoint_message, currentness, deployment, host_keys, is_recovery, lineage_witnesses,
                                        noticed, publish_private, qualify, qualify_segments, readable_ledger, retires,
-                                       same_ledger, scope_of, segments, stages)
+                                       same_ledger, scope_of, segments, stages, witness_object)
 from ssds.ledger.read import (ChainRejected, CUTOVER_RULESET, JOINT_FIXTURE_SYSTEMS, TARGET_TYPES, is_rollback, is_subject_cutover, is_unit_cutover, rollback_form_refusal, MODE_INHERITANCE_SYSTEMS, LedgerEntry, Remnant, entry_violations, is_commit, newer_version, reachable, read_chain, record_id, record_violations, remnants,
-                              stored_files, stored_ref, submits, transformation_id, torn_packs, unusable_packs, verify_sshsig, with_id)
+                              stored_files, stored_ref, submits, transformation_id, torn_packs, unusable_packs, verify_sshsig, with_id,
+                              witness_ref)
 
 from .authenticate import authenticate, reissued_tasks, retained, retained_attestations, stored_attestations
 from .authorize import authorize
 from .checks import (changes_content, content_identity, gate_reference_diagnostics, guarded_member, is_reattestation, lifecycle_refusal, on_merits, over_bounds, producing_context, record_problems,
                      referenced_objects, referenced_records, referenced_revisions, request_problems, target_references,
                      transformation_named, unread_core, verified_objects)
-from .genesis import NOTHING_SIGNED, AdmissionHome, KeyUnusable, kept_for_ledger, signing_key
+from .genesis import NOTHING_SIGNED, AdmissionHome, KeyUnusable, kept_for_ledger, reaching, signing_key, unfit
 from .lifecycle import (IDENTITY_KINDS, identity_problems, lifecycle_message, lifecycle_problems, migration_problems,
                         redaction_problems, retirement_problems)
 from .loss import Checked, Choice, Lost, Reading, entries_shown, in_force as loss_in_force, new_model, controls_problems, \
-    misplaced, _reordered, statements_shown, witnesses_named
+    _reordered, statements_shown, witnesses_named
 from .reach import Reach, Wanted
 from .currency import Currency
 from .evidence import (assessment_references, custody_problems, reading_shape, realization_references,
@@ -98,6 +99,10 @@ _UNHELD = ("Entry {} is in the ledger, and its checkpoint is not yet at enough w
 _UNWRITTEN = ("Its first receipt was never written, or the witness has lost what it held. If this home and its witness were "
               "never put back from a copy, and nothing was lost from the witness, repeat the genesis command with the same "
               "signature. If you do not know that, change nothing, keep every copy, and ask.")
+#: The same for a genesis with several witnesses (Phase H H3R11).
+_UNWRITTEN_SET = ("Not all of its first receipts were written, or a witness has lost what it held. If this home and its "
+                  "witnesses were never put back from a copy, and nothing was lost from a witness, repeat the genesis "
+                  "command with the same signature. If you do not know that, change nothing, keep every copy, and ask.")
 #: Why no recovery kind is judged beside a witness's file that cannot be read, and the way on (Phase H H7R3).
 _UNREAD = ("a file or folder at a witness cannot be read, and it may forbid this: {}. Make the file readable, put a "
            "verified copy of it from another witness in its place, or take that witness away, which is a deliberate act: "
@@ -842,18 +847,20 @@ class Admission:
 
     # -- the commit point (catalogue §21.3, §22.4, §23.3-§23.4; plan step 6b) -------------------------------------
 
-    def _files(self, witnesses: Iterable[WitnessSpec]) -> dict[WitnessSpec, FileWitness]:
-        """The ones of ``witnesses`` this host reaches: each ``FILE`` witness at its location, and a fixture witness a
-        test maps, by its whole ``WitnessSpec`` or its identifier (F53). Any other is unreachable here and answers
-        nothing (F3)."""
+    def _files(self, witnesses: Iterable[WitnessSpec]) -> dict[WitnessSpec, FileWitness | GitWitness]:
+        """The ones of ``witnesses`` this host reaches: each ``FILE`` or ``GIT`` witness at its location, and before that
+        a fixture witness a test maps, by its whole ``WitnessSpec`` or its identifier (F53). Any other is unreachable here
+        and answers nothing (F3). A process that moves a witness's ref keeps the writer's lock (Phase H H3R13)."""
 
         files = {}
         for w in witnesses:
             fixture = self.fixture_witnesses.get(w, self.fixture_witnesses.get(w.id)) if w.kind != "FILE" else None
-            if w.kind == "FILE":
-                files[w] = FileWitness(Path(w.location))
-            elif fixture is not None:
-                files[w] = fixture if isinstance(fixture, FileWitness) else FileWitness(Path(fixture))
+            if fixture is None:
+                found = witness_object(w, () if self._writing is None else (self._writing,))
+            else:
+                found = fixture if isinstance(fixture, FileWitness) else FileWitness(Path(fixture))
+            if found is not None:
+                files[w] = found
         return files
 
     def _ask(self, chain, witnesses: Iterable[WitnessSpec], pin: PinnedGenesis | None) -> tuple[dict[WitnessSpec, Any], ...]:
@@ -937,7 +944,8 @@ class Admission:
             raise AdmissionHalted(str(why)) from None
 
     @contextlib.contextmanager
-    def _moving(self, seen: Any, observed: str | None, fresh: WitnessModel | None = None) -> Iterator[tuple[int, int]]:
+    def _moving(self, seen: Any, observed: str | None, fresh: WitnessModel | None = None,
+                source: Source | None = None) -> Iterator[tuple[int, int]]:
         """Both locks while the ledger ref moves, for the process that moves it. After the last wait, and before the
         move: a mark ``seen`` must still be the stored one, and with a publisher composed the live integration ref is
         read again and must still be ``observed`` (R93's second read, §22.1)."""
@@ -949,7 +957,7 @@ class Admission:
             if observed is not None and self.publisher is not None and (live := self._observe()) != observed:
                 raise _ObservationMoved("the live integration ref moved before the append (R93): nothing is appended",
                                         live)
-            problems = self._unfit(fresh)
+            problems = self._unfit(fresh, source)
             if problems:
                 raise AdmissionHalted(f"nothing is appended: {'; '.join(problems)}")
             yield locks
@@ -1205,12 +1213,12 @@ class Admission:
             wanted.fields["controls"], wanted.evidence["controls"], reading.declared, self.home.root))
         return wanted.fields
 
-    def _proposed(self, reading: Reading, wanted: Wanted, problems: list[str]) -> None:
+    def _proposed(self, reading: Reading, wanted: Wanted, problems: list[str], source: Source | None = None) -> None:
         """Refuse a set that may not be proposed now: it has ``problems``, or it is a new one and is unfit."""
 
         if not problems and wanted.new is not None:
             self._unretired(reading.chain, wanted.new.witnesses)  # a retirement it holds refuses: no mere leftover (HR12)
-            problems = self._unfit(wanted.new)
+            problems = self._unfit(wanted.new, source)
         if problems:
             raise EntryInvalid(f"the witness set cannot be changed so: {'; '.join(problems)}")
 
@@ -1298,27 +1306,14 @@ class Admission:
         return ["a set it states lost gives its read quorum"] * reading.returned(scope) \
             + Reach(before, *((scope.lost, named, scope.unreadable) if scope is not None else ((), named))).beyond(named)
 
-    def _unfit(self, model: WitnessModel | None) -> list[str]:
-        """Why a new set cannot be put in force now (HR19): each of its witnesses answers from the place it names, and
-        holds nothing for the ledger, readable or not."""
+    def _unfit(self, model: WitnessModel | None, source: Source | None = None) -> list[str]:
+        """Why a new set cannot be put in force now (HR19), as :func:`unfit` says; nor may it reach into the ``source``
+        that the operator named, which may have no ref that tells it (Phase H H3R9)."""
 
         if model is None:
             return []
-        files, problems = self._files(model.witnesses), []
-        for w in model.witnesses:
-            names = files[w].names(self.ledger_id) if w in files else None
-            if w.kind == "FILE":
-                problems += [f"the new witness {w.id!r} at {w.location} {why} (§23.8)"
-                             for why in misplaced(w, [o for o in model.witnesses if o != w], self.home.root)]
-            if w in files and os.path.islink(files[w].directory(self.ledger_id)):  # no error where that cannot be told
-                problems.append(f"the new witness {w.id!r} keeps this ledger's folder behind a link (§23.8)")
-            elif w.kind == "FILE" and files[w].unmounted(self.ledger_id):
-                problems.append(_NO_FOLDER.format(w.id, w.location, self.ledger_id))
-            elif names is None:
-                problems.append(f"the new witness {w.id!r} does not answer (§23.8)")
-            elif kept_for_ledger(names):
-                problems.append(f"the new witness {w.id!r} already holds something for this ledger (§23.8)")
-        return problems
+        return unfit(model, self._files(model.witnesses), self.ledger_id, self.home.root) \
+            + ([] if source is None or source.path is None else reaching(model, "the source", source.path))
 
     def _notice_bytes(self, chain) -> int:
         """The bytes of the notices that ``chain``'s last entry can leave in this home, one at each witness kept there: the
@@ -1378,10 +1373,11 @@ class Admission:
         return ""
 
     def _stopped(self, chain) -> str:
-        """What a halted start adds: for a genesis whose witness answers and holds nothing, when its command may be given
-        again (H4R2); each ``FILE`` witness that must hold the chain's last entry and may not be mounted (H3R8), and the
-        step back where the chain ends in a recovery record that it could not complete (HR26). With a step back it names
-        no new set, which is refused there."""
+        """What a halted start adds: for a genesis, where every witness that answers holds nothing or its checkpoint alone
+        and one holds nothing, when its command may be given again (H4R2; H3R11), or, with a pin or a mark, which refuse
+        that command, what else can be done; each ``FILE`` witness that must hold the chain's last entry and may not be
+        mounted (H3R8), and the step back where the chain ends in a recovery record that it could not complete (HR26).
+        With a step back it names no new set, which is refused there."""
 
         if not chain.entries or chain.halt is not None or not readable_ledger(chain, self._pinned()):
             return ""
@@ -1392,15 +1388,21 @@ class Admission:
                 back = f". {_UNREAD.format('; '.join(reading.unjudged))}"
             elif reading.unfinished is not None:
                 back = f". {self._way_back(reading)}"
-        files = self._files(w for stage in stages(chain, chain.readable_through) if not stage.excused
-                            for w in stage.model.witnesses if w.kind == "FILE")
-        names = [file.names(self.ledger_id) for file in files.values()] if len(chain.entries) == 1 else []
-        unheld = bool(names) and all(found is not None and not kept_for_ledger(found) for found in names)
-        return (f". {_UNWRITTEN}" if unheld else "") + "".join(
+        files, unwritten = self._files(w for stage in stages(chain, chain.readable_through) if not stage.excused
+                                       for w in stage.model.witnesses), ""
+        if len(chain.entries) == 1:
+            first = Checkpoint(self.ledger_id, 0, chain.entries[0].digest, chain.entries[0].commit, "", "").name
+            held = [kept_for_ledger(names) for file in files.values()
+                    if (names := file.names(self.ledger_id)) is not None]
+            if [] in held and all(names in ([], [first]) for names in held):
+                unwritten = (f". {_UNWRITTEN if len(files) == 1 else _UNWRITTEN_SET}"
+                             if self._pinned() is None and self._mark() is None else
+                             ". If a witness is lost, a person names a new set with `recover`")
+        return unwritten + "".join(
                        f". The witness {w.id!r} has no folder {file.directory(self.ledger_id)}: its medium may not be "
                        "mounted: mount it and start again. Do not make this folder"
                        + ("" if back else ". If the witness is lost, a person names a new set with `recover`")
-                       for w, file in files.items() if file.unmounted(self.ledger_id)) + back
+                       for w, file in files.items() if w.kind == "FILE" and file.unmounted(self.ledger_id)) + back
 
     # -- completing what a crash interrupted (Manual §22.4, §23.8; C-RET *Completion*; Phase H HR11) ----------------
 
@@ -1440,7 +1442,7 @@ class Admission:
                 chain, held, mark = self._settled()
         return chain, held, mark
 
-    def _unnoticed(self, chain) -> list[tuple[FileWitness, Checkpoint]]:
+    def _unnoticed(self, chain) -> list[tuple[FileWitness | GitWitness, Checkpoint]]:
         """Which witness lacks which change that is shown admitted: one of its old set that answers, the notice or both;
         one of its new set only the notice of a checkpoint it holds, for one that lost its checkpoint is a lost witness,
         which the human gate decides. What another host signed is copied from a witness of the same set. None where a
@@ -1450,7 +1452,7 @@ class Admission:
             return self._lacking_notice(chain)
         return []
 
-    def _lacking_notice(self, chain) -> list[tuple[FileWitness, Checkpoint]]:
+    def _lacking_notice(self, chain) -> list[tuple[FileWitness | GitWitness, Checkpoint]]:
         reading, found, out = self.reading(chain), segments(chain), []
         for (_, old), (start, new) in zip(found, found[1:], strict=False):
             if not reading.shown(start):
@@ -1737,7 +1739,7 @@ class Admission:
     def commit(self, entry: Mapping[str, Any], head: LedgerEntry, objects: Mapping[str, bytes] | None = None,
                referenced: Iterable[str] = (), *, observed: str | None = None, evidence: Any = _STORED,
                judged: Mapping[str, Any] | None = None, replaced: str | None = None,
-               fresh: WitnessModel | None = None, notices: int = 0,
+               fresh: WitnessModel | None = None, source: Source | None = None, notices: int = 0,
                placing: Callable[[Callable[[], Any]], Any] | None = None) -> Any:
         """Append ``entry`` by the ledger's single-ref compare-and-swap (§21.3; a loss raises ``AppendRefused``),
         distribute its checkpoint, and report it only once a witness quorum holds it, raising the high-water mark
@@ -1762,8 +1764,9 @@ class Admission:
         ``judged`` is a ``FORK_RESOLUTION`` this gate has just judged: its note is written before the append (HR11).
         ``replaced`` is the replica's head where ``head`` ends another side: the ref moves from it (HR14). ``fresh`` is
         the new set the entry puts in force: it is asked again after the last wait, whether it answers and holds nothing
-        (HR19). ``notices`` are the bytes of the notices the entry leaves in this home. ``placing`` is given where a new
-        repository holds the entry already: it puts that one in the ledger's place, after the note (HR31).
+        (HR19), and lies apart from the ``source`` that was named. ``notices`` are the bytes of the notices the entry
+        leaves in this home. ``placing`` is given where a new repository holds the entry already: it puts that one in
+        the ledger's place, after the note (HR31).
 
         One key is loaded once the lock is held and the ledger found where it was. It must be the one the entry names,
         and it alone signs all that this call signs, whatever happens to its file meanwhile (H7R1)."""
@@ -1780,7 +1783,7 @@ class Admission:
                                       f"{self.key.key_id}. Ask again.")
                 if judged is not None and placing is None:
                     self._note(judged, head.digest)
-                moving = lambda: self._moving(evidence, observed, fresh)  # noqa: E731
+                moving = lambda: self._moving(evidence, observed, fresh, source)  # noqa: E731
                 try:
                     if placing is not None:
                         appended = placing(moving)
@@ -2655,7 +2658,7 @@ class Admission:
             "recorded_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "fields": wanted.fields})
         self._scan(record, lambda: chain, witnesses is not None)
         problems = wanted.problems(record, self.home.root)
-        self._proposed(reading, wanted, problems if wanted.new is not None else [])
+        self._proposed(reading, wanted, problems if wanted.new is not None else [], source)
         # as the gate's look before the import, this one finds in the source the chains that only it has (HR28)
         with contextlib.nullcontext() if source is None or source.path is None else self._viewing(source):
             excused = reading.excused(actor, choice, source is None or source.path is None and self._lost is None)
@@ -2672,7 +2675,10 @@ class Admission:
         return PreparedRecovery(
             record, lifecycle_message(self.ledger_id, head.position + 1, head.digest, record), wanted.report, {
                 "follows": _names(head), "replica": {**(_names(own[0]) if own else {}), "state": state},
-                "abandoned": wanted.evidence["abandoned"], "sets": wanted.sets, "changes": wanted.reach.changes,
+                "abandoned": wanted.evidence["abandoned"], **{name: [
+                    {**found, "deployment": deployment(WitnessModel.from_json(found["witnesses"]), self.home.root)}
+                    for found in listed]
+                    for name, listed in (("sets", wanted.sets), ("changes", wanted.reach.changes))},
                 "replaces": wanted.replaces, "unreadable": wanted.reach.unreadable, "lifecycle": _lifecycles(reading),
                 "faults": _faults(reading, choice), "excused": excused,
                 "silent": [{"id": w.id, "kind": w.kind, "location": w.location} for w in reading.silent], **showing},
@@ -2922,7 +2928,7 @@ class Admission:
                 return appended
 
             return self.commit(entry, head, objects=wanted.objects, observed=None, evidence=choice.reading.mark,
-                               fresh=wanted.new, notices=notices, placing=placing).position
+                               fresh=wanted.new, source=source, notices=notices, placing=placing).position
 
     def _judged_on_side(self, record: Mapping[str, Any], signature: str, source: Source,
                         objects: Mapping[str, bytes] | None, shown: Any,
@@ -2940,7 +2946,7 @@ class Admission:
             wanted, problems = self._matched(record, choice.reading, objects, choice.replica, excused)
             entry = self._lifecycle_entry(record, signature, None, entries, problems)
             extended = self._extended(chain, entry, wanted.objects, None if lost else choice.replica.entries[-1].commit)
-            self._tried(record["kind"], extended, wanted.new, choice.reading)
+            self._tried(record["kind"], extended, wanted.new, choice.reading, source)
         return choice, wanted, entry, extended
 
     def _admit_on_side(self, record: Mapping[str, Any], signature: str, obs: str | None, source: Source,
@@ -2972,7 +2978,7 @@ class Admission:
                                               "who signed was not shown that: prepare the record again")
         try:
             return self.commit(entry, entries[-1], objects=wanted.objects, observed=None, evidence=choice.reading.mark,
-                               replaced=replaced, fresh=wanted.new, notices=self._notice_bytes(extended),
+                               replaced=replaced, fresh=wanted.new, source=source, notices=self._notice_bytes(extended),
                                judged=entry["lifecycle"] if kind == "FORK_RESOLUTION" else None).position
         except _MarkMoved:
             raise
@@ -3006,7 +3012,8 @@ class Admission:
             + ([] if excused else reading.revoked(record["actor"]))
         return wanted, problems
 
-    def _tried(self, kind: str, extended, fresh: WitnessModel | None, reading: Reading | None = None) -> None:
+    def _tried(self, kind: str, extended, fresh: WitnessModel | None, reading: Reading | None = None,
+               source: Source | None = None) -> None:
         """The trial of a recovery entry, the last of ``extended`` (F51; HR20). A retirement is asked for once more after
         it, of the witnesses of ``reading`` and of a ``fresh`` set too: one first seen now refuses the request whatever
         the trial says, which extends the chain and can read ``QUALIFIED`` over one (C-RET; HR12)."""
@@ -3019,7 +3026,7 @@ class Admission:
                 and len(Notice.of(extended.entries[-1]).encode()) > NOTICE_BOUND:
             raise EntryInvalid(f"the notice of this {kind} would be larger than the {NOTICE_BOUND} bytes that are read "
                                "of one (H7R3)")
-        unfit = self._unfit(fresh)
+        unfit = self._unfit(fresh, source)
         if unfit:
             raise EntryInvalid(f"the witness set cannot be changed so: {'; '.join(unfit)}")
         _would_hold(kind, trial, extended.entries[-1].position, unwritable)
@@ -3854,22 +3861,22 @@ def _absorbs(record: Mapping[str, Any]) -> bool:
         and "delta" in target_type(record)
 
 
-def _writable(witness: FileWitness, ledger_id: str) -> bool:
-    """Whether this host can write ``witness``'s folder for the ledger, which no write makes (H3R8)."""
+def _writable(witness: FileWitness | GitWitness, ledger_id: str) -> bool:
+    """Whether this host can write a witness that answered: its folder for the ledger, which no write makes (H3R8), or its
+    objects and the way to the ledger's ref, where nobody holds the lock of that ref (H3R10). It writes nothing."""
 
-    folder = witness.directory(ledger_id)
     try:
+        if isinstance(witness, GitWitness):
+            ref = witness.root / witness_ref(ledger_id)
+            way = next(folder for folder in ref.parents if folder.is_dir())
+            return not os.path.lexists(f"{ref}.lock") and all(os.access(folder, os.W_OK | os.X_OK) for folder in (
+                witness.root / "objects", witness.root / "refs", way))
+        folder = witness.directory(ledger_id)
         return folder.is_dir() and os.access(folder, os.W_OK | os.X_OK)
     except OSError:
         return False
 
 
-#: Why a new ``FILE`` witness without the ledger's folder is refused, and how a place for one is made (Phase H H3R8). The
-#: commands never name the refused place: a medium that belongs there may hold this ledger.
-_NO_FOLDER = ("The new witness {0!r} at `{1}` has no folder for this ledger, so it does not answer. Do not make one there: "
-              "this place may have kept this ledger. Choose a new place. Mount the medium, and see that `findmnt -T <a "
-              "folder on it>` names it. There run `mkdir \"NEW\" && mkdir \"NEW/{2}\"`, where NEW is a folder that does not "
-              "exist yet. If the first `mkdir` fails, choose another name. Then name NEW as the witness's location.")
 #: The recovery gate (reading F50): the qualification states each recovery-tier kind is admitted in. A state with
 #: ``+PROVISIONAL`` admits the kind only over a provisional entry. A kind with no admissible state is refused, and
 #: nothing is admitted under ``RETIRED``, or in place under ``INTEGRITY_HALT``: §5.7's route is a restore, or a record on
