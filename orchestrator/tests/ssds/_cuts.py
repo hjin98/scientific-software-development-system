@@ -51,8 +51,8 @@ CALLS = {
 
 class Site(NamedTuple):
     """A line of ``DURABLE``: the row of the plan's inventory, the function, what it calls and how often, what that
-    writes, and the class of ``test_phase_h_h4b1`` that reaches it, or else the test or the part that covers it
-    (``-``: only the static check does)."""
+    writes, and what covers it: a class of ``test_phase_h_h4b1`` that reaches it, a test elsewhere, or a part that is still to
+    come (``-``: only the static check does)."""
 
     row: str
     site: str
@@ -68,6 +68,10 @@ class Effect(NamedTuple):
     through: tuple[str, ...]
     kind: str
     place: str
+
+
+#: What a cut behind the last boundary stands before.
+END = Effect("the end", (), "", "")
 
 
 class Cut(BaseException):
@@ -98,16 +102,17 @@ def _boundary(event: str, args: tuple, inside: Path) -> tuple[str, str] | None:
             os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND)):
         return None  # a descriptor, or for reading
     names = [os.fsdecode(a) for a in args[: 2 if event in ("os.rename", "os.link") else 1] if not isinstance(a, int)]
-    places = [re.sub(r"[0-9a-f]{16,}", "*", n.removeprefix(f"{inside}/")) for n in names]
+    places = [re.sub(r"[0-9a-f]{16,}|(?<=/ssds-source-)\w{8}", "*", n.removeprefix(f"{inside}/")) for n in names]
     return event, " > ".join(places)
 
 
 class _Watch:
-    """The audit hook of one child: it counts the boundaries, and ``act`` is called at number ``cut``."""
+    """The audit hook of one child: it counts the boundaries, and calls ``act`` at number ``cut``, which is then ``at``."""
 
     def __init__(self, inside: Path, cut: int | None, act: Callable[[], None]) -> None:
         self.inside, self.cut, self.act = inside, cut, act
         self.seen: list[Effect] = []
+        self.at: Effect | None = None
         self.count, self.on = 0, True
 
     def __call__(self, event: str, args: tuple) -> None:
@@ -130,19 +135,28 @@ class _Watch:
         effect = Effect((names + ["the test"])[at], tuple(reversed(names[:at])), *found)
         self.count += 1
         if self.count - 1 == self.cut:
+            self.at = effect
             self.act()
         self.seen.append(effect)
 
     def end(self) -> None:
         if self.count == self.cut:
+            self.at = END
             self.act()
         self.on = False
 
 
 class Ran(NamedTuple):
+    """How a child ended, the boundary that it says it was cut at, those that it passed, and what it said of a refusal."""
+
     code: int
+    at: Effect | None
     done: list[Effect]
     error: str
+
+
+def _effect(said: list | None) -> Effect | None:
+    return None if said is None else Effect(said[0], tuple(said[1]), *said[2:])
 
 
 #: A change to a module of ``src``: its name, the text and what stands there instead.
@@ -193,14 +207,12 @@ class Sweeps:
     def started(self, run: Callable[[], Any], cut: int | None = None, how: str = "kill",
                 change: Change | None = None) -> Child:
         """``run`` in a child process. At boundary ``cut``, or after the last one, it is killed (``kill``, H4R6's K), ends
-        by an exception (``raise``, its E), finds the storage full (``refuse``) or waits (``pause``)."""
+        by an exception (``raise``, its E), finds the storage full (``refuse``) or says that boundary and waits (``pause``)."""
 
         def body(say, wait) -> None:
             def told(code: int, error: str = "") -> None:
                 watch.on = False
-                if code == 86 and watch.count == cut:  # at a boundary it is counted already
-                    error = "the end"
-                say(json.dumps([watch.seen, error]))
+                say(json.dumps([watch.at, watch.seen, error]))
                 os._exit(code)
 
             def act() -> None:
@@ -210,7 +222,7 @@ class Sweeps:
                     raise Cut
                 elif how == "refuse":
                     raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
-                say("at the cut"), wait()
+                say(json.dumps(watch.at)), wait()
 
             sys.dont_write_bytecode = True
             if change is not None:
@@ -231,35 +243,36 @@ class Sweeps:
     def told(self, child: Child) -> Ran:
         said = child.hear()
         if not said.startswith("["):
-            return Ran(child.wait(), [], said)
-        done, error = json.loads(said)
-        return Ran(child.wait(), [Effect(site, tuple(through), kind, place) for site, through, kind, place in done], error)
+            return Ran(child.wait(), None, [], said)
+        at, done, error = json.loads(said)
+        return Ran(child.wait(), _effect(at), [*map(_effect, done)], error)
+
+    def paused(self, child: Child) -> Effect | None:
+        """The boundary that a child of the form ``pause`` stands before."""
+
+        return _effect(json.loads(child.hear()))
 
     # -- the fixture
 
-    def keep(self) -> None:
-        """What every run starts from: all that is under ``root`` now but the product repository."""
+    def copy(self) -> Path:
+        """All that is under ``root`` now but the product repository, elsewhere."""
 
-        self.begun = Path(tempfile.mkdtemp(dir=self.root.parent))
-        self.addCleanup(shutil.rmtree, self.begun, True)
+        kept = Path(tempfile.mkdtemp(dir=self.root.parent))
+        self.addCleanup(shutil.rmtree, kept, True)
         for path in self._fixture():
-            (shutil.copytree if path.is_dir() else shutil.copy2)(path, self.begun / path.name)
+            (shutil.copytree if path.is_dir() else shutil.copy2)(path, kept / path.name)
+        return kept
 
     def _fixture(self) -> list[Path]:
         return [p for p in self.root.iterdir() if p.name != "product"]
 
-    def restore(self) -> None:
+    def restore(self, kept: Path | None = None) -> None:
+        """What ``copy`` kept, by default what every run starts from."""
+
         for path in self._fixture():
             shutil.rmtree(path) if path.is_dir() else path.unlink()
-        for path in self.begun.iterdir():
+        for path in (kept or self.begun).iterdir():
             (shutil.copytree if path.is_dir() else shutil.copy2)(path, self.root / path.name)
-
-    def left(self) -> list[str]:
-        """The files that are there now and were not at the start, but Git's objects, by their normalised names."""
-
-        now, then = ({str(p.relative_to(root)) for p in root.rglob("*") if p.is_file() and "objects" not in p.parts}
-                     for root in (self.root, self.begun))
-        return sorted(re.sub(r"[0-9a-f]{16,}", "*", name) for name in now - then if not name.startswith("product/"))
 
     # -- the sweep
 
@@ -268,7 +281,7 @@ class Sweeps:
         """H4R7: the run without a cut ends well and reaches the ``rows`` of ``DURABLE``, each by its number of boundaries,
         and nothing that ``DURABLE`` does not list; ``finished`` asserts its outcome."""
 
-        self.keep()
+        self.begun = self.copy()
         whole = self.told(self.started(run, change=change))
         if whole.code != 0:
             raise AssertionError(f"the operation did not end well: {whole.error}")
@@ -284,20 +297,19 @@ class Sweeps:
 
     def sweep(self, run: Callable[[], Any], rows: Mapping[str, int], finished: Callable[[], None],
               after: Callable[[list[Effect]], None], how: str = "kill", change: Change | None = None) -> None:
-        """H4R7: ``whole``, and then, from the same start, each cut and one behind the last boundary: ``after`` asserts what
-        the boundaries that were passed must have left. A refused boundary (``refuse``) has none behind the last."""
+        """H4R7: ``whole``, and then, from the same start, each cut and one behind the last boundary (none for
+        ``refuse``). The child names the boundary it was cut at, which is the whole run's, as are those before it. What it
+        passed later, to tidy up or to go on, ``DURABLE`` lists too. ``after`` asserts what they must have left."""
 
-        whole = self.whole(run, rows, finished, change)
-        for cut in range(len(whole) + (how != "refuse")):
+        whole = [*self.whole(run, rows, finished, change), END]
+        for cut, step in enumerate(whole[:-1] if how == "refuse" else whole):
             self.restore()
             ran = self.told(self.started(run, cut, how, change))
-            place = f"cut {cut} of {len(whole)}, before {[*whole, 'the end'][cut]}"
-            here = ran.code in (0, 1) if how == "refuse" else \
-                ran.code == 86 and (ran.error == "the end") == (cut == len(whole))
-            if not here:
-                raise AssertionError(f"{place} was not reached: the run ended with {ran.code} {ran.error}")
-            if ran.done[:cut] != whole[:cut]:
-                raise AssertionError(f"{place}: the run went another way: {ran.done[:cut]}")
+            place = f"cut {cut} of {len(whole) - 1}, before {step}"
+            if ran.at != step or ran.done[:cut] != whole[:cut]:
+                raise AssertionError(f"{place}: the run went another way, to {ran.at}: {ran.done[:cut]} {ran.error}")
+            if ran.code not in ((0, 1) if how == "refuse" else (86,)) or not all(map(reached, ran.done)):
+                raise AssertionError(f"{place}: the run ended with {ran.code} {ran.error}: {ran.done[cut:]}")
             try:
                 after(ran.done)
             except AssertionError as why:
@@ -324,14 +336,14 @@ def _lines(text: str) -> tuple[Site, ...]:
 
     out = []
     for line in filter(None, map(str.strip, text.splitlines())):
-        row, site, calls, writes, where = (part.strip() for part in line.split("|"))
+        row, site, calls, writes, where = (" ".join(part.split()) for part in line.split("|"))
         counted = (re.fullmatch(r"(.+?)(?: x(\d+))?", call.strip()) for call in calls.split(","))
         out.append(Site(row, site, {m[1]: int(m[2] or 1) for m in counted}, writes, where))
     return tuple(out)
 
 
-#: Every call in ``src/ssds`` outside ``core/`` that can write (H4R7). The row ``-`` is none of the inventory's: what the call
-#: does instead of a durable write stands in its place.
+#: Every call in ``src/ssds`` outside ``core/``, and in the two scripts of row B7, that can write (H4R7). The row ``-`` is
+#: none of the inventory's: what the call does instead of a durable write stands in its place.
 DURABLE = _lines("""
     A1 | ledger.qualification:exclusive | .mkdir, os.open | a lock's file and its folder | EntryAlone
     A1 | ledger.qualification:Home.writer | exclusive | writer.lock | EntryAlone
@@ -339,44 +351,65 @@ DURABLE = _lines("""
     A1 | ledger.qualification:HighWaterStore.advance | exclusive | high-water.lock | EntryAlone
     A2 | ledger.append:import_commits | _fetch_product | imported objects | EntryImport
     A2 | ledger.append:_fetch_product | git fetch | a pack or loose objects | EntryImport
-    A3 | ledger.append:build_entry | _blob x3, _tree x2, git ? | the entry's objects; the subcommand is commit-tree | EntryAlone
+    A3 | ledger.append:build_entry | _blob x3, _tree x2, git ? | the entry's objects; the subcommand is commit-tree | \
+        EntryAlone
     A3 | ledger.append:_blob | git hash-object | an object | EntryAlone
     A3 | ledger.append:_tree | git mktree | an object | EntryAlone
-    A4 | ledger.append:move_ref | git update-ref | the ledger's ref | EntryAlone
-    A5 | admission.engine:Admission._noticing | write_checkpoint | a notice that is missing | test_phase_h_h1d2.Restarted
-    A6 | admission.engine:Admission._distribute | write_checkpoint | the entry's checkpoint and its notice | EntryAlone
-    A6 | admission.engine:Admission._offer | write_checkpoint | a recovery record at other witnesses | test_phase_h_h1d2.Older
-    A5 A6 | ledger.append:write_checkpoint | _write_witness, retain x2 | the notice, then the checkpoint | EntryAlone
-    A7 | ledger.append:retain | os.open, write_all, os.fsync x2, os.link, .unlink | a file that is never replaced | EntryAlone
+    A4 | ledger.append:move_ref | git update-ref | the ledger's ref; a Git cut at the move itself is H9's | \
+        EntryAlone, test_phase_h_h9.CutRequest, test_phase_h_h9.CutLifecycle, test_phase_h_h9.CutGenesis
+    A5 | admission.engine:Admission._noticing | write_checkpoint | a notice that is missing | \
+        test_phase_h_h1d1.Rest.test_a_new_witness_that_kept_its_checkpoint_gets_its_notice_back
+    A6 | admission.engine:Admission._distribute | write_checkpoint | the entry's checkpoint, and with a recovery \
+        record its notice (h1d2) | EntryAlone, test_phase_h_h1d2.Older.test_it_is_offered_to_the_other_witnesses_once
+    A6 | admission.engine:Admission._offer | write_checkpoint | a recovery record at other witnesses | \
+        test_phase_h_h1d2.Older.test_it_is_offered_to_the_other_witnesses_once
+    A5 A6 | ledger.append:write_checkpoint | _write_witness, retain x2 | the notice, where there is one (h1d1), then \
+        the checkpoint | EntryAlone, \
+        test_phase_h_h1d1.Rest.test_a_new_witness_that_kept_its_checkpoint_gets_its_notice_back
+    A7 | ledger.append:retain | os.open, write_all, os.fsync x2, os.link, .unlink | a file that is never replaced | \
+        EntryAlone
     A8 | admission.engine:Admission.publish_retirement | write_retirement | the statement | Retirement
     A8 | ledger.append:write_retirement | _write_witness, retain | the statement | Retirement
     A5 A6 A8 | ledger.append:_write_witness | _write_witness_object x3, git update-ref | a local Git witness | H4b-2
     A5 A6 A8 | ledger.append:_write_witness_object | git hash-object | an object of a local Git witness | H4b-2
-    A9 | admission.engine:Admission._note | publish_private | the note of a judged resolution | test_phase_h_h1b.Judged
-    A10 | ledger.restore:source_view | tempfile.TemporaryDirectory, .mkdir, .write_bytes, git update-ref | the private view | H4b-2
+    A9 | admission.engine:Admission._note | publish_private | the note of a judged resolution | \
+        test_phase_h_h1b.Judged.test_a_record_over_an_unheld_entry_completes_at_one_start
+    A10 | ledger.restore:source_view | tempfile.TemporaryDirectory, .mkdir, .write_bytes, git update-ref | the \
+        private view | H4b-2
     B1 | ledger.qualification:Home.settle | publish_private | genesis.json, the pin | GenesisAdmission
     B2 | ledger.qualification:HighWaterStore.advance | publish_private | high-water.json, the mark | EntryAlone
-    B3 | ledger.qualification:publish_private | .mkdir, os.open, write_all, os.fsync x2, os.replace, .unlink | operator state, replaced whole | EntryAlone
+    B3 | ledger.qualification:publish_private | .mkdir, os.open, write_all, os.fsync x2, os.replace, .unlink | \
+        operator state, replaced whole | EntryAlone
     B3 | ledger.qualification:write_all | os.write | bytes of a file that is open, no boundary (H4R6) | -
     B4 | ledger.append:create_ledger_repository | .mkdir, git init | the ledger's repository | GenesisAdmission
     B4 | admission.genesis:_append_genesis | .rename | an unfinished repository, moved aside | GenesisRepeats
-    B5 | admission.genesis:_append_genesis | write_checkpoint x2 | the first checkpoint, in either way | GenesisAdmission
+    B5 | admission.genesis:_append_genesis | write_checkpoint x2 | the first checkpoint, after the ref moves or where \
+        it is there already | GenesisAdmission, GenesisRepeats
     B6 | admission.genesis:host_key | .mkdir, retain | the Admission key | GenesisPreparation
     B6 | dispatcher.issue:Issuer._load_or_create | create_private | the issue key | Keys
     B6 | dispatcher.realize:RunnerKey | create_private | a runner's key | Keys
     B7 | ledger.qualification:Home.writer | .mkdir | the private home | GenesisPreparation
-    B7 | admission.genesis:_make_folder | .mkdir x2, os.fsync | the witness's root and the ledger's folder | GenesisPreparation
+    B7 | admission.genesis:_make_folder | .mkdir x2, os.fsync | the witness's root and the ledger's folder | \
+        GenesisPreparation
     B7 | admission.genesis:prepare_genesis | write_workspace x5 | the genesis workspace | GenesisPreparation
     B7 | admission.genesis:AdmissionHome.write_workspace | publish_private | one of its files | GenesisPreparation
+    B7 | scripts.shadow_genesis:write_derivation | write_workspace | derivation.json: one whole file by \
+        write_workspace, whose cuts GenesisPreparation has | -
+    B7 | scripts.retire_shadow:prepare | write_workspace x2 | retirement.json, then retirement-message.txt: each one \
+        whole file, as above | -
     B8 | cli:Composition.prepare | create_private x2 | a request's workspace | Workspaces
     B8 | cli:Composition.prepare_recovery | create_private_directory | a recovery's workspace | Workspaces
-    B8 | dispatcher.home:DispatcherHome.create_private_directory | _directory x2, create_private, os.rename, os.fsync, shutil.rmtree | a folder that is there whole or not | Workspaces
-    B6 B8 D | dispatcher.home:DispatcherHome.create_private | _directory, os.open, write_all, os.fsync x2, os.link, os.unlink | a private file that is never replaced | Keys
+    B8 | dispatcher.home:DispatcherHome.create_private_directory | _directory x2, create_private, os.rename, \
+        os.fsync, shutil.rmtree | a folder that is there whole or not | Workspaces
+    B6 B8 D | dispatcher.home:DispatcherHome.create_private | _directory, os.open, write_all, os.fsync x2, os.link, \
+        os.unlink | a private file that is never replaced | Keys
     B6 B8 B9 D | dispatcher.home:DispatcherHome._directory | .mkdir, os.mkdir | the folders above a file | Keys
     B9 | cli:Composition.boundary | append_line | boundary.jsonl | Logs
     B9 | cli:Composition._record_ref | append_line | observed-ref.jsonl | Logs
-    B9 D1 | dispatcher.home:DispatcherHome.append_line | _directory, _open, os.ftruncate, write_all, os.fsync x2 | one line | Logs
-    B9 D1 | dispatcher.home:DispatcherHome._open | os.open ? | the flags are its caller's: a log to append to, or a file to read | Logs
+    B9 D1 | dispatcher.home:DispatcherHome.append_line | _directory, _open, os.ftruncate, write_all, os.fsync x2 | \
+        one line | Logs
+    B9 D1 | dispatcher.home:DispatcherHome._open | os.open ? | the flags are its caller's: a log to append to, or a \
+        file to read | Logs
     C1 | admission.publish:Publisher.materialize | git hash-object, git update-ref | a commit and its isolated ref | H4c
     C3 C5 | admission.publish:Publisher.compare_and_swap | git update-ref | the integration ref | H4c
     D1 | dispatcher.journal:Journal._append | append_line | a journal's line | H4c
@@ -400,9 +433,11 @@ DURABLE = _lines("""
     D6 | dispatcher.realize:Executor.run | .write | the rerun commit (D12), by its writer | H4c
     D7 | dispatcher.checks:CheckExecutor.run | .write | the rerun commit (D12), by its writer | H4c
     D6 D7 D9 | dispatcher.runner:Workspaces.materialize | _directory, os.mkdir x2 | a run's workspace | H4c
-    D6 D7 D9 | dispatcher.runner:_write | os.mkdir x2, os.open, write_all, os.fchmod, os.symlink | what the workspace holds | H4c
+    D6 D7 D9 | dispatcher.runner:_write | os.mkdir x2, os.open, write_all, os.fchmod, os.symlink | what the workspace \
+        holds | H4c
     D6 D7 | dispatcher.runner:Workspaces.remove | _directory, shutil.rmtree | the workspace, removed | H4c
-    D6 D7 | dispatcher.runner:_rmtree_collecting | shutil.rmtree x2, value shutil.rmtree | a folder removed; the value is asked for its signature | H4c
+    D6 D7 | dispatcher.runner:_rmtree_collecting | shutil.rmtree x2, value shutil.rmtree | a folder removed; the \
+        value is asked for its signature | H4c
     D6 D7 | dispatcher.runner:Workspaces.surviving_outputs | _directory | nothing: the folder is opened | H4c
     D6 D7 | dispatcher.runner:Workspaces._tree | _directory | nothing: the folder is opened | H4c
     D6 D7 | dispatcher.runner:Sandbox._out | _directory, os.mkdir | the outputs' folder | H4c
@@ -413,8 +448,10 @@ DURABLE = _lines("""
     D11 | dispatcher.leases:Leases._append | append_line | a lease's line | H4c
     D11 | dispatcher.leases:Leases.acquire | _append | ACQUIRED | H4c
     D11 | dispatcher.leases:Leases.release | _append | RELEASED | H4c
-    D12 | dispatcher.effects:IntegrationCommitWriter.write | git hash-object, git update-ref | a commit and its isolated ref | H4c
-    D12 | interface.envelope:publish | git hash-object, git mktree, git commit-tree, git update-ref | the envelope's commit and ref | H4c
+    D12 | dispatcher.effects:IntegrationCommitWriter.write | git hash-object, git update-ref | a commit and its \
+        isolated ref | H4c
+    D12 | interface.envelope:publish | git hash-object, git mktree, git commit-tree, git update-ref | the envelope's \
+        commit and ref | H4c
     - | ledger.append:_git | git ? | starts Git: the subcommand is its caller's | EntryAlone
     - | ledger.append:_product_git | git ? | starts Git: its callers only read | -
     - | ledger.read:_git | git ? | starts Git: its callers only read | -

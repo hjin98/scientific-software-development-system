@@ -412,16 +412,22 @@ class Repeated(Genesis):
 
 
 class Whose(Genesis):
+    def proposed(self, proposal: dict) -> str:
+        """The genesis folder as the preparation of ``proposal`` leaves it; its signature."""
+
+        message, source = genesis_approval_message(proposal), self.folder / "source.json"
+        (self.folder / "proposal.json").write_bytes(canonical_json(proposal))
+        (self.folder / "approval-message.txt").write_bytes(message)
+        source.write_bytes(canonical_json({**genesis.json.loads(source.read_bytes()), "proposal": genesis._digest(
+            canonical_json(proposal))}))
+        return sshsig(self.private, message)
+
     def another_proposal(self) -> str:
-        """The genesis folder as a preparation of another proposal would have left it; its signature. None can be made
-        beside a repository (H7R1)."""
+        """Another preparation, by hand: none can be made beside a repository (H7R1)."""
 
         proposal = genesis.json.loads((self.folder / "proposal.json").read_bytes())
         proposal["recorded_at"] = "2026-10-20T00:00:00Z"
-        message = genesis_approval_message(proposal)
-        (self.folder / "proposal.json").write_bytes(canonical_json(proposal))
-        (self.folder / "approval-message.txt").write_bytes(message)
-        return sshsig(self.private, message)
+        return self.proposed(proposal)
 
     def test_two_registered_humans(self) -> None:
         """One proposal, the first one's admission killed before the pin; each trial from its own copy, at one path."""
@@ -484,10 +490,7 @@ class Whose(Genesis):
         self.ready()
         proposal, other = genesis.json.loads((self.folder / "proposal.json").read_bytes()), HostKey.generate()
         proposal["fields"]["trust_roots"]["admission_keys"].append({"id": other.key_id, "public_key": other.public_hex})
-        message = genesis_approval_message(proposal)
-        (self.folder / "proposal.json").write_bytes(canonical_json(proposal))
-        (self.folder / "approval-message.txt").write_bytes(message)
-        signature = sshsig(self.private, message)
+        signature = self.proposed(proposal)
         mine, raw = self.path, self.path.read_bytes()
         mine.write_bytes(other.private_bytes())
         self.cut(signature)

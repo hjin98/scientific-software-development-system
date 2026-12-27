@@ -9,39 +9,49 @@ from __future__ import annotations
 import hashlib
 import importlib
 import json
+import operator
+import re
 import shutil
 import subprocess
-import sys
 import tempfile
 import time
 import unittest
+from collections import Counter
 from collections.abc import Callable, Sequence
+from datetime import datetime
 from pathlib import Path
-from types import SimpleNamespace
+from typing import NamedTuple
 from unittest import mock
 
 from ssds import cli
-from ssds.admission import genesis
+from ssds.admission import engine, genesis
 from ssds.admission.engine import AdmissionHalted
-from ssds.admission.genesis import GenesisRefused
+from ssds.admission.genesis import GenesisRefused, host_key
+from ssds.admission.request import request_id, request_message
 from ssds.cli import Composition, HomeAccess
+from ssds.core.api.v1 import canonical_json
 from ssds.dispatcher.issue import Issuer
 from ssds.dispatcher.realize import RunnerKey
-from ssds.interface.operations import Refused
+from ssds.interface.operations import Refused, qualified
 from ssds.ledger import qualification
-from ssds.ledger.qualification import currentness, lineage_witnesses
-from ssds.ledger.read import ledger_ref, read_chain
+from ssds.ledger.append import HostKey
+from ssds.ledger.qualification import checkpoint_message, currentness, lineage_witnesses, retirement_message
+from ssds.ledger.read import human_key_id, ledger_ref, read_chain, with_id
 
-from . import _cuts, test_phase_h_h4a1 as h4a1, test_phase_h_h4a3 as h4a3
+from . import _cuts
+from . import test_phase_h_h2e as h2e, test_phase_h_h3f as h3f, test_phase_h_h4a1 as h4a1, test_phase_h_h4a3 as h4a3
 from ._cuts import DURABLE, SHARED, Effect, Sweeps, changed
 from ._fixtures import commit, git, sshsig
 from .fitness import durable_calls, durable_problems
 from .test_phase_f_step10c import availability
 from .test_phase_h_h1a import Child
-from .test_phase_h_h1b import SHAPE, Access, Killed, Ledger
+from .test_phase_h_h1b import SHAPE, SUCCESSOR, Access, Killed, Ledger
 from .test_phase_h_h1c import LOSS
 
 SRC = Path(__file__).resolve().parents[2] / "src"
+SCRIPTS = [SRC.parent / "scripts" / name for name in ("shadow_genesis.py", "retire_shadow.py")]  # row B7's
+CLOCK = "2026-12-26T00:00:00Z"
+RETIRED = ("RETIRED", None, None)
 
 
 def through(done: list[Effect], kind: str, place: str = "", site: str = "") -> int:
@@ -50,51 +60,47 @@ def through(done: list[Effect], kind: str, place: str = "", site: str = "") -> i
     return sum(e.kind == kind and e.place.endswith(place) and e.site.endswith(site) for e in done)
 
 
-def temporaries(done: list[Effect]) -> int:
-    """How many temporary files the boundaries that were passed must have left (rows A7 and B3)."""
+def temporaries(done: list[Effect]) -> list[str]:
+    """The temporary files that the boundaries that were passed must have left (rows A7 and B3), by their names."""
 
-    made = through(done, "open", ".tmp")
-    return made - through(done, "os.remove", ".tmp") - sum(e.kind == "os.rename" and ".tmp > " in e.place for e in done)
-
-
-def private(case: unittest.TestCase, *roots: Path) -> None:
-    """Every file there is private to its user."""
-
-    for root in roots:
-        for path in root.rglob("*"):
-            if path.is_file():
-                case.assertEqual(path.stat().st_mode & 0o777, 0o600, path)
+    there = Counter(Path(e.place).name for e in done if e.kind == "open" and e.place.endswith(".tmp"))
+    there.subtract(Path(e.place.split(" > ")[0]).name for e in done if e.kind in ("os.remove", "os.rename"))
+    return sorted((+there).elements())
 
 
-def raw(repository: Path, name: str, folders: dict[str, Path], state: Path) -> SimpleNamespace:
-    """The ledger as its files have it: the digests of the ref's entries; who holds a checkpoint of which entry; who holds
-    a statement; the entry that the mark and the pin name, by its place and digest."""
+def everything(root: Path) -> dict[str, tuple[int, bytes]]:
+    """Every file there by its mode and its bytes, a repository's refs among them; not the product, Git's objects and its
+    note of a fetch, and what the fixture's signing left."""
 
-    def out(*args: str) -> bytes:
-        return subprocess.run(["git", "-C", str(repository), *args], check=True, capture_output=True).stdout
+    files = [p for top in root.iterdir() if top.name != "product" and not top.name.startswith("tmp")
+             for p in [top, *top.rglob("*")] if p.is_file()]
+    return {str(p.relative_to(root)): (p.stat().st_mode & 0o777, p.read_bytes()) for p in files
+            if "objects" not in p.parts and p.name != "FETCH_HEAD"}
 
-    ref = repository / ledger_ref(name)
-    said = out("log", "--first-parent", "--reverse", "--format=%H %s", ledger_ref(name)) if ref.exists() else b""
-    commits = [line.split()[0] for line in said.decode().splitlines() if f" ssds ledger {name} #" in line]
-    entries = ["sha256:" + hashlib.sha256(out("show", f"{c}:entry.json") + out("show", f"{c}:entry.sig")).hexdigest()
-               for c in commits]
-    held: dict[int, list[str]] = {}
-    for w, folder in sorted(folders.items()):
-        for path in sorted(folder.glob("*.json")):
-            body = json.loads(path.read_bytes())
-            place = body["position"]
-            whole = {"ledger_id": name, "entry_digest": entries[place], "entry_commit": commits[place]}
-            if {k: body[k] for k in whole} != whole or path.name != f"{place:012d}-{entries[place][7:]}.json":
-                raise AssertionError(f"{path} is no whole checkpoint of entry {place}")
-            held.setdefault(place, []).append(w)
-    marks = {}
-    for kind, file in (("mark", "high-water.json"), ("pin", "genesis.json")):
-        path = state / file
-        marks[kind] = json.loads(path.read_bytes()) if path.exists() else None
-    mark, pin = marks["mark"], marks["pin"]
-    return SimpleNamespace(
-        entries=entries, held=held, pin=pin and pin["digest"], mark=mark and (mark["position"], mark["entry_digest"]),
-        statements=[w for w, folder in sorted(folders.items()) if (folder / "RETIREMENT").exists()])
+
+def sha256(data: bytes) -> str:
+    return "sha256:" + hashlib.sha256(data).hexdigest()
+
+
+def cli_json(value: object) -> bytes:
+    """As the program writes a workspace's file."""
+
+    return json.dumps(value, indent=2, sort_keys=True).encode() + b"\n"
+
+
+class Entered(NamedTuple):
+    """An entry as Git has it, read without the product's reader."""
+
+    commit: str
+    data: bytes
+    signature: bytes
+    digest: str
+
+
+def entered(repository: Path, commit: str) -> Entered:
+    data, signature = (subprocess.run(["git", "-C", str(repository), "cat-file", "blob", f"{commit}:{name}"], check=True,
+                                      capture_output=True).stdout for name in ("entry.json", "entry.sig"))
+    return Entered(commit, data, signature, sha256(data + signature))
 
 
 class Covers(Sweeps):
@@ -109,76 +115,160 @@ class Covers(Sweeps):
     @classmethod
     def tearDownClass(cls) -> None:
         super().tearDownClass()
-        missing = {line.site for line in DURABLE if line.where == cls.__name__} - set(cls.lines)
+        missing = {line.site for line in DURABLE if cls.__name__ in line.where.split(", ")} - set(cls.lines)
         if missing and cls.ran == set(unittest.defaultTestLoader.getTestCaseNames(cls)):
             raise AssertionError(f"{cls.__name__} does not reach {sorted(missing)}")
 
+    def stood(self, done: list[Effect], changes: dict[Path, bytes], besides: str = r"\Z.") -> None:
+        """The raw state (H4R7): each file that was there has its bytes and its mode, but for ``changes``, whose new ones
+        are private; no other is there but the empty locks and exactly the temporary files that the cut left, private
+        too. ``besides`` names those that the sweep itself judges."""
+
+        now, expected = everything(self.root), everything(self.begun)
+        for path, data in changes.items():
+            name = str(path.relative_to(self.root))
+            expected[name] = (expected.get(name, (0o600,))[0], data)
+        left = {name: now.pop(name) for name in [*now] if name.endswith(".tmp") and not re.search(besides, name)}
+        self.assertEqual(sorted(re.sub(r"[0-9a-f]{16,}", "*", Path(name).name) for name in left), temporaries(done))
+        self.assertLessEqual({mode for mode, _ in left.values()}, {0o600})
+        wrong = {name: (now.get(name), expected.get(name)) for name in now.keys() | expected.keys()
+                 if now.get(name) != expected.get(name) and not re.search(besides, name)
+                 and not (name.endswith(".lock") and now.get(name) == (0o600, b""))}
+        if wrong:
+            raise AssertionError(f"not as the row has it (what is there, what should be): {wrong}")
+
+    def kept_at(self, key: HostKey, name: str, position: int, e: Entered) -> dict[str, bytes]:
+        """The files that say ``e`` is held, by their names: its checkpoint, the mark, and the pin of a genesis."""
+
+        body = {"ledger_id": name, "position": position, "entry_digest": e.digest, "entry_commit": e.commit,
+                "host_key_id": key.key_id}
+        return {f"{position:012d}-{e.digest[7:]}.json": canonical_json(
+                    {**body, "signature": key.sign(checkpoint_message(body)).hex()}),
+                "high-water.json": canonical_json({"position": position, "entry_digest": e.digest}),
+                "genesis.json": canonical_json({"entry": e.data.decode(), "signature": e.signature.hex(),
+                                                "digest": e.digest})}
+
+    def beside(self, run: Callable, whole: list[Effect], first: int, read: Callable, folders: list[Path], q_a: int,
+               stands: Callable[[list[Effect], bool], tuple]) -> None:
+        """H4R9 (C-H1). ``run`` stands still before each boundary from number ``first`` on, and a reader in another
+        process runs. ``stands`` asserts the raw state there, before the reader and after it, and gives the verdict that
+        is right and the head's digest. The reader waits exactly where the writer holds the mark's lock, which it then
+        lets go. ``q_a`` witnesses hold what it reports, by their own files, all the time that it reads."""
+
+        def reading(say, wait) -> None:
+            real, waits = time.sleep, []
+
+            def sleep(seconds: float) -> None:
+                if not waits:
+                    say("waiting")
+                waits.append(seconds)
+                real(seconds)
+
+            with mock.patch.object(qualification.time, "sleep", sleep):
+                held = read()
+            say(json.dumps([held.state, held.head, held.provisional, held.head_digest]))
+
+        waited, locked = [], [i for i, e in enumerate(whole) if e.through == ("ledger.qualification:publish_private",)
+                              and e.site.endswith(("HighWaterStore.advance", "Home.settle"))]
+        for cut, step in enumerate([*whole, _cuts.END]):
+            if cut < first:
+                continue
+            with self.subTest(cut=cut, before=step):
+                self.restore()
+                writer = self.started(run, cut, "pause")
+                self.assertEqual(self.paused(writer), step)
+                stands(whole[:cut], False)
+                reader = Child(self, reading)
+                said = reader.hear()
+                if said == "waiting":
+                    waited.append(cut)
+                verdict, digest = stands(whole[:cut], said != "waiting")
+                holding = [f for f in folders if digest and [*f.glob(f"*-{digest[7:]}.json")]]
+                writer.go()
+                if said == "waiting":
+                    said = reader.hear()
+                self.assertEqual(json.loads(said), [*verdict, digest])
+                self.assertGreaterEqual(len(holding), q_a if digest else 0)
+                self.assertEqual((reader.wait(), self.told(writer).code), (0, 0))
+                stands(whole, True)
+        self.assertEqual(waited, locked)
+
 
 class Case(Covers, h4a3.Fixture):
+    #: what the sweep's entry must say, beside its place
+    sent: dict = {}
+
     def of(self, cls: str) -> Ledger:
         """A ledger at its genesis, whose reader has kept the pin and the mark, beside a second home of it."""
 
         led = self.ledger(cls)
         led.read()
         led.second = self.second(led)
+        led.first = entered(led.repository, led.ref)
         return led
 
-    def signed(self, led: Ledger, rec: dict) -> str:
-        return sshsig(self.private, led.admission().lifecycle_message(rec))
+    def approved(self, rec: dict, signature: str) -> dict:
+        """The lifecycle entry that ``rec``'s signed approval makes."""
 
-    def raw(self, led: Ledger) -> SimpleNamespace:
-        return raw(led.repository, led.name, {s.id: f / led.name for s, f in led.folders.items()},
-                   led.home.root / "state" / led.name)
+        approval = {"actor": self.human(), "signature": signature}
+        return {"entry_kind": "LIFECYCLE", "obs": None, "records": [],
+                "lifecycle": with_id({**rec, "provenance": {"approval": approval}})}
 
-    def files(self, led: Ledger, done: list[Effect]) -> None:
-        """No file that was there is changed but the ref, the mark and Git's own note of a fetch; new ones are private, and
-        exactly the temporary files that a cut leaves are left."""
+    def standing(self, led: Ledger, done: list[Effect], position: int, holding: Sequence[str], mark: int,
+                 statements: Sequence[str] = (), more: dict[Path, bytes] | None = None) -> Entered:
+        """The raw state: where ``position`` is 1 the ref names an entry over the first one that says what was ``sent``.
+        ``holding`` has its checkpoint, the mark is at ``mark`` and ``statements`` has the statement; nothing else is
+        changed but by ``more``. The last entry."""
 
-        tmp = [p for p in self.root.rglob("*.tmp")]
-        self.assertEqual(len(tmp), temporaries(done), tmp)
-        for old in self.begun.rglob("*"):
-            path = self.root / old.relative_to(self.begun)
-            if old.is_file() and old.name not in ("high-water.json", "FETCH_HEAD", led.name):
-                self.assertEqual(path.read_bytes(), old.read_bytes(), path)
-        private(self, *led.folders.values(), led.home.root / "state", led.home.root / "keys")
-
-    def standing(self, led: Ledger, position: int, holding: list[str], mark: int,
-                 statements: Sequence[str] = ()) -> None:
-        """The raw state (H4R7): ``position`` is the last entry, ``holding`` has its checkpoint, and the mark is at
-        ``mark``, which an admission quorum holds."""
-
-        found = self.raw(led)
-        self.assertEqual(len(found.entries), position + 1)
-        self.assertEqual((found.pin, found.mark), (found.entries[0], (mark, found.entries[mark])))
-        ids = self.ids(led, "a")
-        self.assertEqual(found.held, {0: ids, **({position: holding} if position and holding else {})})
-        self.assertGreaterEqual(len(found.held.get(mark, [])), SHAPE[led.cls][1], "a mark that no admission quorum holds")
-        self.assertEqual(found.statements, [*statements])
-
-    def seen(self, led: Ledger, mark: bool = True) -> tuple:
-        """What a reader finds, nothing kept; a clone has neither the mark nor the pin."""
-
+        first, state, changes = led.first, led.home.root / "state" / led.name, dict(more or {})
+        ref = led.repository / ledger_ref(led.name)
+        last, folders = first, {s.id: f / led.name for s, f in led.folders.items()}
+        if position:
+            last = entered(led.repository, ref.read_text().strip())
+            self.assertEqual(git(led.repository, "rev-parse", f"{last.commit}^1"), first.commit)
+            body = {"ledger_id": led.name, "position": 1, "prev": first.digest, "host_key_id": led.key.key_id, **self.sent}
+            self.assertEqual({k: json.loads(last.data)[k] for k in body}, body)
+            changes[ref] = last.commit.encode() + b"\n"
+        files = self.kept_at(led.key, led.name, position, last)
+        for w in holding:
+            changes.update({folders[w] / n: data for n, data in files.items() if n.endswith(f"{last.digest[7:]}.json")})
         if mark:
-            return self.verdict(led)
+            self.assertGreaterEqual(len(holding), SHAPE[led.cls][1], "a mark that no admission quorum holds")
+            changes[state / "high-water.json"] = files["high-water.json"]
+        for w in statements:
+            body = {"ledger_id": led.name, "kind": "RETIREMENT", "last_position": 1, "last_entry_digest": last.digest,
+                    "successor_ledger_id": SUCCESSOR["ledger_id"], "successor_genesis_digest": SUCCESSOR["genesis_digest"]}
+            changes[folders[w] / "RETIREMENT"] = canonical_json({**body, "signatures": [
+                {"key_id": led.key.key_id, "signature": led.key.sign(retirement_message(body)).hex()}]})
+        self.stood(done, changes)
+        return last
+
+    def seen(self, led: Ledger) -> list[tuple]:
+        """What the home reads, what a clone reads, which has neither the mark nor the pin, and what the older copy
+        reads. Nothing is kept."""
+
         chain = led.chain()
         held = currentness(chain, *Access(led).witness_reports(lineage_witnesses(chain)), None)
-        return held.state, held.head, held.provisional
+        return [self.verdict(led), (held.state, held.head, held.provisional), self.verdict(led.second)]
 
-    def tidied(self, led: Ledger, allowed: str) -> None:
-        """What a cut leaves is what its row allows, and no reading is another without it."""
+    def reads(self, led: Ledger, moved: int, count: int, said: int = 0) -> None:
+        """H4R8: each reader's whole verdict, and the same without what a cut left: temporary files and loose objects."""
 
-        for name in self.left():
-            self.assertRegex(name, allowed)
-        before = self.seen(led), self.seen(led, mark=False), self.raw(led)
+        read = RETIRED if said else self.reading(moved, count, SHAPE[led.cls][1])
+        expected = [read, read, RETIRED if said else ("ROLLBACK", None, None) if count else ("QUALIFIED", 0, None)]
+        self.assertEqual(self.seen(led), expected)
+        kept = self.copy()
         for path in self.root.rglob("*.tmp"):
             path.unlink()
         git(led.repository, "prune", "--expire=now")
-        self.assertEqual((self.seen(led), self.seen(led, mark=False), self.raw(led)), before)
+        self.assertEqual(self.seen(led), expected)
+        self.restore(kept)
 
+    def reading(self, moved: int, count: int, q_a: int) -> tuple[str, int | None, int | None]:
+        """What a reader finds once the ref has ``moved`` and ``count`` witnesses hold the entry."""
 
-#: What an entry leaves: checkpoints, and a temporary file beside one or beside the mark.
-LEFT = r"\Al\d+-a\d/l\d+/(\.?0{11}1-\*\.json(\.\*\.tmp)?|(\.RETIREMENT\.\*\.tmp|RETIREMENT))\Z|" \
-       r"/state/l\d+/(\.high-water\.json\.\*\.tmp|(writer|high-water)\.lock)\Z"
+        return ("QUALIFIED", 0, None) if not moved else ("QUALIFIED", 1, None) if count >= q_a else \
+            ("UNQUALIFIED", None, None) if count else ("QUALIFIED", 0, 1)
 
 
 class Entry(Case):
@@ -188,51 +278,39 @@ class Entry(Case):
         n = SHAPE[cls][0]
         return {"B7": 1, "A1": 6, "A3": 4, "A4": 1, "A6": 3 * n, "B2": 3}
 
-    def reading(self, moved: int, count: int, q_a: int) -> tuple[str, int | None, int | None]:
-        """What a reader finds once the ref has ``moved`` and ``count`` witnesses hold the entry."""
-
-        return ("QUALIFIED", 0, None) if not moved else ("QUALIFIED", 1, None) if count >= q_a else \
-            ("UNQUALIFIED", None, None) if count else ("QUALIFIED", 0, 1)
-
-    def after(self, led: Ledger, done: list[Effect], send: Callable, again: Callable) -> None:
+    def after(self, led: Ledger, done: list[Effect], again: Callable) -> None:
         """Rows A4 and A6: before the ref moves nothing has happened, and the request is sent again. After it one start
-        completes the entry, with no other one and no boundary, and the request gives its recorded decision."""
+        completes the entry, with no other one and no boundary, and the request gives its recorded decision. What the cut
+        left lies there all the time."""
 
         ids, q_a = self.ids(led, "a"), SHAPE[led.cls][1]
         moved, count = through(done, "git update-ref"), through(done, "os.link", site="_distribute")
-        marked = through(done, "os.rename", "high-water.json")
-        self.standing(led, moved, ids[:count], marked)
-        self.files(led, done)
-        read = self.reading(moved, count, q_a)
-        self.assertEqual((self.seen(led), self.seen(led, mark=False)), (read, read))
-        other = self.seen(led.second)  # an older copy: current until a witness shows it the entry
-        self.assertEqual(other[0] == "QUALIFIED", not count, other)
-        self.tidied(led, LEFT)
+        last = self.standing(led, done, moved, ids[:count], through(done, "os.rename", "high-water.json"))
+        self.reads(led, moved, count)
 
         led.admission().held_head()
         holders = [] if not moved else ids if count < q_a else ids[:count]
-        self.standing(led, moved, holders, moved)
-        self.assertEqual((self.seen(led), self.seen(led, mark=False)), (("QUALIFIED", moved, None),) * 2)
-        again(send, moved)
-        self.standing(led, 1, holders or ids, 1)
-        self.assertEqual(self.seen(led), ("QUALIFIED", 1, None))
+        self.assertEqual(self.standing(led, done, moved, holders, moved), last)
+        self.reads(led, moved, len(holders))
+        again(moved)
+        self.assertIn(self.standing(led, done, 1, holders or ids, 1).commit, (last.commit,) if moved else (led.ref,))
+        self.reads(led, 1, len(holders or ids))
 
-    def entry(self, cls: str, how: str = "kill", rows: dict | None = None, change=None) -> None:
+    def request_to(self, led: Ledger) -> Callable:
+        what = self.request("one")
+        self.sent = {"entry_kind": "ADMISSION", "obs": self.baseline, "lifecycle": None, "records": what["records"]}
+        return lambda: led.admission().admit(what, self.baseline)
+
+    def entry(self, cls: str, change=None) -> None:
         led = self.of(cls)
-        what = self.request(cls)
+        send = self.request_to(led)
 
-        def send():
-            return led.admission().admit(what, self.baseline)
-
-        def again(send, moved) -> None:
+        def again(moved: int) -> None:
             decision = send()
             self.assertEqual((decision.decision, decision.position, decision.appended), ("ACCEPT", 1, not moved))
 
-        def finished() -> None:
-            self.standing(led, 1, self.ids(led, "a"), 1)
-            self.assertEqual((led.read().state, led.read().head), ("QUALIFIED", 1))
-
-        self.sweep(send, rows or self.rows(cls), finished, lambda done: self.after(led, done, send, again), how, change)
+        self.sweep(send, self.rows(cls), lambda: self.standing(led, [], 1, self.ids(led, "a"), 1),
+                   lambda done: self.after(led, done, again), change=change)
 
 
 class EntryAlone(Entry):
@@ -257,32 +335,26 @@ class EntryImport(Entry):
         led = self.of("LOCAL_TRUST")
         (self.product / "guide.md").write_text("# Guide\n\nnewer\n")
         newer = commit(self.product, "newer")
+        self.sent = {"entry_kind": "ABSORPTION", "obs": newer, "lifecycle": None, "records": []}
 
-        def send():
+        def send() -> None:
             admission = led.admission(product=self.product)
-            chain = admission.held_head()
-            return admission.absorb(chain.entries, newer)
+            admission.absorb(admission.held_head().entries, newer)
 
         def there() -> bool:
             return subprocess.run(["git", "-C", str(led.repository), "rev-list", "--objects", newer],
                                   capture_output=True).returncode == 0
 
-        def again(send, moved) -> None:
-            if moved:
-                self.assertEqual(led.chain().entries[1].entry["obs"], newer)
-                self.assertTrue(there(), "the entry keeps what it imported")
-            else:
+        def again(moved: int) -> None:
+            if not moved:
                 send()
+            self.assertTrue(there(), "the entry keeps what it imported")
 
         def after(done: list[Effect]) -> None:
             self.assertEqual(there(), bool(through(done, "git fetch")))
-            self.after(led, done, send, again)
+            self.after(led, done, again)
 
-        def finished() -> None:
-            self.standing(led, 1, ["a0"], 1)
-            self.assertEqual((led.read().head, led.chain().entries[1].entry["entry_kind"]), (1, "ABSORPTION"))
-
-        self.sweep(send, {**self.rows("LOCAL_TRUST"), "A2": 1}, finished, after)
+        self.sweep(send, {**self.rows("LOCAL_TRUST"), "A2": 1}, lambda: self.standing(led, [], 1, ["a0"], 1), after)
 
 
 class Retirement(Case):
@@ -292,40 +364,34 @@ class Retirement(Case):
         led = self.of(cls)
         ids, (n, q_a, *_) = self.ids(led, "a"), SHAPE[cls]
         rec = led.retirement()
-        signature = self.signed(led, rec)
+        signature = sshsig(self.private, led.admission().lifecycle_message(rec))
+        self.sent = self.approved(rec, signature)
 
         def send():
             return led.admission().admit_lifecycle(rec, signature, None)
 
-        def finished() -> None:
-            self.standing(led, 1, ids, 1, ids)
-            self.assertEqual(led.state(), "RETIRED")
-
         def after(done: list[Effect]) -> None:
             moved, count = through(done, "git update-ref"), through(done, "os.link", site="_distribute")
             said = through(done, "os.link", "RETIREMENT")
-            self.standing(led, moved, ids[:count], through(done, "os.rename", "high-water.json"), ids[:said])
-            self.files(led, done)
-            for mark in (True, False):
-                state = self.seen(led, mark)[0]
-                self.assertEqual(state, "RETIRED" if said else "UNQUALIFIED" if 0 < count < q_a else "QUALIFIED")
-            other = self.seen(led.second)[0]
-            self.assertEqual((other == "RETIRED", other == "QUALIFIED"), (bool(said), not count))
-            self.tidied(led, LEFT)
+            last = self.standing(led, done, moved, ids[:count], through(done, "os.rename", "high-water.json"), ids[:said])
+            self.reads(led, moved, count, said)
             if not moved:
                 led.admission().held_head()
-                self.standing(led, 0, [], 0)
+                self.standing(led, done, 0, [], 0)
                 self.assertEqual(send(), 1)
             else:
                 with self.assertRaisesRegex(AdmissionHalted, r"the ledger is RETIRED \(retired at 1"):
                     led.admission().held_head()
-            self.standing(led, 1, ids[:count] if count >= q_a else ids, 1, ids[:said] if said >= q_a else ids)
-            self.assertEqual((led.state(), self.seen(led, mark=False)[0]), ("RETIRED", "RETIRED"))
+            holders, stating = ids[:count] if count >= q_a else ids, ids[:said] if said >= q_a else ids
+            now = self.standing(led, done, 1, holders, 1, stating)
+            self.assertTrue(now == last or not moved)
+            self.reads(led, 1, len(holders), len(stating))
             with self.assertRaises(AdmissionHalted):
                 led.ordinary()
-            self.assertEqual(len(self.raw(led).entries), 2)
+            self.assertEqual(self.standing(led, done, 1, holders, 1, stating), now)
 
-        self.sweep(send, {"B7": 1, "A1": 6, "A3": 4, "A4": 1, "A6": 3 * n, "B2": 3, "A8": 3 * n}, finished, after)
+        self.sweep(send, {"B7": 1, "A1": 6, "A3": 4, "A4": 1, "A6": 3 * n, "B2": 3, "A8": 3 * n},
+                   lambda: self.standing(led, [], 1, ids, 1, ids), after)
 
     def test_local_trust(self) -> None:
         self.retired("LOCAL_TRUST")
@@ -337,57 +403,66 @@ class Retirement(Case):
 class Genesis(Covers, h4a1.Genesis):
     FILES = ("proposal.json", "objects.json", "approval-message.txt", "source.json", "report.json")
 
-    def raw(self) -> SimpleNamespace:
-        return raw(self.ledger, "demo", {"local-file": self.folder_}, self.home.root / "state" / "demo")
+    def workspace(self) -> dict[Path, bytes]:
+        return {self.folder / n: (self.folder / n).read_bytes() for n in self.FILES if (self.folder / n).exists()}
 
-    def files(self, done: list[Effect]) -> None:
-        self.assertEqual(len([*self.home.root.rglob("*.tmp")]), temporaries(done))
-        private(self, self.witness, self.folder, self.home.root / "state", self.home.root / "keys")
+    def sound(self, **spec) -> dict[Path, bytes]:
+        """The five files are of one preparation from ``spec`` with the key that is there: each is whole, and says what the
+        fixture and the proposal give."""
+
+        files = self.workspace()
+        proposal, objects, message, source, report = files.values()
+        said, digest = json.loads(proposal), sha256(proposal)
+        baseline = spec.get("baseline_commit", self.baseline)
+        policy, key = git(self.product, "show", f"{baseline}:.ssds/policy.toml") + "\n", host_key(self.home, "demo")
+        self.assertEqual((said["recorded_at"], said["ruleset"]["policy"], said["fields"]["baseline_commit"]), (
+            spec.get("recorded_at", "2026-10-19T00:00:00Z"), sha256(policy.encode()), baseline))
+        self.assertEqual(said["fields"]["trust_roots"]["admission_keys"], [{"id": key.key_id, "public_key": key.public_hex}])
+        self.assertEqual(said["fields"]["witnesses"]["witnesses"], [
+            {"id": "local-file", "kind": "FILE", "location": str(self.witness)}])
+        self.assertEqual((proposal, objects), (canonical_json(said), canonical_json(
+            {"policy": policy, "analyzers": ["ssds.analyzer.python/1", "ssds.analyzer.pem/1"]})))
+        self.assertEqual(message.decode(), f"ssds genesis {digest}\n")
+        self.assertEqual(source, canonical_json({
+            "product_repository": str(spec.get("product_repository", self.product)), "baseline_commit": baseline,
+            "proposal": digest}))
+        shown = {"ledger_id": "demo", "valid": True, "genesis_digest": digest, "problems": [], "baseline_commit": baseline,
+                 "approval_message": message.decode(), "before_signing": h3f.SIGNER.format(self.witness, "demo")}
+        self.assertEqual({k: json.loads(report)[k] for k in shown}, shown)
+        return files
 
 
 class GenesisPreparation(Genesis):
     """Rows B6 and B7. The command is given again. Where there is a key and no folder of the witness, it is refused for
     good, nothing changes, and the project takes another ledger id (H3R8)."""
 
-    ROWS = {"A1": 4, "B6": 6, "B7": 20}
-
     def fresh_one(self, how: str) -> int:
         refused = 0
-
-        def finished() -> None:
-            self.assertEqual({p.name for p in self.folder.iterdir()}, set(self.FILES))
-            self.assertEqual(self.admit(self.ready()).qualification, "QUALIFIED")
 
         def after(done: list[Effect]) -> None:
             nonlocal refused
             key, folder = through(done, "os.link", "demo.ed25519"), through(done, "os.mkdir", site="_make_folder") == 2
-            self.assertEqual(self.path.exists(), bool(key))
-            if key:
-                self.assertEqual((self.path.stat().st_size, self.path.stat().st_mode & 0o777), (32, 0o600))
-            self.assertEqual(self.folder_.is_dir(), folder)
-            self.assertFalse(folder and list(self.folder_.iterdir()))
-            self.assertFalse(self.ledger.exists())
+            there = {self.folder / n for n in self.FILES if through(done, "os.rename", f"/{n}")}
+            files, kept = self.workspace(), {self.path: self.path.read_bytes()} if key else {}
+            self.assertEqual((files.keys(), [len(data) for data in kept.values()]), (there, [32] * key))
+            self.stood(done, {**files, **kept})
+            self.assertEqual((self.folder_.is_dir(), self.ledger.exists()), (folder, False))
             for made in (self.home.root, self.witness, self.folder_):
                 self.assertIn(made.stat().st_mode & 0o777 if made.exists() else 0o700, (0o700,), made)
-            there = [n for n in self.FILES if through(done, "os.rename", f"/{n}")]
-            self.assertEqual({n for n in self.FILES if (self.folder / n).exists()}, set(there))
-            for name in there:
-                data = (self.folder / name).read_bytes()
-                self.assertTrue(json.loads(data) if name.endswith(".json") else data.endswith(b"\n"), name)
-            self.files(done)
-            kept = self.path.read_bytes() if key else None
             if key and not folder:
                 refused += 1
-                before = h4a1.tree(self.home.root)
+                before = everything(self.root)
                 self.again(self.gone())
-                self.assertEqual(h4a1.tree(self.home.root), before)
+                self.assertEqual(everything(self.root), before)
                 self.another_id()
                 return
             signature = self.ready()
-            self.assertIn(kept, (None, self.path.read_bytes()), "one key and no second")
+            now = self.sound()
+            self.assertEqual({path: now[path] for path in files}, files, "with one key, the same preparation")
+            self.stood(done, {**now, self.path: kept.get(self.path) or self.path.read_bytes()})
             self.assertEqual(self.admit(signature).qualification, "QUALIFIED")
 
-        self.sweep(self.prepared, self.ROWS, finished, after, how)
+        self.sweep(self.prepared, {"A1": 4, "B6": 6, "B7": 20}, self.sound, after, how)
         return refused
 
     def test_a_first_preparation(self) -> None:
@@ -399,33 +474,50 @@ class GenesisPreparation(Genesis):
         self.fresh_one("refuse")
 
     def test_over_an_older_one(self) -> None:
-        """Old files and new ones together are refused, and preparing again repairs them."""
+        """Old files and new ones together are refused, and preparing again repairs them: where the new one has another
+        baseline, and where it has the same one from another repository."""
 
-        old = self.ready()
-        files = {n: (self.folder / n).read_bytes() for n in self.FILES}
+        other = self.root / "tmp-other"
+        shutil.copytree(self.product, other)
         policy = self.product / ".ssds" / "policy.toml"
         policy.write_text(policy.read_text() + "# another\n")
-        newer = {"baseline_commit": commit(self.product, "another policy"), "recorded_at": "2026-10-20T00:00:00Z"}
+        later = {"recorded_at": "2026-10-20T00:00:00Z"}
+        for newer in ({"baseline_commit": commit(self.product, "another policy"), **later},
+                      {"product_repository": other, **later}):
+            with self.subTest(newer=[*newer]):
+                old = self.ready()
+                files, new = self.sound(), {}
 
-        def finished() -> None:
-            self.assertFalse([n for n in self.FILES if (self.folder / n).read_bytes() == files[n]], "each one differs")
+                def after(done: list[Effect], old=old, files=files, new=new, newer=newer) -> None:
+                    count = through(done, "os.rename", site="prepare_genesis")
+                    self.stood(done, dict([*new.items()][:count]))
+                    shown = sshsig(self.private, (self.folder / "approval-message.txt").read_bytes())
+                    if 0 < count < 4:  # the four files the command reads are not of one preparation
+                        before = everything(self.root)
+                        for signature in (old, shown):
+                            with self.assertRaises(GenesisRefused):
+                                self.admit(signature)
+                            self.assertEqual(everything(self.root), before)
+                        shown = self.ready(**newer)
+                        self.stood(done, self.sound(**newer))
+                    self.assertEqual(self.admit(shown).qualification, "QUALIFIED")
 
-        def after(done: list[Effect]) -> None:
-            new = through(done, "os.rename", site="prepare_genesis")
-            changed = [n for n in self.FILES if (self.folder / n).read_bytes() != files[n]]
-            self.assertEqual(changed, list(self.FILES[:new]), "each file is the old one whole, or the new one")
-            self.files(done)
-            shown = sshsig(self.private, (self.folder / "approval-message.txt").read_bytes())
-            if 0 < new < 4:  # the four files the command reads are not of one preparation
-                before = h4a1.tree(self.home.root)
-                for signature in (old, shown):
-                    with self.assertRaises(GenesisRefused):
-                        self.admit(signature)
-                    self.assertEqual(h4a1.tree(self.home.root), before)
-                shown = self.ready(**newer)
-            self.assertEqual(self.admit(shown).qualification, "QUALIFIED")
+                self.sweep(lambda newer=newer: self.prepared(**newer), {"A1": 2, "B7": 16},
+                           lambda new=new, newer=newer: new.update(self.sound(**newer)), after)
+                self.restore()
 
-        self.sweep(lambda: self.prepared(**newer), {"A1": 2, "B7": 16}, finished, after)
+    def test_one_of_an_earlier_ssds(self) -> None:
+        """Its source names no proposal: it is taken with a proposal of its own baseline, and with no other."""
+
+        signature, source = self.ready(), self.folder / "source.json"
+        said = {"product_repository": str(self.product), "baseline_commit": "0" * 40}
+        source.write_bytes(canonical_json(said))
+        before = everything(self.root)
+        with self.assertRaisesRegex(GenesisRefused, "of two preparations"):
+            self.admit(signature)
+        self.assertEqual(everything(self.root), before)
+        source.write_bytes(canonical_json({**said, "baseline_commit": self.baseline}))
+        self.assertEqual(self.admit(signature).qualification, "QUALIFIED")
 
 
 class Admitting(Genesis):
@@ -433,54 +525,82 @@ class Admitting(Genesis):
 
     ROWS = {"A1": 6, "A2": 1, "A3": 7, "A4": 1, "B1": 3, "B2": 3, "B4": 4, "B5": 3, "B7": 1}
 
-    def admitted(self, signature: str, rows: dict[str, int], entry: str | None = None, held: bool = False) -> None:
+    def standing(self, done: list[Effect], signature: str, ref: bool, holds: bool, pin: bool, mark: bool) -> Entered | None:
+        """The raw state: the one entry, which is the proposal and the approval of it, its checkpoint, the pin and the mark,
+        each where it says so."""
+
+        changes: dict[Path, bytes] = {}
+        path, state, e = self.ledger / ledger_ref("demo"), self.home.root / "state" / "demo", None
+        self.assertEqual(path.exists(), ref)
+        if ref:
+            e, key = entered(self.ledger, path.read_text().strip()), host_key(self.home, "demo")
+            record = json.loads((self.folder / "proposal.json").read_bytes())
+            record["fields"]["approval"] = {"key_id": human_key_id(self.public), "signature": signature}
+            body = {"ledger_id": "demo", "position": 0, "prev": None, "host_key_id": key.key_id, "entry_kind": "LIFECYCLE",
+                    "obs": None, "lifecycle": with_id(record), "records": []}
+            self.assertEqual({k: json.loads(e.data)[k] for k in body}, body)
+            self.assertEqual(path.read_bytes(), e.commit.encode() + b"\n")
+            (name, checkpoint), *files = self.kept_at(key, "demo", 0, e).items()
+            changes = {self.folder_ / name: checkpoint} if holds else {}
+            changes.update({state / name: data for (name, data), there in zip(files, (mark, pin), strict=True) if there})
+        self.stood(done, changes, r"/ledgers/")
+        return e
+
+    def admitted(self, signature: str, rows: dict[str, int], entry: bool = False, held: bool = False) -> None:
         """``entry`` is there from the start, and its checkpoint where it is ``held``."""
 
         def after(done: list[Effect]) -> None:
-            ref = entry is not None or bool(through(done, "git update-ref"))
+            ref = entry or bool(through(done, "git update-ref"))
             holds = held or bool(through(done, "os.link", site="_append_genesis"))
-            pin, mark = through(done, "os.rename", "/genesis.json"), through(done, "os.rename", "high-water.json")
-            found = self.raw()
-            self.assertEqual((len(found.entries), found.held), (ref, {0: ["local-file"]} if holds else {}))
-            if entry is not None:
-                self.assertEqual(found.entries, [entry])
-            self.assertEqual((found.pin, found.mark), (found.entries[0] if pin else None,
-                                                       (0, found.entries[0]) if mark else None))
-            self.files(done)
+            pin, mark = (bool(through(done, "os.rename", name)) for name in ("/genesis.json", "high-water.json"))
+            e = self.standing(done, signature, ref, holds, pin, mark)
             aside = {p.name: h4a1.tree(p) for p in self.ledger.parent.glob("*.unfinished-*")}
             self.assertEqual(len(aside), through(done, "os.rename", ".unfinished-*"))
-            if ref:
+            if ref:  # with and without the mark and the pin
                 chain = read_chain(self.ledger, "demo")
-                self.assertEqual(self.reads(chain), ("QUALIFIED", 0) if holds else None)
-            before, here = h4a1.tree(self.home.root), h4a1.tree(self.ledger)
+                asked = HomeAccess(self.home, "demo").witness_reports(lineage_witnesses(chain))
+                kept = {"high_water": self.home.high_water("demo").get(), "pin": self.home.pinned("demo")}
+                for known in ({}, kept):
+                    read = currentness(chain, *asked, **known)
+                    self.assertEqual((read.state, read.head, read.provisional),
+                                     ("QUALIFIED" if holds else "UNQUALIFIED", 0 if holds else None, None))
+            before, here = everything(self.root), h4a1.tree(self.ledger)
             if pin or mark:
                 with self.assertRaises(GenesisRefused) as why:
                     self.admit(signature)
                 self.assertTrue(why.exception.problems[0].endswith(h4a1.ASK))
-                self.assertEqual(h4a1.tree(self.home.root), before)
-                self.finished()
+                self.assertEqual(everything(self.root), before)
             elif ref:
                 self.finishes(signature)
             else:
                 self.assertEqual(self.admit(signature).qualification, "QUALIFIED")
-                self.finished()
                 now = {p.name: h4a1.tree(p) for p in self.ledger.parent.glob("*.unfinished-*")}
                 self.assertEqual({n: now[n] for n in aside}, aside, "what was moved aside is kept whole")
                 self.assertEqual([now[n] for n in now if n not in aside], [] if here is None else [here])
+            self.finished()  # by a start, where the command is refused
+            self.assertIn(self.standing(done, signature, True, True, True, True), (e,) if ref else (
+                entered(self.ledger, git(self.ledger, "rev-parse", ledger_ref("demo"))),))
 
-        self.sweep(lambda: self.admit(signature), rows, self.finished, after)
-
-    def reads(self, chain) -> tuple[str, int] | None:
-        """The state and head a clone reads, or None where nothing is current."""
-
-        reports, statements = HomeAccess(self.home, "demo").witness_reports(lineage_witnesses(chain))
-        held = currentness(chain, reports, statements, None)
-        return (held.state, held.head) if held.current else None
+        self.sweep(lambda: self.admit(signature), rows,
+                   lambda: self.standing([], signature, True, True, True, True), after)
 
 
 class GenesisAdmission(Admitting):
     def test_a_fresh_admission(self) -> None:
         self.admitted(self.ready(), self.ROWS)
+
+    def test_a_reader_beside_the_pin_and_the_mark(self) -> None:
+        """Rows B1 and B2: no reader has either yet."""
+
+        signature = self.ready()
+
+        def stands(done: list[Effect], read: bool) -> tuple:
+            pin, mark = (read or bool(through(done, "os.rename", name)) for name in ("/genesis.json", "high-water.json"))
+            return ("QUALIFIED", 0, None), self.standing(done, signature, True, True, pin, mark).digest
+
+        whole = self.whole(lambda: self.admit(signature), self.ROWS, lambda: stands([], True))
+        self.beside(lambda: self.admit(signature), whole, next(i for i, e in enumerate(whole) if e.site.endswith("settle")),
+                    lambda: qualified(HomeAccess(self.home, "demo"))[-1], [self.folder_], 1, stands)
 
 
 class GenesisRepeats(Admitting):
@@ -494,30 +614,38 @@ class GenesisRepeats(Admitting):
     def test_the_entry_is_there_and_no_checkpoint(self) -> None:
         signature = self.ready()
         self.cut(signature)
-        self.admitted(signature, {"A1": 6, "B1": 3, "B2": 3, "B5": 3, "B7": 1}, self.raw().entries[0])
+        self.admitted(signature, {"A1": 6, "B1": 3, "B2": 3, "B5": 3, "B7": 1}, entry=True)
 
     def test_the_checkpoint_is_there_and_no_pin(self) -> None:
         signature = self.ready()
         with mock.patch.object(genesis, "_settle_genesis", side_effect=Killed), self.assertRaises(Killed):
             self.admit(signature)
-        self.admitted(signature, {"A1": 6, "B1": 3, "B2": 3, "B7": 1}, self.raw().entries[0], held=True)
+        self.admitted(signature, {"A1": 6, "B1": 3, "B2": 3, "B7": 1}, entry=True, held=True)
 
 
 class Operator(Case):
-    """The operator's files beside a ledger at its genesis, through the program's own composition root."""
+    """The operator's files beside a ledger at its genesis, through the program's own composition root and at one time."""
 
     def setUp(self) -> None:
         super().setUp()
-        self.led = self.of("LOCAL_TRUST")
-        patch = mock.patch.object(cli, "ssds_home", lambda: self.led.home.root)
-        patch.start()
-        self.addCleanup(patch.stop)
-        self.composition = Composition(self.led.name, self.product)
-        self.state = self.led.home.root / "state" / self.led.name
+        now = mock.Mock(now=lambda zone: datetime.fromisoformat(CLOCK).astimezone(zone))
+        for patch in (mock.patch.object(cli, "ssds_home", lambda: self.led.home.root), mock.patch.object(
+                time, "strftime", lambda *_: CLOCK), mock.patch.object(engine, "datetime", now)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.composed(self.of("LOCAL_TRUST"))
 
-    def signed_in(self, directory: Path) -> None:
-        (directory / "request-message.txt.sig").write_text(
-            sshsig(self.private, (directory / "request-message.txt").read_bytes()))
+    def composed(self, led: Ledger) -> None:
+        self.led = led  # first: its home is the one that is composed, and never the user's
+        self.composition = Composition(led.name, self.product)
+        self.assertEqual(self.composition.access.home.root, led.home.root)
+        self.state = led.home.root / "state" / led.name
+
+    def signed_in(self, directory: Path, message: bytes) -> dict[Path, bytes]:
+        path = directory / "request-message.txt.sig"
+        path.write_text(sshsig(self.private, message))
+        path.chmod(0o600)
+        return {path: path.read_bytes()}
 
 
 class Keys(Operator):
@@ -528,88 +656,120 @@ class Keys(Operator):
         keys = {"_load_or_create": (home.root / "keys" / "dispatcher" / f"{name}.ed25519", lambda: Issuer(home, name)),
                 "RunnerKey": (home.root / "keys" / "runner" / name / "one.ed25519", lambda: RunnerKey(home, name, "one"))}
 
-        def finished() -> None:
-            for path, _ in keys.values():
-                self.assertEqual(path.stat().st_size, 32)
+        def whole() -> dict[Path, bytes]:
+            made = {path: path.read_bytes() for path, _ in keys.values() if path.exists()}
+            self.assertLessEqual({len(data) for data in made.values()}, {32})
+            return made
 
         def after(done: list[Effect]) -> None:
-            self.files(self.led, done)
-            for site, (path, make) in keys.items():
-                self.assertEqual(path.exists(), bool(through(done, "os.link", site=site)))
-                before = path.read_bytes() if path.exists() else None
-                first, second = make().key_id, make().key_id
-                self.assertEqual((first, path.stat().st_size, path.stat().st_mode & 0o777), (second, 32, 0o600))
-                self.assertIn(before, (None, path.read_bytes()))
+            before = whole()
+            self.assertEqual([*before], [path for site, (path, _) in keys.items() if through(done, "os.link", site=site)])
+            self.stood(done, before)
+            used = [make().key_id for _ in range(2) for _, make in keys.values()]
+            now = whole()
+            self.assertEqual((used[:2], len(now), {path: now[path] for path in before}), (used[2:], 2, before))
+            self.stood(done, now)
 
-        self.sweep(lambda: [make() for _, make in keys.values()], {"B6": 13}, finished, after)
+        self.sweep(lambda: [make() for _, make in keys.values()], {"B6": 13},
+                   lambda: self.assertEqual(len(whole()), 2), after)
 
 
-class Workspaces(Operator):
-    """Row B8: an incomplete workspace is admitted as nothing, and preparing again completes it."""
+class Prepared(Operator):
+    """Row B8: an incomplete workspace is admitted as nothing else, and preparing again completes it."""
+
+    #: the files, but the temporary ones, of a folder in which a recovery's workspace was being made
+    UNREAD = r"/recovery/\.[^/]*/[^.]"
 
     def request(self, how: str) -> None:
-        names = ("request.json", "summary.txt", "request-message.txt")
-        folder = self.state / "requests"
+        human = {"actor": self.human(), "actor_class": "HUMAN", "binding": None}
+        record = with_id({**human, **availability()})
+        what = {"binding": None, "claims": [], "base_position": 0, "base_commit": self.baseline, "candidates": [],
+                "adopted_deltas": [], "records": [record], "objects": {}}
+        name, message = request_id(what), request_message(what)
+        directory = self.state / "requests" / name[7:]
+        files = {directory / n: data for n, data in (
+            ("request.json", cli_json(what)),
+            ("summary.txt", cli._summary(self.led.name, name, what, self.human()).encode()),
+            ("request-message.txt", message))}
+        self.sent = {"entry_kind": "ADMISSION", "obs": self.baseline, "lifecycle": None, "records": [record]}
+        observed = {self.state / "observed-ref.jsonl": f'{{"at": "{CLOCK}", "previous": null, "ref": "main"}}\n'.encode()}
 
-        def prepare() -> Path:
-            return self.composition.prepare("submit", [availability()], [], self.human())[0]
+        def prepare() -> None:
+            self.composition.prepare("submit", [availability()], [], self.human())
 
-        def admit(directory: Path) -> dict:
-            self.signed_in(directory)
-            return self.composition.admit_prepared(directory, "main")
+        def admitted(done: list[Effect], there: dict[Path, bytes]) -> None:
+            """What is there is admitted as this request with its human's signature, or not at all."""
 
-        def finished() -> None:
-            (directory,) = folder.iterdir()
-            self.assertEqual(sorted(p.name for p in directory.iterdir()), sorted(names))
-            self.assertEqual(admit(directory)["decision"], "ACCEPT")
-
-        def after(done: list[Effect]) -> None:
-            there = [n for n in names if through(done, "os.link", f" > {n}")]
-            self.assertEqual([n for n in names if [*folder.glob(f"*/{n}")]], there)
-            self.files(self.led, done)
-            for directory in folder.glob("*"):
-                if len(there) < len(names):
-                    with self.assertRaises(Refused):
-                        self.composition.admit_prepared(directory, "main")
-                if there:
-                    json.loads((directory / names[0]).read_bytes())
-            self.assertEqual(len(self.raw(self.led).entries), 1)
-            directory = prepare()
-            self.assertEqual([p.name for p in folder.iterdir()], [directory.name], "the same workspace")
-            self.assertEqual((admit(directory)["decision"], len(self.raw(self.led).entries)), ("ACCEPT", 2))
-
-        self.sweep(prepare, {"B8": 24}, finished, after, how)
-
-    def recovery(self, how: str) -> None:
-        self.led.stray("a0")  # an entry this home lost
-        names = {"record.json", "report.json", "summary.txt", "request-message.txt"}
-        folder = self.state / "recovery"
-
-        def prepare() -> Path:
-            return self.composition.prepare_recovery(LOSS, self.human(), None, None)[0]
-
-        def whole() -> list[Path]:
-            return [p for p in folder.glob("*") if not p.name.endswith(".tmp")]
-
-        def finished() -> None:
-            (directory,) = whole()
-            self.assertEqual({p.name for p in directory.iterdir()}, names)
+            there = {**there, **self.signed_in(directory, message)}
+            if directory / "request.json" in there:
+                self.assertEqual(self.composition.admit_prepared(directory, "main")["decision"], "ACCEPT")
+                self.standing(self.led, done, 1, ["a0"], 1, more={**there, **observed})
+            else:
+                with self.assertRaisesRegex(Refused, "request.json"):
+                    self.composition.admit_prepared(directory, "main")
+                self.standing(self.led, done, 0, [], 0, more=there)
 
         def after(done: list[Effect]) -> None:
-            named = through(done, "os.rename", " > *")
-            self.assertEqual(len(whole()), named)
-            for directory in whole():
-                self.assertEqual({p.name for p in directory.iterdir()}, names)
-                json.loads((directory / "record.json").read_bytes())
-            private(self, self.state)
-            self.assertEqual(len(self.led.chain().entries), 1)
-            directory = prepare()
-            self.assertEqual({p.name for p in directory.iterdir()}, names)
-            self.signed_in(directory)
-            self.assertEqual((self.composition.admit_recovery(directory)["position"], self.led.state()), (1, "QUALIFIED"))
+            there = {p: data for p, data in files.items() if through(done, "os.link", f" > {p.name}")}
+            self.standing(self.led, done, 0, [], 0, more=there)
+            if len(there) < len(files) and directory.exists():
+                kept = self.copy()
+                admitted(done, there)
+                self.restore(kept)
+            prepare()
+            self.standing(self.led, done, 0, [], 0, more=files)
+            admitted(done, files)
 
-        self.sweep(prepare, {"B8": 34}, finished, after, how)
+        self.sweep(prepare, {"B8": 24}, lambda: self.standing(self.led, [], 0, [], 0, more=files), after, how)
 
+    def recovery(self, how: str, source: Path | None = None, new: dict | None = None, lost: Sequence[str] = (),
+                 count: int = 4, rows: dict[str, int] | None = None) -> None:
+        """A workspace of ``count`` files is there whole or not at all. Beside it a cut leaves the folder that it is made
+        in, and nothing reads that one."""
+
+        named = self.root / "tmp-new-set.json"
+        named.write_text(json.dumps(new))
+        arguments = LOSS, self.human(), source, None, named if new else None, lost
+        prepared = self.composition.admission().prepare_recovery(
+            LOSS, self.human(), None if source is None else cli.recovery_source(source, None), witnesses=new, lost=lost)
+        shown = prepared.showing
+        made = {"record.json": cli_json(prepared.record), "report.json": prepared.report,
+                "summary.txt": cli._recovery_summary(self.led.name, prepared.record, prepared.message, prepared.report, shown,
+                                                     prepared.scope).encode(),
+                "request-message.txt": prepared.message}
+        if source is not None:
+            last = read_chain(source, self.led.name).entries[-1]
+            made["source.json"] = cli_json({"path": str(source), "position": 1, "digest": last.digest, "commit": last.commit})
+        if new is not None:
+            made["scope.json"] = prepared.scope
+        if shown["excused"]:
+            revoked = self.led.chain().entries[-1]
+            made["approver.json"] = cli_json([{"position": revoked.position, "digest": revoked.digest}])
+        directory = self.state / "recovery" / prepared.record["id"][7:]
+        files = {directory / name: data for name, data in made.items()}
+        self.assertEqual(len(files), count)
+
+        def prepare() -> None:
+            self.composition.prepare_recovery(*arguments)
+
+        def after(done: list[Effect]) -> None:
+            here = files if through(done, "os.rename", " > *") else {}
+            # where a write is refused the owner takes the folder away
+            gone = here or through(done, "shutil.rmtree", site="prepare_recovery")
+            left = {} if gone else {n: data for n, data in made.items() if through(done, "os.link", f" > {n}")}
+            self.stood(done, here, self.UNREAD)
+            prepare()
+            self.stood(done, files, self.UNREAD)
+            self.assertEqual({p.name: p.read_bytes() for p in directory.parent.glob(".*/[!.]*")}, left)
+            self.signed_in(directory, prepared.message)
+            position = self.composition.admit_recovery(directory)["position"]
+            self.assertEqual(self.verdict(self.led), ("QUALIFIED", position, None))
+            self.assertEqual({path: path.read_bytes() for path in files}, files)
+
+        self.sweep(prepare, {"B8": 2 + 8 * count, **(rows or {})}, lambda: self.stood([], files), after, how)
+
+
+class Workspaces(Prepared):
     def test_a_request(self) -> None:
         self.request("kill")
 
@@ -617,131 +777,95 @@ class Workspaces(Operator):
         self.request("refuse")
 
     def test_a_recovery(self) -> None:
+        self.led.stray("a0")  # an entry this home lost
         self.recovery("kill")
 
     def test_a_recovery_and_the_storage_is_full(self) -> None:
+        self.led.stray("a0")
         self.recovery("refuse")
+
+
+class Recoveries(Prepared, h2e.Approval):
+    """The files that only some recoveries have, all in one."""
+
+    def test_a_recovery_with_a_source_a_scope_and_an_approver(self) -> None:
+        """The home stopped at genesis and holds a revocation of the key behind a fault; the set was changed since, and that
+        one is stated lost; another copy has an entry that a witness holds."""
+
+        led, newer = self.older("LOCAL_TRUST")
+        there = self.second(led)
+        self.at_hand(led, newer)
+        there.hold(there.append(), "a0")
+        self.fault(led)
+        self.changed(led, self.revoking("ROTATE"))
+        lost = newer.chain().entries[1].digest
+        newer.silence("b0")
+        self.composed(led)
+        views = self.root / "tmp-views"  # where a cut leaves the private view of the source
+        views.mkdir()
+        with mock.patch.object(tempfile, "tempdir", str(views)):
+            self.recovery("kill", there.repository, led.witnesses("LOCAL_TRUST", "n"), [lost], 7, {"A10": 38, "B4": 4})
 
 
 class Logs(Operator):
     """Row B9: a line is there or it is not, an unterminated one is none, and the operation given again records it."""
 
-    def logged(self, file: str, write: Callable[[], None], first: bytes, torn: bytes, says: Callable[[], None],
-               how: str) -> None:
-        path = self.state / file
+    def logged(self, file: str, write: Callable[[], None], first: bytes, torn: bytes, line: dict, how: str) -> None:
+        path, rows = self.state / file, {"B9": 5 if torn else 4}
+        whole = first + json.dumps(line, sort_keys=True).encode() + b"\n"
         path.write_bytes(first + torn)
         path.chmod(0o600)
-        rows = {"B9": 5 if torn else 4}
-
-        def lines(count: int) -> None:
-            data = path.read_bytes()
-            self.assertTrue(data.startswith(first))
-            self.assertEqual((data[-1:], len(data[len(first):].splitlines())), (b"\n", count))
-            json.loads(data.splitlines()[-1])
 
         def after(done: list[Effect]) -> None:
             # the last boundary is before the write; a refused one may be of a folder that is there
             written = through(done, "open", file) and (not torn or through(done, "os.truncate"))
-            if written:
-                lines(1)
-            else:
-                self.assertEqual(path.read_bytes(), first + torn)
-            private(self, self.state)
+            self.stood(done, {path: whole if written else first + torn})
             if not written:
                 write()
-            lines(1)
-            says()
+            self.stood(done, {path: whole})
 
-        self.sweep(write, rows, lambda: lines(1), after, how)
+        self.sweep(write, rows, lambda: self.stood([], {path: whole}), after, how)
 
     def test_both_logs(self) -> None:
         git(self.product, "branch", "older")
         first = json.dumps({"at": "then", "ref": "older", "previous": None}).encode() + b"\n"
+        what = {"candidates": ["x"]}
+        said = {"at": CLOCK, "reason": "a candidate: the real shadow ledger observes and never publishes (F1)",
+                "request_id": sha256(b"ssds.request.v1" + canonical_json(what))}
         for torn in (b"", b'{"at": "th'):
             for how in ("kill", "refuse"):
                 with self.subTest(torn=torn, how=how):
-                    self.logged("observed-ref.jsonl", self.observe, first, torn, self.observed, how)
-                    self.logged("boundary.jsonl", self.bound, first, torn, lambda: None, how)
+                    self.logged("boundary.jsonl", lambda: self.composition.boundary(what), first, torn, said, how)
+                    self.restore()
+                    self.logged("observed-ref.jsonl", self.observe, first, torn,
+                                {"at": CLOCK, "previous": "older", "ref": "main"}, how)
+                    self.assertIsNone(self.composition.observed("main")[1], "it is recorded: there is no line to write")
+                    with self.assertRaisesRegex(Refused, "the ledger observes main"):
+                        self.composition.observed("older")
+                    self.restore()
 
     def observe(self) -> None:
         self.composition._record_ref(self.composition.observed("main", rebind=True)[1])
 
-    def observed(self) -> None:
-        self.assertIsNone(self.composition.observed("main")[1], "it is recorded: there is no line to write")
-        with self.assertRaisesRegex(Refused, "the ledger observes main"):
-            self.composition.observed("older")
-
-    def bound(self) -> None:
-        self.assertIn("candidate", self.composition.boundary({"candidates": ["x"]}))
-
 
 class Marks(Entry):
-    """H4R9 (C-H1): beside a writer that stands still at any point from the move of the ref to the write of the mark, a
-    reader in another process reports only a head that an admission quorum holds, and no mark goes back."""
+    def test_a_reader_beside_an_entry(self) -> None:
+        """From the move of the ref to the write of the mark (H4R9). Where the ref moves the reader needs no lock, for its
+        mark is at the head already."""
 
-    def reader(self, led: Ledger) -> Child:
-        """It says that it waits, once, and then what it found and how many witnesses' files hold that head."""
-
-        def body(say, wait) -> None:
-            real, waits = time.sleep, []
-
-            def sleep(seconds: float) -> None:
-                if not waits:
-                    say("waiting")
-                waits.append(seconds)
-                real(seconds)
-
-            with mock.patch.object(qualification.time, "sleep", sleep):
-                held = led.read()
-            holding = 0 if held.head is None else sum(
-                any((f / led.name).glob(f"{held.head:012d}-*.json")) for f in led.folders.values())
-            say(json.dumps([held.state, held.head, held.provisional, holding]))
-
-        return Child(self, body)
-
-    def test_a_reader_beside_a_writer_that_stands_still(self) -> None:
         led, q_a = self.of("TEAM"), SHAPE["TEAM"][1]
-        what = self.request("one")
+        send, ids = self.request_to(led), self.ids(led, "a")
 
-        def send() -> None:
-            led.admission().admit(what, self.baseline)
+        def stands(done: list[Effect], read: bool) -> tuple:
+            moved, count = through(done, "git update-ref"), through(done, "os.link", site="_distribute")
+            mark = read and count >= q_a or through(done, "os.rename", "high-water.json")
+            last = self.standing(led, done, moved, ids[:count], int(mark))
+            verdict = self.reading(moved, count, q_a)
+            return verdict, None if verdict[1] is None else last.digest if verdict[1] else led.first.digest
 
-        def finished() -> None:
-            self.standing(led, 1, self.ids(led, "a"), 1)
-
-        whole = self.whole(send, self.rows("TEAM"), finished)
-        moves = next(i for i, e in enumerate(whole) if e.kind == "git update-ref")
-        # the writer holds the mark's lock where it writes the mark; where it moves the ref the reader needs none, for its
-        # mark is at the head already
-        locked = [i for i, e in enumerate(whole) if e.site.endswith("HighWaterStore.advance")
-                  and e.through == ("ledger.qualification:publish_private",)]
-        waited = []
-        for cut in range(moves, len(whole) + 1):
-            with self.subTest(cut=cut, before=[*whole, "the end"][cut]):
-                self.restore()
-                writer = self.started(send, cut, "pause")
-                self.assertEqual(writer.hear(), "at the cut")
-                before = self.raw(led)
-                reader = self.reader(led)
-                said = reader.hear()
-                if said == "waiting":
-                    waited.append(cut)
-                    self.assertEqual(self.raw(led), before)
-                    writer.go()
-                    said = reader.hear()
-                else:
-                    count = len(before.held.get(1, []))
-                    self.assertEqual(json.loads(said)[:3], list(self.reading(cut > moves, count, q_a)))
-                    beside = self.raw(led)
-                    self.assertEqual((beside.mark[0], beside.held), (count >= q_a, before.held))
-                    self.assertGreaterEqual(beside.mark[0], before.mark[0])
-                    writer.go()
-                _, head, _, holding = json.loads(said)
-                if head is not None:
-                    self.assertGreaterEqual(holding, q_a)
-                self.assertEqual((reader.wait(), self.told(writer).code), (0, 0))
-                finished()
-        self.assertEqual(waited, locked)
+        whole = self.whole(send, self.rows("TEAM"), lambda: self.standing(led, [], 1, ids, 1))
+        self.beside(send, whole, next(i for i, e in enumerate(whole) if e.kind == "git update-ref"), led.read,
+                    [f / led.name for f in led.folders.values()], q_a, stands)
 
 
 #: Where the self-tests put a call: just before the ledger's ref moves, with ``home`` the SSDS home.
@@ -786,17 +910,14 @@ class Harness(Entry):
     def once(self, change: _cuts.Change) -> list[Effect]:
         """One whole run of an ordinary entry, by the changed module."""
 
-        led = self.of("LOCAL_TRUST")
-        what = self.request("one")
-        return self.whole(lambda: led.admission().admit(what, self.baseline), self.rows("LOCAL_TRUST"),
-                          lambda: None, change)
+        return self.whole(self.request_to(self.of("LOCAL_TRUST")), self.rows("LOCAL_TRUST"), lambda: None, change)
 
     def static(self, change: _cuts.Change) -> list[str]:
         with tempfile.TemporaryDirectory() as folder:
             src = Path(folder) / "src"
             shutil.copytree(SRC, src, ignore=shutil.ignore_patterns("__pycache__"))
             (src / (change[0].replace(".", "/") + ".py")).write_text(changed(change), encoding="utf-8")
-            return durable_problems(durable_calls(src, SHARED), ((line.site, line.calls) for line in DURABLE))
+            return durable_problems(durable_calls(src, SHARED, *SCRIPTS), ((line.site, line.calls) for line in DURABLE))
 
     def test_an_added_write(self) -> None:
         for call, lines in WRITES.items():
@@ -837,9 +958,15 @@ class Harness(Entry):
                 self.once(change)
                 self.assertEqual(self.static(change), [f"ledger.qualification:publish_private: {problem}"])
 
-    def test_a_subcommand_in_a_variable(self) -> None:
-        self.assertEqual(self.static(added("verb = 'update-ref'", "_git(repo, [verb, 'refs/heads/x', commit])")), [
-            "ledger.append:move_ref: git ?: 1 in the source, 0 in the table"])
+    def test_what_has_no_name_of_its_own(self) -> None:
+        """A subcommand or an option in a variable, and a path's method that is called later."""
+
+        for call, lines in {"git ?": ("verb = 'update-ref'", "_git(repo, [verb, 'refs/heads/x', commit])"),
+                            "git hash-object ?": ("flag = '-w'", "_git(repo, ['hash-object', flag, '--stdin'], b'x')"),
+                            "value .replace": ("move = (repo / 'config').replace", "move(repo / 'config')")}.items():
+            with self.subTest(call):
+                self.assertEqual(self.static(added(*lines)), [
+                    f"ledger.append:move_ref: {call}: 1 in the source, 0 in the table"])
 
     def test_a_mark_before_its_witnesses(self) -> None:
         """A start would correct it: only the raw state, read before one, shows it."""
@@ -867,7 +994,7 @@ class Harness(Entry):
             os.replace(temporary, path)
         finally:
             if not path.exists():
-                os.link(aside, path)
+                os.replace(aside, path)
 """)
 
         def advance() -> None:
@@ -884,25 +1011,32 @@ class Harness(Entry):
             self.sweep(advance, rows, whole, lambda done: whole(), "kill", change)
 
     def test_an_operation_that_shows_nothing(self) -> None:
-        """One that is refused, one with nothing to do, and one whose cuts are not reached."""
+        """One that is refused; one with nothing to do; one that is cut elsewhere than the whole run was, at its first
+        boundary already, or at none; and one where the refusal of the storage never came."""
 
         led = self.of("LOCAL_TRUST")
-        store, over = led.home.high_water(led.name), []
+        store, other, over = led.home.high_water(led.name), led.home.high_water("other"), []
         seen = store.get()
 
-        def advance() -> None:
-            if not over:
-                store.advance(seen, qualification.HighWaterMark(1, seen.entry_digest), lambda: True)
+        def advance(then: Callable) -> Callable:
+            return lambda: then() if over else store.advance(seen, qualification.HighWaterMark(1, seen.entry_digest),
+                                                             lambda: True)
 
         def refused() -> None:
             raise AdmissionHalted("no")
 
-        for run, said in ((refused, "did not end well: AdmissionHalted: no"),
-                          (lambda: None, "the rows reached are {} and not"),
-                          (lambda: store.advance(seen, seen, lambda: True), "the rows reached are {} and not"),
-                          (advance, "cut 0 of 5, .* was not reached: the run ended with 86 the end")):
+        nothing, rows = (lambda: None), {"A1": 2, "B2": 3}
+        for run, reached, how, said in (
+                (refused, {}, "kill", "did not end well: AdmissionHalted: no"),
+                (nothing, {}, "kill", "the rows reached are {} and not"),
+                (lambda: store.advance(seen, seen, lambda: True), {}, "kill", "the rows reached are {} and not"),
+                (advance(nothing), rows, "kill", "cut 0 of 5, .* went another way, to Effect.site='the end'"),
+                (advance(lambda: other.advance(None, seen, lambda: True)), rows, "kill",
+                 "cut 0 of 5, .* went another way, to Effect.*place='ssds-home/state/other'"),
+                (advance(nothing), rows, "refuse", "cut 0 of 5, .* went another way, to Effect.site='the end'")):
+            over.clear()
             with self.subTest(said), self.assertRaisesRegex(AssertionError, said):
-                self.sweep(run, {"A1": 2, "B2": 3} if run is advance else {}, lambda: over.append(1), lambda done: None)
+                self.sweep(run, reached, lambda: over.append(1), lambda done: None, how)
 
 
 class Table(unittest.TestCase):
@@ -910,7 +1044,7 @@ class Table(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.found = durable_calls(SRC, SHARED)
+        cls.found = durable_calls(SRC, SHARED, *SCRIPTS)
 
     def problems(self, table) -> list[str]:
         return durable_problems(self.found, ((line.site, line.calls) for line in table))
@@ -919,13 +1053,12 @@ class Table(unittest.TestCase):
         self.assertEqual(self.problems(DURABLE), [])
 
     def test_each_line_names_what_covers_it(self) -> None:
-        for line in DURABLE:
-            with self.subTest(line.site, row=line.row):
-                module, _, name = line.where.rpartition(".")
-                if line.where not in ("-", "H4b-2", "H4c"):
-                    there = importlib.import_module(f"{__package__}.{module}") if module else sys.modules[__name__]
-                    self.assertTrue(issubclass(getattr(there, name), unittest.TestCase))
-                self.assertTrue(line.writes)
+        for site, where in ((line.site, where) for line in DURABLE for where in line.where.split(", ")):
+            with self.subTest(site, where=where):
+                module, _, name = where.partition(".") if "." in where else (__name__.rpartition(".")[2], "", where)
+                if where not in ("-", "H4b-2", "H4c"):  # a class, or one of its tests
+                    named = operator.attrgetter(name)(importlib.import_module(f"{__package__}.{module}"))
+                    self.assertTrue(name.rpartition(".")[2].startswith("test_") or issubclass(named, unittest.TestCase))
 
     def test_a_table_that_is_not_the_source(self) -> None:
         line = next(line for line in DURABLE if line.site == "ledger.append:move_ref")
