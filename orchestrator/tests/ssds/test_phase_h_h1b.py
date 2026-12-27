@@ -52,7 +52,9 @@ class Killed(BaseException):
 
 class Ledger:
     """A fixture ledger of one deployment class whose witnesses are folders: ``FILE`` ones for local trust, fixture
-    ``GIT`` ones otherwise (F53). Entries appended here carry no checkpoint until ``hold`` writes it."""
+    ``GIT`` ones otherwise (F53). Entries appended here carry no checkpoint until ``hold`` writes it. What a test does to
+    the storage of a witness, or looks for there, goes through the methods here, so that a subclass can keep the
+    witnesses on another medium (``test_phase_h_h3b``)."""
 
     def __init__(self, case: Fixture, cls: str, name: str) -> None:
         self.case, self.cls, self.name, self.home = case, cls, name, case.home
@@ -74,18 +76,24 @@ class Ledger:
 
     def witnesses(self, cls: str, prefix: str) -> dict:
         n, q_a, r, f = SHAPE[cls]
-        kind = "FILE" if cls == "LOCAL_TRUST" else "GIT"
         specs = []
         for i in range(n):
             folder = self.case.root / f"{self.name}-{prefix}{i}"
-            (folder / self.name).mkdir(parents=True, exist_ok=True)  # no write makes a witness's folder (H3R8)
-            spec = WitnessSpec(f"{prefix}{i}", kind, str(folder) if kind == "FILE" else f"git:{folder.name}")
+            spec = WitnessSpec(f"{prefix}{i}", self.made(cls, folder), str(folder))
             self.folders[spec] = folder
             specs.append({"id": spec.id, "kind": spec.kind, "location": spec.location})
         return {"class": cls, "N": n, "q_a": q_a, "r": r, "f": f, "witnesses": specs}
 
+    def made(self, cls: str, folder: Path) -> str:
+        """The witness at ``folder``, which answers and holds nothing, and its kind."""
+
+        (folder / self.name).mkdir(parents=True, exist_ok=True)  # no write makes a witness's folder (H3R8)
+        return "FILE" if cls == "LOCAL_TRUST" else "GIT"
+
+    witness = FileWitness  # what reads and writes one, by its root
+
     def at(self, w: str) -> FileWitness:
-        return FileWitness(next(folder for spec, folder in self.folders.items() if spec.id == w))
+        return self.witness(next(folder for spec, folder in self.folders.items() if spec.id == w))
 
     def silence(self, *ws: str) -> None:
         for w in ws:
@@ -104,6 +112,24 @@ class Ledger:
             folder = self.at(w).directory(self.name)
             shutil.rmtree(folder)
             folder.mkdir()
+
+    def put(self, w: str, name: str, data: bytes) -> None:
+        (self.at(w).directory(self.name) / name).write_bytes(data)
+
+    def drop(self, w: str, name: str) -> None:
+        (self.at(w).directory(self.name) / name).unlink()
+
+    def block(self, w: str) -> None:
+        """What the witness holds for the ledger cannot be read until the test ends."""
+
+        folder = self.at(w).directory(self.name)
+        folder.chmod(0)
+        self.case.addCleanup(folder.chmod, 0o700)
+
+    def unreadable(self):
+        """No witness can be read, for as long as this is entered."""
+
+        return mock.patch.object(FileWitness, "statement", side_effect=OSError(errno.EIO, "unreadable"))
 
     def holders(self, position: int) -> list[str]:
         digest = self.chain().entries[position].digest
@@ -179,7 +205,10 @@ class Ledger:
     def read(self):
         """The ordinary reader (the Interface's, and ``dispatcher serve``'s): it keeps the mark and the pin."""
 
-        return qualified(Access(self))[-1]
+        return qualified(self.access())[-1]
+
+    def access(self) -> HomeAccess:
+        return Access(self)
 
     def state(self) -> str:
         return self.read().state
@@ -265,7 +294,7 @@ def each(*classes: str):
     def wrap(test):
         @functools.wraps(test)
         def run(self):
-            for cls in classes or SHAPE:
+            for cls in (cls for cls in classes or SHAPE if cls in self.classes):
                 with self.subTest(cls=cls):
                     test(self, self.ledger(cls))
         return run
@@ -273,12 +302,15 @@ def each(*classes: str):
 
 
 class Fixture(GenesisFixture):
+    Ledger = Ledger
+    classes = tuple(SHAPE)  # those that ``each`` runs a test for
+
     def human(self) -> str:
         return human_key_id(self.public)
 
     def ledger(self, cls: str = "LOCAL_TRUST", name: str | None = None) -> Ledger:
         self._made = getattr(self, "_made", 0) + 1
-        return Ledger(self, cls, name or f"l{self._made}")
+        return self.Ledger(self, cls, name or f"l{self._made}")
 
     def kill(self, call, writes: int, name: str = "write_checkpoint") -> None:
         with killed_after(writes, name), self.assertRaises(Killed):
@@ -532,10 +564,10 @@ class Retirement(Fixture):
                     self.assertEqual(currentness(halted, reports, statements, pin=pin).state, "INTEGRITY_HALT")
         self.assertEqual(OUTCOMES["INTEGRITY_HALT"], "UNQUALIFIED", "the consultation's outcome is as before")
         write_retirement(led.at("a0"), statement)
-        with mock.patch.object(Access, "chain", lambda access: halted):
-            shown = present(Access(led), self.trees)
+        with mock.patch.object(HomeAccess, "chain", lambda access: halted):
+            shown = present(led.access(), self.trees)
             self.assertEqual((shown.state, shown.workflow, shown.current), ("INTEGRITY_HALT", None, False))
-            report = observe(halted, self.trees, qualified(Access(led))[-1])
+            report = observe(halted, self.trees, qualified(led.access())[-1])
             self.assertEqual((report["qualification"], report["would_issue"]), ("INTEGRITY_HALT", []))
         with mock.patch.object(Admission, "chain", lambda admission: halted):
             for kind, rec in self.requests(led):
@@ -561,13 +593,11 @@ class Retirement(Fixture):
                 pin.write_bytes(qualification.PinnedGenesis.encode(led.chain().entries[0]))
             chain = led.chain()
             self.assertEqual((chain.halt, led.home.pinned(led.name).digest), (position, chain.entries[0].digest))
-            folder = led.at("a0").directory(led.name)
             for witness in ("as it was", "a statement", "unreadable"):
                 if witness == "a statement":
                     write_retirement(led.at("a0"), self.signed(led))
                 elif witness == "unreadable":
-                    folder.chmod(0)
-                    self.addCleanup(folder.chmod, 0o700)
+                    led.block("a0")
                     self.assertIsInstance(led.at("a0").statement(led.name), Unjudged)
                 for command in (("status",), ("dispatcher", "serve")):
                     with self.subTest(position=position, witness=witness, command=command):
@@ -589,7 +619,7 @@ class Retirement(Fixture):
         self.assertEqual(led.state(), "RETIRED")
         self.refused(led)
         for w in led.model["witnesses"]:
-            (led.at(w["id"]).directory(led.name) / qualification.RETIREMENT_FILE).unlink()
+            led.drop(w["id"], qualification.RETIREMENT_FILE)
         self.assertEqual(led.state(), "ROLLBACK", "the older set holds the change's checkpoint and no statement")
 
 class Recognized(Fixture):
@@ -714,7 +744,7 @@ class Recognized(Fixture):
         appended = led.append(record("WITNESS_SET_REDESIGNATION", target=None, actor=self.human(), fields={
             "witnesses": new, "continues_from": led.chain().entries[0].digest}))
         for folder in led.folders.values():
-            write_checkpoint(FileWitness(folder), appended.checkpoint)
+            write_checkpoint(led.witness(folder), appended.checkpoint)
         return led, WitnessSpec(**led.model["witnesses"][0]), later
 
     def test_11_one_identifier_names_two_locations(self) -> None:
@@ -723,7 +753,7 @@ class Recognized(Fixture):
                 led, earlier, later = self.reused(cls)
                 self.assertEqual({w for w in lineage_witnesses(led.chain()) if w.id == "a0"}, {earlier, later})
                 self.assertEqual((led.state(), led.read().head), ("QUALIFIED", 1))
-                write_retirement(FileWitness(led.folders[earlier]), self.signed(led))
+                write_retirement(led.witness(led.folders[earlier]), self.signed(led))
                 self.assertEqual(led.state(), "RETIRED")
                 self.refused(led)
 
@@ -736,16 +766,16 @@ class Recognized(Fixture):
         write_retirement(led.at("a0"), self.signed(led))
         held = led.read()
         self.assertEqual(held.state, "RETIRED")
-        shown = present(Access(led), self.trees)
+        shown = present(led.access(), self.trees)
         self.assertEqual((shown.state, shown.current, shown.head["label"]), ("RETIRED", False, "UNQUALIFIED"))
         self.assertEqual(shown.head["qualification"], "RETIRED", "every answer names the state")
-        chain, reports, statements, mark, _ = qualified(Access(led))
+        chain, reports, statements, mark, _ = qualified(led.access())
         self.assertEqual(currentness(chain, reports, statements, mark).state, "UNQUALIFIED",
                          "a consultation has the other ledger's digest only")
         for without, name in ((None, "no genesis is pinned"),
                               (replace(pin, keys={}, missing=("no key",)), "no key"),
                               (replace(pin, witnesses=(), missing=("no set",)), "no set")):
-            with self.subTest(missing=name), mock.patch.object(Access, "pinned", lambda access: without):
+            with self.subTest(missing=name), mock.patch.object(HomeAccess, "pinned", lambda access: without):
                 held = led.read()
                 self.assertEqual((held.state, held.missing), ("UNQUALIFIED", ("no readable genesis", name)))
 
@@ -753,8 +783,7 @@ class Recognized(Fixture):
         led = self.ledger()
         for statement in (self.signed(led, key=HostKey.generate()), self.signed(led, ledger_id="other"),
                           self.signed(led, kind="CHECKPOINT"), self.signed(led, position=0)):
-            path = led.at("a0").directory(led.name) / qualification.RETIREMENT_FILE
-            path.write_text(json.dumps(statement.to_json()))
+            led.put("a0", qualification.RETIREMENT_FILE, json.dumps(statement.to_json()).encode())
             self.assertEqual(led.state(), "QUALIFIED", statement.body)
         self.assertEqual(led.ordinary(), 1)
 
@@ -769,7 +798,7 @@ class Recognized(Fixture):
         self.assertEqual(ours.body, theirs.body)
         write_retirement(led.at("a0"), ours), write_retirement(led.at("a1"), unknown)
         self.assertFalse(admission._published_at_quorum(led.chain(), ours.body), "a stranger's signature is none")
-        (led.at("a1").directory(led.name) / qualification.RETIREMENT_FILE).unlink()
+        led.drop("a1", qualification.RETIREMENT_FILE)
         write_retirement(led.at("a1"), theirs)
         self.assertTrue(admission._published_at_quorum(led.chain(), ours.body))
         write_retirement(led.at("a2"), self.signed(led))
@@ -836,6 +865,8 @@ class OneLook(Restart):
     """HR12, "on anything read during the attempt" (the Codex review, B1; its recheck, R2-B1): a genuine statement that
     one look finds, and no other, refuses the attempt, whichever look it is, and whatever cannot be read after it. The
     looks are those before the first append or checkpoint of the last entry; a pin, a mark or a note may come earlier."""
+
+    unread: type[Exception] = OSError  # what a request gives where no witness can be read and nothing shows a retirement
 
     def shown_at(self, led: Ledger, look: int | None, looks: list, failing: str = ""):
         """Admission's looks at the witnesses, each noted with the ref and the last entry's holders at that moment. In
@@ -975,8 +1006,7 @@ class OneLook(Restart):
                     self.assertIsNotNone(trials["read"][-1], "shown after the trial")
                     self.assertIsNone(trials["read"][0])
                     self.assertTrue(all(trials["look"][-2:] + trials["pin"][-2:]), "shown in the trial, or after it")
-                with mock.patch.object(FileWitness, "statement", side_effect=OSError(errno.EIO, "unreadable")), \
-                        self.assertRaises(OSError):
+                with led.unreadable(), self.assertRaises(self.unread):
                     run(led.admission())
                 self.assertEqual(self.written(led), start)
 
@@ -1013,9 +1043,7 @@ class OneLook(Restart):
         retired = led.append(led.retirement())
         for kind, run in (*((k, lambda a, r=r: led.admit(r, a)) for k, r in requests),
                           ("prepared", lambda a: a.prepare_loss())):
-            with self.subTest(kind=kind), \
-                    mock.patch.object(FileWitness, "statement", side_effect=OSError(errno.EIO, "unreadable")), \
-                    self.assertRaises(RetirementRefused) as why:
+            with self.subTest(kind=kind), led.unreadable(), self.assertRaises(RetirementRefused) as why:
                 run(led.admission())
             self.assertEqual([e.get("digest") for e in why.exception.evidence], [retired.digest])
             self.assertEqual(led.ref, retired.commit)
@@ -1125,7 +1153,7 @@ class OneLook(Restart):
                 write_retirement(led.at("a0"), self.signed(led, key=led.key if genuine else other))
                 self.assertEqual(admission.qualification(led.chain()).state, "RETIRED" if genuine else "UNQUALIFIED")
                 led.move(right)
-                (led.at("a0").directory(led.name) / qualification.RETIREMENT_FILE).unlink()
+                led.drop("a0", qualification.RETIREMENT_FILE)
                 rec = led.redesignation(new)
                 if genuine:
                     self.assertRaises(RetirementRefused, led.admit, rec, admission)
@@ -1188,7 +1216,7 @@ class Interrupted(Restart):
         self.assertEqual(led.state(), "UNQUALIFIED")
         # folders that list as empty hold nothing: nothing shows it was ever admitted, and what is read still allows it
         for w in led.model["witnesses"]:
-            led.at(w["id"]).directory(led.name).mkdir(parents=True)
+            led.made(led.cls, led.at(w["id"]).root)
         self.settled(led, position)
 
     @each()
@@ -1205,10 +1233,8 @@ class Interrupted(Restart):
                     self.kill(lambda: led.admit(led.retirement()), 0)
                 else:
                     self.interrupt(led, kind, 0)
-                folder = led.at("a0").directory(led.name)
-                folder.mkdir(parents=True, exist_ok=True)
                 digest = led.chain().entries[1].digest.removeprefix("sha256:")
-                (folder / f"{1:012d}-{digest}.json").write_bytes(b"{}")
+                led.put("a0", f"{1:012d}-{digest}.json", b"{}")
                 before, others = led.ref, [w["id"] for w in led.model["witnesses"]][1:]
                 retires = others and kind != "retirement"  # the completed ledger is whole, and may be retired
                 for request, rec in self.requests(led):
@@ -1278,7 +1304,7 @@ class Interrupted(Restart):
                     side = read_chain(led.repository, led.name, x.commit)
 
                     def current(chain) -> bool:
-                        reports, statements = Access(led).witness_reports(lineage_witnesses(chain))
+                        reports, statements = led.access().witness_reports(lineage_witnesses(chain))
                         return currentness(chain, reports, statements).current
 
                     self.assertFalse(current(side) and current(led.chain()))
@@ -1745,10 +1771,10 @@ class Pinned(Fixture):
         pin = led.home.pinned(led.name).digest
         other = self.swapped(led)
         led.home.high_water(led.name).path.unlink()  # the mark is gone too: the pin alone shows it
-        chain, *_, held = qualified(Access(led))
+        chain, *_, held = qualified(led.access())
         self.assertEqual((held.state, chain.entries), ("UNQUALIFIED", ()))
         self.assertEqual(held.missing, (f"the chain read begins with {other}, not with the pinned genesis {pin}",))
-        shown = present(Access(led), self.trees)
+        shown = present(led.access(), self.trees)
         self.assertEqual((shown.workflow, shown.withheld), (None, held.missing))
         self.assertEqual(led.home.pinned(led.name).digest, pin, "never replaced")
         report = observe(chain, self.trees, held)
@@ -1838,7 +1864,7 @@ class Malformed(Fixture):
         for name, data in cases:
             with self.subTest(name=name, data=data[-60:]):
                 (folder / name).write_bytes(data)
-                _, reports, statements, mark, held = qualified(Access(led))
+                _, reports, statements, mark, held = qualified(led.access())
                 self.assertEqual(held.state, "QUALIFIED")
                 canonical_json(gate_qualification_receipt(reports, statements, mark))
                 led.ordinary()
@@ -1922,7 +1948,7 @@ class ByWitness(Fixture):
         chain = led.chain()
         self.assertEqual(sorted(w.location for s in stages(chain, 1) for w in s.model.witnesses if w.id == "a0"),
                          sorted((earlier.location, later.location)), "the change is written to both")
-        reports, _ = Access(led).witness_reports(lineage_witnesses(chain))
+        reports, _ = led.access().witness_reports(lineage_witnesses(chain))
         self.assertEqual(len(reports), 6)
         # only the later one of the two answers for the set in force
         shutil.rmtree(led.folders[later]), led.silence("b1")
@@ -1950,7 +1976,7 @@ class ByWitness(Fixture):
                 led.admit(led.naming(kept))
 
     def receipt(self, led: Ledger):
-        chain, reports, statements, mark, held = qualified(Access(led))
+        chain, reports, statements, mark, held = qualified(led.access())
         return chain, gate_qualification_receipt(reports, statements, mark), held
 
     def test_a_gate_receipt_replays_the_rule_it_was_made_under(self) -> None:
@@ -1962,11 +1988,11 @@ class ByWitness(Fixture):
         # one kept with a statement at a witness of the older set qualified when it was made, and still does; a new one
         # on the same evidence is not made
         write_retirement(led.at("a0"), self.signed(led))
-        reports, statements = Access(led).witness_reports(lineage_witnesses(chain))
+        reports, statements = led.access().witness_reports(lineage_witnesses(chain))
         kept = gate_qualification_receipt(reports, statements, HighWaterMark(last.position, last.digest))
         self.assertIsNotNone(kept["statements"]["a0"])
         self.assertTrue(qualify_gate_receipt(chain, kept, last.position, last.digest).current)
-        shown = present(Access(led), self.trees)
+        shown = present(led.access(), self.trees)
         self.assertEqual((shown.state, shown.gate_receipt), ("RETIRED", None))
 
     def test_the_v1_rule_still_counts_at_the_set_in_force(self) -> None:
@@ -1987,7 +2013,7 @@ class ByWitness(Fixture):
         led, *_ = self.reused("TEAM")
         _, receipt, held = self.receipt(led)
         self.assertEqual((receipt, held.state), (None, "QUALIFIED"))
-        self.assertIsNone(present(Access(led), self.trees).gate_receipt)
+        self.assertIsNone(present(led.access(), self.trees).gate_receipt)
 
 
 if __name__ == "__main__":

@@ -98,7 +98,7 @@ class Leaky(Ledger):
         mark = self.marks.get(prefix)
         for raw in model["witnesses"] if mark is not None else ():
             folder = self.folders.pop(WitnessSpec(raw["id"], raw["kind"], raw["location"]))
-            if raw["kind"] == "FILE":
+            if raw["kind"] == "FILE" or mark.startswith(TOKEN):  # a new witness of any kind lies at a path (H3R9)
                 named = folder.with_name(f"{folder.name}-{mark.replace('/', '')}")
                 (named / self.name).mkdir(parents=True, exist_ok=True)
                 raw["location"], folder = str(named), named
@@ -520,8 +520,7 @@ class InForce(Scanned):
     def test_a_place_that_leaked_earlier_is_not_exempt(self, led: Ledger) -> None:
         """Only the set in force is, and as a whole."""
 
-        cls = led.cls
-        mark = TOKEN if cls == "LOCAL_TRUST" else KNOWN[-1]
+        cls, mark = led.cls, TOKEN
         led = self.leaky(cls, a=mark, b=mark + "-b")
         led.read()
         with before_h7d():
@@ -541,8 +540,6 @@ class InForce(Scanned):
 
 class NotOnThisChain(Scanned):
     """The set in force is known only from a notice, or from entries that the record does not go on from (SD-417)."""
-
-    marks = {"LOCAL_TRUST": TOKEN, "TEAM": KNOWN[-1], "HARDENED": KNOWN[-1]}
 
     def refused_then_named(self, cls: str, home: Ledger, mark: str, *others: Ledger, source: Path | None = None,
                            head: str | None = None, **lost) -> None:
@@ -566,7 +563,7 @@ class NotOnThisChain(Scanned):
 
     @each()
     def test_from_a_notice(self, led: Ledger) -> None:
-        mark = self.marks[led.cls]
+        mark = TOKEN
         older, newer = self.older(led.cls, b=mark)
         newer.ordinary()
         self.refused_then_named(led.cls, older, mark, newer)
@@ -575,7 +572,7 @@ class NotOnThisChain(Scanned):
     def test_from_a_notice_beside_an_older_source(self, led: Ledger) -> None:
         """The source has an entry of its own, which its witnesses hold too."""
 
-        mark = self.marks[led.cls]
+        mark = TOKEN
         older, _ = self.older(led.cls, b=mark)
         third = self.second(older)
         third.hold(third.append(), *self.ids(led, "a"))
@@ -590,7 +587,7 @@ class NotOnThisChain(Scanned):
 
     @each(*QUORUMS)
     def test_from_the_replicas_later_entries_on_a_step_back(self, led: Ledger) -> None:
-        mark = self.marks[led.cls]
+        mark = TOKEN
         led = self.leaky(led.cls, b=mark)
         led.read()
         kept = self.grow(led)
@@ -602,7 +599,7 @@ class NotOnThisChain(Scanned):
 
     @each(*QUORUMS)
     def test_from_the_replica_beside_a_source_without_it(self, led: Ledger) -> None:
-        mark = self.marks[led.cls]
+        mark = TOKEN
         led = self.leaky(led.cls, b=mark)
         led.read()
         self.grow(led, *self.all(led)[: led.model["q_a"]])
@@ -705,6 +702,7 @@ class Genesis(Scanned):
                 cases = [({name: form}, field) for name, field in given.items()] + [
                     ({"repositories": ("https://example.org/x", form)}, "repositories[1]"),
                     ({"human_keys": (self.public, form)}, "human_keys[1].public_key"),
+                    ({"witnesses": {"location": form}}, "witnesses.location"),
                     ({"modes": {"*": {"mode": "LEGACY", "protocol": form}}}, "modes.<member 1>.protocol"),
                     ({"modes": {form: {"mode": "UNGOVERNED"}}}, "modes.<the name of member 1>")]
                 for values, field in cases:
@@ -714,7 +712,7 @@ class Genesis(Scanned):
                         self.assertTrue(got.problems[0].startswith(f"{SECRET}{field}: "), got.problems)
                         self.assertNotIn(form, got.problems[0])
         self.assertEqual({f.name for f in self.spec().__dataclass_fields__.values()} - set(given)
-                         - {"repositories", "human_keys", "modes"}, {"product_repository"}, "no record holds it")
+                         - {"repositories", "human_keys", "witnesses", "modes"}, {"product_repository"}, "no record holds it")
 
     def test_what_the_manifest_gives(self) -> None:
         """What parses is in the record; of what does not, a problem would repeat it."""
@@ -893,7 +891,7 @@ class Reading(Scanned):
     showing = {"follows": entry, "replica": {**entry, "state": "ROLLBACK"}, "abandoned": [], "changes": [],
                "replaces": False, "lifecycle": [], "faults": [], "excused": [], "unreadable": [], "sets": [
                    {"stage": 1, "witnesses": {"class": "TEAM", "r": 1, "witnesses": []}, "answers": None, "entry": None,
-                    "lost": False}]}
+                    "lost": False, "deployment": {"class": "TEAM", "premise": "", "reason": ""}}]}
 
 
 # -- the detector --------------------------------------------------------------------------------------------------------

@@ -619,7 +619,7 @@ class Containment(Repositories):
 SOURCE = Path(ssds.__file__).resolve().parent
 #: Every function outside Core that starts a Git process.
 RUNNERS = {("ledger.read", "_git"), ("ledger.read", "__init__"), ("ledger.append", "_git"),
-           ("ledger.append", "_product_git"), ("ledger.qualification", "asked"), ("content.git", "_git"),
+           ("ledger.append", "_product_git"), ("ledger.qualification", "git_place"), ("content.git", "_git"),
            ("content.git", "is_ancestor"), ("content.git", "branch_head"), ("content.git", "parents"),
            ("content.git", "_start"), ("content.git", "_auxiliaries"), ("admission.publish", "_git"),
            ("dispatcher.effects", "_git"), ("interface.envelope", "_git"), ("interface.envelope", "run_ref")}

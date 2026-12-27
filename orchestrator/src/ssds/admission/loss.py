@@ -1085,13 +1085,27 @@ def new_model(raw: Any, current: Mapping[str, Any], known: Iterable[WitnessSpec]
         if any(w.id == o.id or w.location == o.location for o in others):
             problems.append(f"witness {w.id!r} has the identifier or the location of another witness of this ledger: a "
                             "new set is entirely new (§23.8)")
-        elif w.kind == "FILE":
+        elif w.kind != "LOG":
             problems += [f"witness {w.id!r} at {w.location} {why}" for why in misplaced(w, others, home)]
     return model, problems
 
 
+def overlap(one: Path, other: Path) -> bool:
+    """Whether two resolved folders are one, or one lies in the other, by their paths or as the same directory under two
+    names (Phase H H3R9)."""
+
+    if one.is_relative_to(other) or other.is_relative_to(one):
+        return True
+    for inner, outer in ((one, other), (other, one)):
+        for folder in (inner, *inner.parents):
+            with contextlib.suppress(OSError):  # one that is gone may lie in a folder that is there
+                if os.path.samefile(folder, outer):
+                    return True
+    return False
+
+
 def misplaced(witness: WitnessSpec, others: Iterable[WitnessSpec], home: Path) -> list[str]:
-    """Why a new ``FILE`` witness may not lie where it does (HR19)."""
+    """Why a new ``FILE`` or ``GIT`` witness may not lie where it does (HR19; Phase H H3R9)."""
 
     path = Path(witness.location)
     try:
@@ -1099,15 +1113,14 @@ def misplaced(witness: WitnessSpec, others: Iterable[WitnessSpec], home: Path) -
             return ["is not named by the absolute, resolved path of an existing folder"]
         if path.is_relative_to(home.resolve()):
             return ["lies in the SSDS home"]
-        repository = enclosing_repository(path)
+        repository = enclosing_repository(path if witness.kind == "FILE" else path.parent)
     except (OSError, ValueError) as why:
         return [f"cannot be examined: {why}"]
     if repository is not None:
         return [f"lies in the repository at {repository}"]
     for other in others:
         with contextlib.suppress(OSError, TypeError, ValueError):
-            place = Path(os.path.realpath(other.location)) if other.kind == "FILE" else None
-            if place is not None and (path.is_relative_to(place) or place.is_relative_to(path)):
+            if other.kind != "LOG" and overlap(path, Path(os.path.realpath(other.location))):
                 return [f"contains, or lies in, witness {other.id!r}"]
     return []
 
@@ -1177,5 +1190,5 @@ def resolution_problems(fields: Any, expected: Mapping[str, Any]) -> list[str]:
 
 
 __all__ = ["Checked", "Choice", "Lost", "NO_RETIREMENT_SHOWN", "Reading", "abandoned_by", "controls", "controls_problems",
-           "entries_shown", "in_force", "loss_problems", "names_read", "new_model", "redesignation_problems", "report_ref",
-           "resolution_problems", "witnesses_named"]
+           "entries_shown", "in_force", "loss_problems", "misplaced", "names_read", "new_model", "overlap",
+           "redesignation_problems", "report_ref", "resolution_problems", "witnesses_named"]

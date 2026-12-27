@@ -41,14 +41,19 @@ from ssds.ledger.qualification import (
     RETIREMENT_FILE,
     Checkpoint,
     FileWitness,
+    GitWitness,
     HighWaterStore,
     Home,
     HomeRefused,
     WitnessModel,
+    WitnessSpec,
     checkpoint_body,
     checkpoint_message,
+    currentness,
+    deployment,
+    git_place,
     publish_private,
-    qualify,
+    witness_object,
 )
 from ssds.ledger.read import (
     SUPPORTED_SYSTEMS,
@@ -68,6 +73,7 @@ from ssds.ledger.read import (
 )
 from ssds.ledger.restore import settle_replacement
 from .checks import CREDENTIAL_PATTERNS, ENTROPY_BITS, _TOKEN, _entropy, genesis_refusal, guarded_member, secret_detected
+from .loss import misplaced, new_model, overlap
 from .request import AdmissionHalted
 
 SHADOW_MODES = ("LEGACY", "UNGOVERNED")
@@ -462,6 +468,122 @@ def kept_for_ledger(names: Iterable[str]) -> list[str]:
     return [name for name in names if name.endswith((".json", ".notice")) or name == RETIREMENT_FILE]
 
 
+#: Why a new ``FILE`` witness without the ledger's folder is refused, and how a place for one is made (Phase H H3R8). The
+#: commands never name the refused place: a medium that belongs there may hold this ledger.
+_NO_FOLDER = ("The new witness {0!r} at `{1}` has no folder for this ledger, so it does not answer. Do not make one there: "
+              "this place may have kept this ledger. Choose a new place. Mount the medium, and see that `findmnt -T <a "
+              "folder on it>` names it. There run `mkdir \"NEW\" && mkdir \"NEW/{2}\"`, where NEW is a folder that does not "
+              "exist yet. If the first `mkdir` fails, choose another name. Then name NEW as the witness's location.")
+
+
+def _astray(w: WitnessSpec, witness: FileWitness | GitWitness | None, model: WitnessModel, ledger_id: str,
+            home: Path) -> list[str]:
+    """Why ``w`` of ``model`` lies where a new witness may not (HR19; Phase H H3R9)."""
+
+    wrong = [] if w.kind == "LOG" else misplaced(w, [o for o in model.witnesses if o != w], home)
+    if isinstance(witness, FileWitness) and os.path.islink(witness.directory(ledger_id)):  # no error where untold
+        wrong.append("keeps this ledger's folder behind a link")
+    return wrong
+
+
+def reaching(model: WitnessModel, name: str, repository: Path) -> list[str]:
+    """Which witnesses of a new set do not lie apart from ``repository``, called ``name``, or its Git common directory
+    (Phase H H3R9)."""
+
+    try:
+        common = git_place(repository, "--git-common-dir")
+    except OSError as why:
+        return [f"{name} {repository} cannot be examined: {why}"]
+    if common is None:
+        return [f"{name} {repository} cannot be examined"]
+    return [f"the new witness {w.id!r} at {w.location} is, contains or lies in {name} {place}"
+            for w in model.witnesses for place in dict.fromkeys((repository.resolve(), common))
+            if overlap(Path(w.location), place)]
+
+
+def unfit(model: WitnessModel, files: Mapping[WitnessSpec, FileWitness | GitWitness], ledger_id: str,
+          home: Path) -> list[str]:
+    """Why a new set cannot be put in force now (HR19; Phase H H3R9): each of its witnesses, ``files`` being those this host
+    reaches, answers from the place it names, and holds nothing for the ledger, readable or not; and a repository serves
+    witnesses alone."""
+
+    problems = []
+    for w in model.witnesses:
+        witness = files.get(w)
+        names = None if witness is None else witness.names(ledger_id)
+        problems += [f"the new witness {w.id!r} at {w.location} {why} (§23.8)"
+                     for why in _astray(w, witness, model, ledger_id, home)]
+        if w.kind == "FILE" and isinstance(witness, FileWitness) and witness.unmounted(ledger_id):
+            problems.append(_NO_FOLDER.format(w.id, w.location, ledger_id))
+        elif names is None:
+            problems.append(f"the new witness {w.id!r} does not answer (§23.8)")
+        elif kept_for_ledger(names):
+            problems.append(f"the new witness {w.id!r} already holds something for this ledger (§23.8)")
+        elif isinstance(witness, GitWitness) and (why := witness.shared(ledger_id)) is not None:
+            problems.append(f"the new witness {w.id!r} at {w.location} {why} (§23.8)")
+    return problems
+
+
+def _default(home: "AdmissionHome", model: WitnessModel) -> bool:
+    """Whether ``model`` is the default one of a genesis, whose only witness is this home's own folder ``witness``: H3R8
+    holds for it, and H3R9 is not asked (Phase H H3R11)."""
+
+    return [w.kind for w in model.witnesses] == ["FILE"] and os.path.isabs(model.witnesses[0].location) \
+        and os.path.realpath(model.witnesses[0].location) == os.path.realpath(home.witness_root)
+
+
+def _objects(model: WitnessModel, locks: Sequence[int] = ()) -> dict[WitnessSpec, FileWitness | GitWitness]:
+    return {w: found for w in model.witnesses if (found := witness_object(w, locks)) is not None}
+
+
+def _unfit_first(home: "AdmissionHome", ledger_id: str, model: WitnessModel, locks: Sequence[int],
+                 product: Path) -> list[str]:
+    """Why the set that a genesis names cannot hold it, before there is an entry (Phase H H3R9, H3R11): as any new set, and
+    no witness lies at the product's repository or its common directory."""
+
+    return unfit(model, _objects(model, locks), ledger_id, home.root) \
+        + reaching(model, "the product's repository", product)
+
+
+def _altered(witness: FileWitness | GitWitness, ledger_id: str, held: list[str], checkpoint: Checkpoint) -> str | None:
+    """The first of the files ``held`` at ``witness`` that is not ``checkpoint``, whole and in its exact bytes; None where
+    it is the only one (H4R2)."""
+
+    with contextlib.suppress(OSError):  # one that cannot be read is not known to be it
+        if held == [checkpoint.name] and witness.stored(ledger_id, checkpoint.name) == canonical_json(checkpoint.to_json()):
+            return None
+    return next((name for name in held if name != checkpoint.name), checkpoint.name)
+
+
+def _lacking(home: "AdmissionHome", ledger_id: str, model: WitnessModel, locks: Sequence[int],
+             checkpoint: Checkpoint) -> dict[WitnessSpec, FileWitness | GitWitness]:
+    """The witnesses that answer and hold nothing of the genesis whose entry is there (Phase H H3R11). Refused unless each
+    is silent, holds nothing or holds the entry's ``checkpoint`` alone, enough answer, and each that does lies where a new
+    one may and serves witnesses alone. A ref of this ledger whose tree is empty holds nothing."""
+
+    problems, answer, lacking = [], 0, {}
+    for w, witness in _objects(model, locks).items():
+        if witness.read(ledger_id) is None:
+            problems += [file.at(w) for file in witness.unread]
+            continue
+        answer += 1
+        wrong = _astray(w, witness, model, ledger_id, home.root)
+        if isinstance(witness, GitWitness) and (why := witness.shared()) is not None:
+            wrong.append(why)
+        held = kept_for_ledger(witness.names(ledger_id) or ())
+        if not held:
+            lacking[w] = witness
+        elif (other := _altered(witness, ledger_id, held, checkpoint)) is not None:
+            wrong.append(f"holds {other!r}, which does not read as the checkpoint that this host signs for this genesis")
+        problems += [f"the witness {w.id!r} at {w.location} {why}" for why in wrong]
+    if answer < model.r:
+        problems.append(f"{answer} of its witnesses answer, and {model.r} must")
+    if problems:
+        raise GenesisRefused([f"The genesis of {ledger_id} is in the ledger and cannot be finished now: {'; '.join(problems)}. "
+                              "This command changed nothing."])
+    return lacking
+
+
 def _folder_problem(home: "AdmissionHome", ledger_id: str, checkpoint: Checkpoint | None = None) -> str | None:
     """Why the witness of a genesis is not taken for one that holds nothing, or None (Phase H H3R8). Only the folder that
     the first preparation made shows that, and only by listing as empty: a missing one means that its medium is away, that
@@ -470,15 +592,14 @@ def _folder_problem(home: "AdmissionHome", ledger_id: str, checkpoint: Checkpoin
     for this ledger (H4R2)."""
 
     folder = home.witness_directory(ledger_id)
-    held = FileWitness(home.witness_root).names(ledger_id)
+    witness = FileWitness(home.witness_root)
+    held = witness.names(ledger_id)
     if held is not None and checkpoint is not None:
         held = kept_for_ledger(held)
-        with contextlib.suppress(OSError):  # one that cannot be read is not known to be it
-            if held == [checkpoint.name] \
-                    and (folder / checkpoint.name).read_bytes() == canonical_json(checkpoint.to_json()):
-                return None
+        other = _altered(witness, ledger_id, held, checkpoint) if held else None
+        if held and other is None:
+            return None
         if held:
-            other = next((name for name in held if name != checkpoint.name), checkpoint.name)
             return (f"The witness's folder {folder} holds {other!r}, which does not read as the checkpoint that this host "
                     "signs for this genesis. This command changed nothing. Change nothing, keep every copy, and ask.")
     if held:
@@ -488,6 +609,11 @@ def _folder_problem(home: "AdmissionHome", ledger_id: str, checkpoint: Checkpoin
             f"The witness's folder {folder} cannot be written. Give yourself that right (chmod 700) and repeat the command.")
     if os.path.lexists(folder):
         return f"The witness's folder {folder} cannot be listed."
+    with contextlib.suppress(OSError, ValueError, KeyError, TypeError):  # no preparation that can be read: as below
+        last = json.loads(home.workspace_file(ledger_id, "proposal.json").read_bytes())
+        if not _default(home, WitnessModel.from_json(last["fields"]["witnesses"])):
+            return (f"Ledger {ledger_id} was prepared here with a named witness set, so its default witness has no "
+                    "folder. Prepare it with that set again, or use another ledger id.")
     return (f"The witness's folder {folder} is missing. Its medium may be away, the folder may have been lost, or a "
             f"preparation may have stopped before creating it. If a medium belongs at `{home.witness_root}`, mount it and "
             "repeat the command. Do not make the folder. If it is still missing then, use another ledger id.")
@@ -505,9 +631,17 @@ def _make_folder(folder: Path) -> None:
         os.close(root)
 
 
-def signing_conditions(home: "AdmissionHome", ledger_id: str) -> str:
-    """What the signer of a genesis is asked, for a home without a trace of a ledger cannot show it (Phase H H3R8)."""
+def signing_conditions(home: "AdmissionHome", ledger_id: str, witnesses: Mapping[str, Any] | None = None) -> str:
+    """What the signer of a genesis is asked, for a home without a trace of a ledger cannot show it (Phase H H3R8), with
+    the set that it names, unless that is the default one (H3R11)."""
 
+    model = None if witnesses is None else WitnessModel.from_json(witnesses)
+    if model is not None and not _default(home, model):
+        said = deployment(model, home.root)
+        return (f"The witnesses are {', '.join(f'{w.id!r} ({w.kind}) at `{w.location}`' for w in model.witnesses)}. "
+                f"{model.deployment_class} supposes: {said['premise']}. SSDS does not show that: {said['reason']}. Sign only "
+                "if this ledger id was never used before, if each medium that belongs at these places is mounted now, and "
+                "if these stores serve SSDS alone. If you cannot tell, do not sign: use another ledger id.")
     return (f"The witness is the folder `{home.witness_directory(ledger_id)}`. Sign only if this ledger id was never used "
             f"before, and if a medium that belongs at `{home.witness_root}` is mounted now. If you cannot tell, do not "
             "sign: use another ledger id.")
@@ -537,6 +671,9 @@ class GenesisSpec:
     #: The repository identities the ledger declares (SD-146; Manual §19.9), exact locators, never normalized; None
     #: declares none and leaves the field out, the one spelling of "none declared" (an empty list is refused).
     repositories: tuple[str, ...] | None = None
+    #: the witness model in the JSON form ``recover --witnesses`` reads, of this ``deployment_class`` (Phase H H3R11); None
+    #: declares the one ``FILE`` witness of the home
+    witnesses: Mapping[str, Any] | None = None
     system: str = SYSTEM_RULESET  # Operators use the default; isolated fixtures can select a supported opt-in system.
 
 
@@ -569,7 +706,8 @@ def prepare_genesis(spec: GenesisSpec, home: "AdmissionHome", trees: TreeSource)
 
     The first preparation of this id in this home, and nothing else, makes the witness's folder for it (H3R8):
     directly after the key, so one that was cut while the witness's medium was away is not taken for complete once
-    the medium is back.
+    the medium is back. A set that the spec names comes with its folders and repositories: it is asked under the lock
+    whether it may hold this genesis, and nothing is written where it may not (H3R9, H3R11).
 
     What was given is scanned first of all, and the whole record before anything
     is written (H7R4): a hit writes nothing, and is the only problem that is told,
@@ -637,10 +775,16 @@ def prepare_genesis(spec: GenesisSpec, home: "AdmissionHome", trees: TreeSource)
     model = WitnessModel.from_json({"class": spec.deployment_class, "N": 1, "q_a": 1, "r": 1, "f": 0,
                                     "witnesses": [{"id": "local-file", "kind": "FILE",
                                                    "location": str(home.witness_root)}]})
-    try:
-        model.validate()
-    except ValueError as exc:
-        problems.append(f"witness model: {exc}")
+    if spec.witnesses is not None:
+        named, wrong = _named_set(home, spec.witnesses, model)
+        if named is None or wrong:
+            return Prepared(spec.ledger_id, None, None, None, tuple(wrong), (), workspace, None)
+        model = named
+    else:
+        try:
+            model.validate()
+        except ValueError as exc:
+            problems.append(f"witness model: {exc}")
 
     def proposed(key: HostKey) -> dict[str, Any]:
         ruleset = {"system": spec.system, "policy": _digest(policy), "analyzers": _digest(analyzers)}
@@ -688,16 +832,19 @@ def prepare_genesis(spec: GenesisSpec, home: "AdmissionHome", trees: TreeSource)
             if existing is not None:
                 raise HomeRefused(existing)
             root, folder = home.witness_root, home.witness_directory(spec.ledger_id)
-            first = not any(map(os.path.lexists, (folder, home.admission_key(spec.ledger_id),
+            default = _default(home, model)
+            first = default and not any(map(os.path.lexists, (folder, home.admission_key(spec.ledger_id),
                                                   home.workspace_file(spec.ledger_id, "proposal.json"))))
             if first:  # asked before there is a key: with one, and no folder, this id is given up
                 place = root if os.path.lexists(root) else home.root
                 if not os.access(place, os.W_OK | os.X_OK):
                     problems.append(f"the witness's folder {folder} cannot be made: {place} cannot be written")
-            else:
-                unfit = _folder_problem(home, spec.ledger_id)
-                if unfit is not None:
-                    raise HomeRefused(unfit)
+            elif default:
+                wrong = _folder_problem(home, spec.ledger_id)
+                if wrong is not None:
+                    raise HomeRefused(wrong)
+            elif wrong := _unfit_first(home, spec.ledger_id, model, (), Path(spec.product_repository)):
+                raise HomeRefused("; ".join(wrong))
             if not problems:
                 try:
                     key = host_key(home, spec.ledger_id)
@@ -718,18 +865,34 @@ def prepare_genesis(spec: GenesisSpec, home: "AdmissionHome", trees: TreeSource)
                 home.write_workspace(spec.ledger_id, "approval-message.txt", message)
                 home.write_workspace(spec.ledger_id, "source.json", canonical_json(
                     {"product_repository": str(spec.product_repository), "baseline_commit": spec.baseline_commit,
-                     "proposal": _digest(canonical_json(genesis))}))
+                     "proposal": _digest(canonical_json(genesis)), "home": str(home.root.resolve())}))
             report = home.write_workspace(spec.ledger_id, "report.json", json.dumps({
                 "ledger_id": spec.ledger_id, "valid": not problems, "genesis_digest": digest, "problems": problems,
                 "findings": findings, "subjects": sorted((structure or {}).get("units", {})) if structure else [],
                 "modes": {s: dict(m) for s, m in sorted(spec.modes.items())}, "baseline_commit": spec.baseline_commit,
                 "approval_message": message.decode("ascii") if message else None,
-                "before_signing": signing_conditions(home, spec.ledger_id) if message else None,
+                "before_signing": signing_conditions(home, spec.ledger_id, model.to_json()) if message else None,
             }, indent=2, sort_keys=True).encode("utf-8") + b"\n")
             return Prepared(spec.ledger_id, genesis, digest, message, tuple(problems), tuple(findings), workspace, report)
     except HomeRefused as refused:  # no lock, a ledger already shown, or no folder: nothing is written
         problems.append(str(refused))
         return Prepared(spec.ledger_id, None, None, None, tuple(problems), tuple(findings), workspace, None)
+
+
+def _named_set(home: "AdmissionHome", raw: Any, own: WitnessModel) -> tuple[WitnessModel | None, list[str]]:
+    """The set that a genesis of ``own``'s class names, and why it may not name it (Phase H H3R11). The home's own folder is
+    a sound set too, and is then the default one."""
+
+    try:
+        model = WitnessModel.from_json(raw)
+        if model.deployment_class != own.deployment_class:
+            raise ValueError(f"its class is {model.deployment_class}, and the genesis declares {own.deployment_class}")
+        if _default(home, model):
+            model.validate()
+            return model, []
+    except ValueError as exc:
+        return None, [f"witness model: {exc}"]
+    return new_model(raw, own.to_json(), (), home.root)
 
 
 def _digest(data: bytes) -> str:
@@ -770,11 +933,10 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str, *,
 
     The proposal is read back from the workspace and must be byte-for-byte what
     was prepared; the approval key is whichever registered human key verifies
-    the signature over the approval message. The entry is admitted when the
-    file witness acknowledges its checkpoint (``q_a = 1``) and the read-back
-    chain qualifies. Only the home that prepared a genesis admits it: it is the
-    one whose own witness the proposal names, and one home has one writer's lock
-    (Phase H H3R8).
+    the signature over the approval message. The entry is admitted when an
+    admission quorum of its witnesses holds its checkpoint and the read-back
+    chain qualifies. Only the home that prepared a genesis admits it: one home
+    has one writer's lock (Phase H H3R8, H3R11).
 
     Given again with the same signature it finishes a genesis that was
     interrupted (H4R2): with the ledger ref there, that entry stays and only its
@@ -812,13 +974,9 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str, *,
     signer = next((k for k in humans if verify_sshsig(k, message, signature)), None)
     if signer is None:
         raise GenesisRefused(["the genesis approval signature does not verify under a registered human key"])
-    here = str(home.witness_root)
-    for there in (w["location"] for w in genesis["fields"]["witnesses"]["witnesses"]):
-        if there != here:  # as text: two homes that share one mounted medium have two locks
-            raise GenesisRefused([
-                f"This genesis was prepared in another place: its witness is at {there}, and this home's is at {here}. Admit "
-                "it in the home that prepared it, or prepare a genesis with another ledger id here. If both are the same "
-                f"folder, set `SSDS_HOME` to {Path(there).parent}."])
+    if not isinstance(source.get("home", ""), str):
+        raise GenesisRefused(["the prepared source.json changed after it was prepared: the home it names is no text"])
+    _same_home(home, WitnessModel.from_json(genesis["fields"]["witnesses"]), source.get("home"))
     signed = dict(genesis)
     signed["fields"] = {**genesis["fields"], "approval": {"key_id": human_key_id(signer), "signature": signature}}
     record = with_id(signed)
@@ -835,7 +993,7 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str, *,
     if problems:
         raise GenesisRefused(problems)
     prepared = _digest(files["proposal.json"])  # a preparation over an older one was cut; an earlier SSDS named none
-    if (source["baseline_commit"], source.get("proposal", prepared)) != (genesis["fields"]["baseline_commit"], prepared):
+    if (source.get("baseline_commit"), source.get("proposal", prepared)) != (genesis["fields"]["baseline_commit"], prepared):
         raise GenesisRefused(["the prepared files are of two preparations: prepare this genesis again and sign that one"])
 
     try:
@@ -859,15 +1017,32 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str, *,
                                           "signs again."])
                 _genesis_key(home, ledger_id, {key.key_id})
                 try:
-                    _append_genesis(home, ledger_id, record, entry, key, source, policy, analyzers, locks)
+                    failed = _append_genesis(home, ledger_id, record, entry, key, source, policy, analyzers, locks)
                 except (OSError, AppendFailed, AppendRefused) as why:  # the ref, or the checkpoint, may be there or not
                     reason = str(why) or "Git gave no reason"  # one that was killed gives none
                     raise GenesisRefused([f"The genesis of {ledger_id} was not completed: {reason}. Once that is resolved, "
                                           "repeat this command with the same signature: it looks first at what is there."
                                           ]) from None
-            return _settle_genesis(home, ledger_id, record)
+            return _settle_genesis(home, ledger_id, record, failed)
     except HomeRefused as refused:
         raise GenesisRefused([str(refused)]) from None
+
+
+def _same_home(home: "AdmissionHome", model: WitnessModel, prepared_in: str | None) -> None:
+    """Refuse a genesis that another home prepared: two homes have two locks (Phase H H3R8, H3R11). ``prepared_in`` is that
+    home by its resolved path, None in a file of an earlier SSDS, which named only its own folder as the witness."""
+
+    if _default(home, model) if prepared_in is None else prepared_in == str(home.root.resolve()):
+        return
+    there = Path(model.witnesses[0].location)
+    if prepared_in is None or there.name == "witness" and prepared_in == os.path.realpath(there.parent):
+        raise GenesisRefused([
+            f"This genesis was prepared in another place: its witness is at {there}, and this home's is at "
+            f"{home.witness_root}. Admit it in the home that prepared it, or prepare a genesis with another ledger id here. "
+            f"If both are the same folder, set `SSDS_HOME` to {there.parent}."])
+    raise GenesisRefused([f"This genesis was prepared in another place: by the home {prepared_in}, and this one is "
+                          f"{home.root.resolve()}. Admit it in the home that prepared it, or prepare a genesis with another "
+                          "ledger id here."])
 
 
 def _own_growth(entry: Mapping[str, Any], policy: bytes, analyzers: bytes) -> int:
@@ -937,9 +1112,11 @@ def _begun(home: "AdmissionHome", ledger_id: str, record: Mapping[str, Any], key
 
 
 def _append_genesis(home: "AdmissionHome", ledger_id: str, record: dict[str, Any], entry: dict[str, Any], key: HostKey,
-                    source: Mapping[str, Any], policy: bytes, analyzers: bytes, locks: tuple[int, int]) -> None:
+                    source: Mapping[str, Any], policy: bytes, analyzers: bytes,
+                    locks: tuple[int, int]) -> dict[WitnessSpec, str]:
     """Append and witness the verified genesis ``entry``, or witness the one that an interrupted command appended, under
-    the writer's lock and the mark's (Phase H H4R2). Everything is asked before the first change."""
+    the writer's lock and the mark's (Phase H H4R2). Everything is asked before the first change. The value says why a
+    witness that a genesis names was not written; one that fails stops no other (H3R11)."""
 
     home.check(ledger_id)  # once more, immediately before the first Git write
     before = _admitted_before(home, ledger_id)
@@ -949,36 +1126,65 @@ def _append_genesis(home: "AdmissionHome", ledger_id: str, record: dict[str, Any
     if begun is not None:
         body = checkpoint_body(ledger_id, 0, begun.digest, begun.commit, key.key_id)
         checkpoint = Checkpoint(**body, signature=key.sign(checkpoint_message(body)).hex())
-    unfit = _folder_problem(home, ledger_id, checkpoint)
-    if unfit is not None:
-        raise GenesisRefused([unfit])
-    if checkpoint is not None:
-        if not (home.witness_directory(ledger_id) / checkpoint.name).exists():  # one that is there is the right one
-            write_checkpoint(FileWitness(home.witness_root), checkpoint)
-        return
     repository, product = home.ledger_repository(ledger_id), Path(source["product_repository"])
-    baseline = record["fields"]["baseline_commit"]
-    resources.check_disk(home.root, _own_growth(entry, policy, analyzers) + import_estimate(None, product, [baseline]),
-                         "the import of the genesis")
-    if repository.exists():  # kept whole, for nobody can tell what else is in it
-        repository.rename(repository.with_name(f"{repository.name}.unfinished-{secrets.token_hex(8)}"))
-    create_ledger_repository(repository)
-    import_commits(repository, product, [baseline])
-    appended = append_entry(repository, entry, key, None, objects={_digest(policy): policy, _digest(analyzers): analyzers},
-                            referenced=[baseline], moving=lambda: contextlib.nullcontext(locks))
-    write_checkpoint(FileWitness(home.witness_root), appended.checkpoint)
+    model = WitnessModel.from_json(record["fields"]["witnesses"])
+    default, lacking = _default(home, model), _objects(model, locks)
+    if default:
+        wrong = _folder_problem(home, ledger_id, checkpoint)
+        if wrong is not None:
+            raise GenesisRefused([wrong])
+        if checkpoint is not None and (home.witness_directory(ledger_id) / checkpoint.name).exists():
+            lacking = {}  # one that is there is the right one
+    elif checkpoint is not None:
+        lacking = _lacking(home, ledger_id, model, locks, checkpoint)
+    elif wrong := _unfit_first(home, ledger_id, model, locks, product):
+        raise GenesisRefused(wrong)
+    if checkpoint is None:
+        baseline = record["fields"]["baseline_commit"]
+        resources.check_disk(home.root, _own_growth(entry, policy, analyzers) + import_estimate(None, product, [baseline]),
+                             "the import of the genesis")
+        if repository.exists():  # kept whole, for nobody can tell what else is in it
+            repository.rename(repository.with_name(f"{repository.name}.unfinished-{secrets.token_hex(8)}"))
+        create_ledger_repository(repository)
+        import_commits(repository, product, [baseline])
+        appended = append_entry(repository, entry, key, None, objects={_digest(policy): policy, _digest(analyzers): analyzers},
+                                referenced=[baseline], moving=lambda: contextlib.nullcontext(locks))
+        checkpoint = appended.checkpoint
+    failed = {}
+    for w, witness in lacking.items():
+        try:
+            write_checkpoint(witness, checkpoint)
+        except (OSError, ValueError, AppendFailed) as why:
+            if default:
+                raise
+            failed[w] = str(why)
+    return failed
 
 
-def _settle_genesis(home: "AdmissionHome", ledger_id: str, record: Mapping[str, Any]) -> Admitted:
-    """Qualify the genesis that was appended and witnessed, and keep its pin and mark, under the writer's lock."""
+def _settle_genesis(home: "AdmissionHome", ledger_id: str, record: Mapping[str, Any],
+                    failed: Mapping[WitnessSpec, str]) -> Admitted:
+    """Qualify the genesis that was appended and witnessed, by a fresh look at every witness, and keep its pin and mark,
+    under the writer's lock. ``failed`` says why a witness was not written; the look decides (Phase H H3R11)."""
 
-    repository, fields, witness = home.ledger_repository(ledger_id), record["fields"], FileWitness(home.witness_root)
+    repository = home.ledger_repository(ledger_id)
     chain = read_chain(repository, ledger_id)
-    model = WitnessModel.from_json(fields["witnesses"])
-    host_keys = {k["id"]: k["public_key"] for k in fields["trust_roots"]["admission_keys"]}
-    qualification = qualify(chain, {"local-file": witness.read(ledger_id)}, model, host_keys)
+    model = WitnessModel.from_json(record["fields"]["witnesses"])
+    files = _objects(model)
+    reports = {w: files[w].read(ledger_id) if w in files else None for w in model.witnesses}
+    qualification = currentness(chain, reports, {w: file.statement(ledger_id) for w, file in files.items()})
     if not qualification.current or qualification.head != 0:
-        raise GenesisRefused([f"the appended genesis did not qualify: {qualification.state}"])
+        if _default(home, model):
+            raise GenesisRefused([f"the appended genesis did not qualify: {qualification.state}"])
+        causes = []
+        for w in model.witnesses:
+            if reports[w] is None:
+                unread = [file.at(w) for file in files[w].unread] if w in files else []
+                causes += unread or [f"witness {w.id!r} does not answer"]
+            elif all(c.entry_digest != chain.entries[0].digest for c in reports[w]):
+                causes.append(f"witness {w.id!r} does not hold it" + (f": {failed[w]}" if w in failed else ""))
+        raise GenesisRefused([f"The genesis of {ledger_id} is in the ledger, and not enough witnesses hold it yet "
+                              f"({qualification.state}): {'; '.join(causes)}. Once that is resolved, repeat this command with "
+                              "the same signature: it looks first at what is there."])
     try:
         settled = home.settle(ledger_id, chain, None, qualification)
     except HomeRefused as why:
@@ -994,4 +1200,4 @@ def _settle_genesis(home: "AdmissionHome", ledger_id: str, record: Mapping[str, 
 __all__ = ["AdmissionHome", "Admitted", "GenesisRefused", "GenesisSpec", "KeyUnusable", "NOTHING_SIGNED", "Prepared", "admit_genesis",
            "host_key", "signing_key", "signing_conditions", "genesis_approval_message",
            "analyzers_object_hit", "genesis_digest", "genesis_object_check", "genesis_proposal", "genesis_violations",
-           "kept_for_ledger", "policy_object_hit", "prepare_genesis"]
+           "kept_for_ledger", "policy_object_hit", "prepare_genesis", "reaching", "unfit"]

@@ -372,13 +372,13 @@ class Locks(DemoLedger):
     def test_a_genesis_whose_mark_is_not_kept_says_it_is_admitted(self) -> None:
         self.home = type(self.home)(self.root / "second-home")
         prepared = prepare_genesis(self.spec(), self.home, self.trees)
-        real, taken = qualification.qualify, qualification.exclusive(self.home.high_water("demo").lock)
+        real, taken = qualification.currentness, qualification.exclusive(self.home.high_water("demo").lock)
 
         def lose_the_lock(*args):  # which the command gives back after its checkpoint (H4R2)
             taken.__enter__()
             return real(*args)
 
-        with mock.patch("ssds.admission.genesis.qualify", lose_the_lock), short_wait(), \
+        with mock.patch("ssds.admission.genesis.currentness", lose_the_lock), short_wait(), \
                 self.assertRaisesRegex(GenesisRefused, "is admitted, but its high-water mark is not kept yet"):
             admit_genesis(self.home, "demo", sshsig(self.private, prepared.message))
         taken.__exit__(None, None, None)
