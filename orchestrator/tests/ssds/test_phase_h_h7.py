@@ -344,14 +344,16 @@ class Rows(Judged, h2c.Fixture, h2e.Approval):
                                                    objects={} if prepared.scope is None else {"scope": prepared.scope})
 
         self.judged(kind, how, Offer(led.name, (follows["position"], follows["digest"]), rec, (
-            self.gate(gate), self.commanded(led, directory)), led.chain))
+            self.gate(gate), self.commanded(led, directory, source and source.genesis)), led.chain))
 
-    def told(self, led: Ledger, given: Path, code: int = 0) -> dict:
+    def told(self, led: Ledger, given: Path, code: int = 0, genesis: str | None = None) -> dict:
         """What ``--admit`` prints as JSON, apart from what it says beside it."""
 
-        return json.loads(re.search(r"^\{$.*?^\}$", self.run_command(led, "--admit", given, code=code), re.M | re.S)[0])
+        named = () if genesis is None else ("--genesis", genesis)
+        return json.loads(re.search(r"^\{$.*?^\}$", self.run_command(led, "--admit", given, *named, code=code),
+                                    re.M | re.S)[0])
 
-    def commanded(self, led: Ledger, directory: Path) -> Door:
+    def commanded(self, led: Ledger, directory: Path, genesis: str | None = None) -> Door:
         """``recover --admit`` of what was prepared in ``directory``, with another record and signature put in it."""
 
         given = self.root / "tmp-given"  # beside the signatures: no part of what must not change
@@ -364,8 +366,8 @@ class Rows(Judged, h2c.Fixture, h2e.Approval):
             return given
 
         return Door("the command",
-                    lambda *given: (None, self.told(led, put(*given), 1)["refused"]),
-                    lambda *given: self.told(led, put(*given))["position"])
+                    lambda *given: (None, self.told(led, put(*given), 1, genesis)["refused"]),
+                    lambda *given: self.told(led, put(*given), genesis=genesis)["position"])
 
 
 class Keys(Rows):
@@ -617,7 +619,7 @@ class Replaced(Rows):
         out = self.run_command(led, LOSS, "--actor", self.human(), "--from", source, *more)
         return self.signs(Path(out.split("prepared in ")[1].splitlines()[0]))
 
-    def keyless(self, led: Ledger, directory: Path) -> None:
+    def keyless(self, led: Ledger, directory: Path, genesis: str | None = None) -> None:
         """``directory`` was prepared and approved while the key was there."""
 
         path, elsewhere = led.home.admission_key(led.name), AdmissionHome(self.root / "other-home")
@@ -627,12 +629,12 @@ class Replaced(Rows):
                             ("another", f"This file holds key {other}, which this ledger does not know. ")):
             with self.subTest(there=there):
                 before = self.raw()
-                refused = self.told(led, directory, 1)["refused"]
+                refused = self.told(led, directory, 1, genesis)["refused"]
                 self.assertTrue(refused.startswith("Nothing was signed or appended. " + said), refused)
                 self.assertEqual(self.raw(), before)
             shutil.copy(elsewhere.admission_key(led.name), path)
         path.write_bytes(key)
-        self.assertEqual(self.told(led, directory)["position"], 3)
+        self.assertEqual(self.told(led, directory, genesis=genesis)["position"], 3)
 
     def test_a_record_needs_the_admission_key_at_the_gate(self) -> None:
         led, source = self.older()
@@ -641,32 +643,40 @@ class Replaced(Rows):
     def test_a_record_in_a_new_home_needs_the_admission_key_at_the_gate(self) -> None:
         led, source = self.older()
         genesis = self.moved(led)
-        self.keyless(led, self.approved(led, source, "--genesis", genesis))
+        self.keyless(led, self.approved(led, source, "--genesis", genesis), genesis)
 
-    def test_what_names_the_genesis_is_changed_after_the_approval(self) -> None:
-        """In a home without a pin the approved record goes on from no other ledger than the one that it was made for."""
+    def test_a_folder_does_not_say_which_ledger_a_new_home_takes_up(self) -> None:
+        """In a home without a pin the operator's own word names the genesis. The approved record goes on from no other
+        ledger, and what a stranger prepared and signed for a ledger of the same id is not taken for this one."""
 
         led, source = self.older()
         genesis = self.moved(led)
         directory = self.approved(led, source, "--genesis", genesis)
         made = self.forger(led)
         self.assertNotEqual(made.key.key_id, led.key.key_id)
-        copy, forged = str(self.clone(made, "forged")), made.chain().entries[0]
+        copy, forged = self.clone(made, "forged"), made.chain().entries[0]
         made.hold(made.append())  # what a loss would leave behind there
-        kept = (directory / "source.json").read_bytes()
+        self.lost(made)
+        with self.signing(self.stranger):
+            foreign = self.approved(made, copy, "--genesis", forged.digest)  # in the stranger's home, with nothing of this one's
         begins = "the replica is lost or damaged: its folder is not there. It is not replaced: "
-        for change, said in (
-                ({"genesis": forged.digest}, begins + f"the source does not begin with the genesis {forged.digest}"),
-                ({"genesis": None}, begins + "this home has no readable genesis of ledger l1, .*"),
-                ({"path": copy, "commit": None}, begins + f"the source does not begin with the genesis {genesis}"),
-                ({"path": copy, "commit": forged.commit, "genesis": forged.digest}, BOTH.said)):
-            with self.subTest(change=sorted(change)):
-                (directory / "source.json").write_text(json.dumps({**json.loads(kept), **change}))
+        nameless, other = "this home has no readable genesis of ledger l1, .*", "the source does not begin with the genesis "
+        for case, folder, change, word, said in (
+                ("not named", directory, {}, None, nameless),
+                ("named in the folder", directory, {"genesis": genesis}, None, nameless),
+                ("another one named", directory, {}, forged.digest, other + forged.digest),
+                ("the folder's source changed", directory, {"path": str(copy), "commit": None}, genesis, other + genesis),
+                ("a stranger's folder", foreign, {}, None, nameless),
+                ("a stranger's folder that names one", foreign, {"genesis": forged.digest}, None, nameless),
+                ("a stranger's folder for this ledger", foreign, {}, genesis, other + genesis)):
+            with self.subTest(case):
+                now = (folder / "source.json").read_bytes()
+                (folder / "source.json").write_text(json.dumps({**json.loads(now), **change}))
                 before = self.raw()
-                self.assertRegex(self.told(led, directory, 1)["refused"], rf"\A{said}\Z")
+                self.assertRegex(self.told(led, folder, 1, word)["refused"], rf"\A{begins}{said}\Z")
                 self.assertEqual(self.raw(), before)
-        (directory / "source.json").write_bytes(kept)
-        self.assertEqual(self.told(led, directory)["position"], 3)
+                (folder / "source.json").write_bytes(now)
+        self.assertEqual(self.told(led, directory, genesis=genesis)["position"], 3)
         self.assertEqual(led.home.pinned(led.name).digest, genesis)
 
     @row(LOSS, OVER_LOST)

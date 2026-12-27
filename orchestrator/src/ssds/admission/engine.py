@@ -2632,8 +2632,7 @@ class Admission:
                 choice = self._recordable(kind, source)
             reading, chain, sides, state = choice.reading, choice.chosen, [choice.chosen, choice.replica], choice.state
             source, replica = replace(source, head=chain.entries[-1].commit), choice.replica
-            showing = {"source": {"path": None if source.path is None else str(source.path), **_names(chain.entries[-1]),
-                                  **({} if source.genesis is None else {"genesis": source.genesis})},
+            showing = {"source": {"path": None if source.path is None else str(source.path), **_names(chain.entries[-1])},
                        "left_out": [_names(e) for e in choice.left_out],
                        **({} if self._lost is None else {"damage": self._damage_shown(choice)})}
         reach, models, stated = Reach(reading), [], []
