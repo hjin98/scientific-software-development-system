@@ -1110,7 +1110,7 @@ class Commands(Fixture):
         said = self.run_command(led, "recover", LOSS, "--from", source, "--actor", self.human()).stdout
         self.assertIn("This source may itself be a side that the ledger abandoned.", said)
 
-    def test_genesis_is_kept_with_the_prepared_record(self) -> None:
+    def test_a_home_that_has_none_is_told_the_genesis_each_time(self) -> None:
         led, _, source = self.grown(n=1)
         genesis = led.chain().entries[0].digest
         self.grow(led)
@@ -1123,7 +1123,11 @@ class Commands(Fixture):
         directory = Path(said.split("prepared in ")[1].splitlines()[0])
         (directory / "request-message.txt.sig").write_text(
             sshsig(self.private, (directory / "request-message.txt").read_bytes()))
-        self.run_command(led, "recover", "--admit", directory)
+        self.assertIn(f"--admit {directory} --genesis {genesis}", said)
+        self.assertIn("from your own records, with --genesis", self.run_command(led, "recover", "--admit", directory,
+                                                                               code=1).stdout)
+        self.assertIsNone(led.home.pinned(led.name))
+        self.run_command(led, "recover", "--admit", directory, "--genesis", genesis)
         self.assertEqual(led.home.pinned(led.name).digest, genesis)
         self.works(led)
 

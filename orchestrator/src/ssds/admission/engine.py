@@ -47,7 +47,7 @@ from ssds.derivation import policy_at, repository_lists  # R167: [identity] desi
 from ssds.derivation import expected_head as fold_expected_head  # the fold's one owner (gate-lift plan R100)
 from ssds.derivation import enactment_preflight, principal_system
 from ssds.derivation import admitted_offer_position, human_offer_base, integration_offer_check, offer_review_accepts
-from ssds.derivation import dispatcher_collection
+from ssds.derivation import dispatcher_collection, record_ruleset
 from ssds.derivation import cutover_authorized  # SD-260/S-39: the one shared plan-cutover scope predicate
 from ssds.derivation import UnrepresentablePath  # §8.6, Amendment A25
 from ssds.derivation import attention_active, content_ref_problems  # L8m's step-1 content rules (R185)
@@ -2635,8 +2635,7 @@ class Admission:
                 choice = self._recordable(kind, source)
             reading, chain, sides, state = choice.reading, choice.chosen, [choice.chosen, choice.replica], choice.state
             source, replica = replace(source, head=chain.entries[-1].commit), choice.replica
-            showing = {"source": {"path": None if source.path is None else str(source.path), **_names(chain.entries[-1]),
-                                  **({} if source.genesis is None else {"genesis": source.genesis})},
+            showing = {"source": {"path": None if source.path is None else str(source.path), **_names(chain.entries[-1])},
                        "left_out": [_names(e) for e in choice.left_out],
                        **({} if self._lost is None else {"damage": self._damage_shown(choice)})}
         reach, models, stated = Reach(reading), [], []
@@ -2652,7 +2651,8 @@ class Admission:
         wanted = self._wanted(kind, reading, models, witnesses, replica, stated)
         entries = chain.entries[: chain.readable_through + 1]
         record = with_id({
-            "kind": kind, "schema": active_schema(entries), "ruleset": wanted.evidence["controls"]["ruleset"], "actor": actor,
+            "kind": kind, "schema": active_schema(entries), "actor": actor,
+            "ruleset": record_ruleset(wanted.evidence["controls"]["ruleset"]),  # its citation, also of an adopted one
             "actor_class": "HUMAN", "frame": "ADMITTED", "target": None, "basis": [], "outcome": None, "reason": [],
             "supersedes": [], "binding": None, "governs": chain.genesis["governs"], "provenance": None, "refs": wanted.refs,
             "recorded_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "fields": wanted.fields})
