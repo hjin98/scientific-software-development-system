@@ -1319,11 +1319,13 @@ class Approvals(Fixture):
 
     @each()
     def test_an_approver_revoked_on_the_losing_side_since(self, led: Ledger) -> None:
+        """No other human key is in force, so HR34 is asked: it goes by no entry that the human was not shown."""
+
         x, y, source = self.forked(led, [])
         prepared = self.prepared(led, RESOLUTION, source)
         led.append(record("KEY_LIFECYCLE", target=None, actor=self.human(), fields={
             "action": "RETIRE", "key": {"role": "HUMAN", "id": self.human(), "public_key": self.public}}), obs=self.baseline)
-        with self.unmoved(led, "in force on both sides", EntryInvalid):
+        with self.unmoved(led, "retired or replaced by entries that the preparation did not show", EntryInvalid):
             self.admitted(led, prepared)
 
     @each(*QUORUMS)
