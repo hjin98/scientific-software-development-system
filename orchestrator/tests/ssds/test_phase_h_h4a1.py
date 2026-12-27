@@ -725,8 +725,9 @@ class Lost(Genesis):
                     before = tree(self.home.root)
                     said = self.start()
                     self.assertIsNotNone(said)
-                    self.assertEqual(UNWRITTEN in said, witness == "emptied")
-                    self.assertEqual("`recover`" in said, witness == "gone")
+                    # with a mark or a pin the genesis command refuses, so it is not named (H3b)
+                    self.assertEqual(UNWRITTEN in said, witness == "emptied" and kept is None)
+                    self.assertEqual("`recover`" in said, witness == "gone" or kept is not None)
                     self.assertEqual(tree(self.home.root), before)
                     if kept is not None:
                         self.refused(signature, ("this host already keeps a high-water mark for demo" if "high" in kept else

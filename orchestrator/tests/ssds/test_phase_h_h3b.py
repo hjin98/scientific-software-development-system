@@ -5,8 +5,11 @@ have real bare repositories for witnesses; Admission is given no fixture map, an
 from __future__ import annotations
 
 import contextlib
+import functools
+import itertools
 import json
 import os
+import re
 import shutil
 import subprocess
 import unittest
@@ -159,6 +162,8 @@ class Recognized(OnStores, h1b.Recognized):
 
 
 class OneLook(OnStores, h1b.OneLook):
+    #: one statement refuses in every class; that it does in HARDENED, ``Recognized`` and ``Retirement`` show
+    classes = ("LOCAL_TRUST", "TEAM")
     #: a store that cannot be read gives no report, and that is what refuses (H3R6, H7R3)
     unread = AdmissionHalted
 
@@ -259,6 +264,7 @@ class Spoiled:
         yield "inside another repository", "lies in the repository", lambda store: bare(store.parent)
         yield "a branch", "has the ref refs/heads/main", branch
         yield "a packed branch", "has the ref refs/heads/main", packed
+        yield "a file that is no ref", "cannot list its refs", lambda store: (store / "refs" / "heads" / "main").touch()
         yield "a tag of SSDS's own namespace", "has the ref refs/ssds/other", lambda s: branch(s, "refs/ssds/other")
         yield "a replica", "has the ref refs/ssds/ledger/", replica
         yield "this ledger's", "already holds something", lambda s: rewrite(s, ledger, {"x": b"{}"})
@@ -407,15 +413,18 @@ class NewSetOfAGenesis(GenesisFixture):
         self.assertIn("lies in the SSDS home", " ".join(misplaced(spec, (), self.home.root)))
 
     def test_one_store_under_two_names(self) -> None:
-        """A mount shows one directory at two places: only the directory's identity tells."""
+        """A mount shows one directory at two places: only the directory's identity tells, also of one whose folder in it is
+        gone."""
 
         a, b = self.store("a"), self.store("b")
         real = os.path.samefile
         same = lambda x, y: real(x, y) or {str(x), str(y)} == {str(a), str(b)}  # noqa: E731
-        one, other = WitnessSpec("a", "GIT", str(a)), WitnessSpec("b", "FILE", str(b))
-        self.assertEqual(misplaced(one, [other], self.home.root), [])
-        with mock.patch.object(os.path, "samefile", same):
-            self.assertRegex(" ".join(misplaced(one, [other], self.home.root)), "contains, or lies in, witness 'b'")
+        for other in (b, b / "gone"):
+            with self.subTest(other.name):
+                one, other = WitnessSpec("a", "GIT", str(a)), WitnessSpec("b", "FILE", str(other))
+                self.assertEqual(misplaced(one, [other], self.home.root), [])
+                with mock.patch.object(os.path, "samefile", same):
+                    self.assertRegex(" ".join(misplaced(one, [other], self.home.root)), "contains, or lies in, witness 'b'")
 
     def test_the_products_repository(self) -> None:
         """Bare; without any ref; and the common directory of a linked worktree. Each also put there after the signing."""
@@ -457,6 +466,25 @@ class NewSetOfAGenesis(GenesisFixture):
         model = self.moved(self.named("LOCAL_TRUST"), location=str(self.product / ".git"))
         prepared = prepare_genesis(self.spec(witnesses=model), self.home, self.trees)
         self.assertRegex("; ".join(prepared.problems), f"lies in the repository at {self.product}")
+
+    def test_a_product_that_git_cannot_examine(self) -> None:
+        """The process that asks for its common directory does not end, or does not begin."""
+
+        model, real = self.named("LOCAL_TRUST"), subprocess.run
+        for why in (subprocess.TimeoutExpired("git", 60), OSError("no memory")):
+            def run(argv, *args, why=why, **kw):
+                if "--git-common-dir" in argv:
+                    raise why
+                return real(argv, *args, **kw)
+
+            with self.subTest(str(why)):
+                self.anew()
+                with mock.patch.object(subprocess, "run", run):
+                    prepared = prepare_genesis(self.spec(witnesses=model), self.home, self.trees)
+                self.assertRegex("; ".join(prepared.problems), f"product's repository {self.product} cannot be .*: {why}")
+                signature = self.begin(model)
+                with mock.patch.object(subprocess, "run", run), self.refusing(model, "cannot be examined"):
+                    admit_genesis(self.home, "demo", signature)
 
 
 class NewSetOfARecovery(Spoiled, OnStores, h1c.Fixture):
@@ -500,6 +528,55 @@ class NewSetOfARecovery(Spoiled, OnStores, h1c.Fixture):
                                           (self.root, "contains, or lies in, witness")):
                         with self.unmoved(led, why, EntryInvalid):
                             self.prepared(led, kind, witnesses=self.moved(model, location=str(location)))
+
+    def test_at_the_source(self) -> None:
+        """A source may have no ref that tells what it is: its head is then named. A new witness at it, or a folder around
+        it, is refused, also where the place that the operator named came to be that one after the preparation, or after the
+        last trial; and where the replica is lost, so that a private view of the source is judged."""
+
+        for lost, kind, when in itertools.product((False, True), ("GIT", "FILE"), ("prepared", "gate", "append")):
+            with self.subTest(lost=lost, kind=kind, when=when):
+                self.reaching_the_source(lost, kind, when)
+
+    def reaching_the_source(self, lost: bool, kind: str, when: str) -> None:
+        led = self.ledger("LOCAL_TRUST")
+        _, y, _ = self.forked(led, ["a0"])
+        root = self.root / f"{led.name}-places"
+        (root / "around" / led.name).mkdir(parents=True)
+        there, elsewhere, link = bare(root / "around" / "copy"), bare(root / "elsewhere"), root / "source"
+        for copy in (there, elsewhere):
+            shutil.copytree(led.repository / "objects", copy / "objects", dirs_exist_ok=True)
+        model = {**led.model, "witnesses": [
+            {"id": "n0", "kind": kind, "location": str(there if kind == "GIT" else there.parent)}]}
+        if lost:
+            led.admission = functools.partial(led.admission, readers=functools.partial(cli._readers, self.home.root))
+            shutil.rmtree(led.repository)
+        tried, trials = Admission._tried, []
+
+        def move() -> None:
+            link.unlink(missing_ok=True)
+            link.symlink_to(there)
+
+        def trial(admission, *args) -> None:
+            tried(admission, *args)
+            trials.append(1)
+            if (len(trials), when) == (2, "append"):
+                move()
+
+        errors, why = (EntryInvalid, AdmissionHalted), f"'n0' .* in the source {there}"
+        with self.assertRaisesRegex(errors, why) if lost else self.unmoved(led, why, errors), \
+                mock.patch.object(Admission, "_tried", trial):
+            if when == "prepared":
+                move()
+                self.prepared(led, "LEDGER_LOSS", link, y.commit, witnesses=model)
+            else:
+                link.symlink_to(elsewhere)
+                prepared = self.prepared(led, "LEDGER_LOSS", link, y.commit, witnesses=model)
+                if when == "gate":
+                    move()
+                self.admitted(led, prepared)
+        self.assertEqual((refs(there), list((there.parent / led.name).iterdir())), ({}, []))
+        self.assertEqual(len(trials), 2 * (when == "append"))
 
     def test_a_named_set_is_put_in_force(self) -> None:
         for kind in self.KINDS:
@@ -631,6 +708,29 @@ class OneHome(GenesisFixture):
         with self.refusing(model, "two preparations"):
             admit_genesis(self.home, "demo", sshsig(self.private, genesis.genesis_approval_message(proposal)))
 
+    def test_a_home_that_is_no_text(self) -> None:
+        """It is not the file of an earlier SSDS, which lacks the member."""
+
+        signature, model = self.begin(None), self.named("LOCAL_TRUST")
+        path = self.home.workspace("demo") / "source.json"
+        source = json.loads(path.read_bytes())
+        for value in (None, 1, [source["home"]]):
+            with self.subTest(value=value):
+                path.write_bytes(canonical_json({**source, "home": value}))
+                with self.refusing(model, "changed after it was prepared"):
+                    admit_genesis(self.home, "demo", signature)
+                self.assertFalse(self.home.ledger_repository("demo").exists())
+
+    def test_a_default_preparation_after_a_named_one(self) -> None:
+        model = self.named("TEAM")
+        self.begin(model)
+        prepared = prepare_genesis(self.spec(), self.home, self.trees)
+        said = "; ".join(prepared.problems)
+        self.assertRegex(said, "was prepared here with a named witness set.*that set again, or use another ledger id")
+        self.assertNotIn("medium", said)
+        self.assertFalse(self.home.witness_root.exists())
+        self.finished(model, self.begin(model), list(places(model)))
+
     def test_a_file_of_an_earlier_ssds(self) -> None:
         def aged(model, home=None) -> str:
             signature = self.begin(model, home)
@@ -685,6 +785,31 @@ class Begun(GenesisFixture):
                     old = {w: refs(p) for w, p in list(places(model).items())[:writes]}
                     self.finished(model, signature, list(places(model)), entry)
                     self.assertEqual({w: refs(places(model)[w]) for w in old}, old, "a store that held it is not written")
+
+    def test_an_empty_ref_of_this_ledger(self) -> None:
+        """It holds nothing, so the checkpoint is written over it."""
+
+        model, signature, entry = self.begun("TEAM", 1)
+        branch(places(model)["g1"], SSDS + "demo")
+        self.finished(model, signature, list(places(model)), entry)
+
+    def test_a_named_folder_that_became_a_link(self) -> None:
+        folder, other = self.root / "named" / "demo", self.root / "other"
+        folder.mkdir(parents=True)
+        other.mkdir()
+        model = {"class": "LOCAL_TRUST", "N": 1, "q_a": 1, "r": 1, "f": 0, "witnesses": [
+            {"id": "g0", "kind": "FILE", "location": str(folder.parent)}]}
+        signature = self.begin(model)
+        self.cut(signature, 0)
+        folder.rmdir()
+        folder.symlink_to(other)
+        with self.refusing(model, "'g0' .* keeps this ledger's folder behind a link"):
+            admit_genesis(self.home, "demo", signature)
+        self.assertEqual(list(other.iterdir()), [])
+        folder.unlink()
+        folder.mkdir()
+        self.assertEqual(admit_genesis(self.home, "demo", signature).qualification, "QUALIFIED")
+        self.assertEqual([p.name[:12] for p in folder.iterdir()], [f"{0:012d}"])
 
     def test_with_a_silent_witness(self) -> None:
         for cls in QUORUMS:
@@ -780,6 +905,26 @@ class Begun(GenesisFixture):
             Admission(self.home, "demo", self.trees).held_head()
         self.assertNotIn("repeat the genesis", str(why.exception))
 
+    def test_a_start_at_a_genesis_that_was_admitted(self) -> None:
+        """One witness was not written, and one lost its copy later: the genesis command refuses, a recovery does not."""
+
+        self.anew()
+        model = self.named("TEAM")
+        signature = self.begin(model)
+        lock = self.shut(places(model)["g0"])
+        self.finished(model, signature, ["g1", "g2"])
+        lock.unlink()
+        rewrite(places(model)["g2"], "demo", {})
+        with self.assertRaisesRegex(GenesisRefused, "already keeps a high-water mark"):
+            admit_genesis(self.home, "demo", signature)
+        with self.assertRaisesRegex(AdmissionHalted, "names a new set with `recover`") as why:
+            Admission(self.home, "demo", self.trees).held_head()
+        self.assertNotIn("genesis command", str(why.exception))
+        admission, new = Admission(self.home, "demo", self.trees), self.named("TEAM", "n")
+        prepared = admission.prepare_recovery("WITNESS_SET_REDESIGNATION", self.human(), witnesses=new)
+        self.assertEqual(admission.admit_lifecycle(prepared.record, sshsig(self.private, prepared.message), None,
+                                                   objects={} if prepared.scope is None else {"scope": prepared.scope}), 1)
+
 
 # -- H3R13: writers, stages and locks -------------------------------------------------------------------------------------
 
@@ -834,12 +979,14 @@ class Writers(Spoiled, OnStores, h4a3.Fixture, h1c.Fixture):
 
         def closed(folder: str):
             def close(led, repo: Path) -> Path:
+                (repo / folder).mkdir(parents=True, exist_ok=True)
                 (repo / folder).chmod(0o500)
                 self.addCleanup((repo / folder).chmod, 0o700)
                 return repo / folder
             return close
 
-        for way, spoil in (("locked", locked), ("objects", closed("objects")), ("refs", closed("refs"))):
+        for way, spoil in (("locked", locked), ("objects", closed("objects")), ("refs", closed("refs")),
+                           ("the ref's folder", closed(SSDS))):
             for prefix in "ab":
                 with self.subTest(way, prefix=prefix):
                     led = self.ledger("TEAM")
@@ -849,6 +996,15 @@ class Writers(Spoiled, OnStores, h4a3.Fixture, h1c.Fixture):
                     with self.unmoved(led, "would not be held|cannot be written|must hold"):
                         led.admit(rec)
                     self.assertTrue(all(path.exists() for path in kept_there))
+
+    def test_a_way_that_cannot_be_looked_at(self) -> None:
+        repo = self.store("w")
+        self.assertTrue(engine._writable(GitWitness(repo), "demo"))
+        way = repo / "refs" / "ssds"
+        way.mkdir()
+        way.chmod(0)
+        self.addCleanup(way.chmod, 0o700)
+        self.assertFalse(engine._writable(GitWitness(repo), "demo"))
 
     def test_no_new_stage_over_an_old_one_that_is_not_held(self) -> None:
         led = self.ledger("TEAM")
@@ -906,14 +1062,14 @@ class Writers(Spoiled, OnStores, h4a3.Fixture, h1c.Fixture):
         self.assertEqual([locks & held for held in children], [locks] * 3)
         led = self.ledger("TEAM")
         led.read()
-        children = []
-        with self.open_files(children):
-            led.ordinary()
-        writer = {str(p) for p in (self.home.root / "state" / led.name).rglob("*lock*")} \
-            | {str(p) for p in self.home.root.rglob("*lock*") if led.name in str(p)}
-        self.assertEqual(len(children), 3)
-        for held in children:
-            self.assertTrue(writer & held, (writer, held))
+        writer = str(self.home.root / "state" / led.name / "writer.lock")
+        for name, act, moves in (("an ordinary entry", led.ordinary, 3),
+                                 ("a retirement and its statement", lambda: led.admit(led.retirement()), 6)):
+            with self.subTest(name):
+                children = []
+                with self.open_files(children):
+                    act()
+                self.assertEqual([writer in held for held in children], [True] * moves)
 
 
 # -- H3R12: what the views say --------------------------------------------------------------------------------------------
@@ -921,6 +1077,8 @@ class Writers(Spoiled, OnStores, h4a3.Fixture, h1c.Fixture):
 
 NOT_SHOWN = ("every witness is a path on this host, so SSDS cannot show another medium, separate administration or "
              "independent faults")
+SIGN_ONLY = ("Sign only if each medium that belongs at these places is mounted now, and if these stores serve SSDS "
+             "alone.")
 PREMISE = {"LOCAL_TRUST": "the single witness is on another medium under the same user and is not rolled back together with "
                           "the replica",
            "TEAM": "witnesses under three administrative controls", "HARDENED": "one witness may be faulty"}
@@ -988,10 +1146,25 @@ class Views(OnStores, h1c.Fixture):
                                         "--witnesses", str(path))
         for cls in ("TEAM", "HARDENED"):
             self.assertIn(f"    {cls} supposes: {PREMISE[cls]}. This is not established: {NOT_SHOWN}", said)
+        new = [f"    b{i} GIT {self.root / f'{led.name}-b{i}'}" for i in range(4)]
+        self.assertIn("\n".join(["", *new, f"    {SIGN_ONLY}", ""]), said)
+        self.assertEqual(said.count(SIGN_ONLY), 1, "the set in force is asked nothing")
         words = genesis.signing_conditions(self.home, "x", led.model)
         for part in (*(str(p) for w, p in led.folders.items() if w.id.startswith("a")), PREMISE["TEAM"],
                      "never used before", "mounted now", "serve SSDS alone"):
             self.assertIn(part, words)
+
+
+    def test_the_summary_of_a_change_that_was_left(self) -> None:
+        """The replica was put back to before an admitted change, whose set is named among the changes that were found."""
+
+        led = self.ledger("TEAM")
+        led.read()
+        led.admit(led.redesignation(led.witnesses("HARDENED", "b")))
+        led.rewind()
+        said = h1c.Commands.run_command(self, led, "recover", "LEDGER_LOSS", "--actor", self.human()).splitlines()
+        (at,) = [i for i, line in enumerate(said) if re.match(r"  1 sha256:[0-9a-f]{64} to b0, b1, b2, b3: ", line)]
+        self.assertEqual(said[at + 1], f"    HARDENED supposes: {PREMISE['HARDENED']}. This is not established: {NOT_SHOWN}")
 
 
 class Script(unittest.TestCase):

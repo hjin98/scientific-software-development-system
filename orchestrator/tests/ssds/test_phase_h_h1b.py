@@ -294,7 +294,7 @@ def each(*classes: str):
     def wrap(test):
         @functools.wraps(test)
         def run(self):
-            for cls in classes or SHAPE:
+            for cls in (cls for cls in classes or SHAPE if cls in self.classes):
                 with self.subTest(cls=cls):
                     test(self, self.ledger(cls))
         return run
@@ -303,6 +303,7 @@ def each(*classes: str):
 
 class Fixture(GenesisFixture):
     Ledger = Ledger
+    classes = tuple(SHAPE)  # those that ``each`` runs a test for
 
     def human(self) -> str:
         return human_key_id(self.public)

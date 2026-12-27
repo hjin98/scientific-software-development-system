@@ -599,9 +599,10 @@ class GitWitness:
 
         return self._snapshot(ledger_id).files[name]
 
-    def shared(self) -> str | None:
+    def shared(self, begun: str | None = None) -> str | None:
         """Why the store, which answered, does not serve witnesses alone, or None (Phase H H3R9): it has a ref elsewhere,
-        or Git does not list its refs whole. It is never asked of a set in force."""
+        or Git does not list its refs whole; or it has one of the ledger ``begun``, whatever that holds. It is never
+        asked of a set in force."""
 
         try:
             found = witness_git(self.root, ["for-each-ref", "--format=%(refname)"], time.monotonic() + WITNESS_TIMEOUT,
@@ -610,14 +611,11 @@ class GitWitness:
             return f"cannot list its refs: {witness_cause(str(why))}"
         if found.returncode != 0 or found.stderr:
             return f"cannot list its refs: {witness_git_error(found)}"
-        other = next((ref for ref in found.stdout.decode("utf-8", "backslashreplace").splitlines()
-                      if not ref.startswith(_WITNESS_REF)), None)
+        refs = found.stdout.decode("utf-8", "backslashreplace").splitlines()
+        if begun is not None and witness_ref(begun) in refs:
+            return "already holds something for this ledger"
+        other = next((ref for ref in refs if not ref.startswith(_WITNESS_REF)), None)
         return None if other is None else f"has the ref {other}, so it does not serve SSDS alone"
-
-    def begun(self, ledger_id: str) -> bool:
-        """Whether the ledger has a ref here, whatever that ref holds."""
-
-        return self._snapshot(ledger_id).tip is not None
 
 
 def witness_object(spec: WitnessSpec, locks: Sequence[int] = ()) -> FileWitness | GitWitness | None:
@@ -1593,10 +1591,13 @@ def _is_repository(directory: Path) -> bool:
 
 def git_place(repo: Path, *args: str) -> Path | None:
     """The one path that ``git rev-parse`` gives for ``args`` in ``repo``, resolved; None where it gives none. A Git
-    process that cannot run raises."""
+    process that cannot run, or does not end, raises ``OSError``."""
 
-    found = subprocess.run(["git", *HARDENED, "-C", str(repo), "rev-parse", "--path-format=absolute",  # noqa: S603
-                            *args], capture_output=True, check=False, env=git_environment(), timeout=60)
+    try:
+        found = subprocess.run(["git", *HARDENED, "-C", str(repo), "rev-parse", "--path-format=absolute",  # noqa: S603
+                                *args], capture_output=True, check=False, env=git_environment(), timeout=60)
+    except subprocess.TimeoutExpired as why:
+        raise TimeoutError(str(why)) from None
     path = os.fsdecode(found.stdout.removesuffix(b"\n"))
     return Path(path).resolve() if found.returncode == 0 and path else None
 

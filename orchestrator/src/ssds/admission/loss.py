@@ -1097,9 +1097,10 @@ def overlap(one: Path, other: Path) -> bool:
     if one.is_relative_to(other) or other.is_relative_to(one):
         return True
     for inner, outer in ((one, other), (other, one)):
-        with contextlib.suppress(OSError):
-            if any(os.path.samefile(folder, outer) for folder in (inner, *inner.parents)):
-                return True
+        for folder in (inner, *inner.parents):
+            with contextlib.suppress(OSError):  # one that is gone may lie in a folder that is there
+                if os.path.samefile(folder, outer):
+                    return True
     return False
 
 
