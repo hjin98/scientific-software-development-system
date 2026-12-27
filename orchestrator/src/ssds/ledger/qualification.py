@@ -641,8 +641,13 @@ _NOT_SHOWN = ("every witness is a path on this host, so SSDS cannot show another
 def deployment(model: WitnessModel, home: Path) -> dict[str, Any]:
     """What a view says of a witness set (§23.3; Phase H H3R12). It decides nothing."""
 
+    def within(location: str) -> bool:
+        with contextlib.suppress(OSError, ValueError):  # a set that an entry names, but none could be put there
+            return Path(location).resolve().is_relative_to(home.resolve())
+        return False
+
     logs = [w.id for w in model.witnesses if w.kind == "LOG"]
-    inside = [w.id for w in model.witnesses if w.kind == "FILE" and Path(w.location).resolve().is_relative_to(home.resolve())]
+    inside = [w.id for w in model.witnesses if w.kind == "FILE" and within(w.location)]
     return {"class": model.deployment_class, "N": model.n, "q_a": model.q_a, "r": model.r, "f": model.f,
             "premise": _PREMISES.get(model.deployment_class), "established": False,
             "reason": (f"this SSDS cannot reach the LOG witnesses {logs}" if logs else _NOT_SHOWN)

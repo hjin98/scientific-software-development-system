@@ -555,6 +555,20 @@ class Recoveries(Rows):
         led.stray("a0")
         self.recovery(led, LOSS, IN_PLACE)
 
+    def test_a_genesis_is_named_for_a_record_that_continues_from_no_copy(self) -> None:
+        led = self.peopled()
+        led.stray("a0")
+        out = self.run_command(led, LOSS, "--actor", self.human())
+        directory = Path(out.split("prepared in ")[1].splitlines()[0])
+        (directory / "request-message.txt.sig").write_text(
+            sshsig(self.private, (directory / "request-message.txt").read_bytes()))
+        before = led.chain().entries
+        for genesis in ("sha256:" + "0" * 64, before[0].digest):
+            self.assertIn("continues from none", self.run_command(led, "--admit", directory, "--genesis", genesis, code=1))
+            self.assertEqual(led.chain().entries, before)
+        self.run_command(led, "--admit", directory)
+        self.assertEqual(len(led.chain().entries), len(before) + 1)
+
     @row(RESOLUTION)
     def test_a_resolution(self) -> None:
         led = self.peopled("TEAM")

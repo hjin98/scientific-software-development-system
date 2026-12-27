@@ -784,6 +784,8 @@ class Composition:
                 decode_json(objects["scope"])
         except (OSError, ValueError, KeyError, TypeError) as exc:
             raise Refused(f"cannot read the prepared recovery in {directory}: {exc}") from None
+        if source is None and genesis is not None:
+            raise Refused("--genesis says which ledger another copy must be of, and this record continues from none")
         if not isinstance(record, dict) or record.get("kind") not in RECOVERY_KINDS:
             raise Refused(f"{directory}/record.json is no prepared {' or '.join(RECOVERY_KINDS)}")
         admission = self.admission()
