@@ -800,6 +800,8 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str, *,
     message = files["approval-message.txt"]
     if canonical_json(genesis) != files["proposal.json"] or genesis_approval_message(genesis) != message:
         raise GenesisRefused(["the prepared proposal changed after it was prepared"])
+    if source["baseline_commit"] != genesis["fields"]["baseline_commit"]:  # a preparation over an older one was cut
+        raise GenesisRefused(["the prepared files are of two preparations: prepare this genesis again and sign that one"])
     supported = SUPPORTED_SYSTEMS if fixture_ruleset else {SYSTEM_RULESET}
     if genesis["ruleset"].get("system") not in supported:
         raise GenesisRefused(["the signed genesis system ruleset is unsupported or disabled here"])
