@@ -4,6 +4,7 @@ nothing here supplies an expected value. A cut inside a write or inside a Git pr
 
 from __future__ import annotations
 
+import contextlib
 import errno
 import inspect
 import json
@@ -14,7 +15,7 @@ import sys
 import tempfile
 import types
 from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -91,19 +92,27 @@ def git_verb(argv: list) -> str | None:
 
 
 def _boundary(event: str, args: tuple, inside: Path) -> tuple[str, str] | None:
-    """The kind and the place of a boundary; None for any other event."""
+    """The kind and the place of a boundary, for Git its repository and arguments; None for any other event."""
 
     if event == "subprocess.Popen":
         verb = git_verb(args[1]) if isinstance(args[1], (list, tuple)) else None
-        return None if verb is None else (f"git {verb}", "")
+        if verb is None:
+            return None
+        words = [os.fsdecode(a) for a in args[1]]
+        last = words.index(verb)
+        repository = [word for option, word in zip(words, words[1:last]) if option in ("-C", "--git-dir")]
+        return f"git {verb}", " ".join(_place(word, inside) for word in [*repository, *words[last + 1:]])
     if event not in CALLS:
         return None
     if event == "open" and (isinstance(args[0], int) or os.fsdecode(args[0]) == os.devnull or not args[2] & (
             os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND)):
         return None  # a descriptor, or for reading
     names = [os.fsdecode(a) for a in args[: 2 if event in ("os.rename", "os.link") else 1] if not isinstance(a, int)]
-    places = [re.sub(r"[0-9a-f]{16,}|(?<=/ssds-source-)\w{8}", "*", n.removeprefix(f"{inside}/")) for n in names]
-    return event, " > ".join(places)
+    return event, " > ".join(_place(name, inside) for name in names)
+
+
+def _place(name: str, inside: Path) -> str:
+    return re.sub(r"[0-9a-f]{16,}|(?<=/ssds-source-)\w{8}", "*", name.removeprefix(f"{inside}/"))
 
 
 class _Watch:
@@ -222,7 +231,7 @@ class Sweeps:
                     raise Cut
                 elif how == "refuse":
                     raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
-                say(json.dumps(watch.at)), wait()
+                say(json.dumps([watch.at, watch.seen])), wait()
 
             sys.dont_write_bytecode = True
             if change is not None:
@@ -247,10 +256,11 @@ class Sweeps:
         at, done, error = json.loads(said)
         return Ran(child.wait(), _effect(at), [*map(_effect, done)], error)
 
-    def paused(self, child: Child) -> Effect | None:
-        """The boundary that a child of the form ``pause`` stands before."""
+    def paused(self, child: Child) -> tuple[Effect | None, list[Effect]]:
+        """The boundary that a child of the form ``pause`` stands before, and those that it passed."""
 
-        return _effect(json.loads(child.hear()))
+        at, done = json.loads(child.hear())
+        return _effect(at), [*map(_effect, done)]
 
     # -- the fixture
 
@@ -273,6 +283,21 @@ class Sweeps:
             shutil.rmtree(path) if path.is_dir() else path.unlink()
         for path in (kept or self.begun).iterdir():
             (shutil.copytree if path.is_dir() else shutil.copy2)(path, self.root / path.name)
+
+    @contextlib.contextmanager
+    def on_a_copy(self) -> Iterator[None]:
+        """In here the fixture is a copy. After it the same files stand there as before, with the links a cut left."""
+
+        first = Path(tempfile.mkdtemp(dir=self.root.parent))
+        self.addCleanup(shutil.rmtree, first, True)
+        for path in self._fixture():
+            path.rename(first / path.name)
+        self.restore(first)
+        yield
+        for path in self._fixture():
+            shutil.rmtree(path) if path.is_dir() else path.unlink()
+        for path in first.iterdir():
+            path.rename(self.root / path.name)
 
     # -- the sweep
 
@@ -374,8 +399,16 @@ DURABLE = _lines("""
     A5 A6 A8 | ledger.append:_write_witness_object | git hash-object | an object of a local Git witness | H4b-2
     A9 | admission.engine:Admission._note | publish_private | the note of a judged resolution | \
         test_phase_h_h1b.Judged.test_a_record_over_an_unheld_entry_completes_at_one_start
-    A10 | ledger.restore:source_view | tempfile.TemporaryDirectory, .mkdir, .write_bytes, git update-ref | the \
-        private view | H4b-2
+    A10 | ledger.restore:source_view | git update-ref | the private view's ref | H4b-2
+    A10 | ledger.restore:borrowing | tempfile.TemporaryDirectory, .mkdir, .write_bytes | the private view, whose \
+        cuts a recovery from a source has | Recoveries
+    B4 | ledger.restore:_remove | .unlink, shutil.rmtree | a new repository that an earlier request left | \
+        test_phase_h_h2c.Crashes.test_a_leftover_new_folder
+    B4 | ledger.restore:replace_repository | os.rename x3 | the new repository takes the place of the lost one, which \
+        is kept | test_phase_h_h2c.Crashes.test_a_restore, test_phase_h_h2c.Crashes.test_a_record
+    B4 | ledger.restore:settle_replacement | os.rename, shutil.rmtree | a replacement that was cut, finished or undone | \
+        test_phase_h_h2c.Crashes.test_a_restore, test_phase_h_h2c.Crashes.test_a_record
+    B4 | ledger.restore:_sync | os.fsync | the folder after each of them, no boundary (H4R6) | -
     B1 | ledger.qualification:Home.settle | publish_private | genesis.json, the pin | GenesisAdmission
     B2 | ledger.qualification:HighWaterStore.advance | publish_private | high-water.json, the mark | EntryAlone
     B3 | ledger.qualification:publish_private | .mkdir, os.open, write_all, os.fsync x2, os.replace, .unlink | \
@@ -391,12 +424,13 @@ DURABLE = _lines("""
     B7 | ledger.qualification:Home.writer | .mkdir | the private home | GenesisPreparation
     B7 | admission.genesis:_make_folder | .mkdir x2, os.fsync | the witness's root and the ledger's folder | \
         GenesisPreparation
-    B7 | admission.genesis:prepare_genesis | write_workspace x5 | the genesis workspace | GenesisPreparation
+    B7 | admission.genesis:prepare_genesis | write_workspace x5 | the genesis workspace; the source of another \
+        preparation with the same proposal is allowed, for it names the same commit | GenesisPreparation
     B7 | admission.genesis:AdmissionHome.write_workspace | publish_private | one of its files | GenesisPreparation
     B7 | scripts.shadow_genesis:write_derivation | write_workspace | derivation.json: one whole file by \
         write_workspace, whose cuts GenesisPreparation has | -
     B7 | scripts.retire_shadow:prepare | write_workspace x2 | retirement.json, then retirement-message.txt: each one \
-        whole file, as above | -
+        whole file, as above; a cut between them | H4c
     B8 | cli:Composition.prepare | create_private x2 | a request's workspace | Workspaces
     B8 | cli:Composition.prepare_recovery | create_private_directory | a recovery's workspace | Workspaces
     B8 | dispatcher.home:DispatcherHome.create_private_directory | _directory x2, create_private, os.rename, \

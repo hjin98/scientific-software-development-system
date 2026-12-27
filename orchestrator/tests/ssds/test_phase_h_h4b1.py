@@ -9,7 +9,6 @@ from __future__ import annotations
 import hashlib
 import importlib
 import json
-import operator
 import re
 import shutil
 import subprocess
@@ -33,7 +32,7 @@ from ssds.core.api.v1 import canonical_json
 from ssds.dispatcher.issue import Issuer
 from ssds.dispatcher.realize import RunnerKey
 from ssds.interface.operations import Refused, qualified
-from ssds.ledger import qualification
+from ssds.ledger import append, qualification
 from ssds.ledger.append import HostKey
 from ssds.ledger.qualification import checkpoint_message, currentness, lineage_witnesses, retirement_message
 from ssds.ledger.read import human_key_id, ledger_ref, read_chain, with_id
@@ -122,12 +121,13 @@ class Covers(Sweeps):
     def stood(self, done: list[Effect], changes: dict[Path, bytes], besides: str = r"\Z.") -> None:
         """The raw state (H4R7): each file that was there has its bytes and its mode, but for ``changes``, whose new ones
         are private; no other is there but the empty locks and exactly the temporary files that the cut left, private
-        too. ``besides`` names those that the sweep itself judges."""
+        too, and a ref's file, with the mode that Git gives. ``besides`` names those that the sweep itself judges."""
 
         now, expected = everything(self.root), everything(self.begun)
+        by_git = (self.product / ".git" / "HEAD").stat().st_mode & 0o777
         for path, data in changes.items():
             name = str(path.relative_to(self.root))
-            expected[name] = (expected.get(name, (0o600,))[0], data)
+            expected[name] = (expected.get(name, (by_git if "refs" in path.parts else 0o600,))[0], data)
         left = {name: now.pop(name) for name in [*now] if name.endswith(".tmp") and not re.search(besides, name)}
         self.assertEqual(sorted(re.sub(r"[0-9a-f]{16,}", "*", Path(name).name) for name in left), temporaries(done))
         self.assertLessEqual({mode for mode, _ in left.values()}, {0o600})
@@ -176,7 +176,7 @@ class Covers(Sweeps):
             with self.subTest(cut=cut, before=step):
                 self.restore()
                 writer = self.started(run, cut, "pause")
-                self.assertEqual(self.paused(writer), step)
+                self.assertEqual(self.paused(writer), (step, whole[:cut]))
                 stands(whole[:cut], False)
                 reader = Child(self, reading)
                 said = reader.hear()
@@ -252,17 +252,16 @@ class Case(Covers, h4a3.Fixture):
         return [self.verdict(led), (held.state, held.head, held.provisional), self.verdict(led.second)]
 
     def reads(self, led: Ledger, moved: int, count: int, said: int = 0) -> None:
-        """H4R8: each reader's whole verdict, and the same without what a cut left: temporary files and loose objects."""
+        """H4R8: each reader's whole verdict, and the same on a copy without a cut's temporary files and loose objects."""
 
         read = RETIRED if said else self.reading(moved, count, SHAPE[led.cls][1])
         expected = [read, read, RETIRED if said else ("ROLLBACK", None, None) if count else ("QUALIFIED", 0, None)]
         self.assertEqual(self.seen(led), expected)
-        kept = self.copy()
-        for path in self.root.rglob("*.tmp"):
-            path.unlink()
-        git(led.repository, "prune", "--expire=now")
-        self.assertEqual(self.seen(led), expected)
-        self.restore(kept)
+        with self.on_a_copy():
+            for path in self.root.rglob("*.tmp"):
+                path.unlink()
+            git(led.repository, "prune", "--expire=now")
+            self.assertEqual(self.seen(led), expected)
 
     def reading(self, moved: int, count: int, q_a: int) -> tuple[str, int | None, int | None]:
         """What a reader finds once the ref has ``moved`` and ``count`` witnesses hold the entry."""
@@ -539,11 +538,10 @@ class Admitting(Genesis):
             body = {"ledger_id": "demo", "position": 0, "prev": None, "host_key_id": key.key_id, "entry_kind": "LIFECYCLE",
                     "obs": None, "lifecycle": with_id(record), "records": []}
             self.assertEqual({k: json.loads(e.data)[k] for k in body}, body)
-            self.assertEqual(path.read_bytes(), e.commit.encode() + b"\n")
             (name, checkpoint), *files = self.kept_at(key, "demo", 0, e).items()
-            changes = {self.folder_ / name: checkpoint} if holds else {}
+            changes = {path: e.commit.encode() + b"\n", **({self.folder_ / name: checkpoint} if holds else {})}
             changes.update({state / name: data for (name, data), there in zip(files, (mark, pin), strict=True) if there})
-        self.stood(done, changes, r"/ledgers/")
+        self.stood(done, changes, r"/ledgers/(?!demo\.git/(refs/|packed-refs))")  # the ledger has no other ref
         return e
 
     def admitted(self, signature: str, rows: dict[str, int], entry: bool = False, held: bool = False) -> None:
@@ -677,9 +675,6 @@ class Keys(Operator):
 class Prepared(Operator):
     """Row B8: an incomplete workspace is admitted as nothing else, and preparing again completes it."""
 
-    #: the files, but the temporary ones, of a folder in which a recovery's workspace was being made
-    UNREAD = r"/recovery/\.[^/]*/[^.]"
-
     def request(self, how: str) -> None:
         human = {"actor": self.human(), "actor_class": "HUMAN", "binding": None}
         record = with_id({**human, **availability()})
@@ -713,9 +708,8 @@ class Prepared(Operator):
             there = {p: data for p, data in files.items() if through(done, "os.link", f" > {p.name}")}
             self.standing(self.led, done, 0, [], 0, more=there)
             if len(there) < len(files) and directory.exists():
-                kept = self.copy()
-                admitted(done, there)
-                self.restore(kept)
+                with self.on_a_copy():
+                    admitted(done, there)
             prepare()
             self.standing(self.led, done, 0, [], 0, more=files)
             admitted(done, files)
@@ -756,11 +750,11 @@ class Prepared(Operator):
             here = files if through(done, "os.rename", " > *") else {}
             # where a write is refused the owner takes the folder away
             gone = here or through(done, "shutil.rmtree", site="prepare_recovery")
-            left = {} if gone else {n: data for n, data in made.items() if through(done, "os.link", f" > {n}")}
-            self.stood(done, here, self.UNREAD)
+            left = {} if gone else {next(directory.parent.glob(".*")) / n: data for n, data in made.items()
+                                    if through(done, "os.link", f" > {n}")}
+            self.stood(done, {**here, **left})
             prepare()
-            self.stood(done, files, self.UNREAD)
-            self.assertEqual({p.name: p.read_bytes() for p in directory.parent.glob(".*/[!.]*")}, left)
+            self.stood(done, {**files, **left})
             self.signed_in(directory, prepared.message)
             position = self.composition.admit_recovery(directory)["position"]
             self.assertEqual(self.verdict(self.led), ("QUALIFIED", position, None))
@@ -963,7 +957,8 @@ class Harness(Entry):
 
         for call, lines in {"git ?": ("verb = 'update-ref'", "_git(repo, [verb, 'refs/heads/x', commit])"),
                             "git hash-object ?": ("flag = '-w'", "_git(repo, ['hash-object', flag, '--stdin'], b'x')"),
-                            "value .replace": ("move = (repo / 'config').replace", "move(repo / 'config')")}.items():
+                            "value .replace": ("move = (repo / 'config').replace", "move(repo / 'config')"),
+                            "value .open": ("opener = (home / 'x').open", "opener('wb').close()")}.items():
             with self.subTest(call):
                 self.assertEqual(self.static(added(*lines)), [
                     f"ledger.append:move_ref: {call}: 1 in the source, 0 in the table"])
@@ -1033,6 +1028,8 @@ class Harness(Entry):
                 (advance(nothing), rows, "kill", "cut 0 of 5, .* went another way, to Effect.site='the end'"),
                 (advance(lambda: other.advance(None, seen, lambda: True)), rows, "kill",
                  "cut 0 of 5, .* went another way, to Effect.*place='ssds-home/state/other'"),
+                (lambda: append.move_ref(led.repository, "other" if over else "one", led.ref, None), {"A4": 1}, "kill",
+                 "cut 0 of 1, .* went another way, to Effect.*refs/ssds/ledger/other"),
                 (advance(nothing), rows, "refuse", "cut 0 of 5, .* went another way, to Effect.site='the end'")):
             over.clear()
             with self.subTest(said), self.assertRaisesRegex(AssertionError, said):
@@ -1057,8 +1054,10 @@ class Table(unittest.TestCase):
             with self.subTest(site, where=where):
                 module, _, name = where.partition(".") if "." in where else (__name__.rpartition(".")[2], "", where)
                 if where not in ("-", "H4b-2", "H4c"):  # a class, or one of its tests
-                    named = operator.attrgetter(name)(importlib.import_module(f"{__package__}.{module}"))
-                    self.assertTrue(name.rpartition(".")[2].startswith("test_") or issubclass(named, unittest.TestCase))
+                    case, _, test = name.partition(".")
+                    named = getattr(importlib.import_module(f"{__package__}.{module}"), case)
+                    self.assertTrue(issubclass(named, unittest.TestCase))
+                    self.assertIn(test, [*unittest.defaultTestLoader.getTestCaseNames(named), ""])
 
     def test_a_table_that_is_not_the_source(self) -> None:
         line = next(line for line in DURABLE if line.site == "ledger.append:move_ref")

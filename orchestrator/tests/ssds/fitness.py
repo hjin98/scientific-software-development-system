@@ -537,7 +537,7 @@ def durable_calls(src: Path, shared: frozenset[str], *scripts: Path) -> dict[str
                 last = node.attr if isinstance(node, ast.Attribute) else ""
                 if known:
                     what = f"value {min(known).rpartition('.')[2] if known <= writers else min(known)}"
-                elif not names and reaches and last in MUTATING_METHODS | methods:
+                elif not names and reaches and last in MUTATING_METHODS | methods | {"open"}:
                     what = f"value .{last}"
                 children = [node.value] if isinstance(node, ast.Attribute) and not names else []
             else:
