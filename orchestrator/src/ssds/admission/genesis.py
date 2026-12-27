@@ -812,9 +812,6 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str, *,
     signer = next((k for k in humans if verify_sshsig(k, message, signature)), None)
     if signer is None:
         raise GenesisRefused(["the genesis approval signature does not verify under a registered human key"])
-    prepared = _digest(files["proposal.json"])  # a preparation over an older one was cut; an earlier SSDS named none
-    if (source["baseline_commit"], source.get("proposal", prepared)) != (genesis["fields"]["baseline_commit"], prepared):
-        raise GenesisRefused(["the prepared files are of two preparations: prepare this genesis again and sign that one"])
     here = str(home.witness_root)
     for there in (w["location"] for w in genesis["fields"]["witnesses"]["witnesses"]):
         if there != here:  # as text: two homes that share one mounted medium have two locks
@@ -837,6 +834,9 @@ def admit_genesis(home: "AdmissionHome", ledger_id: str, signature: str, *,
         problems.append(f"policy: {exc}")
     if problems:
         raise GenesisRefused(problems)
+    prepared = _digest(files["proposal.json"])  # a preparation over an older one was cut; an earlier SSDS named none
+    if (source["baseline_commit"], source.get("proposal", prepared)) != (genesis["fields"]["baseline_commit"], prepared):
+        raise GenesisRefused(["the prepared files are of two preparations: prepare this genesis again and sign that one"])
 
     try:
         home.check(ledger_id)  # again before the first write of all, the lock's own file
