@@ -3445,6 +3445,91 @@ text again first?" The first was recommended. The stakeholder answered "Yes, bui
 
 It authorizes no merge, no push and no use of a real ledger.
 
+**216. The damaged copy, shared logs, and three more parts (2026-12-25).** Claude Opus 5.6 asked: "Should I go with my recommendation on all three: repair the damaged-copy rule once more, document the shared-log limit without adding a
+check, and build H7d, H7e and H4's second part once their Claude check passes?" Each had been put with its alternative: to leave the damaged-copy rule out of Phase H; to refuse a scratch repository whose log files are shared; one more
+Codex round on the three plans first. The stakeholder answered "Yes to all three".
+
+- **SD-413 (H2c, HR31):** the rule for a lost or damaged replica is repaired once more, in the sentence that the check of revision 87 found (its B2), and then checked by Claude. SD-409's order stands: it is built last and separately.
+- **SD-414 (Q-H6-2):** option (a). A scratch repository made with hard links shares the product's log files, and a write to it can append lines to the product's Git log; no file, commit or ref of the product changes. This is disclosed as a limit. No check is added.
+- **SD-415:** parts H7d, H7e and H4a-2 count as cleared to build once their repaired text has passed Claude's check. Codex then checks the built code. SD-407's limits stand.
+
+They authorize no merge, no push and no use of a real ledger.
+
+**217. Malformed project files, and a recovery from an old copy (2026-12-25).** Claude Opus 5.6 put two decisions. "H7b, malformed project files: (a) refuse them clearly and raise SSDS's rule version, (b) keep every result as it is today
+through a much larger change, or (c) leave both problems as documented limits." "H7d, recovering from an old copy: (a) keep the refusal and document the limit, or (b) add an extra lookup." It asked: "Should I go with (a) for both, as I
+recommend, or would you choose differently for either one?" The stakeholder answered "Yes to both".
+
+- **SD-416 (Q-H7-3, H7b):** option (a). A manifest's kind, role, part_of, relation type and object, and its sdg and invariant ids must be text, and a specification's numbers have a generous bound on their size. Anything else is a clear
+  refusal. The derivation version is raised to mark the change.
+- **SD-417 (H7d):** option (a). H7R4 keeps refusing a witness address that is not in force on the chain read, and its message names `--witnesses`. The limit is disclosed in its full width: it is met when a loss is recovered from a copy that is
+  older than a change of the witnesses, by a step back over a change that took effect, and with `--from` naming a side that does not have the change. The stakeholder was first told of the older copy only, and of the other two cases later the same day.
+
+They authorize no merge, no push and no use of a real ledger.
+
+**218. One line more in H2b (2026-12-25).** The third check of the built part H2b was NO-PASS on one fault: another chain in the ledger's own repository that lacks an object stopped every recovery that chooses a source. Claude Opus 5.6 asked:
+"H2b: may I make the one-line fix, with one short Claude check and then Gemini's review, or should I pause H2b?" and recommended the fix. The stakeholder answered "Yes, fix it".
+
+- **SD-418:** the one-line repair is made, checked once by Claude, and the whole of H2b is then reviewed by Gemini. The other decision asked for in the same message (part H9, a Git that was stopped) is open.
+
+It authorizes no merge, no push and no use of a real ledger.
+
+**219. Amendment A25 is accepted (2026-12-26).** Claude Opus 5.6 put A25 revision 3 (blob `191cd443`) to the stakeholder: a commit with a file name that SSDS cannot represent is not absorbed. It said that Codex accepts the rule, that
+Codex's last verdict was still NO-PASS on wording, that revision 3 takes up Codex's words, and that nobody had checked revision 3 again. It asked: "Do you accept amendment A25 (the file-name rule) as written in revision 3 (which I recommend),
+so that I apply it to the Manual and its catalogue on my branch and build H6c, or do you want one more check first?" The stakeholder answered "Accept the text".
+
+- **SD-419:** A25 revision 3 is accepted and applied to the Manual, the catalogue and the G2 register (revision 24, row S-49) on the detailing branch. This answers SC-H6-PATH in the text and ends the wait of SD-410: part H6c may be built under SD-407,
+  on a branch of its own and on fixture ledgers only.
+
+It authorizes no merge, no push and no use of a real ledger.
+
+**220. The limit of H7b for older ledgers (2026-12-26).** Q-H7-4 asked what happens to an older ledger whose project description file (the manifest) has identifiers that are not text, which H7b now refuses. Claude Opus 5.6 put it as: "should I accept the limit that an older
+ledger with non-text identifiers in its project description file can stop for good (a, which I recommend), or keep the old reading for old entries (b)?" It said that with (a) it would ask to check the mdstats pilot's file once, read-only, before any merge, and that (b)
+takes more code. It then asked: "For H7b, do you accept that some rare older ledgers can stop for good?" The stakeholder answered "Accept the limit".
+
+- **SD-420 (Q-H7-4, H7b):** option (a). The limit is accepted and disclosed. Before H7b is merged, the stakeholder is asked for one read-only check of the pilot's manifest.
+
+It authorizes no merge, no push, and no reading of the pilot's files.
+
+**221. A Git that was stopped while SSDS was reading (2026-12-26).** Claude Opus 5.6 asked: "H9g: if Git was stopped while SSDS was reading, may SSDS record nothing more until it is started again? I recommend yes; the alternative is to keep today's rules."
+It was the only other decision open in that message. The stakeholder, having answered item 220, wrote "Also accept recommended for other decisions."
+
+- **SD-421 (part H9h of the plan, rule H9R11; called H9g in the question):** yes. The rule is built under SD-407 once its text has passed both model families' checks. If the next round of checks fails, it stays a known limit.
+
+It is not read as an answer to questions that had not been put to the stakeholder. It authorizes no merge, no push and no use of a real ledger.
+
+**222. Nine open questions of Phase H (2026-12-26).** Claude Opus 5.6 listed nine questions with a recommendation each and asked: "Do you accept my recommendation on all nine questions?" The stakeholder answered "Accept all nine". In the order and words of the list:
+
+- **SD-422 (Q-H2-1, main copy outside the SSDS folder):** "don't build it." Option (a): `REPLICA_REDESIGNATION` stays refused and is reported as unsupported.
+- **SD-423 (Q-H2-2, copies holding entries the ledger gave up):** "warn each time, keep nothing." Option (a).
+- **SD-424 (Q-H2-3, an old human key after a faulty entry):** "it may approve the recovery, only when no other key can and it was never recorded as compromised." Option (a), with both cases as the plan states them.
+- **SD-425 (Q-H9-1, disk space estimates):** "they may stay slightly too low." A known limit.
+- **SD-426 (Q-H7-1, more password and token types):** "recognize them, after searching the real ledgers first. I'd ask you before that search." The search is not authorized by this answer.
+- **SD-427 (Q-H7-2, an old witness address with a password in it):** "SSDS may copy it to new witnesses, as today. The password must be revoked."
+- **SD-428 (Q-H3-1, a Git witness on this computer):** "a record counts as accepted once SSDS has written it there." Option (a).
+- **SD-429 (part H9h, rule H9R11, called H9g in the question):** "let Gemini check the repaired text once, and build it only if that passes." Otherwise it is a known limit.
+- **SD-430 (part H2d):** "narrow it so it never adds a refusal, and only adds the warning to refusals SSDS already makes. After one Claude check of that text I build it, and Codex checks the code."
+
+It authorizes no merge, no push, no use of a real ledger and no search of one.
+
+**223. One read-only check of the two real ledgers (2026-12-26).** Claude Opus 5.6 asked for one read-only check, run once in the stakeholder's terminal, of the shadow ledger in `~/.ssds`, the pilot's ledger and the pilot's project description file (`.ssds/manifest.toml`), showing only counts and entry numbers and never the text it finds. The stakeholder answered "Yes, run it". That covers this one run and no other use of a real ledger.
+- **SD-431:** the check that SD-426 asks for before more token shapes are recognized, and the one that SD-420 asks for before H7b is merged, are done. A first start found three ledgers in `~/.ssds`, two of them retired, and read nothing; the check then named `ssdp-shadow-3`.
+- *Result.* `ssdp-shadow-3`: 1,058 entries, 17,052 Git objects read. `mdstats-pilot`: 132 entries, 5,527 objects read. In neither was any of the eleven token shapes of Q-H7-1 found, nor any of their wider forms. The pilot's branches hold one version of the manifest, and H7b's version of the program reads it as today's does. The files of both ledgers were the same before and after.
+- *Limits.* The check knows the shapes it was given; a secret of another kind would not show. It says nothing about the two retired ledgers or about entries admitted later.
+
+**224. Interrupted entries, and the false alarms of the new token types (2026-12-26).** Claude Opus 5.6 put two decisions with a recommendation each and asked: "Accept both recommendations, on interrupted entries and on H7g?" The stakeholder answered "Accept both". In the order and words of the list:
+
+- **SD-432 (Q-H4-1, with the SERIOUS CHALLENGE SC-H4-1):** "let SSDS finish an entry it was interrupted while writing, if enough witnesses answer and nothing contradicts it." Option (a). The message named its cost: "In one rare case, an entry could count as valid for a while and then be dropped, if a second copy of the ledger's data is being used to drop it at the same time." Rule H4R1 therefore applies, and it replaces HR11's last sentence and F61's paragraph on a partly held entry, for this host's own entry. SC-H4-1 is answered. It closes when part H4a-3 is built and qualified; until then no `TEAM` or `HARDENED` ledger is used.
+- **SD-433 (part H7g, the eleven token types of SD-426):** "keep the extra token types as built, and list the harmless texts they refuse as a known limit." This answers the SERIOUS CHALLENGE that the GPT-family review raised to H7R4's PGP row: the row stays, although a text that only quotes the header of a PGP private key is refused. The same review's two other cases are kept with it: a name made of `ASIA` and sixteen capitals or digits, and a Redis address whose password is masked with asterisks. The older patterns refuse the same kinds of text.
+
+It authorizes no merge into the working branch, no push and no use of a real ledger.
+
+**225. The rule for a lost or damaged copy, a third repair (2026-12-26).** While reading HR31 before building it, the GPT-family reviewer noted a gap, and Claude Opus 5.6 confirmed it on the text: where the ledger's ref is gone, HR31 looks only at what a checkpoint reaches, so a signed entry that is still in the folder and that no witness holds could be dropped without a word. Items 213 and 216 had each allowed one named repair, so Claude Opus 5.6 asked: "Should I repair the damaged-copy rule once more and then build H2c?" The alternative put was to leave H2c out as a known gap. The stakeholder answered "Repair and build".
+
+- **SD-434 (H2c, HR31):** where the ref names no commit that can be read, SSDS looks at every commit still in the folder. The cost was named: "A harmless leftover entry could then also stop the replacement until a person looks at it." Claude checks the sentence, then the part is built, and the other model family checks the code. SD-409's order stands: H2c is built after the other parts of step H2, and they are built.
+- *The author's reading, not the stakeholder's words.* Claude's check found that the same gap opens where the ref names a commit that does not read as an entry of this ledger signed by the Admission key of the genesis. HR31 looks at every commit in the folder there too, with the same purpose and the same cost. The stakeholder was told so afterwards, with the choice to keep to a lost ref only.
+
+It authorizes no merge, no push and no use of a real ledger.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
