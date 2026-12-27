@@ -10,10 +10,13 @@ instruction (T3), content that would act if it were loaded (T2) and views."""
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import importlib
 import inspect
+import itertools
 import json
+import os
 import re
 import shutil
 import unittest
@@ -35,7 +38,7 @@ from ssds.analyzers.classify import propose
 from ssds.content import Entry
 from ssds.core.api.v1 import canonical_json
 from ssds.derivation import consequences
-from ssds.interface.render import GATE_DISPLAYED, GATE_OVERSIZE, gate_core_display
+from ssds.interface.render import GATE_DISPLAYED, GATE_HIT, GATE_OVERSIZE, gate_core_display
 from ssds.ledger.evolution import read_declarations
 from ssds.ledger.qualification import RECOVERY_RECORDS, RETIREMENT_FILE, WitnessModel, deployment
 from ssds.ledger.read import human_key_id, ledger_ref, lifecycle_message, read_chain, with_id
@@ -45,6 +48,8 @@ from ssds.ledger.signatures import HostKey
 from ._fixtures import commit, git, human_key, record, sshsig
 from . import test_admission_genesis as geneses
 from . import test_admission_requests as requests
+from . import test_gate_core_c1 as c1
+from . import test_gate_lift_l3d as l3d
 from . import test_gate_lift_l8i_release as l8i
 from . import test_gate_lift_l9h_adoption as l9h
 from . import test_gate_source_schema2 as schema2
@@ -115,12 +120,21 @@ STEPPED = Refusal("route", AdmissionHalted, r"the source is refused: a step back
 RETIREMENT = Refusal("retirement", RetirementRefused, r"the ledger is retired: .*")
 UNSIGNED = Refusal("approval", GenesisRefused, "the genesis approval signature does not verify under a registered human key")
 
-IN_PLACE, STEP_BACK, FROM, OVER_LOST, NEW_HOME = (
-    "in place", "a step back with --head", "with --from", "with --from over a lost replica",
-    "with --from and --genesis in a new home")
+IN_PLACE = "in place"
+#: The ways that a recovery has beside "in place", by what the gate branches on (``_admit_on_side``, ``_replacing``,
+#: ``_opened``, ``_judged_on_side``): whether the source has a path, whether the replica reads (HR31), whether the home has a
+#: pin where it does not, and whether HR34 lets the key approve. HR34 matters where there are two sides, so neither in place
+#: nor over a replica that does not read, and with ``--from`` the same line decides as with ``--head``. Three more
+#: differences reach no other path: ``--head`` beside ``--from`` says where the source ends, ``--genesis`` over a replica
+#: that reads is only compared, and under ``--from`` a folder that is damaged and not gone is only looked through.
+WAYS = STEP_BACK, EXCUSED, FROM, OWN_PART, OWN_PART_NEW_HOME, OVER_LOST, NEW_HOME = (
+    "a step back with --head", "a step back with --head, by a key that HR34 excuses", "with --from",
+    "with --head over a damaged replica", "with --head and --genesis over a damaged replica in a new home",
+    "with --from over a lost replica", "with --from and --genesis in a new home")
 
-#: The ways that a recovery has beside "in place" (HR13, HR25, HR31).
-WAYS = {(CHANGE, STEP_BACK), *((kind, how) for kind in (LOSS, RESOLUTION) for how in (STEP_BACK, FROM, OVER_LOST, NEW_HOME))}
+#: What is no row, and why: ``Elsewhere`` and ``Replaced`` ask for each.
+NO_ROW = {(CHANGE, how): "a redesignation continues the replica's own chain, so no other copy is taken with it (HR26)"
+          for how in (FROM, OVER_LOST, NEW_HOME)}
 
 #: By kind, with the action of a key's record, and by how the record is handed in. What is no record of a recovery takes no
 #: ``--from``: ``Elsewhere.test_no_other_kind_takes_a_source`` asks for each.
@@ -141,13 +155,12 @@ TABLE: dict[tuple[str, str], dict[str, Refusal | NotThere]] = {
     ("SCHEMA_MIGRATION", IN_PLACE): cells(ALONE),
     ("RULESET_ADOPTION", IN_PLACE): cells(ALONE),
     (CHANGE, IN_PLACE): cells(ALONE),
-    (CHANGE, STEP_BACK): cells(BOTH, replay=STEPPED),
     (LOSS, IN_PLACE): cells(ALONE, replay=state(LOSS)),
-    **{(LOSS, how): cells(BOTH, replay=SPENT) for how in (FROM, OVER_LOST, NEW_HOME)},
-    (LOSS, STEP_BACK): cells(BOTH, replay=STEPPED),
     (RESOLUTION, IN_PLACE): cells(ALONE, replay=state(RESOLUTION)),
-    **{(RESOLUTION, how): cells(BOTH, replay=SPENT) for how in (FROM, OVER_LOST, NEW_HOME)},
-    (RESOLUTION, STEP_BACK): cells(BOTH, replay=STEPPED),
+    **{(kind, how): cells(BOTH, replay=STEPPED) for kind in (CHANGE, LOSS, RESOLUTION)
+       for how in (STEP_BACK, OWN_PART, OWN_PART_NEW_HOME)},
+    **{(kind, EXCUSED): cells(ALONE, unregistered=BOTH, retired=BOTH, replay=STEPPED) for kind in (CHANGE, LOSS, RESOLUTION)},
+    **{(kind, how): cells(BOTH, replay=SPENT) for kind in (LOSS, RESOLUTION) for how in (FROM, OVER_LOST, NEW_HOME)},
     ("LINEAGE_RETIREMENT", IN_PLACE): cells(ALONE, replay=RETIREMENT),
     # no approval opens these
     ("TRUST_MECHANISM_CHANGE", IN_PLACE): closed(
@@ -157,16 +170,14 @@ TABLE: dict[tuple[str, str], dict[str, Refusal | NotThere]] = {
 
 #: The other cases of §3.9 that H7f takes up, each with the older tests that hold it. In none of them does the gate refuse
 #: a record: each test compares what its case is about, which is an admission, what is shown, or a class. The refusals that
-#: older tests look at by the ref, the mark and the witnesses alone are run here, with every file compared.
+#: older tests look at by the ref, the mark and the witnesses alone are run here, with every file compared; so are the older
+#: tests of a locator (``Inert``) and of a showing refused for a secret (``Secret``), which compared a text or a count.
 HELD: dict[str, tuple[str, ...]] = {
     "report.json edited after the signature": (
         "test_phase_h_h7e.RecoveryFiles.test_recovery_judges_before_attempting_to_show_a_report",),
     "T3 in a finding": ("test_gate_core_slice2.Core.test_g12_retained_instruction_like_artifact_is_inert_and_disclosed",
                         "test_gate_core_c1.Display.test_c1_p5_g12_named_prefix_display_checked_inert_and_late_unknown"),
-    "T3 in a locator": ("test_gate_lift_l3d.NoAuthorToken.test_a_review_brief",),
     "T2, a pickle": ("test_phase_g_step3.ContentClass.test_a_planted_pickle_is_never_loaded",),
-    "a view of an object with a secret": (
-        "test_gate_core_c1.CredentialGenesis.test_c1_n4_pre_repair_hit_is_never_displayed_and_the_showing_is_refused",),
     "a view of a lifecycle entry's object": (
         "test_gate_core_c1.NoResult.test_entry_unscanned_object_is_withheld_with_the_limitation",)}
 
@@ -186,8 +197,9 @@ class Table(unittest.TestCase):
         actions = inspect.getclosurevars(KINDS["KEY_LIFECYCLE"].fields["action"]).nonlocals["allowed"]
         self.assertEqual(actions, ACTIONS)
         names = (LIFECYCLE_TIER - {"KEY_LIFECYCLE"}) | {f"KEY_LIFECYCLE {action}" for action in actions}
-        self.assertEqual({kind for kind, _ in WAYS}, RECOVERY_RECORDS)
-        self.assertEqual(set(TABLE), {(name, IN_PLACE) for name in names} | WAYS)
+        self.assertEqual(set(TABLE) & set(NO_ROW), set())
+        self.assertEqual(set(TABLE) | set(NO_ROW),
+                         {(name, IN_PLACE) for name in names} | set(itertools.product(RECOVERY_RECORDS, WAYS)))
         self.assertEqual(sorted(RUN), sorted(TABLE))
         for where, row in TABLE.items():
             self.assertEqual(tuple(row), FORMS, where)
@@ -367,6 +379,7 @@ class Rows(Judged, h2c.Fixture, h2e.Approval):
 
         def gate(rec, signature) -> int:
             return led.admission().admit_lifecycle(rec, signature, None, source=prepared.source,
+                                                   excused=prepared.showing["excused"],
                                                    objects={} if prepared.scope is None else {"scope": prepared.scope})
 
         return Offer(led.name, (follows["position"], follows["digest"]), rec, (
@@ -641,6 +654,40 @@ class Sides(Rows):
         led.read()
         self.recovery(led, CHANGE, STEP_BACK, Source(None, kept.commit), led.witnesses(led.cls, "m"), (genesis.digest,))
 
+    def excused(self, kind: str, *holders: str) -> None:
+        """The approver's key was replaced after the fault that the record steps back from."""
+
+        led = self.peopled("TEAM")
+        *_, kept = led.chain().entries
+        self.fault(led)
+        led.hold(self.changed(led, self.revoking("ROTATE")), *holders)
+        self.recovery(led, kind, EXCUSED, Source(None, kept.commit))
+
+    @row(CHANGE, EXCUSED)
+    def test_a_change_by_a_key_that_is_excused(self) -> None:
+        """A change stopped before its new set held it, and over it one witness of that set has what replaces the key."""
+
+        led = self.peopled("TEAM")
+        led.admit(led.redesignation(led.witnesses("TEAM", "b")))
+        led.read()
+        led.silence("b0", "b1", "b2")
+        change = self.prepared(led, CHANGE, witnesses=led.witnesses("TEAM", "c"))
+        with Durable(7)(), self.assertRaises(Killed):
+            self.admitted(led, change)
+        genesis, *_, kept, _ = led.chain().entries
+        led.silence("a0", "a1", "a2")
+        self.changed(led, self.revoking("ROTATE"), "c0")
+        led.rewind()
+        self.recovery(led, CHANGE, EXCUSED, Source(None, kept.commit), led.witnesses("TEAM", "m"), (genesis.digest,))
+
+    @row(LOSS, EXCUSED)
+    def test_a_loss_by_a_key_that_is_excused(self) -> None:
+        self.excused(LOSS)
+
+    @row(RESOLUTION, EXCUSED)
+    def test_a_resolution_by_a_key_that_is_excused(self) -> None:
+        self.excused(RESOLUTION, "a0")
+
 
 class Elsewhere(Rows):
     def test_no_other_kind_takes_a_source(self) -> None:
@@ -764,6 +811,64 @@ class Replaced(Rows):
                 (folder / "source.json").write_bytes(now)
         self.assertEqual(self.told(led, directory, genesis=genesis)["position"], 3)
         self.assertEqual(led.home.pinned(led.name).digest, genesis)
+
+    def test_a_change_takes_no_copy(self) -> None:
+        led, source = self.older()
+        for new in (False, True):
+            with self.subTest(new_home=new):
+                genesis, last = self.moved(led) if new else None, read_chain(source, led.name).entries[-1]
+                rec = record(CHANGE, target=None, actor=self.human(), fields={})
+                signature = sshsig(self.private, lifecycle_message(led.name, last.position + 1, last.digest, rec))
+                before = self.raw()
+                with self.assertRaisesRegex(EntryInvalid, "it takes no source but a step back"):
+                    led.admission().admit_lifecycle(rec, signature, None, source=Source(source, genesis=genesis))
+                self.assertEqual(self.raw(), before)
+
+    def own_part(self, kind: str, how: str) -> None:
+        """The replica's last entry is broken: one that all hold, or a change of the set that one old witness holds and none
+        of its own. For a change the other old ones are silent."""
+
+        led = self.peopled("TEAM")
+        *_, kept = led.chain().entries
+        if kind == LOSS:
+            torn = self.grow(led)
+            led.read()
+        else:
+            torn = led.append(led.changing(led.witnesses("TEAM", "b")))
+            led.hold(torn, "a0")
+            led.silence(*("a1", "a2") if kind == CHANGE else ())
+        self.broken(self.object(led, torn.commit))
+        genesis, folder = None, led.repository
+        if how == OWN_PART_NEW_HOME:
+            genesis = self.moved(led)
+            led.repository.parent.mkdir(exist_ok=True)
+            folder.rename(led.repository)
+        self.recovery(led, kind, how, Source(None, kept.commit, genesis),
+                      led.witnesses("TEAM", "c") if kind == CHANGE else None)
+
+    @row(LOSS, OWN_PART)
+    def test_a_loss_from_the_replicas_own_part(self) -> None:
+        self.own_part(LOSS, OWN_PART)
+
+    @row(LOSS, OWN_PART_NEW_HOME)
+    def test_a_loss_from_the_replicas_own_part_in_a_new_home(self) -> None:
+        self.own_part(LOSS, OWN_PART_NEW_HOME)
+
+    @row(RESOLUTION, OWN_PART)
+    def test_a_resolution_from_the_replicas_own_part(self) -> None:
+        self.own_part(RESOLUTION, OWN_PART)
+
+    @row(RESOLUTION, OWN_PART_NEW_HOME)
+    def test_a_resolution_from_the_replicas_own_part_in_a_new_home(self) -> None:
+        self.own_part(RESOLUTION, OWN_PART_NEW_HOME)
+
+    @row(CHANGE, OWN_PART)
+    def test_a_change_from_the_replicas_own_part(self) -> None:
+        self.own_part(CHANGE, OWN_PART)
+
+    @row(CHANGE, OWN_PART_NEW_HOME)
+    def test_a_change_from_the_replicas_own_part_in_a_new_home(self) -> None:
+        self.own_part(CHANGE, OWN_PART_NEW_HOME)
 
     @row(LOSS, OVER_LOST)
     def test_a_loss(self) -> None:
@@ -999,6 +1104,16 @@ class Inert(Rows):
         self.assertEqual(led.chain().entries[1].lifecycle["fields"]["key"]["public_key"], line, "kept as it was given")
         self.assertEqual(self.told(led, self.signs(directory))["position"], 2)
 
+    def test_a_text_in_a_locator(self) -> None:
+        """T3: the older test, run in the product and with a ledger's home as the user's, changes no file of theirs."""
+
+        led = self.ledger()
+        led.read()
+        before = self.raw()
+        with contextlib.chdir(self.product), mock.patch.dict(os.environ, {"SSDS_HOME": str(led.home.root)}):
+            l3d.NoAuthorToken("test_a_review_brief").test_a_review_brief()
+        self.assertEqual(self.raw(), before)
+
     def test_content_that_would_act_if_it_were_loaded(self) -> None:
         """T2: each would make a folder, and does where this test itself loads it."""
 
@@ -1020,30 +1135,48 @@ class Inert(Rows):
                 marker.rmdir()
 
 
+class Secret(c1.CredentialGenesis):
+    def prepare(self):
+        """The older test sees it refused, and counts the entries."""
+
+        before = Judged.raw(self)
+        try:
+            return super().prepare()
+        finally:
+            now = Judged.raw(self)
+            changed = sorted(name for name in now.keys() | before.keys() if now.get(name) != before.get(name))
+            self.assertFalse(changed, "a refused showing changes no file")
+
+
 class Views(geneses.GenesisFixture):
-    def shown(self, digest: str, data: bytes, entry) -> None:
-        """At the bound an object is shown whole; one byte more, and no part of it is."""
+    def shown(self, digest: str, data: bytes, entry, hit: bool = False) -> None:
+        """At the bound an object is shown whole; one byte more, and no part of it is. A ``hit`` withholds it in any case,
+        and every reason is given."""
 
         over = len(data) > 1 << 20
         state = SimpleNamespace(n=1, h=SimpleNamespace(chain=SimpleNamespace(entries=(entry,))))
         ref = {"store": "LEDGER", "digest": digest}
         shown, = gate_core_display(state, {"disclosures": {"rows": [{
             "source_record": digest, "source_state": "RETAINED_UNTYPED", "artifact_ref": ref}]}})
-        check = None if over and entry.entry["entry_kind"] == "ADMISSION" else "NO_HIT"
+        check = None if over and entry.entry["entry_kind"] == "ADMISSION" else "HIT" if hit else "NO_HIT"
+        reason = GATE_OVERSIZE if not hit else GATE_HIT + (
+            "; the object is over the bound of one object of a request (§25.4)" if over else "")
         self.assertEqual(shown, {
             "digest": digest, "size": len(data), "encoding": "utf-8", "sources": [digest], "check": check,
             "source_state": "RETAINED_UNTYPED", "artifact_ref": ref, **(
-                {"display": "WITHHELD", "limitation": GATE_OVERSIZE} if over else
+                {"display": "WITHHELD", "limitation": reason} if over or hit else
                 {"display": "SHOWN", "label": GATE_DISPLAYED, "bytes": data.decode()})})
 
     def test_the_policy_of_a_genesis_over_the_bound_is_withheld(self) -> None:
         """A genesis bounds no policy, and what is derived from it reads the whole."""
 
-        for over in (0, 1):
-            with self.subTest(over=over):
-                text = 'schema = 1\n[domains.D3]\ngates = ["ordinary"]\n#'
+        for over, hit in itertools.product((0, 1), (False, True)):
+            # a ledger from before the genesis was scanned holds a secret
+            older = mock.patch("ssds.admission.genesis._object_problems", return_value=[]) if hit else contextlib.nullcontext()
+            with self.subTest(over=over, hit=hit), older:
+                text = f'schema = 1\n[domains.D3]\ngates = ["ordinary"]\n# {c1.SYNTHETIC if hit else ""} #'
                 (self.product / ".ssds" / "policy.toml").write_text(text + "x" * ((1 << 20) + over - len(text)))
-                name = f"demo{over}"
+                name = f"demo{over}{hit:d}"
                 prepared = prepare_genesis(self.spec(ledger_id=name, baseline_commit=commit(self.product, name)),
                                            self.home, self.trees)
                 self.assertEqual(prepared.problems, ())
@@ -1051,7 +1184,7 @@ class Views(geneses.GenesisFixture):
                 chain = read_chain(admitted.repository, name)
                 entry, = chain.entries
                 digest = entry.lifecycle["ruleset"]["policy"]
-                self.shown(digest, entry.objects[digest], entry)
+                self.shown(digest, entry.objects[digest], entry, hit)
                 self.assertEqual(consequences(chain, self.trees).s.policy.domains,
                                  {"D3": {"gates": ["ordinary"]}})
 

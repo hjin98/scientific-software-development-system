@@ -145,6 +145,7 @@ def _json(value: Any) -> str:
 GATE_UNCHECKED = "retained bytes not shown: §24.1 entry check not established"
 GATE_HIT = "retained bytes not shown: §24.1 check hit; a §24.2 human-gated security incident is owed"
 GATE_OVERSIZE = "retained bytes not shown: the object is over the bound of one object of a request (§25.4)"
+GATE_HIT_OVERSIZE = f"{GATE_HIT}; {GATE_OVERSIZE.partition(': ')[2]}"
 #: The label separating displayed bytes from the signed ``ssds-gate-core/1`` (§4.3).
 GATE_DISPLAYED = "displayed retained bytes, resolved at the named prefix: not part of the signed core"
 
@@ -191,8 +192,8 @@ def gate_core_display(state: Any, core: dict) -> list[dict[str, Any]]:
             out.update({"display": "SHOWN", "label": GATE_DISPLAYED,
                         "bytes": text if text is not None else base64.b64encode(data).decode("ascii")})
         else:
-            out.update({"display": "WITHHELD", "limitation": GATE_HIT if check == "HIT" else
-                        GATE_OVERSIZE if over else GATE_UNCHECKED})
+            out.update({"display": "WITHHELD", "limitation": GATE_HIT_OVERSIZE if check == "HIT" and over else
+                        GATE_HIT if check == "HIT" else GATE_OVERSIZE if over else GATE_UNCHECKED})
     return list(shown.values())
 
 
@@ -1414,5 +1415,5 @@ def _contract_json(contract: Any) -> dict[str, Any]:
             "obligations": [[o.id, repr(o.verifier)] for o in contract.obligations], "slots": list(contract.slots)}
 
 
-__all__ = ["Brief", "Doctrine", "GATE_DISPLAYED", "GATE_HIT", "GATE_OVERSIZE", "GATE_UNCHECKED", "NOT_ISSUED", "Renderer",
-           "brief_digest", "gate_core_display"]
+__all__ = ["Brief", "Doctrine", "GATE_DISPLAYED", "GATE_HIT", "GATE_HIT_OVERSIZE", "GATE_OVERSIZE", "GATE_UNCHECKED",
+           "NOT_ISSUED", "Renderer", "brief_digest", "gate_core_display"]
