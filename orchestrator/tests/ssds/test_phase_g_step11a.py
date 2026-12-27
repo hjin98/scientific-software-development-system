@@ -436,7 +436,7 @@ class FsmonitorFalse(unittest.TestCase):
             self.assertTrue(mark.exists(), "the mutant runs a program named false")
 
 
-def old_fetch(ledger_repo, source_repo, commits) -> None:
+def old_fetch(ledger_repo, source_repo, commits, _locks) -> None:
     """The fetch as it was before GR41, by the command and environment the ledger's runner had before Phase H HR7: the
     user's ``HOME`` and configuration, hooks and every transport."""
 
