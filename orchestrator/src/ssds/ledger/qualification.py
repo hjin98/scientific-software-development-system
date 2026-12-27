@@ -26,8 +26,9 @@ from typing import Any
 from ssds.core.api.v1 import canonical_json
 
 from .read import (HARDENED, WITNESS_HISTORY_BOUND, WITNESS_TIMEOUT, Chain, ChainRejected, LedgerEntry, WitnessDeadline, WitnessGitUnavailable,
-                   WitnessMetadata, WitnessUnreachable, _Objects, entry_digest, git_environment, is_digest, is_unit,
-                   ledger_head, witness_cause, witness_preflight, witness_ref, witness_tip)
+                   WitnessMetadata, WitnessUnreachable, _WITNESS_REF, _Objects, entry_digest, git_environment, is_digest,
+                   is_unit, ledger_head, witness_cause, witness_git, witness_git_error, witness_preflight, witness_ref,
+                   witness_tip)
 from .schema import ABANDONED, WITNESS_SET, nested_violations
 from .signatures import CHECKPOINT_DOMAIN, entry_message, verify_host
 
@@ -448,6 +449,11 @@ class FileWitness:
         except OSError as why:
             return None, why
 
+    def stored(self, ledger_id: str, name: str) -> bytes:
+        """The exact bytes of a file that the witness keeps for the ledger; ``OSError`` where they cannot be read."""
+
+        return read_whole(self.directory(ledger_id) / name, WITNESS_FILE_BOUND)
+
     def unmounted(self, ledger_id: str) -> bool:
         """Whether the root is there without the ledger's folder, as an empty mount point is while its medium is away
         (Phase H H3R8). A folder that is there and cannot be looked at is not this."""
@@ -587,6 +593,62 @@ class GitWitness:
 
     def statement(self, ledger_id: str) -> RetirementStatement | Unjudged | None:
         return self._snapshot(ledger_id).retirement
+
+    def stored(self, ledger_id: str, name: str) -> bytes:
+        """The selected bytes of a file that :meth:`names` lists."""
+
+        return self._snapshot(ledger_id).files[name]
+
+    def shared(self) -> str | None:
+        """Why the store, which answered, does not serve witnesses alone, or None (Phase H H3R9): it has a ref elsewhere,
+        or Git does not list its refs whole. It is never asked of a set in force."""
+
+        try:
+            found = witness_git(self.root, ["for-each-ref", "--format=%(refname)"], time.monotonic() + WITNESS_TIMEOUT,
+                                limit=1 << 20)
+        except (ChainRejected, OSError) as why:
+            return f"cannot list its refs: {witness_cause(str(why))}"
+        if found.returncode != 0 or found.stderr:
+            return f"cannot list its refs: {witness_git_error(found)}"
+        other = next((ref for ref in found.stdout.decode("utf-8", "backslashreplace").splitlines()
+                      if not ref.startswith(_WITNESS_REF)), None)
+        return None if other is None else f"has the ref {other}, so it does not serve SSDS alone"
+
+    def begun(self, ledger_id: str) -> bool:
+        """Whether the ledger has a ref here, whatever that ref holds."""
+
+        return self._snapshot(ledger_id).tip is not None
+
+
+def witness_object(spec: WitnessSpec, locks: Sequence[int] = ()) -> FileWitness | GitWitness | None:
+    """What reads and writes ``spec``, for one look: None where this SSDS reaches nothing, which is a ``LOG`` or a location
+    that is not absolute. ``locks`` are the descriptors that a process which moves a ref keeps."""
+
+    root = Path(spec.location)
+    if not root.is_absolute():
+        return None
+    return FileWitness(root) if spec.kind == "FILE" else GitWitness(root, locks) if spec.kind == "GIT" else None
+
+
+#: What each class supposes, in the catalogue's words (§23.3), and why no view says that it is so (Phase H H3R12).
+_PREMISES = {
+    "LOCAL_TRUST": "the single witness is on another medium under the same user and is not rolled back together with the "
+                   "replica",
+    "TEAM": "witnesses under three administrative controls",
+    "HARDENED": "one witness may be faulty"}
+_NOT_SHOWN = ("every witness is a path on this host, so SSDS cannot show another medium, separate administration or "
+              "independent faults")
+
+
+def deployment(model: WitnessModel, home: Path) -> dict[str, Any]:
+    """What a view says of a witness set (§23.3; Phase H H3R12). It decides nothing."""
+
+    logs = [w.id for w in model.witnesses if w.kind == "LOG"]
+    inside = [w.id for w in model.witnesses if w.kind == "FILE" and Path(w.location).resolve().is_relative_to(home.resolve())]
+    return {"class": model.deployment_class, "N": model.n, "q_a": model.q_a, "r": model.r, "f": model.f,
+            "premise": _PREMISES.get(model.deployment_class), "established": False,
+            "reason": (f"this SSDS cannot reach the LOG witnesses {logs}" if logs else _NOT_SHOWN)
+            + "".join(f"; the witness {w!r} lies in the SSDS home" for w in inside)}
 
 
 # -- retirement statements (catalogue §23.3-§23.4, §24.2; Phase F step 7a, reading F45) ----------------------------
@@ -1036,6 +1098,16 @@ def segments(chain: Chain) -> list[tuple[int, WitnessModel | None]]:
     return out
 
 
+def deployment_shown(chain: Chain, held: Qualification, home: Path) -> dict[str, Any] | None:
+    """The :func:`deployment` of the set in force at the qualified head, so never of a provisional one; None where no
+    head is current (Phase H H3R12)."""
+
+    if not held.current:
+        return None
+    model = next((model for start, model in reversed(segments(chain)) if start <= held.head), None)
+    return None if model is None else deployment(model, home)
+
+
 def noticed(chain: Chain) -> frozenset[int]:
     """The positions whose entry has a notice (Phase H HR17): every change of witness set, and a loss or a resolution
     whose scope names a set the chain does not put in force there, or cannot be read."""
@@ -1263,10 +1335,11 @@ __all__ = [
     "gate_qualification_receipt", "qualify_gate_receipt", "GATE_QUALIFICATION_FORMAT",
     "ABANDONED",  # the form of a head that a record abandons, for the recovery gate (``ledger.schema`` owns it)
     "Chain", "ChainRejected",  # what a reader of the ledger handles, for the Interface (``ledger.read`` owns them)
-    "Checkpoint", "DEPLOYMENT_CLASSES", "FileWitness", "HighWaterMark", "HighWaterStore", "Home", "HomeRefused",
+    "Checkpoint", "DEPLOYMENT_CLASSES", "FileWitness", "GitWitness", "HighWaterMark", "HighWaterStore", "Home", "HomeRefused",
     "LOCK_WAIT", "SETTLE_ATTEMPTS", "StateRefused", "exclusive",
     "Qualification", "RETIREMENT_DOMAIN", "RETIREMENT_FILE", "RetirementStatement",
     "STATES", "WitnessModel", "WitnessSpec", "checkpoint_body", "checkpoint_message", "loss_status",
+    "deployment", "deployment_shown", "git_place", "witness_object",
     "asked", "currentness", "host_keys", "lineage_witnesses", "publish_private", "qualify", "qualify_segments",
     "PinnedGenesis", "readable_ledger", "retirement_held", "retires", "same_ledger",
     "abandonments", "scope_refs",
@@ -1518,6 +1591,16 @@ def _is_repository(directory: Path) -> bool:
             and all(m is not None and (stat.S_ISDIR(m) or stat.S_ISLNK(m)) for m in (objects, refs)))
 
 
+def git_place(repo: Path, *args: str) -> Path | None:
+    """The one path that ``git rev-parse`` gives for ``args`` in ``repo``, resolved; None where it gives none. A Git
+    process that cannot run raises."""
+
+    found = subprocess.run(["git", *HARDENED, "-C", str(repo), "rev-parse", "--path-format=absolute",  # noqa: S603
+                            *args], capture_output=True, check=False, env=git_environment(), timeout=60)
+    path = os.fsdecode(found.stdout.removesuffix(b"\n"))
+    return Path(path).resolve() if found.returncode == 0 and path else None
+
+
 def scratch_refusal(scratch: Path, governed: Path) -> str | None:
     """What a writer into the ``scratch`` repository must refuse, or None: a write there could land in the ``governed``
     product repository (Phase F F70; gate-lift R64, R109; Phase H H6R3).
@@ -1526,18 +1609,12 @@ def scratch_refusal(scratch: Path, governed: Path) -> str | None:
     worktree's in the folders of those names, a linked worktree's own refs and reflog under ``worktrees``. Those folders may hold no symbolic link, the structural rule of :class:`Home`, and the common directory and every place of
     the product lie apart. A mount is not seen. A Git process that cannot run raises."""
 
-    def asked(repo: Path, *args: str) -> Path | None:
-        found = subprocess.run(["git", *HARDENED, "-C", str(repo), "rev-parse", "--path-format=absolute",  # noqa: S603
-                                *args], capture_output=True, check=False, env=git_environment(), timeout=60)
-        path = os.fsdecode(found.stdout.removesuffix(b"\n"))
-        return Path(path).resolve() if found.returncode == 0 and path else None
-
-    common, git_dir = asked(scratch, "--git-common-dir"), asked(scratch, "--git-dir")
-    product = asked(governed, "--git-common-dir")
+    common, git_dir = git_place(scratch, "--git-common-dir"), git_place(scratch, "--git-dir")
+    product = git_place(governed, "--git-common-dir")
     if common is None or git_dir is None or product is None:
         return f"{governed if product is None else scratch}: no Git repository"
     written = ("objects", "refs", "logs", "worktrees")
-    for place in (product, asked(governed, "--show-toplevel"), *((product / name).resolve() for name in written)):
+    for place in (product, git_place(governed, "--show-toplevel"), *((product / name).resolve() for name in written)):
         if place is not None and (common.is_relative_to(place) or place.is_relative_to(common)):
             return f"the governed product repository: {common} is not apart from {place}"
     into = "a scratch repository whose writes could reach the governed product repository"

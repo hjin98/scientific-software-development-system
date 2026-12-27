@@ -521,11 +521,11 @@ class _WitnessProcess:
 
 
 def witness_git(repo: Path, args: Sequence[str], deadline: float, data: bytes = b"",
-                locks: Sequence[int] = ()) -> subprocess.CompletedProcess[bytes]:
+                locks: Sequence[int] = (), limit: int = 4096) -> subprocess.CompletedProcess[bytes]:
     child = _WitnessProcess(repo, args, deadline, locks)
     try:
         child.write(data)
-        return child.finish(4096)
+        return child.finish(limit)
     finally:
         child.cleanup()
 

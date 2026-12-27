@@ -567,14 +567,14 @@ class NullObsRecovery(Publishing):
         head entry ... §22.3's fencing rule is keyed on L = B_n with pub(n) = PENDING, not on n being the head";
         §22.1: a recovery entry "carries obs = null". A real ``WITNESS_SET_REDESIGNATION`` (Phase F 7e) follows n."""
 
-        from .test_phase_f_step7e import TEAM_NEW, redesignation
+        from .test_phase_f_step7e import redesignation, team_new
 
         new = {f"n{i}": self.root / f"new-n{i}" for i in range(3)}
         for folder in new.values():
             (folder / "demo").mkdir(parents=True)
         n, base, _ = self.effect()
         lifecycle = Admission(self.home, "demo", self.trees, ancestry=self.ancestry, fixture_witnesses=new)
-        fields, refs = lifecycle.prepare_redesignation(TEAM_NEW)
+        fields, refs = lifecycle.prepare_redesignation(team_new(new))
         rec = redesignation(self.human(), fields, refs)
         r = lifecycle.admit_lifecycle(rec, sshsig(self.private, lifecycle.lifecycle_message(rec)), None)
         self.assertEqual((r, self.bodies()[r]["obs"]), (n + 1, None))

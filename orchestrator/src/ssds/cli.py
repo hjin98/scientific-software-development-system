@@ -33,8 +33,8 @@ from ssds.interface.commands import make_commands
 from ssds.interface.operations import Refused, Session, qualified
 from ssds.dispatcher import CollectionRefused, Collector, DispatcherHome, Issuer, Journal, JournalCorrupt, Workspaces, observe
 from ssds.core.api.v1 import canonical_json
-from ssds.ledger.qualification import (JSON_BYTES, UNREADABLE, FileWitness, HighWaterMark, Home, HomeRefused, PinnedGenesis,
-                                       Qualification, WitnessSpec, decode_json, read_whole)
+from ssds.ledger.qualification import (JSON_BYTES, UNREADABLE, HighWaterMark, Home, HomeRefused, PinnedGenesis, Qualification,
+                                       WitnessSpec, decode_json, deployment_shown, read_whole, witness_object)
 from ssds.ledger.read import CONTROL_RE, ChainRejected, read_chain, with_id
 
 #: What a pass, or a request admitted through one, refuses with: reported as JSON and exit 1, never a traceback
@@ -260,6 +260,8 @@ def _recovery_summary(ledger_id: str, record: dict, message: bytes, report: byte
         lines.append(f"  {', '.join(w['id'] for w in model['witnesses'])} ({model['class']}): {held}"
                      + (f"; {found['entry']}" if found["entry"] else "") + ("; STATED LOST" if found["lost"] else "")
                      + ("" if found["stage"] else "; it need not hold the record"))
+        said = found["deployment"]
+        lines.append(f"    {said['class']} supposes: {said['premise']}. This is not established: {said['reason']}")
     lines.append("changes of the witness set found outside the chain this record follows:" if showing["changes"] else
                  "changes of the witness set found outside the chain this record follows: none")
     lines += [f"  {c['position']} {c['digest']} to {', '.join(w['id'] for w in c['witnesses']['witnesses'])}: {c['judged']}"
@@ -289,7 +291,7 @@ def _recovery_summary(ledger_id: str, record: dict, message: bytes, report: byte
 
 
 class HomeAccess:
-    """The Interface's read access to one ledger in the SSDS home (reading E3): the chain, the declared file
+    """The Interface's read access to one ledger in the SSDS home (reading E3): the chain, the declared
     witnesses and the high-water mark, whose write goes through the checked home (SD-59)."""
 
     def __init__(self, home: Home, ledger_id: str) -> None:
@@ -301,12 +303,9 @@ class HomeAccess:
         return read_chain(self.home.ledger_repository(self.ledger_id), self.ledger_id)
 
     def witness_reports(self, witnesses: Iterable[WitnessSpec]):
-        witnesses = list(witnesses)
-        reports = {w: FileWitness(Path(w.location)).read(self.ledger_id) if w.kind == "FILE" else None
-                   for w in witnesses}
-        statements = {w: FileWitness(Path(w.location)).statement(self.ledger_id) if w.kind == "FILE" else None
-                      for w in witnesses}
-        return reports, statements
+        found = {w: witness_object(w) for w in witnesses}
+        reports = {w: None if witness is None else witness.read(self.ledger_id) for w, witness in found.items()}
+        return reports, {w: None if witness is None else witness.statement(self.ledger_id) for w, witness in found.items()}
 
     def pinned(self) -> PinnedGenesis | None:
         return self.home.pinned(self.ledger_id)
@@ -794,7 +793,8 @@ class Composition:
         Phase H HR6)."""
 
         chain, _, _, _, held = qualified(self.access)
-        return observe(chain, self.trees, held, self.access.ancestry(), self.parents())
+        return {**observe(chain, self.trees, held, self.access.ancestry(), self.parents()),
+                "witness_set": deployment_shown(chain, held, self.access.home.root)}
 
     def dispatcher_collection(self, name: str, governed: Path, task: str | None, result: str | None) -> dict:
         """A fixture executor's authenticated workspace handoff or its stopped-task completion."""
