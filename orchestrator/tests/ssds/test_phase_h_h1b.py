@@ -1160,11 +1160,11 @@ class Interrupted(Restart):
                 with self.subTest(kind=kind, writes=writes):
                     led = self.ledger(led.cls)
                     position = self.interrupt(led, kind, writes)
-                    if led.cls != "LOCAL_TRUST" and writes and kind == "ordinary":
-                        self.assertEqual(led.state(), "UNQUALIFIED")  # F61's route, unchanged
-                        self.held_back(led, requests=False)
-                        continue
+                    if writes and kind == "ordinary":
+                        self.assertEqual((led.state(), led.holders(position)), ("UNQUALIFIED", ["a0"]))
                     self.settled(led, position)
+                    if writes and kind == "ordinary":  # every witness that answers holds it then (H4R1; SD-432)
+                        self.assertEqual(led.holders(position), [w["id"] for w in led.model["witnesses"]])
                     self.assertEqual(led.ordinary(), 2, "ordinary work goes on")
 
     @each()

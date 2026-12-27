@@ -974,10 +974,10 @@ class Scoped(Case):
                 led, real = self.scoped(led.cls, lost=True), Admission._distribute
                 led.silence(*ids)
 
-                def distribute(admission, appended, chain, led=led, late=late):
+                def distribute(admission, appended, chain, completing, led=led, late=late):
                     if not late:
                         led.answer(*ids)
-                    return real(admission, appended, chain)
+                    return real(admission, appended, chain, completing)
 
                 writes = Durable(after=lambda write, led=led, late=late: led.answer(*ids) if late and
                                  write == ("checkpoint", f"a{SHAPE[led.cls][0] - 1}") else None)
