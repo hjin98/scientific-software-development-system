@@ -289,6 +289,14 @@ def preparation_problems(request: Any) -> list[str]:
     return sorted(problems)
 
 
+def over_object_bound(data: bytes) -> bool:
+    """Whether ``data`` is more than one object of a request may be (Manual §25.4)."""
+
+    from .checks import MAX_OBJECT_BYTES
+
+    return len(data) > MAX_OBJECT_BYTES
+
+
 def retained_object_check(entries: Any, digest: str) -> tuple[bytes | None, str | None]:
     """A retained ``LEDGER`` object's bytes in a named prefix and its §24.1 result (C1 addendum §4.3; SD-285, N3).
 
@@ -326,5 +334,5 @@ def retained_object_check(entries: Any, digest: str) -> tuple[bytes | None, str 
 __all__ = ["ATTESTATION_FIELDS", "AdmissionHalted", "AppendRefused", "BoundaryRefused", "ENVELOPE_FIELDS",
            "EntryInvalid", "REPORT_KINDS", "REQUEST_FIELDS", "ROUTES", "RUNNER_OBSERVATIONS", "attestation_message",
            "binding_digest", "binding_object", "envelope_digest", "envelope_message", "expected_head", "never_lost",
-           "observe_only", "preparation_problems", "PublicationWaiting", "recovery_source", "request_id", "request_message", "resubmitted",
+           "observe_only", "over_object_bound", "preparation_problems", "PublicationWaiting", "recovery_source", "request_id", "request_message", "resubmitted",
            "retained_object_check", "shadow_boundary"]

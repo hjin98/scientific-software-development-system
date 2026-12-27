@@ -144,6 +144,7 @@ def _json(value: Any) -> str:
 #: C1 addendum §4.3 (SD-285): what a view states for retained bytes it does not show.
 GATE_UNCHECKED = "retained bytes not shown: §24.1 entry check not established"
 GATE_HIT = "retained bytes not shown: §24.1 check hit; a §24.2 human-gated security incident is owed"
+GATE_OVERSIZE = "retained bytes not shown: the object is over the bound of one object of a request (§25.4)"
 #: The label separating displayed bytes from the signed ``ssds-gate-core/1`` (§4.3).
 GATE_DISPLAYED = "displayed retained bytes, resolved at the named prefix: not part of the signed core"
 
@@ -155,10 +156,11 @@ def gate_core_display(state: Any, core: dict) -> list[dict[str, Any]]:
     ``state`` is the showing's named prefix. Each distinct referenced object is resolved from that prefix's retained
     objects through the integrity-checked chain, never from a later entry or another store: an ``UNKNOWN`` row stays
     unknown. Bytes are shown, as inert data, only when the object has a §24.1 result with no hit
-    (``retained_object_check``); with no result the strongest safe aggregate (digest, size, encoding) and the
-    limitation; with a hit, never the bytes (the producer refuses the showing before retention)."""
+    (``retained_object_check``) and is within the bound of a request's object, which a genesis does not apply to its
+    policy; otherwise the strongest safe aggregate (digest, size, encoding) and the limitation; with a hit, never the
+    bytes (the producer refuses the showing before retention)."""
 
-    from ssds.admission.request import retained_object_check
+    from ssds.admission.request import over_object_bound, retained_object_check
 
     entries = state.h.chain.entries[:state.n + 1]
     shown: dict[str, dict[str, Any]] = {}
@@ -182,13 +184,15 @@ def gate_core_display(state: Any, core: dict) -> list[dict[str, Any]]:
         except UnicodeDecodeError:
             text, encoding = None, "base64"
         out.update({"digest": ref["digest"], "size": len(data), "encoding": encoding, "check": check})
-        if check == "NO_HIT":
+        over = over_object_bound(data)
+        if check == "NO_HIT" and not over:
             import base64
 
             out.update({"display": "SHOWN", "label": GATE_DISPLAYED,
                         "bytes": text if text is not None else base64.b64encode(data).decode("ascii")})
         else:
-            out.update({"display": "WITHHELD", "limitation": GATE_HIT if check == "HIT" else GATE_UNCHECKED})
+            out.update({"display": "WITHHELD", "limitation": GATE_HIT if check == "HIT" else
+                        GATE_OVERSIZE if over else GATE_UNCHECKED})
     return list(shown.values())
 
 
@@ -1410,5 +1414,5 @@ def _contract_json(contract: Any) -> dict[str, Any]:
             "obligations": [[o.id, repr(o.verifier)] for o in contract.obligations], "slots": list(contract.slots)}
 
 
-__all__ = ["Brief", "Doctrine", "GATE_DISPLAYED", "GATE_HIT", "GATE_UNCHECKED", "NOT_ISSUED", "Renderer",
+__all__ = ["Brief", "Doctrine", "GATE_DISPLAYED", "GATE_HIT", "GATE_OVERSIZE", "GATE_UNCHECKED", "NOT_ISSUED", "Renderer",
            "brief_digest", "gate_core_display"]

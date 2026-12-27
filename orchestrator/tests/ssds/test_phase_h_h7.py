@@ -4,9 +4,9 @@ each form of forged or replayed approval meets; its kinds are the schema's. Each
 ``ssds admission recover --admit`` where that command takes the kind. Its last step is the same record approved by its human,
 which is admitted: nothing but the approval stood against it. Human and Admission keys are throwaway ones of the fixtures.
 
-``HELD`` says which older test holds each other case of §3.9 that H7f takes up: prepared files edited after the signature,
-forged retirement statements, revoked approvers, text that reads as an instruction (T3), content that would act if it were
-loaded (T2) and views. What none of them holds is run at the end of this module."""
+``HELD`` says which older test holds which other case of §3.9 that H7f takes up. The rest is run at the end of this module:
+prepared files edited after the signature, forged retirement statements, revoked approvers, text that reads as an
+instruction (T3), content that would act if it were loaded (T2) and views."""
 
 from __future__ import annotations
 
@@ -33,20 +33,23 @@ from ssds.admission.lifecycle import ACTIONS
 from ssds.admission.ruleset import prepare_adoption
 from ssds.analyzers.classify import propose
 from ssds.content import Entry
-from ssds.interface.render import GATE_DISPLAYED, GATE_UNCHECKED, gate_core_display
+from ssds.core.api.v1 import canonical_json
+from ssds.derivation import consequences
+from ssds.interface.render import GATE_DISPLAYED, GATE_OVERSIZE, gate_core_display
 from ssds.ledger.evolution import read_declarations
-from ssds.ledger.qualification import RECOVERY_RECORDS, RETIREMENT_FILE
+from ssds.ledger.qualification import RECOVERY_RECORDS, RETIREMENT_FILE, WitnessModel, deployment
 from ssds.ledger.read import human_key_id, ledger_ref, lifecycle_message, read_chain, with_id
 from ssds.ledger.schema import KINDS, LIFECYCLE_TIER
 from ssds.ledger.signatures import HostKey
 
-from ._fixtures import git, human_key, record, sshsig
+from ._fixtures import commit, git, human_key, record, sshsig
 from . import test_admission_genesis as geneses
 from . import test_admission_requests as requests
 from . import test_gate_lift_l8i_release as l8i
 from . import test_gate_lift_l9h_adoption as l9h
 from . import test_gate_source_schema2 as schema2
 from . import test_phase_h_h1b as h1b
+from . import test_phase_h_h1c as h1c
 from . import test_phase_h_h2c as h2c
 from . import test_phase_h_h2e as h2e
 from . import test_phase_h_h7d as h7d
@@ -73,13 +76,6 @@ class Refusal:
 
 
 @dataclass(frozen=True)
-class Held:
-    """A cell that an older test judges already, with the ref, the mark and the witnesses' files compared."""
-
-    test: str
-
-
-@dataclass(frozen=True)
 class NotThere:
     """A cell that cannot exist, and why."""
 
@@ -91,7 +87,7 @@ BOTH = Refusal("approval", EntryInvalid, re.escape(h2e.UNAPPROVED))
 ALONE = Refusal("approval", EntryInvalid, re.escape(h2e.UNAPPROVED.removesuffix(", by a key in force on both sides (HR14)")))
 
 
-def cells(every, **others) -> dict[str, Refusal | Held | NotThere]:
+def cells(every, **others) -> dict[str, Refusal | NotThere]:
     """``every`` form meets the same, but for ``others``, by the names above in small letters."""
 
     return {form: others.get(name, every) for name, form in zip(
@@ -123,9 +119,12 @@ IN_PLACE, STEP_BACK, FROM, OVER_LOST, NEW_HOME = (
     "in place", "a step back with --head", "with --from", "with --from over a lost replica",
     "with --from and --genesis in a new home")
 
+#: The ways that a recovery has beside "in place" (HR13, HR25, HR31).
+WAYS = {(CHANGE, STEP_BACK), *((kind, how) for kind in (LOSS, RESOLUTION) for how in (STEP_BACK, FROM, OVER_LOST, NEW_HOME))}
+
 #: By kind, with the action of a key's record, and by how the record is handed in. What is no record of a recovery takes no
 #: ``--from``: ``Elsewhere.test_no_other_kind_takes_a_source`` asks for each.
-TABLE: dict[tuple[str, str], dict[str, Refusal | Held | NotThere]] = {
+TABLE: dict[tuple[str, str], dict[str, Refusal | NotThere]] = {
     ("GENESIS", IN_PLACE): cells(
         UNSIGNED, replay=Refusal("state", GenesisRefused,
                                  "this host already keeps a high-water mark for demo: that ledger existed here; .*"),
@@ -144,14 +143,11 @@ TABLE: dict[tuple[str, str], dict[str, Refusal | Held | NotThere]] = {
     (CHANGE, IN_PLACE): cells(ALONE),
     (CHANGE, STEP_BACK): cells(BOTH, replay=STEPPED),
     (LOSS, IN_PLACE): cells(ALONE, replay=state(LOSS)),
-    (LOSS, FROM): cells(BOTH, replay=SPENT),
-    (LOSS, OVER_LOST): cells(BOTH, replay=SPENT),
-    (LOSS, NEW_HOME): cells(BOTH, replay=SPENT),
+    **{(LOSS, how): cells(BOTH, replay=SPENT) for how in (FROM, OVER_LOST, NEW_HOME)},
+    (LOSS, STEP_BACK): cells(BOTH, replay=STEPPED),
     (RESOLUTION, IN_PLACE): cells(ALONE, replay=state(RESOLUTION)),
-    (RESOLUTION, FROM): cells(
-        BOTH, replay=SPENT,
-        unregistered=Held("test_phase_h_h2b.Approvers.test_a_key_that_the_source_alone_knows"),
-        retired=Held("test_phase_h_h1c.Approvals.test_the_approver_is_in_force_on_both_sides")),
+    **{(RESOLUTION, how): cells(BOTH, replay=SPENT) for how in (FROM, OVER_LOST, NEW_HOME)},
+    (RESOLUTION, STEP_BACK): cells(BOTH, replay=STEPPED),
     ("LINEAGE_RETIREMENT", IN_PLACE): cells(ALONE, replay=RETIREMENT),
     # no approval opens these
     ("TRUST_MECHANISM_CHANGE", IN_PLACE): closed(
@@ -159,24 +155,12 @@ TABLE: dict[tuple[str, str], dict[str, Refusal | Held | NotThere]] = {
     ("LINEAGE_MIGRATION", IN_PLACE): closed("the lifecycle record cannot be admitted: .*equal-state qualification.*"),
     ("REPLICA_REDESIGNATION", IN_PLACE): closed(state("REPLICA_REDESIGNATION").said, AdmissionHalted)}
 
-#: The other cases of §3.9 that H7f takes up, each with the older tests that hold it.
+#: The other cases of §3.9 that H7f takes up, each with the older tests that hold it. In none of them does the gate refuse
+#: a record: each test compares what its case is about, which is an admission, what is shown, or a class. The refusals that
+#: older tests look at by the ref, the mark and the witnesses alone are run here, with every file compared.
 HELD: dict[str, tuple[str, ...]] = {
-    "record.json or source.json edited after the signature": (
-        "test_phase_h_h1c.Commands.test_a_prepared_record_that_was_edited",),
-    "scope.json edited to name a set that nothing read shows, or so that it does not parse": (
-        "test_phase_h_h7d.InForce.test_a_scope_changed_since_is_not_told",
-        "test_phase_h_h2b.Evidence.test_a_scope_whose_list_or_sentence_is_not_there"),
-    "--lost with a digest that no read shows": ("test_phase_h_h1d2.Older.test_a_silent_set_on_the_way",),
-    "a source of another genesis": ("test_phase_h_h1c.RestoreRefusals.test_a_source_that_is_none",),
     "report.json edited after the signature": (
         "test_phase_h_h7e.RecoveryFiles.test_recovery_judges_before_attempting_to_show_a_report",),
-    "a statement of no genesis key, or with another ledger's id": (
-        "test_phase_h_h1b.Recognized.test_a_statement_signed_by_anyone_else_is_none",),
-    "a statement with a malformed body": (
-        "test_phase_h_h1b.Recognized.test_a_statement_signed_by_anyone_else_is_none",
-        "test_phase_f_step7a.Retirement.test_a_bare_or_unreadable_marker_is_no_retirement",),
-    "a recovery approved by a key that an entry it leaves behind revokes": (
-        "test_phase_h_h2k.LeftBehind.test_in_what_a_loss_in_place_abandons",),
     "T3 in a finding": ("test_gate_core_slice2.Core.test_g12_retained_instruction_like_artifact_is_inert_and_disclosed",
                         "test_gate_core_c1.Display.test_c1_p5_g12_named_prefix_display_checked_inert_and_late_unknown"),
     "T3 in a locator": ("test_gate_lift_l3d.NoAuthorToken.test_a_review_brief",),
@@ -202,16 +186,14 @@ class Table(unittest.TestCase):
         actions = inspect.getclosurevars(KINDS["KEY_LIFECYCLE"].fields["action"]).nonlocals["allowed"]
         self.assertEqual(actions, ACTIONS)
         names = (LIFECYCLE_TIER - {"KEY_LIFECYCLE"}) | {f"KEY_LIFECYCLE {action}" for action in actions}
-        self.assertEqual({kind for kind, _ in TABLE}, names)
-        self.assertEqual({kind for kind, how in TABLE if how != IN_PLACE}, RECOVERY_RECORDS)
+        self.assertEqual({kind for kind, _ in WAYS}, RECOVERY_RECORDS)
+        self.assertEqual(set(TABLE), {(name, IN_PLACE) for name in names} | WAYS)
         self.assertEqual(sorted(RUN), sorted(TABLE))
         for where, row in TABLE.items():
             self.assertEqual(tuple(row), FORMS, where)
 
     def test_the_older_tests_that_the_table_names_are_there(self) -> None:
-        held = [cell.test for row in TABLE.values() for cell in row.values() if isinstance(cell, Held)]
-        self.assertEqual(len(held), 2)
-        for name in (*held, *(name for names in HELD.values() for name in names)):
+        for name in (name for names in HELD.values() for name in names):
             module, case, test = name.split(".")
             self.assertTrue(callable(getattr(getattr(importlib.import_module(f"{__package__}.{module}"), case), test)), name)
 
@@ -362,8 +344,11 @@ class Rows(Judged, h2c.Fixture, h2e.Approval):
 
     # -- a prepared recovery: the gate, then the command, each given the record that the command prepared
 
-    def recovery(self, led: Ledger, kind: str, how: str, source: Source | None = None, witnesses: dict | None = None,
-                 lost: tuple[str, ...] = ()) -> None:
+    def recovery(self, led: Ledger, kind: str, how: str, *asked) -> None:
+        self.judged(kind, how, self.offer(led, kind, *asked))
+
+    def offer(self, led: Ledger, kind: str, source: Source | None = None, witnesses: dict | None = None,
+              lost: tuple[str, ...] = ()) -> Offer:
         asked = [kind, "--actor", self.human()]
         for option, value in () if source is None else (("--from", source.path), ("--head", source.head),
                                                         ("--genesis", source.genesis)):
@@ -384,8 +369,8 @@ class Rows(Judged, h2c.Fixture, h2e.Approval):
             return led.admission().admit_lifecycle(rec, signature, None, source=prepared.source,
                                                    objects={} if prepared.scope is None else {"scope": prepared.scope})
 
-        self.judged(kind, how, Offer(led.name, (follows["position"], follows["digest"]), rec, (
-            self.gate(gate), self.commanded(led, directory, source and source.genesis)), led.chain))
+        return Offer(led.name, (follows["position"], follows["digest"]), rec, (
+            self.gate(gate), self.commanded(led, directory, source and source.genesis)), led.chain)
 
     def told(self, led: Ledger, given: Path, code: int = 0, genesis: str | None = None) -> dict:
         """What ``--admit`` prints as JSON, apart from what it says beside it."""
@@ -547,7 +532,7 @@ class Recoveries(Rows):
     @row(CHANGE)
     def test_a_change_of_the_witnesses(self) -> None:
         led = self.peopled()
-        self.recovery(led, CHANGE, IN_PLACE, witnesses=led.witnesses(led.cls, "b"))
+        self.recovery(led, CHANGE, IN_PLACE, None, led.witnesses(led.cls, "b"))
 
     @row(LOSS)
     def test_a_loss(self) -> None:
@@ -593,6 +578,52 @@ class Sides(Rows):
         led = self.peopled()
         _, _, source = self.forked(led, [])
         self.recovery(led, RESOLUTION, FROM, Source(source))
+
+    def test_a_key_that_one_side_alone_knows_in_force(self) -> None:
+        """The rows of a resolution again: the key out of force is registered by the source alone, or retired by the
+        replica alone."""
+
+        self.pairs()
+        for side in ("the source", "the replica"):
+            with self.subTest(side):
+                led = self.ledger()
+                led.read()
+                self.changed(led, self.key("REGISTER", self.gone[1]), *self.all(led))
+                if side == "the replica":
+                    led.read()
+                    self.grow(led)
+                source = self.clone(led)
+                led.rewind()
+                if side == "the replica":
+                    self.changed(led, self.key("RETIRE", self.gone[1]))
+                else:
+                    led.append()
+                self.recovery(led, RESOLUTION, FROM, Source(source))
+
+    @row(LOSS, STEP_BACK)
+    def test_a_loss_that_steps_back(self) -> None:
+        """From a loss that its own new witnesses never got, and which are silent."""
+
+        led = self.peopled()
+        *_, kept = led.chain().entries
+        led.stray("a0")
+        loss = self.prepared(led, LOSS, witnesses=led.witnesses(led.cls, "n"))
+        with Durable(1)(), self.assertRaises(Killed):
+            self.admitted(led, loss)
+        led.silence("n0")
+        self.recovery(led, LOSS, STEP_BACK, Source(None, kept.commit), led.witnesses(led.cls, "m"),
+                      (led.chain().entries[-1].digest,))
+
+    @row(RESOLUTION, STEP_BACK)
+    def test_a_resolution_that_steps_back(self) -> None:
+        """From a change that only this home has, while another home's is held by the set in force and not by its own."""
+
+        led = self.peopled()
+        *_, kept = led.chain().entries
+        other = self.second(led)
+        led.append(led.changing(led.witnesses(led.cls, "n")))
+        other.hold(other.append(other.changing(other.witnesses(led.cls, "b"))), "a0")
+        self.recovery(led, RESOLUTION, STEP_BACK, Source(None, kept.commit))
 
     @row(CHANGE, STEP_BACK)
     def test_a_change_of_the_witnesses(self) -> None:
@@ -745,13 +776,63 @@ class Replaced(Rows):
         genesis = self.moved(led)
         self.recovery(led, LOSS, NEW_HOME, Source(source, genesis=genesis))
 
+    def undone(self) -> tuple[Ledger, Source]:
+        """A replica that is gone, after a change of the set that one old witness holds and none of its own."""
 
-# -- the cases that no older test holds ----------------------------------------------------------------------------------
+        led = self.peopled("TEAM")
+        source = Source(self.clone(led))
+        led.hold(led.append(led.changing(led.witnesses("TEAM", "b"))), "a0")
+        self.lost(led)
+        return led, source
+
+    @row(RESOLUTION, OVER_LOST)
+    def test_a_resolution(self) -> None:
+        led, source = self.undone()
+        self.recovery(led, RESOLUTION, OVER_LOST, source)
+
+    @row(RESOLUTION, NEW_HOME)
+    def test_a_resolution_in_a_new_home(self) -> None:
+        led, source = self.undone()
+        self.recovery(led, RESOLUTION, NEW_HOME, replace(source, genesis=self.moved(led)))
+
+
+# -- the cases beside the table ------------------------------------------------------------------------------------------
 
 
 class Edited(Rows):
-    def test_the_sets_stated_lost_are_edited_after_the_signature(self) -> None:
-        """``scope.json`` still parses, and names only sets that were read."""
+    def unchanged(self, led: Ledger, said: str, *command) -> None:
+        """The command is refused in words that begin with ``said``, and changes no file."""
+
+        before = self.raw()
+        self.assertRegex(self.run_command(led, *command, code=1), said)
+        self.assertEqual(self.raw(), before)
+
+    def test_a_record_and_a_source_edited_after_the_signature(self) -> None:
+        led = self.ledger()
+        _, _, source = self.forked(led, [])
+        foreign = h1c.RestoreRefusals.regenerated(self, led)
+        self.unchanged(led, "no readable genesis", RESOLUTION, "--actor", self.human(), "--from", foreign)
+        directory = self.signs(Path(self.run_command(led, RESOLUTION, "--actor", self.human(), "--from", source)
+                                    .split("prepared in ")[1].splitlines()[0]))
+        genesis = led.chain().entries[0].commit
+        for name, change, said in (
+                ("record.json", {"recorded_at": "2026-01-01T00:00:00Z"}, "verifying approval"),
+                ("record.json", {"kind": "LINEAGE_RETIREMENT"}, "is no prepared LEDGER_LOSS"),
+                ("source.json", {"commit": genesis}, "holds no entry this replica lacks"),
+                ("source.json", {"path": str(foreign), "commit": None}, "no readable genesis"),
+                ("source.json", None, "verifying approval")):
+            with self.subTest(name, change=change):
+                kept = (directory / name).read_bytes()
+                if change is None:
+                    (directory / name).unlink()
+                else:
+                    (directory / name).write_text(json.dumps({**json.loads(kept), **change}))
+                self.unchanged(led, said, "--admit", directory)
+                (directory / name).write_bytes(kept)
+        self.assertEqual(self.told(led, directory)["position"], 2)
+
+    def scoped(self) -> tuple[Ledger, Path, str]:
+        """The signed folder of a loss that states the set of a change lost, and that change."""
 
         led, newer = self.older("LOCAL_TRUST")
         newer.silence("b0")
@@ -759,18 +840,47 @@ class Edited(Rows):
         (self.root / "witnesses.json").write_text(json.dumps(led.witnesses(led.cls, "n")))
         out = self.run_command(led, LOSS, "--actor", self.human(), "--lost", change,
                                "--witnesses", self.root / "witnesses.json")
-        directory = self.signs(Path(out.split("prepared in ")[1].splitlines()[0]))
+        return led, self.signs(Path(out.split("prepared in ")[1].splitlines()[0])), change
+
+    def test_a_scope_edited_after_the_signature(self) -> None:
+        """In what the gate takes from it: the sets stated lost, and that it parses."""
+
+        led, directory, change = self.scoped()
+        self.unchanged(led, "is no entry .* and no set that was", LOSS, "--actor", self.human(), "--lost", NOWHERE)
         kept = (directory / "scope.json").read_bytes()
         scope = json.loads(kept)
         stated, = scope["lost"]
-        for lost in ([], [stated, led.model], [led.model]):
-            with self.subTest(lost=[model["witnesses"][0]["id"] for model in lost]):
-                (directory / "scope.json").write_text(json.dumps({**scope, "lost": lost}))
-                before = self.evidence(led)
-                self.told(led, directory, 1)
-                self.assertEqual(self.evidence(led), before)
+        silent, answers = r"the set \['b0'\] .* gives 0 of the 1", r"the set \['a0'\] is stated lost and gives 1 answers"
+        for edit, said in (
+                ({"lost": []}, silent), ({"lost": [stated, led.model]}, answers), ({"lost": [led.model]}, answers),
+                ({"lost": [led.witnesses(led.cls, "x")]}, "states a set lost that nothing read names"),
+                ({"stages": []}, silent), ({"format": "x"}, silent), ({"statement": None, "changes": None}, silent)):
+            with self.subTest(edit=edit):
+                (directory / "scope.json").write_text(json.dumps({**scope, **edit}))
+                self.unchanged(led, said, "--admit", directory)
         (directory / "scope.json").write_bytes(kept)
         self.assertEqual(self.told(led, directory)["position"], 1)
+
+    def test_a_scope_edited_in_what_it_only_tells(self) -> None:
+        """It is without effect: the entry retains the scope that the gate computed, which the signed record names, and
+        not the file."""
+
+        for name, edit in (("stages", lambda scope: scope["stages"][:1]), ("changes", lambda scope: []),
+                           ("statement", lambda scope: "Nothing is lost."), ("lost", lambda scope: scope["lost"] * 2)):
+            with self.subTest(name):
+                led, directory, _ = self.scoped()
+                kept = (directory / "scope.json").read_bytes()
+                scope = json.loads(kept)
+                edited = canonical_json({**scope, name: edit(scope)})
+                self.assertNotEqual(edited, kept)
+                (directory / "scope.json").write_bytes(edited)
+                self.assertEqual(self.told(led, directory)["position"], 1)
+                last = led.chain().entries[-1]
+                ref, = last.lifecycle["refs"]
+                self.assertEqual(ref["digest"], "sha256:" + hashlib.sha256(kept).hexdigest())
+                self.assertEqual(last.objects[ref["digest"]], kept)
+                self.assertNotIn(edited, last.objects.values())
+                self.assertEqual(led.state(), "QUALIFIED")
 
 
 class Revoked(Rows):
@@ -797,7 +907,47 @@ class Revoked(Rows):
             self.recovery(led, RESOLUTION, FROM, Source(self.forked(led, [])[2]))
         led, second = self.replaced()
         with self.signing(second):
-            self.recovery(led, CHANGE, IN_PLACE, witnesses=led.witnesses(led.cls, "b"))
+            self.recovery(led, CHANGE, IN_PLACE, None, led.witnesses(led.cls, "b"))
+
+    def test_a_recovery_that_a_key_approves_which_it_leaves_behind_revoked(self) -> None:
+        led = self.ledger()
+        self.pairs()
+        first, second = (self.private, self.public), self.registered(led)
+        revoked = self.changed(led, self.revoking("RETIRE"))
+        self.grow(led)
+        led.read()
+        led.rewind(2)
+        with self.signing(second):
+            offer = self.offer(led, LOSS)
+        rec = with_id({**offer.record, "actor": human_key_id(first[1])})
+        position, digest = offer.follows
+        said = Refusal("approval", EntryInvalid, rf".*{re.escape(rec['actor'])}' may not approve this: the KEY_LIFECYCLE at "
+                       rf"{revoked.position} \({revoked.digest}\), which it would leave behind.*")
+        for door in offer.doors:
+            self.refuses(RETIRED, "", door, said, rec, sshsig(first[0], lifecycle_message(led.name, position + 1, digest, rec)))
+        self.assertEqual(offer.doors[-1].admitted(offer.record, sshsig(second[0], lifecycle_message(
+            led.name, position + 1, digest, offer.record))), position + 1)
+
+    def test_a_statement_that_no_genesis_key_signed_for_this_ledger(self) -> None:
+        led = self.ledger()
+        self.grow(led)
+        self.assertEqual(led.state(), "QUALIFIED")
+        path, signed = led.at("a0").directory(led.name) / RETIREMENT_FILE, h1b.Fixture.signed
+        whole = signed(self, led).to_json()
+        for name, text in (("another key", json.dumps(signed(self, led, key=HostKey.generate()).to_json())),
+                           ("another ledger", json.dumps(signed(self, led, ledger_id="other").to_json())),
+                           ("another kind", json.dumps(signed(self, led, kind="CHECKPOINT").to_json())),
+                           ("a changed body", json.dumps({**whole, "last_position": 1})),
+                           ("a member missing", json.dumps({k: v for k, v in whole.items() if k != "kind"})),
+                           ("no JSON", "not json"), ("nothing", "")):
+            with self.subTest(name):
+                path.write_text(text)
+                before = self.raw()
+                self.assertEqual(led.state(), "QUALIFIED")
+                self.assertEqual(self.raw(), before)
+        self.works(led)
+        path.write_text(json.dumps(whole))
+        self.assertEqual(led.state(), "RETIRED")
 
     def test_a_statement_that_a_human_key_signs(self) -> None:
         """Retired or in force, and whatever key it says signed it: only a genesis Admission key retires a ledger."""
@@ -870,9 +1020,43 @@ class Inert(Rows):
                 marker.rmdir()
 
 
-class Views(unittest.TestCase):
+class Views(geneses.GenesisFixture):
+    def shown(self, digest: str, data: bytes, entry) -> None:
+        """At the bound an object is shown whole; one byte more, and no part of it is."""
+
+        over = len(data) > 1 << 20
+        state = SimpleNamespace(n=1, h=SimpleNamespace(chain=SimpleNamespace(entries=(entry,))))
+        ref = {"store": "LEDGER", "digest": digest}
+        shown, = gate_core_display(state, {"disclosures": {"rows": [{
+            "source_record": digest, "source_state": "RETAINED_UNTYPED", "artifact_ref": ref}]}})
+        check = None if over and entry.entry["entry_kind"] == "ADMISSION" else "NO_HIT"
+        self.assertEqual(shown, {
+            "digest": digest, "size": len(data), "encoding": "utf-8", "sources": [digest], "check": check,
+            "source_state": "RETAINED_UNTYPED", "artifact_ref": ref, **(
+                {"display": "WITHHELD", "limitation": GATE_OVERSIZE} if over else
+                {"display": "SHOWN", "label": GATE_DISPLAYED, "bytes": data.decode()})})
+
+    def test_the_policy_of_a_genesis_over_the_bound_is_withheld(self) -> None:
+        """A genesis bounds no policy, and what is derived from it reads the whole."""
+
+        for over in (0, 1):
+            with self.subTest(over=over):
+                text = 'schema = 1\n[domains.D3]\ngates = ["ordinary"]\n#'
+                (self.product / ".ssds" / "policy.toml").write_text(text + "x" * ((1 << 20) + over - len(text)))
+                name = f"demo{over}"
+                prepared = prepare_genesis(self.spec(ledger_id=name, baseline_commit=commit(self.product, name)),
+                                           self.home, self.trees)
+                self.assertEqual(prepared.problems, ())
+                admitted = admit_genesis(self.home, name, sshsig(self.private, prepared.message))
+                chain = read_chain(admitted.repository, name)
+                entry, = chain.entries
+                digest = entry.lifecycle["ruleset"]["policy"]
+                self.shown(digest, entry.objects[digest], entry)
+                self.assertEqual(consequences(chain, self.trees).s.policy.domains,
+                                 {"D3": {"gates": ["ordinary"]}})
+
     def test_an_object_over_the_bound_is_withheld(self) -> None:
-        """An entry of an older ledger retains it. At the bound it is shown whole; one byte more, and no part of it is."""
+        """An entry of an older ledger retains it."""
 
         for over in (0, 1):
             with self.subTest(over=over):
@@ -880,15 +1064,19 @@ class Views(unittest.TestCase):
                 self.assertEqual(len(data), (1 << 20) + over)
                 digest = "sha256:" + hashlib.sha256(data).hexdigest()
                 entry = SimpleNamespace(objects={digest: data}, entry={"position": 1, "entry_kind": "ADMISSION"})
-                state = SimpleNamespace(n=1, h=SimpleNamespace(chain=SimpleNamespace(entries=(entry,))))
-                shown, = gate_core_display(state, {"disclosures": {"rows": [{
-                    "source_record": digest, "source_state": "RETAINED_UNTYPED",
-                    "artifact_ref": {"store": "LEDGER", "digest": digest}}]}})
-                of_it = {"digest": digest, "size": len(data), "encoding": "utf-8", "sources": [digest],
-                         "source_state": "RETAINED_UNTYPED", "artifact_ref": {"store": "LEDGER", "digest": digest}}
-                self.assertEqual(shown, {**of_it, "check": None, "display": "WITHHELD", "limitation": GATE_UNCHECKED}
-                                 if over else {**of_it, "check": "NO_HIT", "display": "SHOWN", "label": GATE_DISPLAYED,
-                                               "bytes": data.decode()})
+                self.shown(digest, data, entry)
+
+    def test_a_witness_place_that_is_a_link_to_itself(self) -> None:
+        """``status`` goes on, and does not call it a place in the home. Before Python 3.13 the look is a RuntimeError."""
+
+        loop = self.root / "loop"
+        loop.symlink_to(loop)
+        model = WitnessModel.from_json({"class": "LOCAL_TRUST", "N": 1, "f": 0, "q_a": 1, "r": 1, "witnesses": [
+            {"id": "w0", "kind": "FILE", "location": str(loop), "independence_domain": "a"}]})
+        said = deployment(model, self.home.root)
+        self.assertNotIn("lies in the SSDS home", said["reason"])
+        with mock.patch.object(Path, "resolve", side_effect=RuntimeError("Symlink loop")):
+            self.assertEqual(deployment(model, self.home.root), said)
 
 
 for _name in [n for n in dir(l8i.SignedRelease) if n.startswith("test_")]:  # only what is defined here is run here

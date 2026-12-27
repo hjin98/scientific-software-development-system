@@ -642,7 +642,8 @@ def deployment(model: WitnessModel, home: Path) -> dict[str, Any]:
     """What a view says of a witness set (§23.3; Phase H H3R12). It decides nothing."""
 
     def within(location: str) -> bool:
-        with contextlib.suppress(OSError, ValueError):  # a set that an entry names, but none could be put there
+        # a set that an entry names, but none could be put there; a link to itself is a RuntimeError before Python 3.13
+        with contextlib.suppress(OSError, ValueError, RuntimeError):
             return Path(location).resolve().is_relative_to(home.resolve())
         return False
 
