@@ -365,7 +365,7 @@ class Admission:
         #: a retirement is never undone (C-RET, "anything read during the attempt"; HR12)
         self._retirement: dict[bytes, dict[str, Any]] = {}
         self._view: Path | None = None  # a named source's, while it is open: chains are looked up there too (HR28)
-        #: a chain, the verdict on it, and the answers and the mark that gave it (:meth:`qualification`; Phase H H4R1)
+        #: a chain, the verdict on it, and the answers, the mark and the pin that gave it (:meth:`qualification`; H4R1)
         self._answers: tuple[Any, Any, tuple[Any, ...]] = (None, None, ())
         self._noticed = False  # whether this start has looked for witnesses that lack a change's notice (HR21)
         #: the qualification report the last ``LEDGER_LOSS`` or ``FORK_RESOLUTION`` was prepared from or judged on
@@ -932,7 +932,7 @@ class Admission:
         reports, statements, _ = self._ask(chain, asked(chain, pin), pin)
         mark = self._mark() if seen is _STORED else seen
         held = currentness(chain, reports, statements, mark, pin=pin)
-        self._answers = chain, held, (reports, statements, mark)
+        self._answers = chain, held, (reports, statements, mark, pin)
         return held
 
     def _verdict(self, chain) -> Qualification:
@@ -1185,9 +1185,9 @@ class Admission:
         if is_recovery(last):
             return self.reading(chain, witnesses, self._replaced(chain, last) or ())
         if completing:
-            pin = self._pinned()
-            reports, statements, _ = self._ask(chain, asked(chain, pin), pin)
-            return Reading(chain, reports, statements, self._mark(), lambda commit: None)
+            self.qualification(chain)
+            reports, statements, mark, _ = self._answers[2]
+            return Reading(chain, reports, statements, mark, lambda commit: None)
         files = self._files(witnesses)
         return Reading(chain, {w: files[w].read(self.ledger_id) if w in files else None for w in witnesses}, {}, None,
                        lambda commit: None)
@@ -1308,9 +1308,9 @@ class Admission:
 
     def _unsigned(self, chain, held: Qualification) -> str:
         """What a halt adds where this host could not complete the chain's last entry for want of a usable key (Phase H
-        H7R1)."""
+        H7R1): by the reader's verdict, as every message is."""
 
-        last = self._unfinished(chain, held)
+        last = self._unfinished(chain, held, reader=True)
         if last is not None:
             try:
                 self.signer(_UNHELD.format(last.position))
@@ -1454,14 +1454,14 @@ class Admission:
         return last
 
     def _entry_interrupted(self, chain, reports: Mapping[WitnessSpec, Any], statements: Mapping[WitnessSpec, Any],
-                           mark: HighWaterMark | None) -> bool:
+                           mark: HighWaterMark | None, pin: PinnedGenesis | None) -> bool:
         """Whether an ordinary entry at the chain's end, which one look does not show admitted, is held back by nothing
         but its own missing checkpoints (Phase H H4R1; SD-432): the same look with only the checkpoints of its exact
         position and digest left out is ``QUALIFIED`` at the entry before it, with it provisional. A silent witness stays
         silent, and a genesis has no entry before it. That second verdict decides this and nothing else: no reader, no
         message and no other gate is given it."""
 
-        last, pin = chain.entries[-1], self._pinned()
+        last = chain.entries[-1]
         held = currentness(chain, reports, statements, mark, pin=pin)
         if held.current and held.head == last.position:
             return False
@@ -1652,7 +1652,7 @@ class Admission:
         known, scope = set(self._retirement), scope_of(appended) if is_recovery(appended) else None
         models = [stage.model for stage in written] + list(scope.lost if scope is not None else ())
         look = self._look(chain, models, completing)
-        if completing and not self._entry_interrupted(chain, look.reports, look.statements, look.mark):
+        if completing and not self._entry_interrupted(chain, *self._answers[2]):
             return
         for i, stage in enumerate(written):
             witnesses = sorted(stage.model.witnesses, key=lambda w: (w.id, w.kind, w.location))

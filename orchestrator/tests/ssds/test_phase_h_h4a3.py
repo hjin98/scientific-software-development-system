@@ -6,12 +6,14 @@ expected values are the reading's and its table's."""
 from __future__ import annotations
 
 import contextlib
+from dataclasses import replace
 from unittest import mock
 
 from ssds.admission import engine
 from ssds.admission.engine import Admission, AdmissionHalted, EntryInvalid
 from ssds.ledger.append import append_entry, write_checkpoint, write_retirement
-from ssds.ledger.qualification import currentness, lineage_witnesses
+from ssds.ledger.qualification import PinnedGenesis, currentness, lineage_witnesses
+from ssds.ledger.read import entry_digest
 
 from ._fixtures import commit, entry, git
 from . import test_phase_h_h7a as h7a
@@ -137,10 +139,17 @@ class Completed(Fixture):
 
     @each(*QUORUMS)
     def test_only_with_the_key(self, led: Ledger) -> None:
+        """The halt says what the reader finds, and not what a start with the key would do."""
+
         led = self.partly(led.cls)
         with self.without(led):
+            self.halted(led)
             for call in (lambda: led.admission().held_head(), led.ordinary):
-                self.refused(led, call, begins=h7a.THERE.format(2))
+                before = self.evidence(led), led.ref
+                with self.assertRaisesRegex(AdmissionHalted, "^the ledger is UNQUALIFIED at None, ") as why:
+                    call()
+                self.assertNotIn("key", str(why.exception))
+                self.assertEqual((self.evidence(led), led.ref), before)
         self.completed(led, 2, self.ids(led, "a"))
 
     @each(*QUORUMS)
@@ -359,6 +368,26 @@ class BetweenTheLooks(Fixture):
                 self.assertEqual((self.verdict(led)[0], led.holders(2)), ("UNQUALIFIED", [first]))
                 self.stopped(led, lambda: write_retirement(led.at("a1"), self.signed(led)), "RETIRED")
                 self.assertEqual(led.holders(2), [first])
+
+    @each(*QUORUMS)
+    def test_the_look_is_judged_by_the_pin_it_was_made_with(self, led: Ledger) -> None:
+        """While the witnesses are asked another genesis is pinned; the right pin is back before the look is judged."""
+
+        led = self.partly(led.cls)
+        path = led.home.root / "state" / led.name / "genesis.json"
+        right, ask, genesis = path.read_bytes(), Admission._ask, led.chain().entries[0]
+        signature = bytes(64)  # the same content, so the same keys and witnesses, under another digest
+        wrong = PinnedGenesis.encode(replace(genesis, signature=signature,
+                                             digest=entry_digest(genesis.entry_json, signature)))
+
+        def asked(admission, *args):
+            found = ask(admission, *args)
+            path.write_bytes(right)
+            return found
+
+        with mock.patch.object(Admission, "_ask", asked):
+            self.stopped(led, lambda: path.write_bytes(wrong), "UNQUALIFIED")
+        self.assertEqual(led.holders(2), ["a0"])
 
     @each(*QUORUMS)
     def test_the_entry_is_admitted_meanwhile(self, led: Ledger) -> None:
