@@ -124,7 +124,7 @@ class Covers(Sweeps):
     def moved(self, done: list[Effect]) -> int:
         return through(done, "git update-ref", site="move_ref")
 
-    def put(self, done: list[Effect], site: str) -> int:
+    def stored(self, done: list[Effect], site: str) -> int:
         """How many witnesses the function ``site`` has written whole."""
 
         return through(done, "os.link", site=site)
@@ -321,7 +321,7 @@ class Entry(Case):
         left lies there all the time."""
 
         ids, q_a = self.needed(led)
-        moved, count = self.moved(done), self.put(done, "_distribute")
+        moved, count = self.moved(done), self.stored(done, "_distribute")
         last = self.standing(led, done, moved, ids[:count], through(done, "os.rename", "high-water.json"))
         self.reads(led, moved, count)
 
@@ -409,8 +409,8 @@ class Retiring(Case):
             return led.admission().admit_lifecycle(rec, signature, None)
 
         def after(done: list[Effect]) -> None:
-            moved, count = self.moved(done), self.put(done, "_distribute")
-            said = self.put(done, "publish_retirement")
+            moved, count = self.moved(done), self.stored(done, "_distribute")
+            said = self.stored(done, "publish_retirement")
             last = self.standing(led, done, moved, ids[:count], through(done, "os.rename", "high-water.json"), ids[:said])
             self.reads(led, moved, count, said)
             if not moved:
@@ -598,7 +598,7 @@ class Admitting(Genesis):
 
         def after(done: list[Effect]) -> None:
             ref = entry or bool(through(done, "git update-ref"))
-            holds = held + self.put(done, "_append_genesis")
+            holds = held + self.stored(done, "_append_genesis")
             pin, mark = (bool(through(done, "os.rename", name)) for name in ("/genesis.json", "high-water.json"))
             e = self.standing(done, signature, ref, holds, pin, mark)
             aside = {p.name: h4a1.tree(p) for p in self.ledger.parent.glob("*.unfinished-*")}
@@ -906,7 +906,7 @@ class Beside(Entry):
         send, ids = self.request_to(led), self.ids(led, "a")
 
         def stands(done: list[Effect], read: bool) -> tuple:
-            moved, count = self.moved(done), self.put(done, "_distribute")
+            moved, count = self.moved(done), self.stored(done, "_distribute")
             mark = read and count >= q_a or through(done, "os.rename", "high-water.json")
             last = self.standing(led, done, moved, ids[:count], int(mark))
             verdict = self.reading(moved, count, q_a)

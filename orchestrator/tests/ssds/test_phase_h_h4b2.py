@@ -58,7 +58,7 @@ class OnGit:
 
     PUT = 4  # blob, tree, commit, and the move of the ref
 
-    def put(self, done: list[Effect], site: str) -> int:
+    def stored(self, done: list[Effect], site: str) -> int:
         return through(done, "git update-ref", site=site)
 
     def added(self, repo: Path, ledger: str, additions: list[dict[str, bytes]]) -> dict[Path, bytes]:
@@ -385,7 +385,7 @@ class OnASide(Viewing):
             return last
 
         def after(done: list[Effect]) -> None:
-            moved, count = self.moved(done), self.put(done, "_distribute")
+            moved, count = self.moved(done), self.stored(done, "_distribute")
             self.assertEqual(whole(led.repository, z.commit), bool(through(done, "git fetch")))
             self.assertEqual(git(led.repository, "for-each-ref", "--contains", x.commit).count("\n"), 0)
             views = self.viewed(done, [source], led.first)
@@ -483,7 +483,7 @@ class Replaced(Viewing, h2c.Fixture):
         def after(done: list[Effect]) -> None:
             passed = [e.place.rpartition(f"{led.name}.git")[2] for e in done if e.kind == "os.rename" and
                       e.site.endswith("replace_repository")]
-            count, mark = self.put(done, "_distribute"), through(done, "os.rename", "high-water.json")
+            count, mark = self.stored(done, "_distribute"), through(done, "os.rename", "high-water.json")
             views = self.viewed(done, stores, led.first)
             gone = passed and (not damaged or len(passed) > 1)  # the old folder has no longer its name
             here = {**rest, **(lost if gone else old)}
@@ -595,7 +595,7 @@ class Settled(Replaced):
 
         def after(done: list[Effect]) -> None:
             placed = through(done, "os.rename", site="settle_replacement")
-            self.stands(done, lost, "" if placed else ".ready", self.put(done, "_distribute"),
+            self.stands(done, lost, "" if placed else ".ready", self.stored(done, "_distribute"),
                         through(done, "os.rename", "high-water.json"))
             self.start()
             self.stands(done, lost, "", 1, 1)
