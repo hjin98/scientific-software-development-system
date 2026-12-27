@@ -718,9 +718,9 @@ class Stops(Admitted):
         last = len(self.line) - 1
         real = Admission.distribute
 
-        def distribute(admission, entry, chain):
+        def distribute(admission, entry, chain, **more):
             if entry.position != last:
-                return real(admission, entry, chain)
+                return real(admission, entry, chain, **more)
 
         with mock.patch.object(Admission, "distribute", distribute):
             self.stop_line(1, "ssds_refused", last, True, self.replay())
@@ -752,9 +752,9 @@ class Stops(Admitted):
 
         real = Admission.distribute
 
-        def distribute(admission, entry, chain):
+        def distribute(admission, entry, chain, **more):
             if entry.position != 2:
-                return real(admission, entry, chain)
+                return real(admission, entry, chain, **more)
 
         with mock.patch.object(Admission, "distribute", distribute):
             self.stop_line(1, "ssds_refused", 2, True, self.replay(to=2))
