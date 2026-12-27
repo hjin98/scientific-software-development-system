@@ -438,7 +438,7 @@ DURABLE = _lines("""
     B7 | scripts.shadow_genesis:write_derivation | write_workspace | derivation.json: one whole file by \
         write_workspace, whose cuts GenesisPreparation has | -
     B7 | scripts.retire_shadow:prepare | write_workspace x2 | retirement.json, then retirement-message.txt: each one \
-        whole file, as above; a cut between them | H4c
+        whole file, as above; a cut between them | test_phase_h_h4c.RetirementWorkspace.test_old_message_signature_does_not_approve_new_record
     B8 | cli:Composition.prepare | create_private x2 | a request's workspace | Workspaces
     B8 | cli:Composition.prepare_recovery | create_private_directory | a recovery's workspace | Workspaces
     B8 | dispatcher.home:DispatcherHome.create_private_directory | _directory x2, create_private, os.rename, \
@@ -452,48 +452,48 @@ DURABLE = _lines("""
         one line | Logs
     B9 D1 | dispatcher.home:DispatcherHome._open | os.open ? | the flags are its caller's: a log to append to, or a \
         file to read | Logs
-    C1 | admission.publish:Publisher.materialize | git hash-object, git update-ref | a commit and its isolated ref | H4c
-    C3 C5 | admission.publish:Publisher.compare_and_swap | git update-ref | the integration ref | H4c
-    D1 | dispatcher.journal:Journal._append | append_line | a journal's line | H4c
-    D2 | dispatcher.journal:Journal.intent | _append | INTENT | H4c
-    D2 | dispatcher.journal:Journal.issued | _append | ISSUED | H4c
-    D2 | dispatcher.journal:Journal.handed | _append | HANDED | H4c
-    D2 | dispatcher.journal:Journal.recover | _append | ABANDONED | H4c
-    D3 | dispatcher.journal:Journal.close_reading | _append | READING_CLOSED | H4c
-    D3 D4 D10 | dispatcher.journal:Journal.finished | _append | FINISHED | H4c
-    D4 | dispatcher.journal:Journal.suspend | _append | SUSPENDED | H4c
-    D4 | dispatcher.journal:Journal.resume | _append | RESUMED | H4c
-    D4 | dispatcher.journal:Journal.record_read | _append | READ | H4c
-    D5 | dispatcher.journal:Journal.submitted | _append | REQUEST | H4c
-    D5 | dispatcher.journal:Journal.decided | _append | DECIDED | H4c
-    D6 | dispatcher.journal:Journal.attempt | _append | ATTEMPT | H4c
-    D6 | dispatcher.journal:Journal.exec_intent | _append | EXEC_INTENT | H4c
-    D6 D7 | dispatcher.journal:Journal.exec_started | _append | EXEC_STARTED | H4c
-    D6 D7 | dispatcher.journal:Journal.exec_ended | _append | EXEC_ENDED | H4c
-    D7 | dispatcher.journal:Journal.check_intent | _append | CHECK_INTENT | H4c
-    D6 | dispatcher.realize:Executor._keep | create_private | an artifact | H4c
-    D6 | dispatcher.realize:Executor.run | .write | the rerun commit (D12), by its writer | H4c
-    D7 | dispatcher.checks:CheckExecutor.run | .write | the rerun commit (D12), by its writer | H4c
-    D6 D7 D9 | dispatcher.runner:Workspaces.materialize | _directory, os.mkdir x2 | a run's workspace | H4c
+    C1 | admission.publish:Publisher.materialize | git hash-object, git update-ref | a commit and its isolated ref | test_phase_h_h4c.Integration, test_phase_h_h4c.Fence, test_phase_h_h4c.Collection
+    C3 C5 | admission.publish:Publisher.compare_and_swap | git update-ref | the integration ref | test_phase_h_h4c.Integration, test_phase_h_h4c.Fence
+    D1 | dispatcher.journal:Journal._append | append_line | a journal's line | test_phase_h_h4c.JournalCuts
+    D2 | dispatcher.journal:Journal.intent | _append | INTENT | test_phase_h_h4c.Issue
+    D2 | dispatcher.journal:Journal.issued | _append | ISSUED | test_phase_h_h4c.Issue
+    D2 | dispatcher.journal:Journal.handed | _append | HANDED | test_phase_h_h4c.Issue
+    D2 | dispatcher.journal:Journal.recover | _append | ABANDONED | test_phase_h_h4c.Issue
+    D3 | dispatcher.journal:Journal.close_reading | _append | READING_CLOSED | test_phase_h_h4c.JournalCuts
+    D3 D4 D10 | dispatcher.journal:Journal.finished | _append | FINISHED | test_phase_h_h4c.JournalCuts, test_phase_h_h4c.Collection
+    D4 | dispatcher.journal:Journal.suspend | _append | SUSPENDED | test_phase_h_h4c.ServeTransitions
+    D4 | dispatcher.journal:Journal.resume | _append | RESUMED | test_phase_h_h4c.ServeTransitions
+    D4 | dispatcher.journal:Journal.record_read | _append | READ | test_phase_h_h4c.JournalCuts
+    D5 | dispatcher.journal:Journal.submitted | _append | REQUEST | test_phase_h_h4c.Realization, test_phase_h_h4c.Check
+    D5 | dispatcher.journal:Journal.decided | _append | DECIDED | test_phase_h_h4c.Realization, test_phase_h_h4c.Check
+    D6 | dispatcher.journal:Journal.attempt | _append | ATTEMPT | test_phase_h_h4c.Realization, test_phase_h_h4c.Check
+    D6 | dispatcher.journal:Journal.exec_intent | _append | EXEC_INTENT | test_phase_h_h4c.Realization
+    D6 D7 | dispatcher.journal:Journal.exec_started | _append | EXEC_STARTED | test_phase_h_h4c.Realization, test_phase_h_h4c.Check
+    D6 D7 | dispatcher.journal:Journal.exec_ended | _append | EXEC_ENDED | test_phase_h_h4c.Realization, test_phase_h_h4c.Check
+    D7 | dispatcher.journal:Journal.check_intent | _append | CHECK_INTENT | test_phase_h_h4c.Check
+    D6 | dispatcher.realize:Executor._keep | create_private | an artifact | test_phase_h_h4c.Realization, test_phase_h_h4c.Check
+    D6 | dispatcher.realize:Executor.run | .write | the rerun commit (D12), by its writer | test_gate_lift_l5c.FrameExecution.test_each_branch_records_its_tree_frame_and_terms_and_is_admitted
+    D7 | dispatcher.checks:CheckExecutor.run | .write | the rerun commit (D12), by its writer | test_phase_h_h4c.Check.test_check
+    D6 D7 D9 | dispatcher.runner:Workspaces.materialize | _directory, os.mkdir x2 | a run's workspace | test_phase_h_h4c.Handoff, test_phase_h_h4c.Realization, test_phase_h_h4c.Check
     D6 D7 D9 | dispatcher.runner:_write | os.mkdir x2, os.open, write_all, os.fchmod, os.symlink | what the workspace \
-        holds | H4c
-    D6 D7 | dispatcher.runner:Workspaces.remove | _directory, shutil.rmtree | the workspace, removed | H4c
+        holds | test_phase_h_h4c.Handoff, test_phase_h_h4c.Realization, test_phase_h_h4c.Check
+    D6 D7 | dispatcher.runner:Workspaces.remove | _directory, shutil.rmtree | the workspace, removed | test_phase_h_h4c.Realization, test_phase_h_h4c.Check
     D6 D7 | dispatcher.runner:_rmtree_collecting | shutil.rmtree x2, value shutil.rmtree | a folder removed; the \
-        value is asked for its signature | H4c
-    D6 D7 | dispatcher.runner:Workspaces.surviving_outputs | _directory | nothing: the folder is opened | H4c
-    D6 D7 | dispatcher.runner:Workspaces._tree | _directory | nothing: the folder is opened | H4c
-    D6 D7 | dispatcher.runner:Sandbox._out | _directory, os.mkdir | the outputs' folder | H4c
-    D6 D7 | dispatcher.runner:Sandbox.execute | os.open, .write | input.json | H4c
-    D8 | dispatcher.runner:Sandbox | value subprocess.Popen | the sandboxed process, which its caller may replace | H4c
-    D9 D10 | dispatcher.collection:Collector.handoff | create_private | the binding | H4c
-    D10 | dispatcher.collection:Collector.collect | create_private | the completion | H4c
-    D11 | dispatcher.leases:Leases._append | append_line | a lease's line | H4c
-    D11 | dispatcher.leases:Leases.acquire | _append | ACQUIRED | H4c
-    D11 | dispatcher.leases:Leases.release | _append | RELEASED | H4c
+        value is asked for its signature | test_phase_h_h4c.Handoff.test_failed_materialization_removes_its_workspace
+    D6 D7 | dispatcher.runner:Workspaces.surviving_outputs | _directory | nothing: the folder is opened | -
+    D6 D7 | dispatcher.runner:Workspaces._tree | _directory | nothing: the folder is opened | -
+    D6 D7 | dispatcher.runner:Sandbox._out | _directory, os.mkdir | the outputs' folder | test_phase_h_h4c.Realization, test_phase_h_h4c.Check
+    D6 D7 | dispatcher.runner:Sandbox.execute | os.open, .write | input.json | test_phase_h_h4c.Check
+    D8 | dispatcher.runner:Sandbox | value subprocess.Popen | the sandboxed process, which its caller may replace | test_phase_h_h4c.SandboxDeath.test_live_sandbox_dies_with_dispatcher
+    D9 D10 | dispatcher.collection:Collector.handoff | create_private | the binding | test_phase_h_h4c.Handoff
+    D10 | dispatcher.collection:Collector.collect | create_private | the completion | test_phase_h_h4c.Collection
+    D11 | dispatcher.leases:Leases._append | append_line | a lease's line | test_phase_h_h4c.JournalCuts
+    D11 | dispatcher.leases:Leases.acquire | _append | ACQUIRED | test_phase_h_h4c.JournalCuts
+    D11 | dispatcher.leases:Leases.release | _append | RELEASED | test_phase_h_h4c.JournalCuts
     D12 | dispatcher.effects:IntegrationCommitWriter.write | git hash-object, git update-ref | a commit and its \
-        isolated ref | H4c
+        isolated ref | test_phase_h_h4c.RerunWriter, test_phase_h_h4c.Check
     D12 | interface.envelope:publish | git hash-object, git mktree, git commit-tree, git update-ref | the envelope's \
-        commit and ref | H4c
+        commit and ref | test_phase_h_h4c.GitEnvelope
     - | ledger.append:_git | git ? | starts Git: the subcommand is its caller's | EntryAlone
     - | ledger.append:_product_git | git ? | starts Git: its callers only read | -
     - | ledger.read:_git | git ? | starts Git: its callers only read | -
@@ -508,9 +508,9 @@ DURABLE = _lines("""
     - | content.git:TreeReader._read | .write, .flush | a pipe | -
     - | content.git:TreeReader._auxiliaries | process ? x2 | only reads: cat-file | -
     - | content.git:TreeReader._exchange | .write, .flush | a pipe | -
-    - | admission.publish:_git | git ? | starts Git: the subcommand is its caller's | H4c
-    - | dispatcher.effects:_git | git ? | starts Git: the subcommand is its caller's | H4c
-    - | interface.envelope:_git | git ? | starts Git: the subcommand is its caller's | H4c
+    - | admission.publish:_git | git ? | starts Git: the subcommand is its caller's | test_phase_h_h4c.Integration, test_phase_h_h4c.Fence, test_phase_h_h4c.Collection
+    - | dispatcher.effects:_git | git ? | starts Git: the subcommand is its caller's | test_phase_h_h4c.RerunWriter, test_phase_h_h4c.Check
+    - | interface.envelope:_git | git ? | starts Git: the subcommand is its caller's | test_phase_h_h4c.GitEnvelope
     - | dispatcher.home:DispatcherHome.read_private | _directory, _open | nothing: a file is read | -
     - | dispatcher.runner:bubblewrap_version | process dpkg-query | only reads | -
     - | interface.mcp:serve | .write, .flush | the caller's output stream | -
