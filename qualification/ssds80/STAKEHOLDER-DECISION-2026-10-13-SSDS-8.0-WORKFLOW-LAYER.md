@@ -3530,6 +3530,15 @@ It authorizes no merge into the working branch, no push and no use of a real led
 
 It authorizes no merge, no push and no use of a real ledger.
 
+**226. Merging the built parts of Phase H (2026-12-28).** Claude Opus 5.6 reported that 34 parts of Phase H are built, combined and tested (`d444b9de5`), and named what the merge repairs, what the stakeholder would be accepting, and the full list of known limits. It said that the local `codex/l8-next` moves to the same commit, and that nothing goes to GitHub. It recommended the merge and asked: "Merge the 34 finished Phase H parts into your local working branch?" The stakeholder answered "Merge it".
+- **SD-435:** the 34 built parts of Phase H are merged into the local `ssds-8.0-graph-native-architecture`, and the local `codex/l8-next` is moved to the same commit. The limits named with the question are accepted with it:
+  - one admission with local Git witnesses takes 4.9 s in `HARDENED` at 400 entries, 54 % of it witness work (H9e, M5);
+  - a replay is about 4.5 % slower in the quietest run (H9e, M2);
+  - two older faults remain: a Git process killed while SSDS reads can make a valid request refused for good (H9h, not built), and an admitted commit that cannot be read makes every request end in an error;
+  - the last review verdicts on H8a (Codex) and H2b (Gemini) were NO-PASS on rare cases kept as limits, and the last small repairs of several parts were not checked again by the second model family.
+
+It authorizes no push, no use of a real ledger, no second internet test, and neither H5 nor H9h.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
