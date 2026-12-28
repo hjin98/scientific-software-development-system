@@ -1,0 +1,2 @@
+refused: pilot_genesis prepare exited 1: genesis refused; nothing was published:
+  - SECRET_DETECTED in fields.witnesses.witnesses[0].location: it looks like a password or a token, and the ledger never forgets one. This place comes from `SSDS_HOME`: set `SSDS_HOME` to a shorter or plainer path, and prepare the genesis again there.
