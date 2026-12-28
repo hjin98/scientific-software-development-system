@@ -30,7 +30,7 @@ class TaskBound(Fixture):
         task = would_issue(self.chain(), self.trees, self.held())[0]
         text = brief if brief is not None else brief_for(self.chain(), self.trees, self.held(), task, route, DOCTRINE)
         issued = issue(Journal(self.home, "demo"), self.issuer, task, self.held(), governs=GOVERNS, route=route,
-                       brief=text)
+                       brief=text, workflow=self.workflow())
         return task, issued
 
     def session(self) -> Session:
@@ -57,7 +57,8 @@ class TaskBound(Fixture):
 
         task = would_issue(self.chain(), self.trees, self.held())[0]
         with mock.patch.object(Journal, "handed", side_effect=OSError("crash")), self.assertRaises(OSError):
-            issue(Journal(self.home, "demo"), self.issuer, task, self.held(), governs=GOVERNS, route="MANUAL")
+            issue(Journal(self.home, "demo"), self.issuer, task, self.held(), governs=GOVERNS, route="MANUAL",
+                  workflow=self.workflow())
         with self.assertRaisesRegex(Refused, "no task"):
             self.session().open_task(task.task_id, Journal(self.home, "demo"))
 

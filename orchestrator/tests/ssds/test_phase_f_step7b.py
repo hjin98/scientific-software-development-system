@@ -108,7 +108,7 @@ class Gate(RequestFixture):
             self.recovery("WITNESS_SET_REDESIGNATION")
 
     def test_nothing_is_admitted_under_an_integrity_halt(self) -> None:
-        """§5.7's route waits for F47's ref restore (B2, Phase H)."""
+        """Nothing in place: §5.7's route goes on from another side, or from before the fault (Phase H HR28)."""
 
         before = len(self.entries())
         with mock.patch.object(Admission, "qualification", return_value=Qualification("INTEGRITY_HALT")):
@@ -191,7 +191,7 @@ class Trial(RequestFixture):
         import_commits(repository, self.product, [self.baseline])
         roots = {f"w{i}": self.root / f"{ledger_id}-w{i}" for i in range(n)}
         for folder in roots.values():
-            folder.mkdir()
+            (folder / ledger_id).mkdir(parents=True)
         genesis = genesis_record(key, self.public, self.root, self.baseline, ledger_id=ledger_id)
         genesis["fields"]["witnesses"] = {"class": cls, "N": n, "q_a": q_a, "r": r, "f": f,
                                           "witnesses": [{"id": w, "kind": "GIT", "location": f"git:{w}"} for w in roots]}

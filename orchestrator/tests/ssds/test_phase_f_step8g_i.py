@@ -34,7 +34,8 @@ class Dispatching(Fixture):
 
     def issue_first(self):
         task = would_issue(self.chain(), self.trees, self.held())[0]
-        return task, issue(self.journal(), self.issuer, task, self.held(), governs=GOVERNS, route="MANUAL")
+        return task, issue(self.journal(), self.issuer, task, self.held(), governs=GOVERNS, route="MANUAL",
+                           workflow=self.workflow())
 
     def move_head(self):
         """An admitted human finding: the head moves, the reviewer-held ``ACCEPT`` stays ``READY``."""
@@ -63,7 +64,8 @@ class Retry(Dispatching):
         (again,) = self.ready_again(task)
         self.assertNotEqual(again.task_id, task.task_id)
         self.assertEqual(again.task_id.split("-")[1], str(self.held().head), "issued at the new head")
-        issue(self.journal(), self.issuer, again, self.held(), governs=GOVERNS, route="MANUAL")
+        issue(self.journal(), self.issuer, again, self.held(), governs=GOVERNS, route="MANUAL",
+              workflow=self.workflow())
 
     def test_nothing_is_issued_once_derivation_stops_routing_it(self) -> None:
         task, _ = self.issue_first()
@@ -138,7 +140,8 @@ class Rerequest(Dispatching):
         self.assertEqual((again.obligation_id, again.task_id.split("-")[1]),
                          (task.obligation_id, str(self.held().head)))
         self.assertNotEqual(again.task_id, task.task_id, "a new task; the old basis is never resubmitted")
-        issued = issue(self.journal(), self.issuer, again, self.held(), governs=GOVERNS, route="MANUAL")
+        issued = issue(self.journal(), self.issuer, again, self.held(), governs=GOVERNS, route="MANUAL",
+                       workflow=self.workflow())
         self.assertEqual(issued.envelope["issued_at_position"], self.held().head)
 
     def test_nothing_is_issued_when_the_obligation_is_no_longer_ready(self) -> None:

@@ -499,7 +499,7 @@ class AtAdmission(IssuingFixture):
         else:
             text = brief if isinstance(brief, bytes) else None
         issued = issue(Journal(self.home, "demo"), self.issuer, task, self.held(), governs=GOVERNS, route="HARNESS",
-                       brief=text)
+                       brief=text, workflow=self.workflow())
         return task, issued
 
     def opened(self, task):

@@ -74,7 +74,7 @@ def acceptance_task(f, subject, *, frame=None, expected=True, agent_kind='REVIEW
     text = brief_for(chain, f.trees, held, task, 'HARNESS', lambda *_: None,
                      f.graph, f.admission.parents, frame=frame)
     f.assertTrue(text)
-    issued = issue(journal, f.issuer, task, held, route='HARNESS', brief=text,
+    issued = issue(journal, f.issuer, task, held, route='HARNESS', brief=text, workflow=w,
                    governs=Renderer(w, {}, lambda *_: None).governs(issued_obligation))
     f.assertEqual(issued.envelope['obligation_id'], issued_obligation.id)
     f.assertEqual(issued.envelope['governs']['mode'], 'NATIVE')
@@ -93,7 +93,7 @@ def followup_task(f, kind):
     f.assertEqual(w.readiness(o).state, 'READY')
     text = brief_for(chain, f.trees, held, task, 'HARNESS', lambda *_: None, f.graph, f.admission.parents)
     f.assertTrue(text)
-    issued = issue(journal, f.issuer, task, held, route='HARNESS', brief=text,
+    issued = issue(journal, f.issuer, task, held, route='HARNESS', brief=text, workflow=w,
                    governs=Renderer(w, {}, lambda *_: None).governs(o))
     f.assertEqual(issued.envelope['obligation_id'], f.o.id)
     # This fixture deliberately retains its plan's legacy governance. The item

@@ -118,7 +118,8 @@ def reattests(state: Any, record: Any) -> tuple[str, str, str] | None:
 
     if not isinstance(record, dict) or record.get("kind") != "TASK_RESULT":
         return None
-    bound = (record.get("binding") or {}).get("obligation")
+    binding = record.get("binding")
+    bound = binding.get("obligation") if isinstance(binding, dict) else None
     return revalidations(state).get(bound) if isinstance(bound, str) else None
 
 

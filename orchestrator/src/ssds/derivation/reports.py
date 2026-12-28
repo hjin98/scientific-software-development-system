@@ -1041,7 +1041,7 @@ class Reports:
         ``decl(T_n)[k]``, the adopting admission, the upholding record, the chain's earlier answers and, while it
         waits, the restoring items. None for any other obligation."""
 
-        from ssds.content import value_to_json
+        from ssds.content import shown_value
 
         from .history import manifest_decl
 
@@ -1050,14 +1050,11 @@ class Reports:
             return None
         duty = route.duty
 
-        def shown(value: Any) -> Any:
-            return {"state": "ABSENT"} if value is None else {"state": "PRESENT",
-                                                               "value": value_to_json(duty.key[1], value)}
-
         observed = manifest_decl(self.s.view)
         return {"key": list(duty.key), "absorption": duty.absorption, "absorb": duty.absorb,
-                "v0": shown(duty.v0),
-                "observed": {"state": "UNPARSED"} if observed is None else shown(observed.get(duty.key)),
+                "v0": shown_value(duty.key[1], duty.v0),
+                "observed": {"state": "UNPARSED"} if observed is None else shown_value(
+                    duty.key[1], observed.get(duty.key)),
                 "adopting": duty.adopting, "upholding": duty.upholding,
                 "answers": [{"record": a, "outcome": self.s.record(a)["outcome"], "actor": self.s.record(a)["actor"]}
                             for a in route.answers],

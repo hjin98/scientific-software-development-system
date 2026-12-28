@@ -137,12 +137,15 @@ def task_outcomes(holder: str) -> str:
 
 
 def _json(value: Any) -> str:
-    return json.dumps(_inert(value), sort_keys=True, ensure_ascii=False)
+    return derivation.in_full(lambda found: json.dumps(found, sort_keys=True, ensure_ascii=False, default=str),
+                              _inert(value))  # a date in a manifest, a budget of any length
 
 
 #: C1 addendum §4.3 (SD-285): what a view states for retained bytes it does not show.
 GATE_UNCHECKED = "retained bytes not shown: §24.1 entry check not established"
 GATE_HIT = "retained bytes not shown: §24.1 check hit; a §24.2 human-gated security incident is owed"
+GATE_OVERSIZE = "retained bytes not shown: the object is over the bound of one object of a request (§25.4)"
+GATE_HIT_OVERSIZE = f"{GATE_HIT}; {GATE_OVERSIZE.partition(': ')[2]}"
 #: The label separating displayed bytes from the signed ``ssds-gate-core/1`` (§4.3).
 GATE_DISPLAYED = "displayed retained bytes, resolved at the named prefix: not part of the signed core"
 
@@ -154,10 +157,11 @@ def gate_core_display(state: Any, core: dict) -> list[dict[str, Any]]:
     ``state`` is the showing's named prefix. Each distinct referenced object is resolved from that prefix's retained
     objects through the integrity-checked chain, never from a later entry or another store: an ``UNKNOWN`` row stays
     unknown. Bytes are shown, as inert data, only when the object has a §24.1 result with no hit
-    (``retained_object_check``); with no result the strongest safe aggregate (digest, size, encoding) and the
-    limitation; with a hit, never the bytes (the producer refuses the showing before retention)."""
+    (``retained_object_check``) and is within the bound of a request's object, which a genesis does not apply to its
+    policy; otherwise the strongest safe aggregate (digest, size, encoding) and the limitation; with a hit, never the
+    bytes (the producer refuses the showing before retention)."""
 
-    from ssds.admission.request import retained_object_check
+    from ssds.admission.request import over_object_bound, retained_object_check
 
     entries = state.h.chain.entries[:state.n + 1]
     shown: dict[str, dict[str, Any]] = {}
@@ -181,13 +185,15 @@ def gate_core_display(state: Any, core: dict) -> list[dict[str, Any]]:
         except UnicodeDecodeError:
             text, encoding = None, "base64"
         out.update({"digest": ref["digest"], "size": len(data), "encoding": encoding, "check": check})
-        if check == "NO_HIT":
+        over = over_object_bound(data)
+        if check == "NO_HIT" and not over:
             import base64
 
             out.update({"display": "SHOWN", "label": GATE_DISPLAYED,
                         "bytes": text if text is not None else base64.b64encode(data).decode("ascii")})
         else:
-            out.update({"display": "WITHHELD", "limitation": GATE_HIT if check == "HIT" else GATE_UNCHECKED})
+            out.update({"display": "WITHHELD", "limitation": GATE_HIT_OVERSIZE if check == "HIT" and over else
+                        GATE_HIT if check == "HIT" else GATE_OVERSIZE if over else GATE_UNCHECKED})
     return list(shown.values())
 
 
@@ -608,10 +614,10 @@ class Renderer:
         if reattesting:
             from ssds.derivation import spending_answers
 
-            budget = (f"budget: {len(spending_answers(self.s, o.id))} of {item.budget} answers that restore nothing "
-                      "used (the REVALIDATE task's budget; a re-attestation spends none)")
+            budget = (f"budget: {len(spending_answers(self.s, o.id))} of {derivation.in_full(str, item.budget)} answers "
+                      "that restore nothing used (the REVALIDATE task's budget; a re-attestation spends none)")
         else:
-            budget = f"budget: {item.iterations} of {item.budget} iterations used"
+            budget = f"budget: {item.iterations} of {derivation.in_full(str, item.budget)} iterations used"
         escalation = "\n".join([
             budget,
             "escalation triggers: a BLOCKER, AMENDMENT_REQUEST, FINDING or CHALLENGE report; budget exhaustion, "
@@ -961,7 +967,7 @@ class Renderer:
         plan = self.s.plans.plans.get(o.plan) if o.plan else None
         objective = self._unit_text(plan.objective).strip() if plan is not None and plan.objective else "(no plan)"
         items = [f"- {i.unit} ({i.item.kind}): route {i.route.route}; discharge {i.discharge()}; "
-                 f"{i.iterations}/{i.budget} iterations"
+                 f"{i.iterations}/{derivation.in_full(str, i.budget)} iterations"
                  + (f"; failing retained work no part covers: {_json(list(i.uncovered_failing))}"
                     if i.partition is not None and i.uncovered_failing else "")
                  for i in self.w.items.all if i.plan == o.plan]
@@ -1015,7 +1021,7 @@ class Renderer:
         and, for a condition waiting on its remedy, its answer state (gate-lift plan R190, R191)."""
 
         owner = derivation.Attentions.of(self.w)
-        if not owner.active or owner.kind(h) not in derivation.attention.NINE_KINDS:  # a control family's reader stays
+        if not owner.active or owner.kind(h) not in derivation.NINE_KINDS:  # a control family's reader stays
             return f"- {h.id}: {h.target_json} ({h.params.get('materiality')})"
         line = f"- {h.id}: {h.target_json} ({owner.materiality(h)})"
         if h.detail:
@@ -1218,7 +1224,7 @@ class Renderer:
         if h.kind != "HUMAN_ATTENTION":
             return "CRITICAL"
         owner = derivation.Attentions.of(self.w)
-        if owner.active and owner.kind(h) in derivation.attention.NINE_KINDS:
+        if owner.active and owner.kind(h) in derivation.NINE_KINDS:
             return owner.materiality(h)
         return h.params.get("materiality", "CRITICAL")
 
@@ -1278,7 +1284,7 @@ class Renderer:
                     "principal revert it by an AMEND")
         if h.kind == "HUMAN_ATTENTION":
             owner = derivation.Attentions.of(self.w)
-            if owner.active and owner.kind(h) in derivation.attention.NINE_KINDS:
+            if owner.active and owner.kind(h) in derivation.NINE_KINDS:
                 return owner.outcomes_text(h)  # each outcome with its effect (gate-lift plan R190)
             return "HUMAN_DECISION by an authenticated human (A8)"
         if h.kind in ("COORDINATE", "CONTRACT"):
@@ -1289,7 +1295,7 @@ class Renderer:
         target = h.target
         core: dict[str, Any] = {"kind": h.kind, "target": target, "detail": h.detail}
         owner = derivation.Attentions.of(self.w) if h.kind == "HUMAN_ATTENTION" else None
-        if owner is not None and owner.active and owner.kind(h) in derivation.attention.NINE_KINDS:
+        if owner is not None and owner.active and owner.kind(h) in derivation.NINE_KINDS:
             core["materiality"] = owner.materiality(h)  # display materiality's one home (R183)
             core["answer_state"] = owner.view(h)  # counted answer, conflict, remedy and onset (R190)
         elif h.kind == "HUMAN_ATTENTION":  # under /1 and /2, and a control family's reader everywhere
@@ -1409,5 +1415,5 @@ def _contract_json(contract: Any) -> dict[str, Any]:
             "obligations": [[o.id, repr(o.verifier)] for o in contract.obligations], "slots": list(contract.slots)}
 
 
-__all__ = ["Brief", "Doctrine", "GATE_DISPLAYED", "GATE_HIT", "GATE_UNCHECKED", "NOT_ISSUED", "Renderer",
-           "brief_digest", "gate_core_display"]
+__all__ = ["Brief", "Doctrine", "GATE_DISPLAYED", "GATE_HIT", "GATE_HIT_OVERSIZE", "GATE_OVERSIZE", "GATE_UNCHECKED",
+           "NOT_ISSUED", "Renderer", "brief_digest", "gate_core_display"]

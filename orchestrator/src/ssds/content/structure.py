@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from functools import cached_property, lru_cache
 from typing import Any
 
-from .manifest import GOVERNED_KEY, ID_RE, KINDS, ROLES, UNIT_FIELDS, Term, parse_scope_term
+from .manifest import GOVERNED_KEY, ID_RE, KINDS, ROLES, UNIT_FIELDS, Term, parse_scope_term, in_full
 
 #: Reserved system units (§1.8).
 SYSTEM_UNITS = {"ssds.manifest": "MANIFEST", "ssds.policy": "POLICY", "ssds.unclassified": "UNCLASSIFIED"}
@@ -319,6 +319,19 @@ def value_to_json(field: str, value: Any) -> Any:
     if isinstance(value, tuple):
         return list(value)
     return value
+
+
+def shown_value(field: str, value: Any) -> dict[str, Any]:
+    """A key's value as a view shows it. A subject with an integer that no JSON reader takes is shown as text; no
+    entry holds one, since a subject is a boolean."""
+
+    if value is None:
+        return {"state": "ABSENT"}
+    try:
+        repr(value)
+    except ValueError:
+        value = in_full(repr, value)
+    return {"state": "PRESENT", "value": value_to_json(field, value)}
 
 
 def value_from_json(field: str, value: Any) -> Any:

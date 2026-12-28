@@ -101,7 +101,8 @@ class Surfaces(Fixture):
 class JournalStates(Fixture):
     def issued(self):
         t = would_issue(self.chain(), self.trees, self.held())[0]
-        return t, issue(Journal(self.home, "demo"), self.issuer, t, self.held(), governs=GOVERNS, route="MANUAL")
+        return t, issue(Journal(self.home, "demo"), self.issuer, t, self.held(), governs=GOVERNS, route="MANUAL",
+                        workflow=self.workflow())
 
     def test_a_finished_task_frees_its_obligation(self) -> None:
         t, _ = self.issued()
@@ -118,7 +119,7 @@ class JournalStates(Fixture):
         self.assertEqual(journal.suspended(), {t.task_id})
         self.assertIn(t.task_id, [x["task_id"] for x in journal.open_tasks()])
         with self.assertRaises(NotIssuable):
-            issue(journal, self.issuer, t, self.held(), governs=GOVERNS, route="MANUAL")
+            issue(journal, self.issuer, t, self.held(), governs=GOVERNS, route="MANUAL", workflow=self.workflow())
         with self.assertRaises(ValueError):
             journal.suspend(t.task_id, "again")
         issued_before = sum(1 for e in journal.entries() if e["kind"] == "ISSUED")

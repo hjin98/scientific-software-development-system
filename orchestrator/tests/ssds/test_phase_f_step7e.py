@@ -190,7 +190,7 @@ class Readers(RequestFixture):
 
         key = host_key(self.home, "demo")
         new_root = self.root / "new-witness"
-        new_root.mkdir()
+        (new_root / "demo").mkdir(parents=True)
         model = {"class": "LOCAL_TRUST", "N": 1, "q_a": 1, "r": 1, "f": 0,
                  "witnesses": [{"id": "fresh", "kind": "FILE", "location": str(new_root)}]}
         head = self.entries()[-1]
@@ -218,8 +218,11 @@ class Readers(RequestFixture):
 
 
 
-TEAM_NEW = {"class": "TEAM", "N": 3, "q_a": 2, "r": 2, "f": 0,
-            "witnesses": [{"id": f"n{i}", "kind": "GIT", "location": f"git:n{i}"} for i in range(3)]}
+def team_new(folders) -> dict:
+    """A new TEAM set at ``folders``, by identifier: a new witness lies at an absolute path (Phase H H3R9)."""
+
+    return {"class": "TEAM", "N": 3, "q_a": 2, "r": 2, "f": 0,
+            "witnesses": [{"id": w, "kind": "GIT", "location": str(folder)} for w, folder in folders.items()]}
 
 
 def redesignation(actor: str, fields: dict, refs=()) -> dict:
@@ -235,14 +238,14 @@ class LocalRedesign(RequestFixture):
         super().setUp()
         self.new = {f"n{i}": self.root / f"new-n{i}" for i in range(3)}
         for folder in self.new.values():
-            folder.mkdir()
+            (folder / "demo").mkdir(parents=True)
         from ssds.admission.engine import Admission
 
         self.engine = Admission(self.home, "demo", self.trees, fixture_witnesses=self.new)
 
     def redesign(self, fields=None, refs=None, engine=None) -> int:
         engine = engine or self.engine
-        prepared, prepared_refs = engine.prepare_redesignation(TEAM_NEW)
+        prepared, prepared_refs = engine.prepare_redesignation(team_new(self.new))
         rec = redesignation(self.human(), fields or prepared, prepared_refs if refs is None else refs)
         return engine.admit_lifecycle(rec, sshsig(self.private, engine.lifecycle_message(rec)), None)
 
@@ -342,7 +345,7 @@ class LocalRedesign(RequestFixture):
         moved = self.root / "lost-witness"
         self.home.witness_root.rename(moved)  # the old set is lost beyond its fault bound
         self.assertEqual(self.held().state, "UNQUALIFIED")
-        fields, refs = self.engine.prepare_redesignation(TEAM_NEW)
+        fields, refs = self.engine.prepare_redesignation(team_new(self.new))
         self.assertEqual(len(refs), 1)
         with self.assertRaisesRegex(EntryInvalid, "names the report"):
             self.redesign(refs=[])
@@ -356,12 +359,13 @@ class LocalRedesign(RequestFixture):
         # refused; every declared class's tuple meets q_a + r > N + f, so the unsound (3,2,1,0) is refused this way
         head = self.engine.chain().entries[-1]
         genesis_model = self.engine.chain().genesis["fields"]["witnesses"]
-        unsound = {**TEAM_NEW, "N": 2, "witnesses": TEAM_NEW["witnesses"][:2]}
+        new = team_new(self.new)
+        unsound = {**new, "N": 2, "witnesses": new["witnesses"][:2]}
         before = len(self.entries())
         for fields, refusal in (({"witnesses": genesis_model, "continues_from": head.digest}, "the one in force"),
                                 ({"witnesses": unsound, "continues_from": head.digest}, "not sound"),
-                                ({"witnesses": TEAM_NEW, "continues_from": "sha256:" + "4" * 64}, "continues_from"),
-                                ({"witnesses": TEAM_NEW, "continues_from": head.digest, "note": 1}, "exactly")):
+                                ({"witnesses": new, "continues_from": "sha256:" + "4" * 64}, "continues_from"),
+                                ({"witnesses": new, "continues_from": head.digest, "note": 1}, "exactly")):
             with self.subTest(refusal=refusal), self.assertRaisesRegex(EntryInvalid, refusal):
                 self.redesign(fields=fields)
         with self.assertRaisesRegex(EntryInvalid, "names the report"):
@@ -393,6 +397,7 @@ class TeamRedesign(TeamLedger):
         first = append_entry(repository, entry("pair", 0, None, key, lifecycle=approve(with_id(genesis), self.private)),
                              key, None, referenced=[self.baseline])
         for folder in self.roots.values():
+            (folder / "pair").mkdir()
             write_checkpoint(FileWitness(folder), first.checkpoint)
         return repository, other, first
 
@@ -409,7 +414,7 @@ class TeamRedesign(TeamLedger):
                      first.commit)  # the other host crashed before distributing it: provisional, no checkpoint
         new = {f"n{i}": self.root / f"pair-n{i}" for i in range(3)}
         for folder in new.values():
-            folder.mkdir()
+            (folder / "pair").mkdir(parents=True)
         engine = Admission(self.home, "pair", self.trees, fixture_witnesses={**self.roots, **new})
         held = engine.qualification(engine.chain())
         self.assertEqual((held.state, held.head, held.provisional), ("QUALIFIED", 0, 1))
@@ -417,7 +422,7 @@ class TeamRedesign(TeamLedger):
             engine.distribute(engine.chain().entries[1])
         self.assertEqual([[c.position for c in FileWitness(folder).read("pair")] for folder in self.roots.values()],
                          [[0]] * 3)
-        fields, refs = engine.prepare_redesignation(TEAM_NEW)
+        fields, refs = engine.prepare_redesignation(team_new(new))
         rec = redesignation(self.human(), fields, refs)
         position = engine.admit_lifecycle(rec, sshsig(self.private, engine.lifecycle_message(rec)), None)
         held = engine.qualification(engine.chain())
@@ -433,20 +438,20 @@ class TeamRedesign(TeamLedger):
         self.rewind_to_genesis()
         new = {f"n{i}": self.root / f"team-n{i}" for i in range(3)}
         for folder in new.values():
-            folder.mkdir()
+            (folder / "team").mkdir(parents=True)
         admission = self.team({"w0": self.roots["w0"], **new})  # two of the old three lost
         self.assertEqual(admission.qualification(admission.chain()).state, "UNQUALIFIED")
-        for witnesses in (None, TEAM_NEW):
+        for witnesses in (None, team_new(new)):
             with self.assertRaisesRegex(AdmissionHalted, "gives 1 of the 2 answers"):
                 admission.prepare_loss(witnesses)
         with self.assertRaisesRegex(EntryInvalid, "a later head is in evidence"):
-            prepared, refs = admission.prepare_redesignation(TEAM_NEW)
+            prepared, refs = admission.prepare_redesignation(team_new(new))
             rec = redesignation(self.human(), prepared, refs)
             admission.admit_lifecycle(rec, sshsig(self.private, admission.lifecycle_message(rec)), None)
         self.assertEqual(len(admission.chain().entries), 1)
         admission = self.team({**self.roots, **new})
         fields = admission.prepare_loss()
-        carried = {**fields, "controls": {**fields["controls"], "witnesses": TEAM_NEW}}
+        carried = {**fields, "controls": {**fields["controls"], "witnesses": team_new(new)}}
         rec = record("LEDGER_LOSS", target=None, actor=self.human(), fields=carried)
         position = admission.admit_lifecycle(rec, sshsig(self.private, admission.lifecycle_message(rec)), None)
         held = admission.qualification(admission.chain())
@@ -454,7 +459,7 @@ class TeamRedesign(TeamLedger):
         self.assertEqual([s for s, _ in segments(admission.chain())], [0, position])
         from ssds.admission.loss import controls_problems
 
-        bad = {**fields["controls"], "witnesses": {**TEAM_NEW, "q_a": 1}}
+        bad = {**fields["controls"], "witnesses": {**team_new(new), "q_a": 1}}
         self.assertTrue(any("not sound" in p for p in controls_problems(bad, fields["controls"], (), self.home.root)))
 
     def test_a_loss_out_of_a_set_that_is_stated_lost(self) -> None:
@@ -463,9 +468,9 @@ class TeamRedesign(TeamLedger):
         self.rewind_to_genesis()
         new = {f"n{i}": self.root / f"team-n{i}" for i in range(3)}
         for folder in new.values():
-            folder.mkdir()
+            (folder / "team").mkdir(parents=True)
         admission = self.team({"w0": self.roots["w0"], **new})
-        stated = admission.prepare_recovery("LEDGER_LOSS", self.human(), witnesses=TEAM_NEW, lost=[self.genesis.digest])
+        stated = admission.prepare_recovery("LEDGER_LOSS", self.human(), witnesses=team_new(new), lost=[self.genesis.digest])
         self.assertEqual([a["status"] for a in stated.record["fields"]["abandoned"]], ["POSSIBLY_ADMITTED"])
         self.assertEqual(admission.admit_lifecycle(stated.record, sshsig(self.private, stated.message), None,
                                                    objects={"scope": stated.scope}), 1)
@@ -484,7 +489,7 @@ class TeamRedesign(TeamLedger):
         self.rewind_to_genesis()
         new = {f"n{i}": self.root / f"team-n{i}" for i in range(3)}
         for folder in new.values():
-            folder.mkdir()
+            (folder / "team").mkdir(parents=True)
         admission = self.team({**self.roots, **new})
         self.assertEqual(admission.qualification(admission.chain()).state, "ROLLBACK")
         for w in ("w1", "w2"):
@@ -494,7 +499,7 @@ class TeamRedesign(TeamLedger):
             if os.access(folder, os.W_OK):
                 self.skipTest("the permission bits do not bind this user")
         fields = admission.prepare_loss()
-        carried = {**fields, "controls": {**fields["controls"], "witnesses": TEAM_NEW}}
+        carried = {**fields, "controls": {**fields["controls"], "witnesses": team_new(new)}}
         rec = record("LEDGER_LOSS", target=None, actor=self.human(), fields=carried)
         with self.assertRaisesRegex(AdmissionHalted, "both"):
             admission.admit_lifecycle(rec, sshsig(self.private, admission.lifecycle_message(rec)), None)

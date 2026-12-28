@@ -30,20 +30,23 @@ from pathlib import Path
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPOSITORY / "orchestrator" / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from clone_boundary import ENV, HARDENED  # noqa: E402
 from ssds.admission.genesis import (  # noqa: E402
     AdmissionHome,
     GenesisRefused,
     GenesisSpec,
     admit_genesis,
     prepare_genesis,
+    signing_conditions,
 )
 from ssds.cli import HomeAccess  # noqa: E402
 from ssds.content import read_tree  # noqa: E402
 from ssds.core.api.v1 import ssds_home  # noqa: E402
 from ssds.derivation import Consequences  # noqa: E402
 from ssds.interface.operations import present  # noqa: E402
-from ssds.ledger.qualification import HomeRefused  # noqa: E402
+from ssds.ledger.qualification import JSON_BYTES, HomeRefused, WitnessModel, decode_json, read_whole  # noqa: E402
 
 LEDGER_ID = "ssdp-shadow"
 PROJECT = "hjin98/scientific-software-development-protocol"
@@ -61,11 +64,21 @@ def accepted_protocol(repository: Path) -> str:
 
 
 def resolve_commit(repository: Path, revision: str) -> str:
-    result = subprocess.run(["git", "-C", str(repository), "rev-parse", "--verify", "--quiet", revision + "^{commit}"],
-                            capture_output=True, text=True, check=False)
+    result = subprocess.run(["git", *HARDENED, "-C", str(repository), "rev-parse", "--verify", "--quiet",
+                             revision + "^{commit}"], capture_output=True, text=True, check=False, env=ENV)
     if result.returncode != 0:
         raise SystemExit(f"{revision} is not a commit of {repository}")
     return result.stdout.strip()
+
+
+def witness_set(path: str) -> dict:
+    """The set that ``--witnesses`` names, in the form of ``recover --witnesses``, and its class (Phase H H3R11)."""
+
+    try:
+        raw = decode_json(read_whole(Path(path).expanduser(), JSON_BYTES))
+        return {"witnesses": raw, "deployment_class": WitnessModel.from_json(raw).deployment_class}
+    except (OSError, ValueError) as why:
+        raise SystemExit(f"cannot read the witness set in {path}: {why}") from None
 
 
 def prepare(args: argparse.Namespace) -> int:
@@ -76,8 +89,9 @@ def prepare(args: argparse.Namespace) -> int:
     modes["*"] = {"mode": "UNGOVERNED"}
     spec = GenesisSpec(project=PROJECT, ledger_id=args.ledger_id, product_repository=repository,
                        baseline_commit=resolve_commit(repository, args.baseline), human_keys=(public,),
-                       protocol=protocol, modes=modes)
-    prepared = prepare_genesis(spec, AdmissionHome(ssds_home()), lambda commit: read_tree(repository, commit))
+                       protocol=protocol, modes=modes, **({} if args.witnesses is None else witness_set(args.witnesses)))
+    home = AdmissionHome(ssds_home())
+    prepared = prepare_genesis(spec, home, lambda commit: read_tree(repository, commit))
     if prepared.report is not None:
         print(f"validation report: {prepared.report}")
     if not prepared.valid:
@@ -88,6 +102,7 @@ def prepare(args: argparse.Namespace) -> int:
     message = prepared.workspace / "approval-message.txt"
     print(f"genesis digest:    {prepared.digest}")
     print(f"approval message:  {message}")
+    print(signing_conditions(home, args.ledger_id, prepared.genesis["fields"]["witnesses"]))
     print(f"sign it with:      ssh-keygen -Y sign -f <your private key> -n ssds {message}")
     return 0
 
@@ -111,6 +126,7 @@ def derivation_report(home: AdmissionHome, ledger_id: str, repository: Path, tre
         "qualified_head_digest": q.head_digest if q is not None and q.current else None,
         "provisional": q.provisional if q is not None and q.current else None,
         "critical": list(q.critical) if q is not None else [],
+        "witness_set": presented.witness_set,
     }
     if presented.workflow is None:
         report.update(current_assertion=False, assertion_withheld=list(presented.withheld), subjects={},
@@ -140,7 +156,7 @@ def admit(args: argparse.Namespace) -> int:
     try:
         admitted = admit_genesis(home, args.ledger_id, signature)
     except GenesisRefused as refused:
-        print("genesis refused; nothing was admitted:")
+        print("genesis refused:")
         for problem in refused.problems:
             print(f"  - {problem}")
         return 1
@@ -182,6 +198,7 @@ def main(argv: list[str] | None = None) -> int:
     p = commands.add_parser("prepare", help="build and validate the genesis; publishes nothing")
     p.add_argument("--public-key", required=True, help="the stakeholder's OpenSSH Ed25519 public key file")
     p.add_argument("--baseline", default="HEAD", help="the baseline commit (default: HEAD)")
+    p.add_argument("--witnesses", help="a file with the witness set, as JSON (default: one folder in the SSDS home)")
     p.set_defaults(run=prepare)
     a = commands.add_parser("admit", help="append and admit the prepared genesis once signed")
     a.add_argument("--signature", required=True, help="the ssh-keygen -Y sign output for the approval message")

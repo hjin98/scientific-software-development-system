@@ -104,7 +104,7 @@ class Cutover4DispatchFixture(CutoverFixture):
         w = self.frame_workflow()
         o = next(o for o in w.obligations if o.id == task.obligation_id)
         governs = Renderer(w, {}, lambda *_: None).governs(o)
-        issued = issue(journal, self.issuer, task, held, governs=governs, route="HARNESS", brief=text)
+        issued = issue(journal, self.issuer, task, held, governs=governs, route="HARNESS", brief=text, workflow=w)
         return task, issued, text
 
     def revising_result(self, issued):

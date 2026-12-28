@@ -21,6 +21,7 @@ from collections.abc import Container, Mapping
 from typing import Any
 
 from ssds.derivation import context_system_available, is_reading, on_minus, read_reading, read_realization
+from ssds.ledger.qualification import HomeRefused
 
 
 def realization_shape(record: Mapping[str, Any]) -> list[str]:
@@ -65,7 +66,16 @@ def realization_references(record: Mapping[str, Any], s: Any, known: Container[s
     evaluated_system = s.h.ruleset(k)["system"]
     # Preserve the historical evaluator's recognition of context tags even with newer decoders installed.
     recognized = context_system_available(recorded_system, evaluated_system, new_observation=True)
-    found = on_minus(execution, s.h.trees(execution["tree"]), s.analyzer_set) if recognized else None
+    found = None
+    if recognized:
+        try:
+            tree = s.h.trees(execution["tree"])
+        except HomeRefused:  # the home's own resources: no answer about the tree
+            raise
+        except (LookupError, RuntimeError, ValueError):  # no readable tree; Git that cannot run is an OSError
+            found = False
+        else:
+            found = on_minus(execution, tree, s.analyzer_set)
     if found is None:
         codes.append("SCHEMA_UNSUPPORTED")  # a host lacking the recorded context makes no current assertion (§6.3)
     if found is False or (recognized and evaluated_system != recorded_system):

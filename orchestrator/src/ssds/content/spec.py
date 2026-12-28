@@ -38,6 +38,8 @@ from decimal import ROUND_HALF_EVEN, Context, Decimal, localcontext
 from fractions import Fraction
 from typing import Any
 
+from ssds.analyzers import total
+
 from .plan import fenced_blocks
 from .view import TreeView
 
@@ -58,6 +60,7 @@ _NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]{0,127}$")
 _ROUNDED = re.compile(r"^rounded:([1-9][0-9]?)$")
 _HEX = re.compile(r"^0x[0-9a-f]{16}$")
 _DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
+_EXACT_PARAM_SIZE = 10_000  # SD-416: coefficient digits plus absolute Decimal exponent
 
 
 @dataclass(frozen=True)
@@ -210,6 +213,7 @@ def spec_declaration(view: TreeView, uid: str) -> SpecDeclaration | SpecFailure:
     return parse_spec(found[0])
 
 
+@total(lambda error, _data: SpecFailure("TOML", type(error).__name__))
 def parse_spec(data: bytes) -> SpecDeclaration | SpecFailure:
     try:
         raw = tomllib.loads(data.decode("utf-8"))
@@ -328,6 +332,8 @@ def _exact_params(template: str, params: dict[str, Any]) -> dict[str, Any]:
         if key not in params or template not in ("ABS_TOL", "REL_TOL", "ULP_TOL", "RANGE"):
             continue
         value = params[key]
+        if isinstance(value, int) and not isinstance(value, bool):
+            value = Decimal(value)
         if isinstance(value, Decimal):
             if value.is_nan():
                 raise _Grammar(f"{template}'s {key} is a number, not NaN")
@@ -336,8 +342,9 @@ def _exact_params(template: str, params: dict[str, Any]) -> dict[str, Any]:
                     raise _Grammar(f"{template}'s {key} is finite")
                 out[key] = math.inf if value > 0 else -math.inf
                 continue
-            out[key] = Fraction(value)
-        elif isinstance(value, int) and not isinstance(value, bool):
+            _, digits, exponent = value.as_tuple()
+            if len(digits) + abs(exponent) > _EXACT_PARAM_SIZE:
+                raise _Grammar(f"{template}'s {key} has a digit count plus absolute exponent above {_EXACT_PARAM_SIZE}")
             out[key] = Fraction(value)
     if template == "ULP_TOL" and isinstance(out.get("reference"), Fraction):
         try:

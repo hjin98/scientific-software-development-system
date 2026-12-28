@@ -350,19 +350,17 @@ class Notices(Case):
         self.assertEqual(led.holders(1), old)
 
     @each()
-    def test_one_that_cannot_be_read_raises(self, led: Ledger) -> None:
+    def test_one_that_cannot_be_read_is_no_answer(self, led: Ledger) -> None:
         led.admit(led.redesignation(led.witnesses(led.cls, "b")))
         self.alter(led, "b0", 1, lambda data: None)
         (path,) = led.at("b0").directory(led.name).glob("*.json")
         notice = path.with_suffix(".notice")
         notice.mkdir()
-        with self.assertRaises(OSError):
-            led.at("b0").read(led.name)
+        self.assertIsNone(led.at("b0").read(led.name))
         notice.rmdir()
         self.assertIsNone(led.at("b0").read(led.name)[0].notice, "none is there")
         notice.symlink_to(notice.with_name("nowhere"))
-        with self.assertRaises(OSError):
-            led.at("b0").read(led.name)
+        self.assertIsNone(led.at("b0").read(led.name))
 
     @each()
     def test_a_ledger_changed_before_there_were_notices(self, led: Ledger) -> None:
@@ -486,10 +484,10 @@ class NewSet(Case):
         folder = led.at("b0").directory(led.name)
         for name in (f"{0:012d}-{'0' * 64}.json", f"{0:012d}-{'0' * 64}.notice", "RETIREMENT"):
             with self.subTest(holds=name):
-                folder.mkdir()
                 (folder / name).write_bytes(b"{}")  # not readable as one: it is something all the same
                 self.refused(led, new, "already holds something")
-                shutil.rmtree(folder)
+                (folder / name).unlink()
+        folder.rmdir()
         elsewhere = self.home.root / f"{led.name}-elsewhere"
         elsewhere.mkdir()
         folder.symlink_to(elsewhere)  # its own folder is there, and what it would keep lies in the SSDS home
@@ -521,9 +519,10 @@ class NewSet(Case):
                             elif what == "written":
                                 led.hold(led.held, "b0")
                             elif what == "linked":
+                                led.at("b0").directory(led.name).rmdir()
                                 led.at("b0").directory(led.name).symlink_to(elsewhere)
                             else:
-                                led.at("b0").root.rmdir()
+                                shutil.rmtree(led.at("b0").root)
                                 led.at("b0").root.symlink_to(elsewhere)
                             yield locks
 
@@ -543,7 +542,7 @@ class NewSet(Case):
         new = led.witnesses("LOCAL_TRUST", "b")
         base, inside = self.root / "places", self.home.root / "elsewhere"
         repository = init_repo(self.root / "a-repository")
-        for folder in (base / "plain", inside, repository / "folder", Path(led.model["witnesses"][0]["location"]) / "in"):
+        for folder in (base / "plain" / led.name, inside, repository / "folder", Path(led.model["witnesses"][0]["location"]) / "in"):
             folder.mkdir(parents=True)
         (base / "link").symlink_to(base / "plain")
         named = "absolute, resolved path"
@@ -975,10 +974,10 @@ class Scoped(Case):
                 led, real = self.scoped(led.cls, lost=True), Admission._distribute
                 led.silence(*ids)
 
-                def distribute(admission, appended, chain, led=led, late=late):
+                def distribute(admission, appended, chain, completing, led=led, late=late):
                     if not late:
                         led.answer(*ids)
-                    return real(admission, appended, chain)
+                    return real(admission, appended, chain, completing)
 
                 writes = Durable(after=lambda write, led=led, late=late: led.answer(*ids) if late and
                                  write == ("checkpoint", f"a{SHAPE[led.cls][0] - 1}") else None)

@@ -304,13 +304,13 @@ class Executor:
             self.journal.attempt(o.id, self.wall(), hold=hold, gated=False)
             self.journal.exec_intent(run_id, o.id, hold, crashed, gated=False)
             try:
-                ws = self.workspaces.materialize(self.ledger_id, execution_tree, gated=False)
+                ws = self.workspaces.materialize(self.ledger_id, execution_tree, gated=False,
+                                                 made=lambda name: self.journal.exec_started(run_id, name))
             except MaterializeRefused:
                 record = self._record(key, target, {**execution, "incomplete": "FAILED_TO_START"}, at, spec, None,
                                       run_id, frame=frame)
                 signed, rid = self._complete(run_id, "FAILED_TO_START", record, {})
             else:
-                self.journal.exec_started(run_id, ws.run_id)  # where a restart finds its outputs (cc7abfed, B2)
                 found = self.sandbox.execute(ws, execution_tree, provider,
                                              effective_bound_hours(declared, "DISPATCHER") * 3600)
                 # an exception above leaves the workspace and the open execution for recover, outputs and all
@@ -331,10 +331,9 @@ class Executor:
                   workspace: str | None = None) -> tuple[dict[str, Any], str]:
         """The request journaled, then the execution ended (B1's order); the caller then sends it. These writes
         complete the run, so no disk gate refuses them and no memory check fires. The run's workspace goes after
-        ``exec_ended`` and before the request is sent, in a ``finally`` so no stop can skip it, and the home is
-        measured again: a task that wrote past the cap is then stopped at Admission's append gate, its request
-        undecided and resubmitted unchanged by ``recover`` (Phase G GR58, VB1; ``recover`` alike, the build check's
-        B2)."""
+        ``exec_ended`` and before the request is sent, in a ``finally`` so no stop can skip it: a task that wrote past
+        the cap is then stopped at Admission's append gate, its request undecided and resubmitted unchanged by
+        ``recover`` (Phase G GR58, VB1; ``recover`` alike, the build check's B2)."""
 
         with resources.suppressed():
             signed, rid = self._request(record, objects, gated=False)
@@ -343,7 +342,6 @@ class Executor:
             finally:
                 if workspace is not None:
                     self.workspaces.remove_run(self.ledger_id, workspace)
-                    resources.disk_gate(self.home.root).remeasure()
         return signed, rid
 
     def _finish(self, run_id: str, incomplete: str | None, record: dict[str, Any], objects: dict[str, str],
@@ -427,31 +425,45 @@ class Executor:
         (an integrating request, one with candidates, is ``ServePass``'s, which also finishes its task; L9e-R2); an
         execution intended and never ended, whose request was never journaled, is submitted ``INCOMPLETE
         CRASHED``, once, its surviving ``outputs.json`` kept as a native artifact the record references and its
-        workspace removed (§6.9; F114)."""
+        workspace removed (§6.9; F114). So is the workspace of every execution that ended (``_clear``)."""
 
         from ssds.admission.request import request_id
 
-        out = []
-        for request in self.journal.undecided():
-            if request.get("candidates"):  # an integrating request is the Dispatcher pass's to recover (L9e-R2)
-                continue
-            out.append(self.submit(request))  # Admission answers a decided request by its recorded decision
-            self.journal.decided(request_id(request))
         requested = {(r.get("provenance") or {}).get("run") for e in self.journal.entries() if e["kind"] == "REQUEST"
                      for r in e["request"].get("records") or []}
-        started = {e["run_id"]: e.get("workspace") for e in self.journal.entries() if e["kind"] == "EXEC_STARTED"}
         for intent in self.journal.open_executions():
-            run_id = intent["run_id"]
-            if run_id in requested:  # its request is journaled (and answered above): it only ends here
-                self.journal.exec_ended(run_id, None)
-                continue
-            record = dict(intent["record"])
-            workspace = started.get(run_id)
-            raw = self.workspaces.surviving_outputs(self.ledger_id, workspace) if workspace else None
-            if raw is not None:
-                record = _with_id({**record, "refs": [*record.get("refs", []), self._keep(raw)]})
-            out.append(self._finish(run_id, "CRASHED", record, {}, workspace or None))
+            if intent["run_id"] in requested:  # its request is journaled (and answered below): it only ends here
+                self.journal.exec_ended(intent["run_id"], None)
+        out = []
+        try:
+            self._clear("EXEC_INTENT")
+        finally:  # a workspace that cannot be removed keeps no request unanswered and no lost execution unreported
+            for request in self.journal.undecided():
+                if request.get("candidates"):  # an integrating request is the Dispatcher pass's to recover (L9e-R2)
+                    continue
+                out.append(self.submit(request))  # Admission answers a decided request by its recorded decision
+                self.journal.decided(request_id(request))
+            started = {e["run_id"]: e.get("workspace") for e in self.journal.entries() if e["kind"] == "EXEC_STARTED"}
+            for intent in self.journal.open_executions():
+                run_id, record = intent["run_id"], dict(intent["record"])
+                workspace = started.get(run_id)
+                raw = self.workspaces.surviving_outputs(self.ledger_id, workspace) if workspace else None
+                if raw is not None:
+                    record = _with_id({**record, "refs": [*record.get("refs", []), self._keep(raw)]})
+                out.append(self._finish(run_id, "CRASHED", record, {}, workspace or None))
         return out
+
+    def _clear(self, kind: str) -> None:
+        """Remove the workspaces that ended runs with a ``kind`` intent left when the Dispatcher was killed (Phase H
+        H4R4): before anything is sent, as in ``_complete``, since they count towards the disk cap. An
+        ``EXEC_STARTED`` entry names only a folder its own run made."""
+
+        entries = self.journal.entries()
+        ended = {e["run_id"] for e in entries if e["kind"] == "EXEC_ENDED"}
+        own = {e["run_id"] for e in entries if e["kind"] == kind and e["run_id"] in ended}
+        for e in entries:
+            if e["kind"] == "EXEC_STARTED" and e["run_id"] in own and e.get("workspace"):
+                self.workspaces.remove_run(self.ledger_id, e["workspace"])
 
 
 def _with_id(record: Mapping[str, Any]) -> dict[str, Any]:

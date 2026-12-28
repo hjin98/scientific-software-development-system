@@ -11,10 +11,13 @@ line at a time.
 
 from __future__ import annotations
 
+import errno
 import fcntl
 import os
 import secrets
+import shutil
 import stat
+from collections.abc import Mapping
 from pathlib import Path
 
 from ssds.ledger import qualification as resources  # the home's resource limits (GR57, GR58)
@@ -165,6 +168,38 @@ class DispatcherHome(Home):
             return created
         finally:
             os.close(directory)
+
+    def create_private_directory(self, parts: tuple[str, ...], files: Mapping[str, bytes]) -> bool:
+        """Create the directory with its private ``files``, unless one that holds a file exists, in one step: they are
+        written whole into a fresh directory beside it, which then takes the name. Returns whether this call created it.
+        Where one is there already nothing is written, and no room is asked for. A process killed before it has its name
+        leaves only the directory beside it, which nothing reads."""
+
+        self.path(parts)
+        if (there := self._directory(parts, create=False)) is not None:
+            try:
+                if os.listdir(there):
+                    return False
+            finally:
+                os.close(there)
+        resources.check_disk(self.root, sum(map(len, files.values())), f"writing {'/'.join(parts)}")
+        above, beside = parts[:-1], f".{parts[-1]}.{secrets.token_hex(8)}.tmp"
+        try:
+            for name, data in files.items():
+                self.create_private((*above, beside, name), data)
+            directory = self._directory(above, create=False)
+            try:
+                os.rename(beside, parts[-1], src_dir_fd=directory, dst_dir_fd=directory)
+                os.fsync(directory)
+            finally:
+                os.close(directory)
+            return True
+        except OSError as exc:
+            if exc.errno not in (errno.EEXIST, errno.ENOTEMPTY):
+                raise
+            return False
+        finally:
+            shutil.rmtree(self.path((*above, beside)), ignore_errors=True)
 
     def append_line(self, parts: tuple[str, ...], line: bytes, *, gated: bool = True) -> None:
         """Append one newline-terminated line to the file, created private if absent, durable on return.

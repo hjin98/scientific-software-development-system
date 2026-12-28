@@ -15,7 +15,7 @@ import secrets
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from ssds.derivation import consulted, derive, imported_status, repositories_at, unconsulted_reason
+from ssds.derivation import consulted, corrupt_from, derive, imported_status, repositories_at, unconsulted_reason
 from ssds.derivation import newer_accepted, record_ruleset
 from ssds.ledger.qualification import currentness, host_keys
 
@@ -51,10 +51,11 @@ def consultation(local: Any, subject: str, issuer_key: str, *, expected: str,
     the ledger whose genesis entry digest is ``expected``; a pin without ``git`` is refused (:class:`NotAGitPin`)
     before anything is read.
 
-    On a qualified head the link is checked first (gate-lift plan R169; Manual §20.3; A11 §4.8): when the pin's
+    A qualified head at or past a corrupt entry is ``UNQUALIFIED``, as any halt is (§5.7; R116; Phase H HR27). On any
+    other the link is checked first (gate-lift plan R169; Manual §20.3; A11 §4.8): when the pin's
     ``git`` is not in the consulted ledger's list in force at that head, the record is ``NOT_ACCEPTED`` with the
     reason ``REPOSITORY_NOT_DECLARED`` and no ``of``, even where a subject would map, and it supersedes as every
-    adverse consultation does. Otherwise the head is derived and mapped as before. Every ``ACCEPTED`` and
+    adverse consultation does. Otherwise the subject is mapped as before. Every ``ACCEPTED`` and
     ``NOT_ACCEPTED`` records the ``repository`` it checked, and a ``NOT_ACCEPTED`` naming no triple its one reason
     (``COMMIT_NOT_HELD`` or ``NO_SINGLE_SUBJECT``, from :func:`unconsulted_reason`)."""
 
@@ -84,17 +85,18 @@ def consultation(local: Any, subject: str, issuer_key: str, *, expected: str,
         keys = host_keys(chain) if chain.genesis is not None else {}
         fields["checkpoints"] = sorted({c.entry_digest for found in reports.values() if found for c in found
                                         if c.ledger_id == chain.ledger_id and _authentic(c, keys)})
-    if held is None:
+    # the consulted ledger's graph reader (R15) and parent reader (R113; absent, R97's full fallback)
+    other = derive(chain, trees, held.head, ancestry=ancestry, parents=parents) \
+        if held is not None and held.current else None
+    if held is None or other is not None and corrupt_from(other.s.h, held.head) is not None:
         outcome = "UNQUALIFIED"
-    elif held.state == "QUALIFIED":
+    elif other is not None:
         fields["head"] = held.head_digest
         fields["repository"] = pin["git"]
         if pin["git"] not in repositories_at(chain, held.head):
             # the link fails at the qualified head itself: no triple is named, even one that would map (R169)
             outcome, reason = "NOT_ACCEPTED", ["REPOSITORY_NOT_DECLARED"]
         else:
-            # the consulted ledger's graph reader (R15) and parent reader (R113; absent, R97's full fallback)
-            other = derive(chain, trees, held.head, ancestry=ancestry, parents=parents)
             triple = consulted(other, pin, held.head)
             outcome = "ACCEPTED" if triple is not None and imported_status(other, triple) else "NOT_ACCEPTED"
             if triple is not None:

@@ -14,6 +14,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
+from .reading import total
+
 if TYPE_CHECKING:  # annotations only: ``ssds.content`` imports ``analyzers`` while it initializes
     from ssds.content import Entry
 
@@ -79,16 +81,14 @@ def _text(data: bytes) -> bool:
         return False
 
 
+@total(lambda *_: ContentClass.UNKNOWN.value)
 def _notebook(data: bytes) -> str:
     """``NOTEBOOK_WITH_OUTPUTS``, ``TEXT``, or ``UNKNOWN`` when the whole notebook does not fit the bound or does
     not parse; ``json.loads`` builds only data (GR20)."""
 
     if len(data) > BOUND:
         return ContentClass.UNKNOWN.value
-    try:
-        document = json.loads(data.decode("utf-8"))
-    except (ValueError, RecursionError):
-        return ContentClass.UNKNOWN.value
+    document = json.loads(data.decode("utf-8"))
     cells = []
     if isinstance(document, dict):
         if isinstance(document.get("cells"), list):  # nbformat 4

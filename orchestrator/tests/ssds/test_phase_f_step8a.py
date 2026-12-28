@@ -53,6 +53,9 @@ class Fixture(RequestFixture):
     def held(self):
         return self.admission.qualification(self.chain())
 
+    def workflow(self) -> Workflow:
+        return Workflow(derive(self.chain(), self.trees))
+
 
 class Currentness(Fixture):
     def test_one_composition_for_every_reader(self) -> None:
@@ -155,7 +158,7 @@ class WriteAhead(Fixture):
 
     def issue(self, task=None, held=None):
         return issue(Journal(self.home, "demo"), self.issuer, task or self.task(), held or self.held(),
-                     governs={"mode": "LEGACY", "protocol": "7.2.1"}, route="MANUAL")
+                     governs={"mode": "LEGACY", "protocol": "7.2.1"}, route="MANUAL", workflow=self.workflow())
 
     def test_intent_then_effect_then_hand_out(self) -> None:
         issued = self.issue()

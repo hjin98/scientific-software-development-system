@@ -109,7 +109,9 @@ class RecordFact:
 # /36 checks deletion continuity and an item review’s original admission witness.
 # /37 isolates admitted lineage from pending frames during coverage checks.
 # /38 reads predecessor relations in the exact tree evaluated by the work-review guard.
-DERIVATION_VERSION = "ssds-derivation/38"
+# /39 enforces manifest word types and a specification's exact-number size bound (SD-416). Ledgers already holding
+# files outside those rules read them as refused from this version on.
+DERIVATION_VERSION = "ssds-derivation/39"
 
 
 class CheckpointInvalid(ValueError):

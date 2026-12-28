@@ -18,18 +18,23 @@ identical request is recognised and returns the recorded decision, appending not
 from __future__ import annotations
 
 import hashlib
-import json
 from collections.abc import Mapping
 from typing import Any
 
 from ssds.core.api.v1 import canonical_json
-from ssds.derivation import adverse
+from ssds.derivation import Finding, Obligation, adverse
 from ssds.ledger.append import AppendRefused  # a lost compare-and-swap, re-exported for the composition root
+from ssds.ledger.qualification import JSON_DEPTH, too_deep
 from ssds.ledger.read import with_id
 
 
 class AdmissionHalted(RuntimeError):
-    """Admission does not append: the observed head is not the expected head (absorption is step 6's)."""
+    """Admission does not append: the observed head is not the expected head (absorption is step 6's). ``surfaced`` is the
+    finding and the obligation for each record whose abandoned entries the refused source holds (Phase H HR33)."""
+
+    def __init__(self, why: str, surfaced: tuple[tuple[Finding, Obligation], ...] = ()) -> None:
+        super().__init__(why)
+        self.surfaced = surfaced
 
 
 class PublicationWaiting(RuntimeError):
@@ -62,13 +67,13 @@ def observe_only(home_root: Any, ledger_id: str, trees: Any, product: Any, ances
                      retained_trees=retained_trees, entry_policy=entry_policy, parents=parents)
 
 
-def recovery_source(path: Any, head: str | None) -> Any:
+def recovery_source(path: Any, head: str | None, genesis: str | None = None) -> Any:
     """Another chain of the ledger to continue from, as the operator names it (Phase H HR13), or with no ``path`` the
-    replica's own up to ``head`` (HR25): ``engine.Source``."""
+    replica's own up to ``head`` (HR25); ``genesis`` names the ledger where the home does not (HR31): ``engine.Source``."""
 
     from .engine import Source
 
-    return Source(path, head)
+    return Source(path, head, genesis)
 
 
 def shadow_boundary(request: Any) -> str | None:
@@ -142,16 +147,48 @@ REPORT_KINDS = frozenset({"FINDING", "AMENDMENT_REQUEST", "BLOCKER", "HUMAN_QUES
 RUNNER_OBSERVATIONS = frozenset({"REALIZATION", "CHECK_EXECUTION"})
 
 
+def without_request_id(request: Any) -> Any:
+    """The request itself: an identity its sender supplies is no part of it (Phase H H7R5)."""
+
+    return {k: v for k, v in request.items() if k != "request_id"} if isinstance(request, Mapping) else request
+
+
 def request_id(request: Any) -> str:
     """The request's content identity (catalogue §8.1). A request that is not an object, or that canonical JSON
     cannot encode (a float, a non-string key), still gets a deterministic identity, so its rejection is recorded
-    once and repeats return it (Manual §25.4: untrusted input is data)."""
+    once and repeats return it (Manual §25.4: untrusted input is data). So does one nested deeper than any door lets
+    in, where canonical JSON would work or fail by the caller's stack (Phase H H7R5)."""
 
-    body = {k: v for k, v in request.items() if k != "request_id"} if isinstance(request, Mapping) else request
+    body = without_request_id(request)
+    if too_deep(body, JSON_DEPTH):
+        return _deep_identity(body)
     try:
         return "sha256:" + hashlib.sha256(b"ssds.request.v1" + canonical_json(body)).hexdigest()
     except (ValueError, TypeError):
         return "sha256:" + hashlib.sha256(b"ssds.request.v1.unencodable" + repr(body).encode("utf-8")).hexdigest()
+
+
+def _deep_identity(body: Any) -> str:
+    """The identity of a body of any depth, by a walk without recursion: each scalar as its type, length and bytes, each
+    list or mapping as its type and count before its members, a mapping's in the order of their encoded keys."""
+
+    def encoded(value: Any) -> bytes:
+        data = (value if isinstance(value, str) else repr(value)).encode("utf-8", "surrogatepass")
+        return b"%s:%d:%s" % (type(value).__name__.encode("utf-8"), len(data), data)
+
+    digest, stack = hashlib.sha256(b"ssds.request.v1.deep"), [body]
+    while stack:
+        value = stack.pop()
+        if isinstance(value, Mapping):
+            digest.update(b"mapping:%d:" % len(value))
+            for key in sorted(value, key=encoded, reverse=True):
+                stack += (value[key], key)
+        elif isinstance(value, (list, tuple)):
+            digest.update(b"list:%d:" % len(value))
+            stack += reversed(value)
+        else:
+            digest.update(encoded(value))
+    return "sha256:" + digest.hexdigest()
 
 
 #: The task envelope's fields (catalogue §12.2; the ``retained`` field is dropped, G2 register RR-2), with the
@@ -234,7 +271,8 @@ def never_lost(record: Mapping[str, Any]) -> bool:
         return True
     if "outcome" in record and adverse({"kind": kind, "outcome": outcome}):  # the derivation owner (§5.10 (a))
         return True
-    return kind in RUNNER_OBSERVATIONS and str(record.get("actor", "")).startswith("machinery:")
+    actor = record.get("actor")
+    return kind in RUNNER_OBSERVATIONS and isinstance(actor, str) and actor.startswith("machinery:")
 
 
 def preparation_problems(request: Any) -> list[str]:
@@ -243,14 +281,20 @@ def preparation_problems(request: Any) -> list[str]:
     Admission still performs its own checks on the signed request. This preflight
     supplies no authentication, authorization or gate judgment.
     """
-    from .checks import request_problems, record_problems, too_deep, verified_objects
+    from .checks import request_problems, record_problems
     from ssds.ledger.read import record_violations
 
     problems = set(request_problems(request) + [problem for record in request["records"]
                    for problem in record_problems(record, record_violations)])
-    if any(too_deep(json.loads(data)) for data in verified_objects(request["objects"])[0].values()):
-        problems.add("SCHEMA_BOUND")
     return sorted(problems)
+
+
+def over_object_bound(data: bytes) -> bool:
+    """Whether ``data`` is more than one object of a request may be (Manual §25.4)."""
+
+    from .checks import MAX_OBJECT_BYTES
+
+    return len(data) > MAX_OBJECT_BYTES
 
 
 def retained_object_check(entries: Any, digest: str) -> tuple[bytes | None, str | None]:
@@ -290,5 +334,5 @@ def retained_object_check(entries: Any, digest: str) -> tuple[bytes | None, str 
 __all__ = ["ATTESTATION_FIELDS", "AdmissionHalted", "AppendRefused", "BoundaryRefused", "ENVELOPE_FIELDS",
            "EntryInvalid", "REPORT_KINDS", "REQUEST_FIELDS", "ROUTES", "RUNNER_OBSERVATIONS", "attestation_message",
            "binding_digest", "binding_object", "envelope_digest", "envelope_message", "expected_head", "never_lost",
-           "observe_only", "preparation_problems", "PublicationWaiting", "recovery_source", "request_id", "request_message", "resubmitted",
+           "observe_only", "over_object_bound", "preparation_problems", "PublicationWaiting", "recovery_source", "request_id", "request_message", "resubmitted",
            "retained_object_check", "shadow_boundary"]

@@ -14,7 +14,7 @@ from typing import Any
 
 from ssds import analyzers
 from ssds.content import (ABSENT, RESIDUAL_SUFFIX, UNCLASSIFIED, UNCOVERED, Tree, TreeView, named_spans,
-                          value_to_json, write_set)
+                          shown_value, write_set)
 
 from .history import manifest_decl
 from .s0 import StructureFacts
@@ -270,9 +270,6 @@ def intake_object(w: Any, target: dict[str, Any]) -> dict[str, Any]:
 
     from .history import manifest_decl
 
-    def shown(field: str, value: Any) -> Any:
-        return {"state": "ABSENT"} if value is None else {"state": "PRESENT", "value": value_to_json(field, value)}
-
     s = w.s
     if "offer" in target:
         from .offers import admitted_dispatcher_collection, admitted_human_offer_base, admitted_offer_position
@@ -325,8 +322,8 @@ def intake_object(w: Any, target: dict[str, Any]) -> dict[str, Any]:
         key = tuple(target["key"])
         observed = manifest_decl(s.view)
         out = {"delta": list(key),
-               "observed": {"state": "UNPARSED"} if observed is None else shown(key[1], observed.get(key)),
-               "effective": shown(key[1], s.h.sigma(s.n).get(key))}
+               "observed": {"state": "UNPARSED"} if observed is None else shown_value(key[1], observed.get(key)),
+               "effective": shown_value(key[1], s.h.sigma(s.n).get(key))}
         if target["absorption"]:
             position = next((e.position for e in s.h.chain.entries if e.digest == target["absorption"]), None)
             if position is None:

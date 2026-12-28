@@ -718,6 +718,46 @@ LIFECYCLE_TIER = frozenset(k for k, s in KINDS.items() if s.tier == "lifecycle")
 RECOVERY_LIFECYCLE = frozenset({"LEDGER_LOSS", "FORK_RESOLUTION", "WITNESS_SET_REDESIGNATION",
                                 "REPLICA_REDESIGNATION", "LINEAGE_RETIREMENT"})
 
+
+def _holds(required: Mapping[str, Check]) -> Check:
+    """An object with at least these members, each within its check."""
+
+    return lambda v: isinstance(v, dict) and all(name in v and check(v[name]) for name, check in required.items())
+
+
+def _is_text(v: Any) -> bool:
+    return isinstance(v, str)
+
+
+def _is_number(v: Any) -> bool:
+    return isinstance(v, int) and v >= 0  # ``true`` equals 1, for Admission too, which compares what it recomputes
+
+
+#: A witness set as it is written (catalogue §23.3). Whether it is a sound one is ``WitnessModel.validate``'s to say.
+WITNESS_SET = _holds({"class": _is_text, "N": _is_number, "q_a": _is_number, "r": _is_number, "f": _is_number,
+                      "witnesses": list_of(_holds({"id": _is_text, "kind": _is_text, "location": _is_text}))})
+#: One head that a recovery record abandons, with its admission status (catalogue §23.6).
+ABANDONED = _holds({"position": _is_number, "digest": _is_text, "status": _is_text})
+#: What the readers take from inside a recovery record and a retirement, whose objects the closed schema leaves open.
+_TAKEN: dict[str, dict[str, Check]] = {
+    "LEDGER_LOSS": {"retained": lambda v: isinstance(v, dict) and _is_number(v.get("position", 0)),
+                    "abandoned": list_of(ABANDONED), "controls": _holds({"witnesses": WITNESS_SET})},
+    "FORK_RESOLUTION": {"abandoned": list_of(ABANDONED)},
+    "WITNESS_SET_REDESIGNATION": {"witnesses": WITNESS_SET},
+    "LINEAGE_RETIREMENT": {"successor": _holds({"ledger_id": _is_text, "genesis_digest": _is_text})},
+}
+
+
+def nested_violations(record: Mapping[str, Any]) -> list[str]:
+    """What is missing, or of another type, inside a stored lifecycle ``record`` where its readers take it (Phase H
+    HR27). Admission recomputes these objects whole, so no record it admits has such a fault; an earlier build of
+    H1d took a witness ``id`` that is no text from the person who named the set."""
+
+    taken = _TAKEN.get(record["kind"], {})
+    return [f"kind field {name} does not hold what is read in it" for name, check in taken.items()
+            if not check(record["fields"].get(name))]
+
+
 _ENVELOPE_REQUIRED: dict[str, Check] = {
     "id": is_digest,
     "kind": lambda v: isinstance(v, str) and v in KINDS,
@@ -839,7 +879,10 @@ def submits(target: Any) -> bool:
     adopts = target.get("adopts") or []
     if not isinstance(adopts, list) or not all(ADOPT_ELEMENT(a) for a in adopts):
         return False
-    return transformation_id(target["base"], target["candidate"], adopts) == target["transformation"]
+    try:
+        return transformation_id(target["base"], target["candidate"], adopts) == target["transformation"]
+    except ValueError:  # a value no record can hold has no identity
+        return False
 
 
 def with_id(record: Mapping[str, Any]) -> dict[str, Any]:
@@ -1048,27 +1091,40 @@ _ADMISSION_SECTION = shape(
 _ABSORPTION_SECTION = shape({"fence": optional(shape({"base": is_commit, "fence_commit": is_commit}))})
 
 
-def entry_violations(entry: Any) -> list[str]:
-    """Violations of the entry shape of §21.2 (records are checked separately)."""
+def newer_version(entry: Mapping[str, Any]) -> bool:
+    """Whether ``entry`` is of a schema version above the highest this SSDS reads, whatever members it has (§3.6)."""
+
+    return type(entry.get("schema")) is int and entry["schema"] > max(READABLE_SCHEMAS)
+
+
+def entry_violations(entry: Any, active: int | None = None) -> list[str]:
+    """Violations of the entry shape of §21.2 (records are checked separately), or ``UNREADABLE_SCHEMA`` alone for an
+    entry of a version that is not read (Phase H HR27), one of schema 2 while schema 1 is ``active`` included. A newer
+    version is told before the members are compared, any other after it."""
 
     if not isinstance(entry, dict):
         return ["an entry is an object"]
+    if newer_version(entry):
+        return ["UNREADABLE_SCHEMA"]
     required = {"ledger_id", "position", "schema", "prev", "entry_kind", "host_key_id", "incarnation_id", "obs",
                 "admission", "absorption", "lifecycle", "records"}
     problems = []
     if set(entry) != required:
         problems.append(f"entry fields must be exactly {sorted(required)}")
         return problems
-    if entry["schema"] not in READABLE_SCHEMAS:
+    if isinstance(entry["schema"], (float, list, dict)):
+        problems.append("schema outside its grammar")
+        return problems
+    if entry["schema"] not in READABLE_SCHEMAS or active == 1 and entry["schema"] == 2:
         problems.append("UNREADABLE_SCHEMA")
         return problems
     if not is_unit(entry["ledger_id"]) or not is_int(entry["position"]):
         problems.append("ledger_id or position outside its grammar")
     if entry["position"] == 0 and entry["prev"] is not None:
         problems.append("genesis has no prev")
-    if entry["position"] > 0 and not is_digest(entry["prev"]):
+    if is_int(entry["position"]) and entry["position"] > 0 and not is_digest(entry["prev"]):
         problems.append("prev is the previous entry digest")
-    if entry["entry_kind"] not in ENTRY_KINDS:
+    if not one_of(*ENTRY_KINDS)(entry["entry_kind"]):
         problems.append("entry_kind outside its grammar")
     if not is_token(entry["host_key_id"]) or not is_token(entry["incarnation_id"]):
         problems.append("host key or incarnation outside its grammar")
@@ -1082,7 +1138,7 @@ def entry_violations(entry: Any) -> list[str]:
         problems.append("an absorption entry carries its absorption section and no submitted records")
     if kind == "LIFECYCLE":
         lifecycle = entry["lifecycle"]
-        if not (isinstance(lifecycle, dict) and lifecycle.get("kind") in LIFECYCLE_TIER and entry["admission"] is None
+        if not (isinstance(lifecycle, dict) and one_of(*LIFECYCLE_TIER)(lifecycle.get("kind")) and entry["admission"] is None
                 and entry["absorption"] is None):
             problems.append("a lifecycle entry carries one lifecycle record")
         elif entry["obs"] is None and lifecycle.get("kind") not in RECOVERY_LIFECYCLE | {"GENESIS"}:

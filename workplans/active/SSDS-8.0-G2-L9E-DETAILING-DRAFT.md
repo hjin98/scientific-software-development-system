@@ -498,6 +498,8 @@ touch in this pass is finished when (a) or (b) holds, and (c) does not:
     L9e-R6's stranding argument applies to running non-current tasks as well as suspended ones.
   - On a live route, the adapter cancels the session (the harness SPI's `cancel`, catalogue line 2422; F8). Any
     result that arrives later is refused (F36), as it would be anyway.
+  - **Built since (Phase H plan, row D5; H9g, 2026-12-27; F73):** such a task stays open while an integrating request of
+    it is undecided. The pass reports it under `recovered` and finishes it once the request is decided.
   - **Alternative:** finish only once Admission has refused a result of the task. A manual task might never submit
     one, which strands its obligation.
 - **(c) An exclusion from (a) only (revision 2, R-B1).** (a) does not finish a `HARNESS` task on any ledger where

@@ -347,9 +347,13 @@ class Refusals(Pilot):
         self.assert_refused("prepare after admit", summary=self.root / "again.json", reason="pilot.git exists")
         self.assertEqual((self.pilot_home / "genesis" / LEDGER / "report.json").read_bytes(), report)
         witness_only = self.root / "home-witness"
-        (witness_only / "witness" / LEDGER).mkdir(parents=True)
+        folder = witness_only / "witness" / LEDGER
+        folder.mkdir(parents=True)
+        (folder / "a file").touch()
         self.assert_refused("a witness of this ledger", witness_only, summary=self.root / "w.json",
                             reason=f"witness/{LEDGER} exists")
+        (folder / "a file").unlink()  # an empty one is what a stopped preparation leaves (Phase H H3R8)
+        self.assertEqual(self.prepare(witness_only, summary=self.root / "w.json"), 0, self.err)
 
     def test_inputs_inside_the_home(self) -> None:
         h = self.root / "h-summary"
@@ -746,9 +750,9 @@ class Mutants(Pilot):
                     lambda: self.prepare(home, summary=self.root / "s-other.json"))
         self.assertEqual(self.prepare(summary=self.root / "first.json"), 0, self.err)
         self.assertEqual(self.admit(), 0, self.err + self.out)
-        self.changes_home("the existing-ledger scan", self.pilot_home,
-                                mock.patch.object(pilot_genesis, "check_no_ledger_yet", lambda *a: None),
-                                summary=self.root / "again.json")
+        # the genesis owner refuses it then, and writes nothing over the signed attempt's files (Phase H H7R1)
+        self.killed("the existing-ledger scan", mock.patch.object(pilot_genesis, "check_no_ledger_yet", lambda *a: None),
+                    lambda: self.prepare(summary=self.root / "again.json"))
 
     def test_the_pilot_and_input_mutants(self) -> None:
         inner = self.fresh("inner-mutant")

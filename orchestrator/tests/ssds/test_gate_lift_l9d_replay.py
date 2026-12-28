@@ -437,6 +437,10 @@ class Replaying(Admission):
                     raise ReplayDiverged(f"{c} is not retained by the ledger repository (R95)")
         return commits
 
+    def signer(self, *args, **kwargs):
+        with self.inputs.paused():  # who signs is this host's, loaded where it signs (Phase H H7R1): no input of a decision
+            return super().signer(*args, **kwargs)
+
     def _integration_commit(self, request, support, obs):
         return []  # C_n's materializing is the publication step's (L9d-R17 (a)); its identity is the frame's
 
@@ -528,13 +532,15 @@ class WholeLedgerReplay(unittest.TestCase):
         if not held.current or held.provisional is not None:
             return 0
         journal = Journal(composed.home, composed.ledger_id)
-        system = derive(chain, trees, ancestry=graph, parents=parents).s
+        workflow = Workflow(derive(chain, trees, ancestry=graph, parents=parents))
+        system = workflow.s
         governs = {"mode": "NATIVE", "ruleset": system.h.ruleset(system.n)["system"]}
         count = 0
         for task in ready(chain, trees, held, ancestry=graph, parents=parents):
             text = brief_for(chain, trees, held, task, "HARNESS", DOCTRINE, ancestry=graph, parents=parents)
             try:
-                issue(journal, fixture.issuer, task, held, governs=governs, route="HARNESS", brief=text)
+                issue(journal, fixture.issuer, task, held, governs=governs, route="HARNESS", brief=text,
+                      workflow=workflow)
             except NotIssuable:
                 continue
             count += 1

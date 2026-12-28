@@ -218,7 +218,7 @@ class Reissue(SchemaFixture):
         chain = self.admission.chain()
         held = self.admission.qualification(chain)
         ((original, kept),) = reissues(chain, self.trees, held)
-        issued = reissue(self.in_force, original, held)
+        issued = reissue(self.in_force, original, held, Workflow(derive(chain, self.trees)))
         return issued, resubmission(issued, kept, len(self.entries()) - 1, self.baseline)
 
     def test_a01_reissue_preserves_schema_inside_new_entry_and_adverse_effect(self):

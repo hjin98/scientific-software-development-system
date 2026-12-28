@@ -14,11 +14,11 @@ keeps serving (review of 4d949827, B1).
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, TextIO
+from typing import Any, BinaryIO, TextIO
 
-from ssds.ledger.qualification import HomeRefused
+from ssds.ledger.qualification import JSON_BYTES, HomeRefused, decode_json
 
 from .operations import Refused
 
@@ -117,15 +117,20 @@ def handle(connect: Callable[[str, Path], Any], message: Any) -> dict[str, Any] 
     return {"jsonrpc": "2.0", "id": ident, "result": result}
 
 
-def serve(connect: Callable[[str, Path], Any], lines: Iterable[str | bytes], out: TextIO) -> None:
-    """Answer each line of ``lines`` on ``out``, until the input ends. A line that is not UTF-8 JSON is a parse
-    error, answered, and the server keeps serving."""
+def serve(connect: Callable[[str, Path], Any], stream: BinaryIO, out: TextIO) -> None:
+    """Answer each line of ``stream`` on ``out``, until the input ends. A line that is not UTF-8 JSON, or is nested or
+    longer than the JSON door allows, is a parse error, answered, and the server keeps serving; the rest of a line that
+    is too long is thrown away as it is read."""
 
-    for line in lines:
-        if not line.strip():
+    while line := stream.readline(JSON_BYTES + 1):
+        if len(line) > JSON_BYTES and not line.endswith(b"\n"):
+            while (rest := stream.readline(1 << 16)) and not rest.endswith(b"\n"):
+                pass
+            line = b""  # no JSON
+        elif not line.strip():
             continue
         try:
-            message = json.loads(line)  # bytes are decoded as UTF-8: invalid UTF-8 is a ValueError
+            message = decode_json(line)  # bytes are decoded as UTF-8: invalid UTF-8 is a ValueError
         except ValueError:
             response: dict[str, Any] | None = {"jsonrpc": "2.0", "id": None,
                                                "error": {"code": -32700, "message": "parse error"}}

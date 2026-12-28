@@ -27,7 +27,7 @@ import functools
 import json
 import sys
 import unittest
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, replace
 from pathlib import Path
 from unittest import mock
@@ -2883,10 +2883,11 @@ class Section20(unittest.TestCase):
                 self.assertEqual(identity(pin, changed_files), identity(pin))
 
     def test_8a_genesis_secret_pin_refused_end_to_end(self):
-        """14.16 (Manual §25.4; GR35, B3/R-B3): a pin carrying a credential passes ``prepare_genesis`` and is refused
-        by the real ``admit_genesis`` (``genesis_violations``), publishing nothing; a clean pin and a tree-only
-        high-entropy path are admitted."""
+        """14.16 (Manual §25.4; GR35, B3/R-B3): a pin carrying a credential is refused by ``prepare_genesis``, and by
+        the real ``admit_genesis`` where it was prepared before Phase H part H7d (H7R4), publishing nothing; a clean pin
+        and a tree-only high-entropy path are admitted."""
 
+        from ssds.admission import genesis
         from ssds.admission.genesis import GenesisRefused
         from ssds.ledger.qualification import FileWitness
 
@@ -2902,13 +2903,18 @@ class Section20(unittest.TestCase):
                     (f.product / "data").mkdir()
                     (f.product / CMIP6).write_text("netcdf\n")
                 f.baseline = commit(f.product, case)
-                prepared = prepare_genesis(f.spec(), f.home, f.trees)
+                if case == "leaked":
+                    (problem,) = prepare_genesis(f.spec(), f.home, f.trees).problems
+                    self.assertTrue(problem.startswith("SECRET_DETECTED in fields.structure."), problem)
+                    self.assertNotIn(leaked["locator"], problem)
+                with mock.patch.object(genesis, "_refusal", lambda _: None) if case == "leaked" else nullcontext():
+                    prepared = prepare_genesis(f.spec(), f.home, f.trees)
                 self.assertTrue(prepared.valid, prepared.problems)
                 signature = sshsig(f.private, prepared.message)
                 if case == "leaked":
                     with self.assertRaises(GenesisRefused) as caught:
                         admit_genesis(f.home, "demo", signature)
-                    self.assertIn("SECRET_DETECTED in a pin", caught.exception.problems)
+                    self.assertEqual(caught.exception.problems, (problem,))
                     self.assertFalse(f.home.ledger_repository("demo").exists())
                     self.assertEqual(FileWitness(f.home.witness_root).read("demo"), [])
                 else:

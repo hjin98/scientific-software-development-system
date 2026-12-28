@@ -9,12 +9,13 @@ claimed twice fails composition, so the collision is caught in acceptance.
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import json
 import time
 from collections import OrderedDict
-from collections.abc import Iterable
-from functools import cached_property
+from collections.abc import Iterable, Iterator
+from functools import cached_property, partial
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +24,7 @@ from typer.models import CommandInfo
 
 from ssds.admission.request import REPORT_KINDS, AdmissionHalted, AppendRefused, BoundaryRefused, EntryInvalid, \
     PublicationWaiting, fixture_collection_admission, recovery_source, request_id
-from ssds.content import STORE, GitReadError, TreeReader, ancestry, branch_head, commit_parents, empty_store, read_tree
+from ssds.content import STORE, GitReadError, TreeReader, UnrepresentablePath, ancestry, branch_head, commit_parents, empty_store, read_tree
 from ssds.ledger import qualification as resources  # the home's resource limits (GR57, GR58)
 from ssds.core import cli as core_cli
 from ssds.core.api.v1 import ssds_home
@@ -31,9 +32,10 @@ from ssds.derivation import trust_roots
 from ssds.interface.commands import make_commands
 from ssds.interface.operations import Refused, Session, qualified
 from ssds.dispatcher import CollectionRefused, Collector, DispatcherHome, Issuer, Journal, JournalCorrupt, Workspaces, observe
-from ssds.ledger.qualification import (FileWitness, HighWaterMark, Home, HomeRefused, PinnedGenesis, Qualification,
-                                       WitnessSpec)
-from ssds.ledger.read import ChainRejected, read_chain, with_id
+from ssds.core.api.v1 import canonical_json
+from ssds.ledger.qualification import (JSON_BYTES, UNREADABLE, HighWaterMark, Home, HomeRefused, PinnedGenesis, Qualification,
+                                       WitnessSpec, decode_json, deployment_shown, read_whole, witness_object)
+from ssds.ledger.read import CONTROL_RE, ChainRejected, read_chain, with_id
 
 #: What a pass, or a request admitted through one, refuses with: reported as JSON and exit 1, never a traceback
 #: (review of 6de6cf0d, N3).
@@ -47,6 +49,8 @@ DECISION_KINDS = frozenset({"GATE_DECISION", "HUMAN_DECISION"})
 
 
 def command_takes(command: str, kind: Any) -> bool:
+    if not isinstance(kind, str):
+        return False
     if command == "report":
         return kind in REPORT_KINDS
     if command == "decide":
@@ -97,11 +101,19 @@ def read_prepared(directory: Path) -> tuple[Any, str]:
     return _read_signed(directory, "request.json")
 
 
+def _read_json(path: Path) -> Any:
+    """A file the operator names or the CLI prepared, through the one JSON door (Phase H H7R5)."""
+
+    value = decode_json(read_whole(path, JSON_BYTES))
+    canonical_json(value)  # refuses what no record can hold: a fraction, or text that is no Unicode
+    return value
+
+
 def _read_signed(directory: Path, name: str) -> tuple[Any, str]:
     try:
-        prepared = json.loads((directory / name).read_bytes())
-        signature = canonical_signature((directory / "request-message.txt.sig").read_text(encoding="ascii"))
-    except (OSError, ValueError, RecursionError) as exc:
+        prepared = _read_json(directory / name)
+        signature = canonical_signature(read_whole(directory / "request-message.txt.sig", JSON_BYTES).decode("ascii"))
+    except (OSError, ValueError) as exc:
         raise Refused(f"cannot read the prepared request in {directory}: {exc}") from None
     return prepared, signature
 
@@ -131,28 +143,119 @@ OWN_SET_SILENT = ("The witnesses that this record replaces do not answer. If the
 #: What the human who signs a change of the witness set is told (§23.8; Phase H HR26).
 KEEP_REPLACED = ("Witnesses that are replaced must stay readable and must never be used again, for this ledger or another: "
                  "an older copy of the ledger finds the change there.")
+#: What the human who signs is asked of a new set, which SSDS cannot tell (Phase H H3R9).
+NEW_STORES = ("    Sign only if each medium that belongs at these places is mounted now, and if these stores serve "
+              "SSDS alone.")
+
+
+#: What the human who signs is told where the entries left behind changed what is in force, where the faulty entry was or
+#: may have been admitted, and of each entry that cannot be read (Phase H HR30).
+CHANGES_UNDONE = "What these entries changed is undone. A key they revoked is in force again until it is revoked anew."
+SET_STAYS = "The witness set of entry {} {} stays in force."
+NO_KIND = (": this is no kind. The entry may have changed the witness set, so it and every later one there count as possibly "
+           "admitted.")
+FAULTY_ADMITTED = ("The faulty entry was or may have been admitted. A release of SSDS that accepts it still reads the chain "
+                   "you abandon.")
+CANNOT_BE_READ = ("Entry {} {} names witnesses or heads that cannot be read. A copy of this ledger may still be current "
+                  "there. You state that none continues it, except for the entries this record abandons.")
+#: What is said where a home that pinned no genesis takes the ledger up (Phase H HR6, HR31; F3).
+OLD_HOME = ("This home takes the ledger up from here. The old home must not be used again: two homes that write one ledger "
+            "make a fork.")
+#: What the human who signs is told where their key was retired or replaced and no other may approve (Phase H HR34).
+KEY_EXCUSED = ("No human key in force on both sides can approve this. The key {} is used although {} retired or replaced it. "
+               "After this recovery it is in force again, for everything, until it is replaced. If it was replaced because "
+               "someone else had it, do not sign. Replace it with the next entry.")
+#: The kinds whose effect on the ledger's controls is undone with them; a change of the witnesses is one too.
+_CONTROLLING = {"KEY_LIFECYCLE", "RULESET_ADOPTION", "SCHEMA_MIGRATION", "WITNESS_SET_REDESIGNATION"}
+
+
+def _on_one_line(value: Any) -> Any:
+    """``value`` with every text in it that holds a control character in its JSON form, so that none forges a line of what
+    a person reads before signing (Phase H H7R6)."""
+
+    if isinstance(value, str):
+        return json.dumps(value) if CONTROL_RE.search(value) else value
+    if isinstance(value, dict):
+        return {name: _on_one_line(item) for name, item in value.items()}
+    return [_on_one_line(item) for item in value] if isinstance(value, (list, tuple)) else value
+
+
+def _damage_lines(shown: dict) -> list[str]:
+    """What a person is told before a replica that is lost or damaged is replaced (Phase H HR31)."""
+
+    shown = _on_one_line(shown)
+    lines = [f"the replica is lost or damaged: {shown['why']}",
+             f"  its ledger ref: {'none' if shown['ref'] is None else json.dumps(shown['ref'])}",
+             "  its last entry that was read: " + ("none" if shown["last"] is None else
+                                                    f"{shown['last']['position']} {shown['last']['digest']}"),
+             f"  objects and packs of it that are missing or broken: {shown['broken_objects']}",
+             "A new repository takes its place. The old folder, if there is one, is kept beside it under another name."]
+    lines += [f"A file at a witness cannot be read: {unread}" for unread in shown["unread"]]
+    if shown["new_home"]:
+        lines.append(OLD_HOME)
+    if shown["aside"]:
+        lines.append("This source may itself be a side that the ledger abandoned.")
+    return lines
+
+
+def _tell_damage(shown: dict) -> None:
+    lines = _damage_lines(shown)
+    lines.append("witnesses that did not answer:" if shown["silent"] else "witnesses that did not answer: none")
+    lines += [f"  {w['id']} {w['kind']} {w['location']}" for w in _on_one_line(shown["silent"])]
+    typer.echo("\n".join(lines), err=True)
+
+
+def _supposed(found: dict) -> str:
+    said = found["deployment"]
+    return f"    {said['class']} supposes: {said['premise']}. This is not established: {said['reason']}"
 
 
 def _recovery_summary(ledger_id: str, record: dict, message: bytes, report: bytes, showing: dict,
                       scope: bytes | None) -> str:
     """A readable account of a prepared recovery record: what it follows, every head it abandons with its admission
     status, every witness that did not answer, what the report says of a retirement (C-RET, case (7)), the sets that must
-    hold it, every change of the witness set that was found, and what the human states (Phase H HR26)."""
+    hold it, every change of the witness set that was found, and what the human states (Phase H HR26); and each faulty
+    entry, what the abandoned entries changed, and each entry that cannot be read (HR30); and that the key which signs
+    was retired or replaced (HR34)."""
 
     def named(entry: dict) -> str:
         return f"{entry['position']} {entry['digest']} (commit {entry['commit']})"
 
-    source, replica = showing.get("source"), showing["replica"]
+    record, showing = _on_one_line(record), _on_one_line(showing)
+    source, replica, damage = showing.get("source"), showing["replica"], showing.get("damage")
     lines = [f"{record['kind']} {record['id']}", f"ledger {ledger_id}", f"signed by {record['actor']}",
              f"follows entry {named(showing['follows'])}",
              "  the replica's own last entry" if not source else f"  of {source['path']}" if source["path"] else
+             "  of the replica, from before its damage" if damage else
              "  of the replica: a step back, which drops the entries after it",
-             f"the replica reads {replica['state']}; its last entry is {named(replica)}",
+             *(_damage_lines(damage) if damage else
+               [f"the replica reads {replica['state']}; its last entry is {named(replica)}"]),
              "abandons for good:" if showing["abandoned"] else "abandons for good: nothing"]
     lines += [f"  {a['position']} {a['digest']} {a['status']}" for a in showing["abandoned"]]
+    if showing["lifecycle"]:
+        lines.append("lifecycle entries among them and beneath them:")
+        lines += [f"  {e['position']} {e['digest']} {json.dumps(e['kind'])}"
+                  + ("" if isinstance(e["kind"], str) else NO_KIND) for e in showing["lifecycle"]]
+    in_force = [found["witnesses"] for found in showing["sets"] if found["stage"]][-1]  # after the record
+    staying = {c["digest"]: c["position"] for c in showing["changes"] if c["witnesses"] == in_force}
+    if any(c["digest"] not in staying for c in showing["changes"]) or any(
+            isinstance(e["kind"], str) and e["kind"] in _CONTROLLING and e["digest"] not in staying
+            for e in showing["lifecycle"]):
+        lines.append(CHANGES_UNDONE)
+        lines += [SET_STAYS.format(position, digest) for digest, position in staying.items()]
+    if showing["excused"]:
+        lines.append(KEY_EXCUSED.format(record["actor"], " and ".join(
+            f"entry {e['position']} {e['digest']}" for e in showing["excused"])))
+    for fault in showing["faults"]:
+        lines.append(f"{fault['of']} has a faulty entry: {fault['position']} {fault['digest']}, "
+                     f"{json.dumps(fault['reasons'])}")
+        if fault["status"] not in (None, "PROVED_NEVER_ADMITTED"):
+            lines.append(FAULTY_ADMITTED)
+    lines += [CANNOT_BE_READ.format(position, digest) for position, digest in showing["unreadable"]]
     if source and source["path"]:
-        lines.append("entries of the source this record leaves there (they stay only in the source):"
-                     if showing["left_out"] else "entries of the source this record leaves there: none")
+        left = "they are not imported" if damage else "they are imported as evidence"
+        lines.append(f"entries of the source this record leaves behind ({left}):" if showing["left_out"] else
+                     "entries of the source this record leaves behind: none")
         lines += [f"  {named(e)}" for e in showing["left_out"]]
         lines.append("Nothing of the source is imported yet: its retained content is checked at the admission.")
     lines.append("witnesses that did not answer:" if showing["silent"] else "witnesses that did not answer: none")
@@ -165,14 +268,24 @@ def _recovery_summary(ledger_id: str, record: dict, message: bytes, report: byte
         lines.append(f"  {', '.join(w['id'] for w in model['witnesses'])} ({model['class']}): {held}"
                      + (f"; {found['entry']}" if found["entry"] else "") + ("; STATED LOST" if found["lost"] else "")
                      + ("" if found["stage"] else "; it need not hold the record"))
+        lines.append(_supposed(found))
+        if found["answers"] is None:
+            lines += [f"    {w['id']} {w['kind']} {w['location']}" for w in model["witnesses"]]
+            lines.append(NEW_STORES)
     lines.append("changes of the witness set found outside the chain this record follows:" if showing["changes"] else
                  "changes of the witness set found outside the chain this record follows: none")
-    lines += [f"  {c['position']} {c['digest']} to {', '.join(w['id'] for w in c['witnesses']['witnesses'])}: {c['judged']}"
-              + ("" if c["approval_verified"] else "; its human approval cannot be verified here") for c in showing["changes"]]
+    for c in showing["changes"]:
+        lines.append(f"  {c['position']} {c['digest']} to {', '.join(w['id'] for w in c['witnesses']['witnesses'])}: "
+                     + c["judged"] + ("" if c["approval_verified"] else "; its human approval cannot be verified here"))
+        lines.append(_supposed(c))
     if any(c["judged"] != "DID_NOT_TAKE_EFFECT" for c in showing["changes"]):
         lines.append("Look for a copy of the ledger that holds such a change, and name it with --from, before you sign.")
     if scope is not None and json.loads(scope)["statement"]:
-        lines.append(f"You state, of every set marked STATED LOST: {json.loads(scope)['statement']}")
+        said = json.loads(scope)["statement"]
+        if json.loads(scope)["lost"]:
+            lines.append(f"You state, of every set marked STATED LOST: {said.removesuffix(f' {UNREADABLE}')}")
+        if said.endswith(UNREADABLE):
+            lines.append(f"You state: {UNREADABLE}")
     if showing["replaces"]:
         lines.append(KEEP_REPLACED)
     silent = record["kind"] == "WITNESS_SET_REDESIGNATION" and any(
@@ -190,7 +303,7 @@ def _recovery_summary(ledger_id: str, record: dict, message: bytes, report: byte
 
 
 class HomeAccess:
-    """The Interface's read access to one ledger in the SSDS home (reading E3): the chain, the declared file
+    """The Interface's read access to one ledger in the SSDS home (reading E3): the chain, the declared
     witnesses and the high-water mark, whose write goes through the checked home (SD-59)."""
 
     def __init__(self, home: Home, ledger_id: str) -> None:
@@ -202,12 +315,9 @@ class HomeAccess:
         return read_chain(self.home.ledger_repository(self.ledger_id), self.ledger_id)
 
     def witness_reports(self, witnesses: Iterable[WitnessSpec]):
-        witnesses = list(witnesses)
-        reports = {w: FileWitness(Path(w.location)).read(self.ledger_id) if w.kind == "FILE" else None
-                   for w in witnesses}
-        statements = {w: FileWitness(Path(w.location)).statement(self.ledger_id) if w.kind == "FILE" else None
-                      for w in witnesses}
-        return reports, statements
+        found = {w: witness_object(w) for w in witnesses}
+        reports = {w: None if witness is None else witness.read(self.ledger_id) for w, witness in found.items()}
+        return reports, {w: None if witness is None else witness.statement(self.ledger_id) for w, witness in found.items()}
 
     def pinned(self) -> PinnedGenesis | None:
         return self.home.pinned(self.ledger_id)
@@ -229,6 +339,27 @@ class HomeAccess:
         return ancestry(self.home.ledger_repository(self.ledger_id))
 
 
+@contextlib.contextmanager
+def _readers(home: Path, repository: Path) -> Iterator[tuple]:
+    """The trees, the commit graph and the parents of one repository while it is open (Phase H HR31): one that a ledger's
+    chain is judged in before it is in place. ``home`` is what the memory gate measures."""
+
+    try:
+        reader = TreeReader(repository)
+    except GitReadError as exc:
+        raise Refused(f"cannot read {repository}: {exc}") from None
+
+    def trees(commit: str):
+        resources.check_memory(home)  # at each tree read (GR57)
+        try:
+            return reader.tree(commit)
+        except GitReadError as exc:
+            raise Refused(f"cannot read {commit} from {repository}: {exc}") from None
+
+    with contextlib.closing(reader):
+        yield trees, ancestry(repository), commit_parents(repository)
+
+
 class Composition:
     """The one factory through which every derivation the CLI and its serve paths build is made (reading F119; plan
     check of 603295c8, note 1): the ledger's access, which carries the commit graph, and its trees, read from the
@@ -243,7 +374,6 @@ class Composition:
         home = self.access.home.root
         STORE.budget = resources.blob_budget(home)
         resources.on_pressure(empty_store)
-        resources.disk_gate(home).forget()  # one walk per command, at its first gate (GR58)
         resources.check_memory(home)  # at command start (GR57)
         self.repository = repository.resolve()
         self._baseline_checked = False
@@ -363,6 +493,8 @@ class Composition:
         admission = observe_only(self.access.home.root, self.access.ledger_id, self.trees, self.repository,
                                  self.access.ancestry(), self.boundary, self.parents())
         admission.retained_trees = self.retained_trees  # a recovery entry's check reads the ledger repository (R116)
+        # over a replica that is lost or damaged (HR31)
+        admission.readers, admission.tell = partial(_readers, self.access.home.root), _tell_damage
         return admission
 
     def observed(self, name: str, rebind: bool = False) -> tuple[str, dict | None]:
@@ -375,8 +507,9 @@ class Composition:
         if head is None:
             raise Refused(f"{name!r} is not a branch of {self.repository} resolving to a commit")
         parts = ("state", self.access.ledger_id, "observed-ref.jsonl")
-        recorded = self.state().read_private(parts)
-        last = json.loads(recorded.splitlines()[-1])["ref"] if recorded else None
+        # What follows the last line feed was never finished, so it is no line (Phase H H4R3), as in the journal.
+        lines = (self.state().read_private(parts) or b"").split(b"\n")[:-1]
+        last = json.loads(lines[-1])["ref"] if lines else None
         if last is not None and last != name and not rebind:
             raise Refused(f"the ledger observes {last}; observing {name} needs --rebind-observed-ref, which is "
                           f"recorded (Q-F2)")
@@ -384,11 +517,15 @@ class Composition:
                                           "previous": last}
         return head, line
 
-    def _record_ref(self, line: dict | None) -> None:
+    def _record_ref(self, line: dict | None) -> str | None:
         if line is not None:
-            self.state().append_line(("state", self.access.ledger_id, "observed-ref.jsonl"),
-                                     json.dumps(line, sort_keys=True).encode() + b"\n",
-                                     gated=False)  # bounded by appends and name changes (GR58, TN2)
+            try:
+                self.state().append_line(("state", self.access.ledger_id, "observed-ref.jsonl"),
+                                         json.dumps(line, sort_keys=True).encode() + b"\n",
+                                         gated=False)  # bounded by appends and name changes (GR58, TN2)
+            except (OSError, HomeRefused) as why:
+                return f"could not record the observed branch in observed-ref.jsonl: {why}"
+        return None
 
     def _pass(self, name: str, rebind: bool):
         """The checks every pass makes before Admission acts: the observed ref (``observed``), the held head
@@ -403,13 +540,20 @@ class Composition:
         entries = chain.entries[: chain.readable_through + 1]
         expected = expected_head(entries, self.trees, self.access.ancestry())
         if obs != expected and ancestry(self.repository)(expected, obs) is not True:
+            path = ""
+            try:
+                self.trees(obs)
+            except UnrepresentablePath as why:  # every refusal of such a head names the path (§8.6, Amendment A25)
+                path = f". It also has a file, link or submodule whose path SSDS cannot represent ({why})"
+            except Exception:  # not read: the refusal holds either way
+                pass
             raise Refused(f"{name} at {obs} does not descend from the last observation {expected}: restore the branch "
                           f"(the observed branch is never rewritten, SD-64), or a ledger-level recovery is the "
-                          f"stakeholder's decision (§23)")
+                          f"stakeholder's decision (§23){path}")
         return admission, entries, expected, obs, line
 
     def _taking_effect(self, expected: str | None, obs: str, line: dict | None, action):
-        """``action``'s result, the observed ref recorded only once the pass took effect: when ``action`` returns,
+        """``action``'s result and any branch log failure. Record the ref only once the pass took effect: when it returns,
         or when it raises after ``obs``'s absorption was appended, so the ledger observes ``obs`` (review of
         6de6cf0d, B1). A pass refused before that records nothing. "Took effect" means the ledger observes ``obs``,
         not that this process appended it: a concurrent pass that absorbed the same ``obs`` counts, as an immediate
@@ -419,19 +563,28 @@ class Composition:
 
         try:
             result = action()
-        except BaseException:
+        except BaseException as why:
             if line is not None and obs != expected:
                 try:
                     chain = self.access.chain()
-                    took = expected_head(chain.entries[: chain.readable_through + 1], self.trees,
-                                         self.access.ancestry()) == obs
+                    entries = chain.entries[: chain.readable_through + 1]
+                    took = expected_head(entries, self.trees, self.access.ancestry()) == obs
                 except Exception:  # an unreadable ledger proves nothing took effect
                     took = False
                 if took:
-                    self._record_ref(line)
+                    failure = self._record_ref(line)
+                    if failure is not None:
+                        absorption = next((e.position for e in reversed(entries)
+                                           if e.entry["entry_kind"] == "ABSORPTION" and e.entry["obs"] == obs), None)
+                        status = (f"the ledger holds the absorption of {obs} at entry {absorption}"
+                                  if absorption is not None else
+                                  f"at entry {chain.readable_through} the ledger observes {obs}")
+                        if isinstance(why, PASS_REFUSALS):
+                            cause = str(why).removeprefix("nothing is appended: ")
+                            raise Refused(f"{status}; {cause}; {failure}") from None
+                        why.add_note(f"{status}; {failure}")
             raise
-        self._record_ref(line)
-        return result
+        return result, self._record_ref(line)
 
     def serve(self, name: str, rebind: bool = False) -> dict:
         """One observe-only pass (F120): the observed head absorbed when it moved; nothing else."""
@@ -440,10 +593,17 @@ class Composition:
         report = {"ledger_id": self.access.ledger_id, "observed_ref": name, "obs": obs, "expected": expected,
                   "absorbed": False, "mode": "observe-only: nothing is published (F1)"}
         if obs == expected:
-            self._record_ref(line)
-            return {**report, "position": len(entries) - 1}
-        self._taking_effect(expected, obs, line, lambda: admission.absorb(entries, obs))
-        return {**report, "absorbed": True, "position": len(entries)}
+            position, status = len(entries) - 1, "nothing is appended"
+            failure = self._record_ref(line)
+        else:
+            position = len(entries)
+            status = f"entry {position} was admitted"
+            _, failure = self._taking_effect(expected, obs, line, lambda: admission.absorb(entries, obs))
+            report["absorbed"] = True
+        report["position"] = position
+        if failure is not None:
+            report["refused"] = f"{status}; {failure}"
+        return report
 
     # -- records-only requests (step 10c; reading F121) ---------------------------------------------------------
 
@@ -527,8 +687,9 @@ class Composition:
 
         request, signature = read_prepared(directory)
         records = request.get("records") if isinstance(request, dict) else None
-        actors = {r.get("actor") for r in records if isinstance(r, dict)} if isinstance(records, list) else set()
-        if len(actors) != 1 or not isinstance(next(iter(actors)), str):
+        actors = {a if isinstance(a, str) else None for a in (r.get("actor") for r in records if isinstance(r, dict))} \
+            if isinstance(records, list) else set()
+        if len(actors) != 1 or None in actors:
             raise Refused(f"{directory}/request.json is not a prepared request: its records are not one human's")
         if command is not None and not all(isinstance(r, dict) and command_takes(command, r.get("kind"))
                                            for r in records):
@@ -536,13 +697,19 @@ class Composition:
         actor = actors.pop()
         signed = {**request, "binding": {"human": {"actor": actor, "signature": signature}}}
         admission, _, expected, obs, line = self._pass(name, rebind)
-        decision = self._taking_effect(expected, obs, line, lambda: admission.admit(signed, obs))
+        decision, failure = self._taking_effect(expected, obs, line, lambda: admission.admit(signed, obs))
         try:
             summary = _summary(self.access.ledger_id, request_id(request), request, actor)
         except (KeyError, TypeError):  # a request Admission rejected need not be summarizable
             summary = None
-        return {"ledger_id": self.access.ledger_id, "observed_ref": name, "submitted": summary,
-                **dataclasses.asdict(decision)}
+        report = {"ledger_id": self.access.ledger_id, "observed_ref": name, "submitted": summary,
+                  **dataclasses.asdict(decision)}
+        if failure is not None:
+            status = f"entry {decision.position} was admitted" if decision.appended else "nothing is appended"
+            if decision.appended and decision.decision == "REJECT":
+                status += " and records a REJECT"
+            return {"refused": f"{status}; {failure}", "result": report}
+        return report
 
     # -- recovery (Phase H HR15) --------------------------------------------------------------------------------
 
@@ -553,8 +720,8 @@ class Composition:
 
         return cls(ledger_id, Home(ssds_home()).ledger_repository(ledger_id))
 
-    def restore(self, source: Path, head: str | None) -> dict:
-        return self.admission().restore(recovery_source(source, head))
+    def restore(self, source: Path | None, head: str | None, genesis: str | None = None) -> dict:
+        return self.admission().restore(recovery_source(source, head, genesis))
 
     def _recovery_parts(self, record_id: str, name: str) -> tuple[str, ...]:
         """A file of the private workspace ``state/<ledger>/recovery/<record digest>/``."""
@@ -562,17 +729,20 @@ class Composition:
         return ("state", self.access.ledger_id, "recovery", record_id.removeprefix("sha256:"), name)
 
     def prepare_recovery(self, kind: str, actor: str, source: Path | None, head: str | None,
-                         witnesses: Path | None = None, lost: Iterable[str] = ()) -> tuple[Path, str]:
+                         witnesses: Path | None = None, lost: Iterable[str] = (),
+                         genesis: str | None = None) -> tuple[Path, str]:
         """The recovery record ``actor`` would sign now, unsigned in its workspace with the message, the qualification
-        report itself and the summary, which this returns with the workspace. Nothing is imported or moved."""
+        report itself and the summary, which this returns with the workspace. Nothing is imported or moved. A workspace that
+        is there already is used again only where it holds this very preparation: nothing is added to what a human was
+        shown (HR34)."""
 
         try:
-            named = None if witnesses is None else json.loads(witnesses.read_bytes())
-        except (OSError, ValueError, RecursionError) as exc:
+            named = None if witnesses is None else _read_json(witnesses)
+        except (OSError, ValueError) as exc:
             raise Refused(f"cannot read the new witness set in {witnesses}: {exc}") from None
         prepared = self.admission().prepare_recovery(
-            kind, actor, None if source is None and head is None else recovery_source(source, head), witnesses=named,
-            lost=lost)
+            kind, actor, None if source is None and head is None else recovery_source(source, head, genesis),
+            witnesses=named, lost=lost)
         summary = _recovery_summary(self.access.ledger_id, prepared.record, prepared.message, prepared.report,
                                     prepared.showing, prepared.scope)
         files = {"record.json": json.dumps(prepared.record, indent=2, sort_keys=True).encode() + b"\n",
@@ -582,44 +752,64 @@ class Composition:
             files["source.json"] = json.dumps(prepared.showing["source"], indent=2, sort_keys=True).encode() + b"\n"
         if prepared.scope is not None:
             files["scope.json"] = prepared.scope
+        if prepared.showing["excused"]:
+            files["approver.json"] = json.dumps(prepared.showing["excused"], indent=2, sort_keys=True).encode() + b"\n"
         state, identity = self.state(), prepared.record["id"]
-        for name, data in files.items():
-            state.create_private(self._recovery_parts(identity, name), data)
-        return state.path(self._recovery_parts(identity, "record.json")).parent, summary
+        directory = state.path(self._recovery_parts(identity, "record.json")).parent
+        state.create_private_directory(self._recovery_parts(identity, "record.json")[:-1], files)
+        for name in (*files, "approver.json"):
+            path = directory / name
+            if (path.read_bytes() if path.exists() else None) != files.get(name):
+                raise Refused(f"{directory} holds another preparation of this record, and nothing is added to it: prepare "
+                              "the record again")
+        return directory, summary
 
-    def admit_recovery(self, directory: Path) -> dict:
+    def admit_recovery(self, directory: Path, genesis: str | None = None) -> dict:
         """The prepared record in ``directory``, its message rebuilt from ``record.json`` and the human's signature
         attached, admitted only if everything computed again under the writer's lock still equals it. Where the
-        witnesses answered otherwise than at the preparation, without changing the record, both reports are shown."""
+        witnesses answered otherwise than at the preparation, without changing the record, both reports are shown.
+        ``genesis`` is the operator's own word, as at a restore: a folder never says which ledger this home takes up
+        (Phase H HR31)."""
 
         record, signature = _read_signed(directory, "record.json")
-        source, objects = None, {}
+        source, objects, excused = None, {}, None
         try:
-            report = json.loads((directory / "report.json").read_bytes())
+            if (directory / "approver.json").exists():
+                excused = _read_json(directory / "approver.json")
             if (directory / "source.json").exists():
-                named = json.loads((directory / "source.json").read_bytes())
-                source = recovery_source(None if named["path"] is None else Path(named["path"]), named["commit"])
+                named = _read_json(directory / "source.json")
+                source = recovery_source(None if named["path"] is None else Path(named["path"]), named["commit"], genesis)
             if (directory / "scope.json").exists():
-                objects["scope"] = (directory / "scope.json").read_bytes()
-        except (OSError, ValueError, KeyError, TypeError, RecursionError) as exc:
+                objects["scope"] = read_whole(directory / "scope.json", JSON_BYTES)
+                decode_json(objects["scope"])
+        except (OSError, ValueError, KeyError, TypeError) as exc:
             raise Refused(f"cannot read the prepared recovery in {directory}: {exc}") from None
+        if source is None and genesis is not None:
+            raise Refused("--genesis says which ledger another copy must be of, and this record continues from none")
         if not isinstance(record, dict) or record.get("kind") not in RECOVERY_KINDS:
             raise Refused(f"{directory}/record.json is no prepared {' or '.join(RECOVERY_KINDS)}")
         admission = self.admission()
-        position = admission.admit_lifecycle(record, signature, None, objects=objects, source=source)
+        position = admission.admit_lifecycle(record, signature, None, objects=objects, source=source, excused=excused)
         judged = json.loads(admission.judged_report)
+        why = ("the witnesses, or the mark, answered otherwise than when this was prepared; what it abandons did not "
+               "change")
+        try:
+            report = _read_json(directory / "report.json")  # only shown, so read once the gate has judged its own
+        except (OSError, ValueError) as exc:
+            report, why = f"cannot be shown: {exc}", "the prepared report cannot be read; the gate judged its own"
         return {"ledger_id": self.access.ledger_id, "admitted": record["kind"], "record": record["id"],
                 "position": position, "abandoned": record["fields"].get("abandoned", judged.get("abandoned", [])),
+                **({} if admission.damage is None else {"damage": admission.damage}),
                 **({} if judged == report else {
-                    "showing_changed": "the witnesses, or the mark, answered otherwise than when this was prepared; what "
-                                       "it abandons did not change", "prepared_on": report, "judged_on": judged})}
+                    "showing_changed": why, "prepared_on": report, "judged_on": judged})}
 
     def observe(self) -> dict:
         """``dispatcher serve``'s report at the qualified head (F8, F65), which it keeps as every reader does (§23.4;
         Phase H HR6)."""
 
         chain, _, _, _, held = qualified(self.access)
-        return observe(chain, self.trees, held, self.access.ancestry(), self.parents())
+        return {**observe(chain, self.trees, held, self.access.ancestry(), self.parents()),
+                "witness_set": deployment_shown(chain, held, self.access.home.root)}
 
     def dispatcher_collection(self, name: str, governed: Path, task: str | None, result: str | None) -> dict:
         """A fixture executor's authenticated workspace handoff or its stopped-task completion."""
@@ -708,8 +898,8 @@ def request_command(command: str, purpose: str) -> CommandInfo:
                 if actor is None:
                     raise Refused("--prepare needs --actor, the human who will sign")
                 try:
-                    records = json.loads(prepare.read_bytes())
-                    adopted = [json.loads(path.read_bytes()) for path in adopt or []]
+                    records = _read_json(prepare)
+                    adopted = [_read_json(path) for path in adopt or []]
                 except (OSError, ValueError) as exc:
                     raise Refused(f"cannot read the request's input: {exc}") from None
                 directory, summary = composition.prepare(command, records, adopted, actor)
@@ -725,7 +915,7 @@ def request_command(command: str, purpose: str) -> CommandInfo:
             typer.echo(json.dumps({"refused": str(exc)}, indent=2, sort_keys=True))
             raise typer.Exit(1) from None
         typer.echo(json.dumps(report, indent=2, sort_keys=True))
-        raise typer.Exit(0 if report["decision"] == "ACCEPT" else 1)
+        raise typer.Exit(0 if report.get("decision") == "ACCEPT" else 1)
 
     run.__doc__ = (f"{purpose}: --prepare writes an unsigned records-only request and its summary; --admit submits "
                    f"it once you have signed it. Nothing here signs: the key stays yours (F121).")
@@ -800,25 +990,47 @@ def admission_serve(ledger: str = typer.Option(..., "--ledger", help="the ledger
         typer.echo(json.dumps({"refused": str(exc)}, indent=2, sort_keys=True))
         raise typer.Exit(1) from None
     typer.echo(json.dumps(report, indent=2, sort_keys=True))
+    if "refused" in report:
+        raise typer.Exit(1)
 
 
 #: The records ``admission recover`` prepares and admits (Phase H HR15, HR26).
 RECOVERY_KINDS = ("LEDGER_LOSS", "FORK_RESOLUTION", "WITNESS_SET_REDESIGNATION")
 
 
+GENESIS_HELP = ("the digest of the ledger's genesis entry, from your own records: for a home that has none, where the replica "
+                "is lost or damaged")
+
+
+def _source_refusal(exc: Exception) -> str:
+    """What is printed of a refused restore or recovery; with it, where the source holds entries that an admitted record
+    abandoned, the finding and the obligation for each such record (Phase H HR33)."""
+
+    surfaced = getattr(exc, "surfaced", ())
+    shown = {} if not surfaced else {"findings": [dataclasses.asdict(f) for f, _ in surfaced],
+                                     "obligations": [dataclasses.asdict(o) for _, o in surfaced]}
+    return json.dumps({"refused": str(exc), **shown}, indent=2, sort_keys=True)
+
+
 @admission_app.command("restore")
 def admission_restore(ledger: str = typer.Option(..., "--ledger", help="the ledger id in the SSDS home"),
-                      source: Path = typer.Option(..., "--from", help="the absolute path of a replica or clone"),
+                      source: Path | None = typer.Option(None, "--from", help="the absolute path of a replica or clone"),
                       head: str | None = typer.Option(None, "--head", help="the entry commit to continue from; by "
-                                                                          "default the source's own ledger head")) -> None:
+                                                                          "default the source's own ledger head; without "
+                                                                          "--from, an entry of a damaged replica, from "
+                                                                          "before the damage"),
+                      genesis: str | None = typer.Option(None, "--genesis", help=GENESIS_HELP)) -> None:
     """Continue the ledger from another copy of it, where that abandons nothing: no record, no signature.
 
-    Where it would abandon anything, this refuses and names the record that takes (ssds admission recover)."""
+    Where it would abandon anything, this refuses and names the record that takes (ssds admission recover). A replica that
+    is lost or damaged is replaced; its folder is kept under another name."""
 
     try:
-        report = Composition.recovering(ledger).restore(source, head)
+        if source is None and head is None:
+            raise Refused("a restore needs --from, the copy to continue from, or --head, an entry of the damaged replica")
+        report = Composition.recovering(ledger).restore(source, head, genesis)
     except RECOVERY_REFUSALS as exc:
-        typer.echo(json.dumps({"refused": str(exc)}, indent=2, sort_keys=True))
+        typer.echo(_source_refusal(exc))
         raise typer.Exit(1) from None
     typer.echo(json.dumps(report, indent=2, sort_keys=True))
 
@@ -830,14 +1042,19 @@ def admission_recover(kind: str | None = typer.Argument(None, help=" or ".join(R
                                                                               "absolute path), not from the replica"),
                       head: str | None = typer.Option(None, "--head", help="the entry commit of --from to continue from; "
                                                                          "without --from, the replica's entry before the "
-                                                                         "unfinished recovery records to drop"),
+                                                                         "unfinished recovery records to drop, or "
+                                                                         "before its first faulty entry"),
                       witnesses: Path | None = typer.Option(None, "--witnesses", help="a new witness set, as JSON: for a "
                                                                                       "redesignation, or a loss"),
                       lost: list[str] | None = typer.Option(None, "--lost", help="state that a witness set is lost for "
                                                                                  "good: the digest of the entry that put "
                                                                                  "it in force, or of the set itself, as a "
-                                                                                 "refusal shows it; may be repeated"),
+                                                                                 "refusal shows it; or that no copy of the "
+                                                                                 "ledger continues after an entry that "
+                                                                                 "cannot be read, by its digest; may be "
+                                                                                 "repeated"),
                       actor: str | None = typer.Option(None, "--actor", help="the human (human:SHA256:...) who signs"),
+                      genesis: str | None = typer.Option(None, "--genesis", help=GENESIS_HELP),
                       admit: Path | None = typer.Option(None, "--admit", help="a prepared recovery's directory, signed")
                       ) -> None:
     """Prepare a LEDGER_LOSS, FORK_RESOLUTION or WITNESS_SET_REDESIGNATION for a human to sign, or --admit the signed one.
@@ -851,20 +1068,24 @@ def admission_recover(kind: str | None = typer.Argument(None, help=" or ".join(R
             raise Refused("give exactly one of KIND, to prepare a record, and --admit DIR")
         if admit is not None:
             if any(given is not None for given in (source, head, actor, witnesses)) or lost:
-                raise Refused("--admit takes everything else from the prepared record")
-            typer.echo(json.dumps(Composition.recovering(ledger).admit_recovery(admit), indent=2, sort_keys=True))
+                raise Refused("--admit takes everything but --genesis from the prepared record")
+            typer.echo(json.dumps(Composition.recovering(ledger).admit_recovery(admit, genesis), indent=2, sort_keys=True))
             return
         if kind not in RECOVERY_KINDS:
-            raise Refused(f"{kind!r} is not prepared here: only {' or '.join(RECOVERY_KINDS)}")
+            raise Refused(f"this KIND is not prepared here: only {' or '.join(RECOVERY_KINDS)}")
         if actor is None:
             raise Refused("preparing a record needs --actor, the human who will sign")
-        directory, summary = Composition.recovering(ledger).prepare_recovery(kind, actor, source, head, witnesses, lost or ())
+        if genesis is not None and source is None and head is None:
+            raise Refused("--genesis says which ledger another copy must be of: name that copy with --from")
+        directory, summary = Composition.recovering(ledger).prepare_recovery(kind, actor, source, head, witnesses, lost or (),
+                                                                             genesis)
     except RECOVERY_REFUSALS as exc:
-        typer.echo(json.dumps({"refused": str(exc)}, indent=2, sort_keys=True))
+        typer.echo(_source_refusal(exc))
         raise typer.Exit(1) from None
     typer.echo(summary + f"\nprepared in {directory}\nsign it with your own key:\n"
                f"  ssh-keygen -Y sign -f <your key> -n ssds {directory / 'request-message.txt'}\n"
-               f"then admit it:\n  ssds admission recover --ledger {ledger} --admit {directory}")
+               f"then admit it:\n  ssds admission recover --ledger {ledger} --admit {directory}"
+               + ("" if genesis is None else f" --genesis {genesis}"))
 
 
 #: The MCP transport (Phase F step 8f, reading F70): JSON-RPC 2.0 over stdio, the CLI's operations through ``connect``.

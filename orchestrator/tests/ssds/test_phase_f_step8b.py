@@ -68,7 +68,8 @@ class Binding(Fixture):
 
     def issued(self):
         task = would_issue(self.chain(), self.trees, self.held())[0]
-        issued = issue(Journal(self.home, "demo"), self.issuer, task, self.held(), governs=GOVERNS, route="HARNESS")
+        issued = issue(Journal(self.home, "demo"), self.issuer, task, self.held(), governs=GOVERNS, route="HARNESS",
+                       workflow=self.workflow())
         return task, issued
 
     def codes(self, issued, item) -> tuple[str, ...]:

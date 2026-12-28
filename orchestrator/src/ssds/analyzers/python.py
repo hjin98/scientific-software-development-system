@@ -18,6 +18,7 @@ from collections import OrderedDict
 from dataclasses import dataclass
 
 from . import units as _units
+from .reading import total
 
 ANALYZER_ID = "ssds.analyzer.python/1"
 LANGUAGE = "python"
@@ -48,6 +49,7 @@ def _line_offsets(data: bytes) -> list[int]:
     return offsets
 
 
+@total(lambda *_: None)
 def _parse(data: bytes) -> ast.Module | None:
     """The module's syntax tree; the analyzed source's own compile warnings are its content, not the operator's."""
 
@@ -55,10 +57,11 @@ def _parse(data: bytes) -> ast.Module | None:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             return ast.parse(data)
-    except (SyntaxError, ValueError):
+    except (SyntaxError, ValueError, MemoryError):  # the parser reports its own nesting limit as a MemoryError
         return None
 
 
+@total(lambda *_: ())
 def definitions(data: bytes) -> tuple[Definition, ...]:
     """Every function and class definition, by qualified name within the module."""
 
@@ -106,6 +109,7 @@ def resolve_symbol(path: str, data: bytes, symbol: str) -> tuple[int, int] | Non
     return matches[0].start, matches[0].end
 
 
+@total(lambda *_: None)
 def symbol_matches(path: str, data: bytes, symbol: str) -> tuple[Definition, ...] | None:
     """Distinguish an unreadable module from a successful search with zero or multiple matches."""
 
@@ -203,6 +207,7 @@ def _signature(node: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
         f" -> {ast.unparse(node.returns)}" if node.returns is not None else "")
 
 
+@total(lambda *_: {})
 def public_interface(data: bytes) -> dict[str, str]:
     """Public names and their signatures: module-level names not prefixed ``_`` (or ``__all__`` where
     declared), and the public methods of public classes (§14.5). A class's signature is its bases."""
@@ -269,6 +274,7 @@ def _names_in(node: ast.AST) -> set[str]:
     return out
 
 
+@total(lambda *_: None)
 def test_facts(data: bytes) -> TestFacts | None:
     tree = _parse(data)
     if tree is None:
@@ -414,10 +420,12 @@ def is_requirements_file(path: str) -> bool:
     return bool(_REQUIREMENTS_FILE.search(path))
 
 
+@total(lambda _error, _path, data: frozenset({f"<unparsable sha256:{hashlib.sha256(data).hexdigest()}>"}))
 def declared_requirements(path: str, data: bytes) -> frozenset[str] | None:
     """Normalized names a Python dependency manifest declares, or None when ``path`` is not one. A line this
     analyzer cannot check (an include, an editable or URL requirement, an index option) is ``<unchecked:...>``,
-    so adding one fails closed."""
+    so adding one fails closed. A ``pyproject.toml`` that fails otherwise than by a syntax error is named by its
+    digest: a caller compares two results, and one fixed name on both sides would hide what a change adds."""
 
     name = path.rsplit("/", 1)[-1]
     text = data.decode("utf-8", "replace")
@@ -493,6 +501,7 @@ class UnitFacts:
     unannotated: tuple[str, ...]  # quantity-named targets carrying no unit (for the HEURISTIC template)
 
 
+@total(lambda *_: None)
 def unit_facts(data: bytes) -> UnitFacts | None:
     tree = _parse(data)
     if tree is None:

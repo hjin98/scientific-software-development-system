@@ -483,7 +483,7 @@ class Hostility(Upstream):
 class Promisor(Upstream):
     """The 11b check's SERIOUS CHALLENGE: a pilot repository configured as a partial clone would start a lazy fetch
     on a missing object, running the promisor remote's ``uploadpack`` command. GR41's ``protocol.allow=never``
-    stops it, in ``advance``, ``verify`` and SSDS's own readers."""
+    and the empty ``GIT_ALLOW_PROTOCOL`` (Phase H H6R1) stop it, in ``advance``, ``verify`` and SSDS's own readers."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -513,9 +513,10 @@ class Promisor(Upstream):
         hardened = list(pilot_replay.HARDENED)
         at = hardened.index("protocol.allow=never")
         del hardened[at - 1: at + 1]
-        with mock.patch.object(pilot_replay, "HARDENED", hardened):
+        env = {k: v for k, v in pilot_replay.ENV.items() if k != "GIT_ALLOW_PROTOCOL"}
+        with mock.patch.object(pilot_replay, "HARDENED", hardened), mock.patch.object(pilot_replay, "ENV", env):
             self.advance()
-        self.assertIn("lazy-fetch", self.fired(), "the mutant without protocol.allow=never runs it")
+        self.assertIn("lazy-fetch", self.fired(), "the mutant without either protection runs it")
 
 
 class Advance(Upstream):

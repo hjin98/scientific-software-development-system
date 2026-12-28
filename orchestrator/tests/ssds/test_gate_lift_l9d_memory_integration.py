@@ -77,7 +77,8 @@ class IntegrationScenarios(local.LocalMemoryScenarios):
         text = brief_for(chain, self.trees, held, task, "HARNESS", local.DOCTRINE, ancestry=self.graph,
                          parents=commit_parents(self.product))
         return issue(Journal(self.home, "demo"), self.issuer, task, held,
-                     governs={"mode": "NATIVE", "ruleset": self.SYSTEM}, route="HARNESS", brief=text)
+                     governs={"mode": "NATIVE", "ruleset": self.SYSTEM}, route="HARNESS", brief=text,
+                     workflow=self.workflow())
 
     def has(self, *entries: str) -> dict:
         """A HAS made in the presented state: its basis the reader's publication and overlay, one row per entry."""

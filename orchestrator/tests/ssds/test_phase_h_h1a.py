@@ -286,7 +286,8 @@ class Locks(DemoLedger):
 
     def test_every_write_that_can_admit_holds_the_locks_it_needs(self) -> None:
         """Genesis, a request, a key, a completion, a loss and a retirement: each ref move under both locks, each
-        checkpoint and statement under the writer's, and the writer's taken first."""
+        checkpoint and statement under the writer's, and the writer's taken first. A genesis's checkpoint is under both
+        (H4R2)."""
 
         home = type(self.home)(self.root / "second-home")
         writer, marks = (home.root / "state" / "demo" / n for n in ("writer.lock", "high-water.lock"))
@@ -302,16 +303,16 @@ class Locks(DemoLedger):
                 seen.append("ref")
             return real["_git"](repo, args, *rest, **kw)
 
-        def under(name):
+        def under(name, marks_free=True):
             def call(*args):
-                self.assertEqual((free(writer), free(marks)), (False, True))
+                self.assertEqual((free(writer), free(marks)), (False, marks_free))
                 seen.append(name)
                 return real[name](*args)
             return call
 
         self.home, checkpoint = home, under("write_checkpoint")
         with mock.patch.object(append, "_git", git_call), mock.patch.object(engine, "write_checkpoint", checkpoint), \
-                mock.patch("ssds.admission.genesis.write_checkpoint", checkpoint), \
+                mock.patch("ssds.admission.genesis.write_checkpoint", under("write_checkpoint", marks_free=False)), \
                 mock.patch.object(engine, "write_retirement", under("write_retirement")):
             prepared = prepare_genesis(self.spec(), home, self.trees)
             admit_genesis(home, "demo", sshsig(self.private, prepared.message))
@@ -371,13 +372,13 @@ class Locks(DemoLedger):
     def test_a_genesis_whose_mark_is_not_kept_says_it_is_admitted(self) -> None:
         self.home = type(self.home)(self.root / "second-home")
         prepared = prepare_genesis(self.spec(), self.home, self.trees)
-        real, taken = engine.write_checkpoint, qualification.exclusive(self.home.high_water("demo").lock)
+        real, taken = qualification.currentness, qualification.exclusive(self.home.high_water("demo").lock)
 
-        def then_lose_the_lock(*args):
-            real(*args)
+        def lose_the_lock(*args):  # which the command gives back after its checkpoint (H4R2)
             taken.__enter__()
+            return real(*args)
 
-        with mock.patch("ssds.admission.genesis.write_checkpoint", then_lose_the_lock), short_wait(), \
+        with mock.patch("ssds.admission.genesis.currentness", lose_the_lock), short_wait(), \
                 self.assertRaisesRegex(GenesisRefused, "is admitted, but its high-water mark is not kept yet"):
             admit_genesis(self.home, "demo", sshsig(self.private, prepared.message))
         taken.__exit__(None, None, None)
@@ -625,7 +626,7 @@ class Races(DemoLedger):
         repository, base = self.home.ledger_repository("demo"), self.entries()[-1]
         witness = FileWitness(self.home.witness_root)
 
-        def elsewhere(admission, appended, chain):
+        def elsewhere(admission, appended, chain, completing):
             git(repository, "update-ref", ledger_ref("demo"), base.commit)
             prev = base
             for i in range(1, 3):
@@ -758,14 +759,14 @@ class LiveObservation(Publishing):
         self.assertEqual(len(self.entries()), before)
 
     def test_every_observing_append_passes_its_observation(self) -> None:
-        """The six calls of the one commit point, the refused adoption's and H1c's included; H1c's records none."""
+        """The seven calls of the one commit point, the refused adoption's, H1c's and H2c's included; the last two record none."""
 
         import ast
         import inspect
 
         calls = [node for node in ast.walk(ast.parse(inspect.getsource(engine))) if isinstance(node, ast.Call)
                  and ast.unparse(node.func) == "self.commit"]
-        self.assertEqual(len(calls), 6)
+        self.assertEqual(len(calls), 7)
         for call in calls:
             self.assertIn("observed", [k.arg for k in call.keywords], ast.unparse(call))
 

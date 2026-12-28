@@ -9,6 +9,9 @@ S3 kernel. A derivation checkpoint (``History.checkpoint``) resumes the S0 fold
 and equals derivation from scratch; storing it is its caller's.
 """
 
+from ssds.content import in_full  # for the interface, which reads no content (F6)
+from ssds.content import UnrepresentablePath  # for Admission, which reads no content (F4)
+
 from . import queries
 from .missing_records import missing_records as missing_record_source, reference_codes as missing_record_reference_codes
 from .gate_core import (gate_preview, gate_preview_basis, PREVIEW_FORMAT, CORE_FORMAT, gate_core as gate_core_projection,
@@ -44,11 +47,12 @@ from .reports import Reports, allowed_outcomes
 from .attention import Attentions, Classification, content_ref_problems, resumption_blockers  # L8m (R181-R192)
 from .attention import blocking_reports, resumption_waits  # the suspension trigger and resume condition (L9e-R3, R4)
 from .attention import active as attention_active
+from .attention import NINE_KINDS  # which kinds the attention module answers for, to a view
 from .roles import ROLE_TEMPLATES, role_permits
 from .judgment import supersession_target
 from .coverage_requests import is_coverage
 from .trust import TrustRoots, lineage_closure, stored_attestations, trust_roots
-from .s3 import Consequences, Finding, Obligation, corrupt_from
+from .s3 import Consequences, Finding, Obligation, abandoned_surfaced, corrupt_from
 from .state import UNKNOWN, F, ForeignChange, P, Policy, RunnerClass, T, State, triple_key
 from .state import fenced_by, publication_effect  # R104's queries, which Admission's procedure reads (L7c)
 from .state import policy_at  # the policy in force, which Admission's identity check reads (gate-lift plan R167)
@@ -92,7 +96,7 @@ __all__ = [
     "KNOWN_ANALYZER_SETS", "policy_refusal_detail", "CORE_FORMAT", "gate_core_projection", "gate_core_basis", "gate_material_projection", "retained_core_format",
     "reconstruct_gate_core", "gate_exclusions",
     "missing_record_source", "missing_record_reference_codes", "is_coverage", "lineage_closure", "stored_attestations",
-    "Attentions", "Classification", "attention_active", "blocking_reports", "content_ref_problems", "resumption_blockers",
+    "Attentions", "Classification", "NINE_KINDS", "attention_active", "blocking_reports", "content_ref_problems", "resumption_blockers",
     "resumption_waits",
     "OfferIntegrationCheck", "Reports", "admitted_offer_position", "integration_offer_check", "offer_dispositions", "offer_review_accepts",
     "judgment_bases", "offer_disclosure", "dispatcher_collection", "collected_offer", "collected_task", "collection_tree",
@@ -105,8 +109,8 @@ __all__ = [
     "IntegrationCommit", "fence_spec", "icommit_spec", "in_enactment_frame", "rebase_identity_refused", "current_result", "is_reattestation", "other_answers", "reattests", "derived_context", "producing_context", "spending_answers",
     "FROZEN", "adopted_elements_ok", "adoption_codes", "adoption_frame", "AGENT_ROLES", "NO_ACCEPT_KINDS", "READY", "UNKNOWN", "context_system_available", "on_minus", "read_realization", "reads_units", "Fall", "collateral", "is_reading", "read_reading",
     "execution_basis", "run_configuration", "outcome_problems", "effective_bound_hours", "pem_root_problems",
-    "ungoverned_pem_subject", "expected_head", "Undecidable", "publication_accepts",
-    "corrupt_from", "fenced_by", "publication_effect", "Enactment", "enactment_preflight", "eligible_releases",
+    "ungoverned_pem_subject", "in_full", "UnrepresentablePath", "expected_head", "Undecidable", "publication_accepts",
+    "abandoned_surfaced", "corrupt_from", "fenced_by", "publication_effect", "Enactment", "enactment_preflight", "eligible_releases",
     "unit_cutover_destinations", "unit_cutover_codes", "cutover_conditions", "cutover_records", "cutover_problems", "staged_cutover_integrations", "rollback_problems", "rollback_citations", "delta_mismatches", "rollback_exits", "unit_rollback_codes", "carrier_for_record", "requests_human_carrier", "move_approval_code", "subject_mode_problems", "transition_problems", "release_problems", "subject_release_problems", "ReconstructionStatus", "reconstruction_reference_code", "reconstruction_status",
 ]
 

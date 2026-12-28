@@ -230,7 +230,7 @@ class DispatcherCollection(SignedOffer):
         journal = Journal(self.home, "demo")
         workspaces = Workspaces(journal.home)
         issued = issue(journal, self.issuer, task, held, governs={"mode": "NATIVE", "ruleset": L8KN_RULESET},
-                       route="HARNESS")
+                       route="HARNESS", workflow=self.wf())
         if cli:
             report = self.dispatcher_cli("--handoff-task", task.task_id)
             self.assertEqual(report["base"], self.head())
@@ -375,7 +375,7 @@ class DispatcherCollection(SignedOffer):
                     if task.obligation_id == self.o.id)
         journal = Journal(self.home, "demo")
         issued = issue(journal, self.issuer, task, held, governs={"mode": "NATIVE", "ruleset": L8KN_RULESET},
-                       route="HARNESS")
+                       route="HARNESS", workflow=self.wf())
         base = self.head()
         self.put(self.human_note())
         report = self.dispatcher_cli("--handoff-task", task.task_id)

@@ -390,7 +390,7 @@ class RestoreRefusals(Fixture):
                 ("a relative path", Source(Path("copy.git")), "not an absolute path"),
                 ("no repository", Source(self.root / "nowhere"), "cannot be read"),
                 ("no ledger ref", Source(empty), "holds no ledger ref"),
-                ("another ledger", Source(foreign), "cannot be read"),
+                ("another ledger", Source(foreign), "no readable genesis"),
                 ("another genesis", Source(regenerated := self.regenerated(led)), "no readable genesis"),
                 ("no entry commit", Source(source, self.baseline), "cannot be read"),
                 ("no commit identity", Source(source, "HEAD"), "no entry commit"),
@@ -427,13 +427,17 @@ class RestoreRefusals(Fixture):
             self.assertEqual((chain.halt, chain.unreadable), (2, None) if schema == 1 else (None, 2))
             source = self.clone(led, f"bad{schema}")
             led.move(genesis)
-            for name, at in (("the source's end", Source(source)), ("beyond the chosen entry", Source(source, good.commit))):
-                with self.subTest(name, schema=schema), self.unmoved(led, "halted or unreadable from 2"):
+            halted = schema == 1  # it leaves something behind, so it is no restore (Phase H part H2b, HR28)
+            for name, at, why in (
+                    ("the source's end", Source(source), "is halted from entry 2 on.*--head"),
+                    ("beyond the chosen entry", Source(source, good.commit), "abandons 1 head")):
+                with self.subTest(name, schema=schema), self.unmoved(led, why if halted else "halted or unreadable from 2"):
                     led.admission().restore(at)
             other = self.grow(led)
             fine = self.clone(led, f"fine{schema}")
             led.move(bad.commit)
-            with self.subTest("the replica", schema=schema), self.unmoved(led, "halted or unreadable from 2"):
+            with self.subTest("the replica", schema=schema), \
+                    self.unmoved(led, "abandons 2 head" if halted else "halted or unreadable from 2"):
                 led.admission().restore(Source(fine))
             led.move(good.commit)
             led.at("a0").directory(led.name).joinpath(f"{1:012d}-{other.digest[7:]}.json").unlink(missing_ok=True)
@@ -999,8 +1003,8 @@ class Foreign(Fixture):
         object once the import has been sized, so that the fetch itself meets the gap. Git is told to fetch missing objects
         from ``upload-pack`` too, as versions without the repair of CVE-2024-32004 do unasked."""
 
-        plain = append._environment
-        self.enterContext(mock.patch.object(append, "_environment", lambda extra=None: {
+        plain = append.git_environment
+        self.enterContext(mock.patch.object(append, "git_environment", lambda extra=None: {
             **plain(extra), "GIT_NO_LAZY_FETCH": "0"}))
 
         led = self.ledger()
@@ -1315,11 +1319,13 @@ class Approvals(Fixture):
 
     @each()
     def test_an_approver_revoked_on_the_losing_side_since(self, led: Ledger) -> None:
+        """No other human key is in force, so HR34 is asked: it goes by no entry that the human was not shown."""
+
         x, y, source = self.forked(led, [])
         prepared = self.prepared(led, RESOLUTION, source)
         led.append(record("KEY_LIFECYCLE", target=None, actor=self.human(), fields={
             "action": "RETIRE", "key": {"role": "HUMAN", "id": self.human(), "public_key": self.public}}), obs=self.baseline)
-        with self.unmoved(led, "in force on both sides", EntryInvalid):
+        with self.unmoved(led, "retired or replaced by entries that the preparation did not show", EntryInvalid):
             self.admitted(led, prepared)
 
     @each(*QUORUMS)
@@ -1828,7 +1834,7 @@ class CorruptSource(l7c.Corrupt):
             RESOLUTION, target=None, actor=self.human(), fields={"abandoned": []}))
         more = append_entry(source, body, host_key(self.home, "demo"), tip)
         write_checkpoint(FileWitness(self.home.witness_root), more.checkpoint)
-        with self.assertRaisesRegex(AdmissionHalted, "the replica holds a corrupt entry"):
+        with self.assertRaisesRegex(AdmissionHalted, "the source holds a corrupt entry"):  # it has that entry too
             plain().restore(Source(source))
         self.assertEqual(git(self.ledger, "rev-parse", ref), tip)
         self.assertEqual(self.home.high_water("demo").get(), held[1])

@@ -193,6 +193,8 @@ class ServePass:
         return KEPT
 
     def _finish(self, task_id: str, why: str, report: PassReport) -> str:
+        if self._undecided_of(task_id):
+            return KEPT  # F73: an integrating request waiting for Admission keeps the task open.
         self.journal.finished(task_id)
         report.finished.append({"task_id": task_id, "why": why})
         return FINISHED
@@ -229,8 +231,7 @@ class ServePass:
         if why is not None:  # (b)
             self._finish(task_id, why, report)
             return
-        if result is None or self._pending_x(workflow, intent["obligation_id"], task_id) is not None \
-                or self._undecided_of(task_id):
+        if result is None or self._pending_x(workflow, intent["obligation_id"], task_id) is not None:
             return
         envelope = self.journal.envelope(task_id) or {}
         if envelope.get("route") == "HARNESS" and collection_system(workflow.s):

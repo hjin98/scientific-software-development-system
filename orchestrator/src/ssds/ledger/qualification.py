@@ -9,12 +9,14 @@ Dispatcher consult this module before presenting anything as current.
 from __future__ import annotations
 
 import contextlib
+import errno
 import fcntl
 import hashlib
 import json
 import os
 import secrets
 import stat
+import subprocess
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -23,7 +25,11 @@ from typing import Any
 
 from ssds.core.api.v1 import canonical_json
 
-from .read import Chain, ChainRejected, LedgerEntry, entry_digest, is_digest, is_unit, ledger_head
+from .read import (HARDENED, WITNESS_HISTORY_BOUND, WITNESS_TIMEOUT, Chain, ChainRejected, LedgerEntry, WitnessDeadline, WitnessGitUnavailable,
+                   WitnessMetadata, WitnessUnreachable, _WITNESS_REF, _Objects, entry_digest, git_environment, is_digest,
+                   is_unit, ledger_head, witness_cause, witness_git, witness_git_error, witness_preflight, witness_ref,
+                   witness_tip)
+from .schema import ABANDONED, WITNESS_SET, nested_violations
 from .signatures import CHECKPOINT_DOMAIN, entry_message, verify_host
 
 DEPLOYMENT_CLASSES = {"LOCAL_TRUST": (1, 1, 1, 0), "TEAM": (3, 2, 2, 0), "HARDENED": (4, 3, 3, 1)}
@@ -65,6 +71,8 @@ class WitnessModel:
 
     @classmethod
     def from_json(cls, raw: Mapping[str, Any]) -> WitnessModel:
+        if not WITNESS_SET(raw):
+            raise ValueError("a witness set is its class, its quorums and its witnesses: numbers and text")
         return cls(raw["class"], raw["N"], raw["q_a"], raw["r"], raw["f"],
                    tuple(WitnessSpec(w["id"], w["kind"], w["location"]) for w in raw["witnesses"]))
 
@@ -103,10 +111,15 @@ def checkpoint_message(body: Mapping[str, Any]) -> bytes:
 RECOVERY_RECORDS = frozenset({"WITNESS_SET_REDESIGNATION", "LEDGER_LOSS", "FORK_RESOLUTION"})
 #: The object in which a record names every set that must hold it, where its own chain does not give them (HR24).
 SCOPE_FORMAT = "ssds.recovery-scope/1"
+#: One that lists entries that cannot be read as well, and what the human who signs the record states of them (HR29).
+SCOPE_FORMAT_UNREADABLE = "ssds.recovery-scope/2"
+UNREADABLE = ("I state that no copy of the ledger continues after the entries listed as unreadable, except the entries this "
+              "record abandons and the chain it goes on from.")
 
 
 def is_recovery(entry: LedgerEntry) -> bool:
-    return (entry.lifecycle or {}).get("kind") in RECOVERY_RECORDS
+    kind = (entry.lifecycle or {}).get("kind")
+    return isinstance(kind, str) and kind in RECOVERY_RECORDS
 
 
 def scope_refs(record: Mapping[str, Any]) -> list[str | None]:
@@ -116,27 +129,34 @@ def scope_refs(record: Mapping[str, Any]) -> list[str | None]:
     refs = record.get("refs")
     if not isinstance(refs, list):
         return []
-    return [ref.get("digest") if isinstance(ref, Mapping) else None
+    return [ref["digest"] if isinstance(ref, Mapping) and isinstance(ref.get("digest"), str) else None
             for ref in (refs[1:] if record["kind"] == "WITNESS_SET_REDESIGNATION" else refs)]
 
 
 @dataclass(frozen=True)
 class Scope:
     """A record's scope: the sets that must hold it, in the order they are written, those a human states lost, and those
-    the changes it lists name."""
+    the changes it lists name; and the entries, by place and digest, that name something which cannot be read."""
 
     stages: tuple[WitnessModel, ...]
     lost: tuple[WitnessModel, ...]
     changes: tuple[WitnessModel, ...]
+    unreadable: tuple[tuple[int, str], ...] = ()
 
     @classmethod
     def decode(cls, data: bytes) -> Scope | None:
         try:
             raw = json.loads(data)
-            if set(raw) != {"format", "stages", "lost", "changes", "statement"} or raw["format"] != SCOPE_FORMAT:
+            listed = raw["format"] == SCOPE_FORMAT_UNREADABLE
+            if set(raw) != {"format", "stages", "lost", "changes", "statement", *(["unreadable"] if listed else [])} \
+                    or raw["format"] not in (SCOPE_FORMAT, SCOPE_FORMAT_UNREADABLE):
+                return None
+            unreadable = tuple((e["position"], e["digest"]) for e in raw["unreadable"]) if listed else ()
+            if listed and not (unreadable and all(type(p) is int and is_digest(d) for p, d in unreadable) and (
+                    raw["statement"].endswith(" " + UNREADABLE) if raw["lost"] else raw["statement"] == UNREADABLE)):
                 return None
             found = cls(*(tuple(map(WitnessModel.from_json, sets)) for sets in (
-                raw["stages"], raw["lost"], [change["witnesses"] for change in raw["changes"]])))
+                raw["stages"], raw["lost"], [change["witnesses"] for change in raw["changes"]])), unreadable)
             for model in found.sets:
                 model.validate()
             return found if found.stages else None
@@ -193,8 +213,7 @@ class Notice:
                 return None
             if scope_refs(record) != ([] if self.scope is None else ["sha256:" + hashlib.sha256(self.scope).hexdigest()]):
                 return None
-            if record["kind"] == "FORK_RESOLUTION" and self.scope is None or record["kind"] != "FORK_RESOLUTION" \
-                    and named_set(record) is None:
+            if record["kind"] == "FORK_RESOLUTION" and self.scope is None or nested_violations(record):
                 return None
             return record if verify_host(key, entry_message(self.entry_json), self.signature) else None
         except (AttributeError, KeyError, TypeError, ValueError, RecursionError):
@@ -202,8 +221,10 @@ class Notice:
 
 
 def named_set(record: Mapping[str, Any]) -> WitnessModel | None:
-    """The set a redesignation or a loss names, or None where it does not parse."""
+    """The set a redesignation or a loss names, or None where it does not parse. A resolution names none."""
 
+    if record["kind"] == "FORK_RESOLUTION":
+        return None
     try:
         fields = record["fields"]
         return WitnessModel.from_json(fields["witnesses"] if record["kind"] == "WITNESS_SET_REDESIGNATION"
@@ -260,11 +281,108 @@ class Checkpoint:
         return f"{self.position:012d}-{self.entry_digest.removeprefix('sha256:')}.json"
 
 
+#: The most bytes read of a file that a witness keeps (Manual §25.4; Phase H H7R3): a checkpoint or a statement is a few
+#: hundred, and a notice holds a ledger entry and its scope.
+WITNESS_FILE_BOUND, NOTICE_BOUND = 1 << 20, 16 << 20
+
+
+#: The levels of a request and of an object's text; of any JSON text that may carry one, since a wrapper adds levels;
+#: and that text's bytes, six times a request's 8 MiB, since JSON may write one byte as six (Phase H H7R5).
+MAX_DEPTH, JSON_DEPTH, JSON_BYTES = 64, 128, 48 << 20
+
+
+def too_deep(value: Any, limit: int = MAX_DEPTH) -> bool:
+    """Nesting deeper than the bound, measured without recursion, so no input can exhaust the stack."""
+
+    stack = [(value, 1)]
+    while stack:
+        item, depth = stack.pop()
+        if isinstance(item, (Mapping, list, tuple)):
+            if depth > limit:
+                return True
+            children = item.values() if isinstance(item, Mapping) else item
+            stack.extend((child, depth + 1) for child in children)
+    return False
+
+
+def decode_json(data: bytes) -> Any:
+    """The value of JSON text from outside; ``ValueError`` for text that is none, or that is nested deeper than
+    ``JSON_DEPTH`` (Phase H H7R5). Its caller bounds the text's size before reading it."""
+
+    try:
+        value = json.loads(data)
+        if not too_deep(value, JSON_DEPTH):
+            return value
+    except RecursionError:
+        pass
+    raise ValueError(f"JSON nested deeper than {JSON_DEPTH} levels")
+
+
+def read_whole(path: Path, bound: int) -> bytes:
+    """The bytes of the regular file ``path``, at most ``bound`` of them; ``OSError`` for anything else (Phase H H7R3).
+    It is opened once, through no link, and never waited for, as a pipe would be."""
+
+    try:
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError as why:
+        if why.errno != errno.ELOOP:
+            raise
+        raise OSError(why.errno, "a link, which is not followed") from None
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise OSError(errno.EINVAL, "not a regular file")
+        data = bytearray()
+        while chunk := os.read(descriptor, 1 << 16):
+            data += chunk
+            if len(data) > bound:
+                raise OSError(errno.EFBIG, f"larger than {bound} bytes")
+        return bytes(data)
+    finally:
+        os.close(descriptor)
+
+
+@dataclass(frozen=True)
+class Unjudged:
+    """A file that a witness keeps, or may keep, and that cannot be read whole, or its folder, which cannot be listed: what
+    it says is not known, and is never taken as nothing (Phase H H7R3)."""
+
+    file: Path
+    cause: str
+
+    @classmethod
+    def of(cls, file: Path, why: OSError) -> Unjudged:
+        return cls(file, why.strerror or str(why))
+
+    def at(self, witness: WitnessSpec) -> str:
+        return f"witness {witness.id!r}: {self.file} cannot be read: {self.cause}"
+
+
+def _decode_checkpoint(data: bytes, notice: bytes | None) -> Checkpoint | None:
+    try:
+        found = Checkpoint.from_json(json.loads(data))
+        if not found.signable():
+            return None
+    except (KeyError, TypeError, ValueError, RecursionError):
+        return None  # read whole, and no checkpoint: it holds nothing
+    return replace(found, notice=None if notice is None else Notice.decode(notice))
+
+
+def _decode_retirement(data: bytes) -> RetirementStatement | None:
+    try:
+        found = RetirementStatement.from_json(json.loads(data))
+        canonical_json(found.body)  # a body with no such form was signed by nobody
+        return replace(found, signatures=tuple(s for s in found.signatures if "".join(s).isascii()))
+    except (KeyError, TypeError, ValueError, AttributeError, RecursionError):
+        return None
+
+
 class FileWitness:
     """An append-only directory witness on another medium (local trust only, catalogue §23.3)."""
 
     def __init__(self, root: Path) -> None:
         self.root = root
+        #: the files for which the last :meth:`read` gave no report
+        self.unread: tuple[Unjudged, ...] = ()
 
     def directory(self, ledger_id: str) -> Path:
         return self.root / ledger_id
@@ -276,64 +394,265 @@ class FileWitness:
             return False
 
     def read(self, ledger_id: str) -> list[Checkpoint] | None:
-        """Every checkpoint the witness holds for the ledger, each with its notice, or None when the witness is
-        unreachable. A notice is written first (Phase H HR17), so a checkpoint read here was written with the one read
-        after it. A notice without its checkpoint is never looked at; one that is there and cannot be read raises, as a
-        checkpoint does."""
+        """Every checkpoint the witness holds for the ledger, each with its notice, or None when it gives no report: it
+        is unreachable, or its folder is there and cannot be listed, or a checkpoint or the notice beside it is there and
+        cannot be read whole (Phase H H7R3). Such a file or folder may hide a higher checkpoint, so it is not passed
+        over; ``unread`` then names each. A notice is written
+        first (HR17), so a checkpoint read here was written with the one read after it. A notice without its checkpoint
+        is never looked at."""
 
-        names = self.names(ledger_id)
+        self.unread = ()
+        folder = self.directory(ledger_id)
+        names, why = self.listing(ledger_id)
         if names is None:
+            if why is not None and not isinstance(why, (FileNotFoundError, NotADirectoryError)):
+                self.unread = (Unjudged.of(folder, why),)
             return None
-        folder, out = self.directory(ledger_id), []
+        listed, out, unread = set(names), [], []
         for name in names:
             if not name.endswith(".json"):
                 continue
+            data = notice = None
+            path, beside = folder / name, (folder / name).with_suffix(".notice")
             try:
-                found = Checkpoint.from_json(json.loads((folder / name).read_bytes()))
-                if not found.signable():
-                    continue
-            except (KeyError, TypeError, ValueError, RecursionError):
-                continue  # unreadable files are not checkpoints; they hold nothing
-            beside = (folder / name).with_suffix(".notice")
+                data = read_whole(path, WITNESS_FILE_BOUND)
+            except OSError as why:
+                unread.append(Unjudged.of(path, why))
             try:
-                found = replace(found, notice=Notice.decode(beside.read_bytes()))
-            except FileNotFoundError:
-                if beside.is_symlink():  # there, and leads nowhere
-                    raise
-            out.append(found)
-        return out
+                notice = read_whole(beside, NOTICE_BOUND)
+            except OSError as why:
+                if not isinstance(why, FileNotFoundError) or beside.name in listed:  # there, or gone since the listing
+                    unread.append(Unjudged.of(beside, why))
+            if unread:
+                continue
+            found = _decode_checkpoint(data, notice)
+            if found is not None:
+                out.append(found)
+        self.unread = tuple(unread)
+        return None if unread else out
 
     def names(self, ledger_id: str) -> list[str] | None:
         """The files the witness keeps for the ledger, or None when it does not answer. One whose folder cannot be listed
-        does not: that it holds nothing is said only by a listing, or by a root without the folder."""
+        does not: that it holds nothing is said only by a listing (Phase H H3R8)."""
 
-        if not self._reachable():
-            return None
-        folder = self.directory(ledger_id)
+        return self.listing(ledger_id)[0]
+
+    def listing(self, ledger_id: str) -> tuple[list[str] | None, OSError | None]:
+        """:meth:`names`, and why there are none, from one look."""
+
         try:
-            return sorted(os.listdir(folder))
-        except FileNotFoundError:  # not a link to nowhere, nor a root gone meanwhile
-            return [] if self._reachable() and not folder.is_symlink() else None
-        except OSError:
-            return None
+            if not stat.S_ISDIR(os.stat(self.root).st_mode):
+                return None, None
+            return sorted(os.listdir(self.directory(ledger_id))), None
+        except ValueError:  # a location that no path can have
+            return None, None
+        except OSError as why:
+            return None, why
 
-    def statement(self, ledger_id: str) -> RetirementStatement | None:
+    def stored(self, ledger_id: str, name: str) -> bytes:
+        """The exact bytes of a file that the witness keeps for the ledger; ``OSError`` where they cannot be read."""
+
+        return read_whole(self.directory(ledger_id) / name, WITNESS_FILE_BOUND)
+
+    def unmounted(self, ledger_id: str) -> bool:
+        """Whether the root is there without the ledger's folder, as an empty mount point is while its medium is away
+        (Phase H H3R8). A folder that is there and cannot be looked at is not this."""
+
+        try:
+            os.lstat(self.directory(ledger_id))
+        except FileNotFoundError:
+            return self._reachable()
+        except (OSError, ValueError):
+            return False
+        return False
+
+    def statement(self, ledger_id: str) -> RetirementStatement | Unjudged | None:
         """The retirement statement the witness holds for the ledger, or None: an unreachable witness, no file, or one
-        that is not a closed-shape regular file (a bare marker is none). A folder that cannot be searched raises: what
-        may be there is not taken as nothing."""
+        that is not a closed-shape regular file (a bare marker is none). It is :class:`Unjudged` where the folder cannot
+        be searched or the file cannot be read whole: one statement retires the ledger, so what may be there is not
+        taken as nothing (Phase H H7R3)."""
 
         path = self.directory(ledger_id) / RETIREMENT_FILE
         try:
             if not stat.S_ISREG(os.lstat(path).st_mode):
                 return None
-        except (FileNotFoundError, NotADirectoryError):
+        except (FileNotFoundError, NotADirectoryError, ValueError):  # ValueError: a location that no path can have
             return None
+        except OSError as why:
+            return Unjudged.of(path, why)
         try:
-            found = RetirementStatement.from_json(json.loads(path.read_bytes()))
-            canonical_json(found.body)  # a body with no such form was signed by nobody
-            return replace(found, signatures=tuple(s for s in found.signatures if "".join(s).isascii()))
-        except (KeyError, TypeError, ValueError, AttributeError, RecursionError):
-            return None
+            data = read_whole(path, WITNESS_FILE_BOUND)
+        except OSError as why:
+            return Unjudged.of(path, why)
+        return _decode_retirement(data)
+
+
+def witness_file_bound(name: str) -> int | None:
+    if name.endswith(".notice"):
+        return NOTICE_BOUND
+    if name == RETIREMENT_FILE or name.endswith(".json"):
+        return WITNESS_FILE_BOUND
+    return None
+
+
+@dataclass(frozen=True)
+class _WitnessLook:
+    tip: str | None = None
+    files: dict[str, bytes] | None = None
+    left: int = 0
+    checkpoints: tuple[Checkpoint, ...] = ()
+    retirement: RetirementStatement | Unjudged | None = None
+    issue: Unjudged | None = None
+    unavailable: bool = False
+    expired: bool = False
+
+
+class GitWitness:
+    """A snapshot per ledger ID of one local bare Git witness (catalogue §23.3)."""
+
+    def __init__(self, root: Path, locks: Sequence[int] = ()) -> None:
+        self.root = root
+        self.locks = tuple(locks)
+        self.unread: tuple[Unjudged, ...] = ()
+        self._looks: dict[str, _WitnessLook] = {}
+
+    def _tip(self, ref: str, deadline: float) -> str | None:
+        witness_preflight(self.root, deadline, read_whole)
+        return witness_tip(self.root, ref, deadline, SETTLE_ATTEMPTS, read_whole)
+
+    def _look(self, ledger_id: str, deadline: float) -> _WitnessLook:
+        item = self.root
+        judged = False
+        retirement = None
+        batch = None
+        try:
+            ref = witness_ref(ledger_id)
+            item = self.root / ref
+            tip = self._tip(ref, deadline)
+            if tip is None:
+                return _WitnessLook(files={}, left=WITNESS_HISTORY_BOUND)
+            batch = _Objects(self.root, deadline=deadline)
+            selected: dict[str, str] = {}
+            commit = tip
+            visited: set[str] = set()
+            while commit is not None:
+                if commit in visited:
+                    raise ChainRejected(f"{commit}: cyclic witness history")
+                visited.add(commit)
+                tree, commit = batch.witness_commit(commit)
+                selected.update(batch.witness_tree(tree))  # Walking backwards gives the oldest occurrence.
+            files = {}
+            where = item
+            if RETIREMENT_FILE in selected:
+                item = self.root / f"{ref}:{RETIREMENT_FILE}"
+                raw = batch.read(selected[RETIREMENT_FILE], "blob", bound=WITNESS_FILE_BOUND)[1]
+                retirement = _decode_retirement(raw)
+                files[RETIREMENT_FILE] = raw
+            judged = True
+            for name, oid in selected.items():
+                if name != RETIREMENT_FILE:
+                    item = self.root / f"{ref}:{name}"
+                    files[name] = batch.read(oid, "blob", bound=witness_file_bound(name))[1]
+            item = where
+            batch.close()
+            checkpoints = []
+            for name in sorted(files):
+                if time.monotonic() >= deadline:
+                    raise WitnessDeadline()
+                if name.endswith(".json"):
+                    checkpoint = _decode_checkpoint(files[name], files.get(Path(name).with_suffix(".notice").name))
+                    if checkpoint is not None:
+                        checkpoints.append(checkpoint)
+            return _WitnessLook(tip, files, batch.left, tuple(checkpoints), retirement)
+        except WitnessUnreachable:
+            return _WitnessLook()
+        except (ChainRejected, OSError, ValueError) as why:
+            if batch is not None:
+                batch.abort()
+            if isinstance(why, WitnessMetadata):
+                item = why.path
+            issue = Unjudged(item, witness_cause(getattr(why, "strerror", None) or str(why)))
+            return _WitnessLook(retirement=retirement if judged else issue, issue=issue,
+                                unavailable=isinstance(why, WitnessGitUnavailable),
+                                expired=isinstance(why, WitnessDeadline))
+
+    def _snapshot(self, ledger_id: str) -> _WitnessLook:
+        if ledger_id not in self._looks:
+            self._looks[ledger_id] = self._look(ledger_id, time.monotonic() + WITNESS_TIMEOUT)
+        look = self._looks[ledger_id]
+        self.unread = (look.issue,) if look.issue is not None else ()
+        return look
+
+    def read(self, ledger_id: str) -> list[Checkpoint] | None:
+        look = self._snapshot(ledger_id)
+        return list(look.checkpoints) if look.files is not None else None
+
+    def names(self, ledger_id: str) -> list[str] | None:
+        look = self._snapshot(ledger_id)
+        return sorted(look.files) if look.files is not None else None
+
+    def statement(self, ledger_id: str) -> RetirementStatement | Unjudged | None:
+        return self._snapshot(ledger_id).retirement
+
+    def stored(self, ledger_id: str, name: str) -> bytes:
+        """The selected bytes of a file that :meth:`names` lists."""
+
+        return self._snapshot(ledger_id).files[name]
+
+    def shared(self, begun: str | None = None) -> str | None:
+        """Why the store, which answered, does not serve witnesses alone, or None (Phase H H3R9): it has a ref elsewhere,
+        or Git does not list its refs whole; or it has one of the ledger ``begun``, whatever that holds. It is never
+        asked of a set in force."""
+
+        try:
+            found = witness_git(self.root, ["for-each-ref", "--format=%(refname)"], time.monotonic() + WITNESS_TIMEOUT,
+                                limit=1 << 20)
+        except (ChainRejected, OSError) as why:
+            return f"cannot list its refs: {witness_cause(str(why))}"
+        if found.returncode != 0 or found.stderr:
+            return f"cannot list its refs: {witness_git_error(found)}"
+        refs = found.stdout.decode("utf-8", "backslashreplace").splitlines()
+        if begun is not None and witness_ref(begun) in refs:
+            return "already holds something for this ledger"
+        other = next((ref for ref in refs if not ref.startswith(_WITNESS_REF)), None)
+        return None if other is None else f"has the ref {other}, so it does not serve SSDS alone"
+
+
+def witness_object(spec: WitnessSpec, locks: Sequence[int] = ()) -> FileWitness | GitWitness | None:
+    """What reads and writes ``spec``, for one look: None where this SSDS reaches nothing, which is a ``LOG`` or a location
+    that is not absolute. ``locks`` are the descriptors that a process which moves a ref keeps."""
+
+    root = Path(spec.location)
+    if not root.is_absolute():
+        return None
+    return FileWitness(root) if spec.kind == "FILE" else GitWitness(root, locks) if spec.kind == "GIT" else None
+
+
+#: What each class supposes, in the catalogue's words (§23.3), and why no view says that it is so (Phase H H3R12).
+_PREMISES = {
+    "LOCAL_TRUST": "the single witness is on another medium under the same user and is not rolled back together with the "
+                   "replica",
+    "TEAM": "witnesses under three administrative controls",
+    "HARDENED": "one witness may be faulty"}
+_NOT_SHOWN = ("every witness is a path on this host, so SSDS cannot show another medium, separate administration or "
+              "independent faults")
+
+
+def deployment(model: WitnessModel, home: Path) -> dict[str, Any]:
+    """What a view says of a witness set (§23.3; Phase H H3R12). It decides nothing."""
+
+    def within(location: str) -> bool:
+        # a set that an entry names, but none could be put there; a link to itself is a RuntimeError before Python 3.13
+        with contextlib.suppress(OSError, ValueError, RuntimeError):
+            return Path(location).resolve().is_relative_to(home.resolve())
+        return False
+
+    logs = [w.id for w in model.witnesses if w.kind == "LOG"]
+    inside = [w.id for w in model.witnesses if w.kind == "FILE" and within(w.location)]
+    return {"class": model.deployment_class, "N": model.n, "q_a": model.q_a, "r": model.r, "f": model.f,
+            "premise": _PREMISES.get(model.deployment_class), "established": False,
+            "reason": (f"this SSDS cannot reach the LOG witnesses {logs}" if logs else _NOT_SHOWN)
+            + "".join(f"; the witness {w!r} lies in the SSDS home" for w in inside)}
 
 
 # -- retirement statements (catalogue §23.3-§23.4, §24.2; Phase F step 7a, reading F45) ----------------------------
@@ -388,14 +707,14 @@ class RetirementStatement:
         return False
 
 
-def retirement_verified(statement: RetirementStatement | None, ledger_id: str, host_keys: Mapping[str, str],
+def retirement_verified(statement: RetirementStatement | Unjudged | None, ledger_id: str, host_keys: Mapping[str, str],
                         chain: Chain | None = None) -> bool:
     """Whether ``statement`` names ``ledger_id``, is well formed and is signed under the trust roots ``host_keys``.
     With ``chain``, only the replay of a ``/1`` gate receipt's rule, it must also name the ``LINEAGE_RETIREMENT`` entry
     where that chain holds its last position; no live reader asks that (SD-375; Phase H HR8, HR9)."""
 
-    if statement is None or statement.body["ledger_id"] != ledger_id or statement.body["kind"] != "RETIREMENT" \
-            or not statement.authentic(host_keys):
+    if not isinstance(statement, RetirementStatement) or statement.body["ledger_id"] != ledger_id \
+            or statement.body["kind"] != "RETIREMENT" or not statement.authentic(host_keys):
         return False
     position = statement.body["last_position"]
     if not isinstance(position, int) or isinstance(position, bool) or position < 1:
@@ -407,13 +726,13 @@ def retirement_verified(statement: RetirementStatement | None, ledger_id: str, h
     return last.digest == statement.body["last_entry_digest"] and lifecycle.get("kind") == "LINEAGE_RETIREMENT"
 
 
-def retires(statement: RetirementStatement | None, ledger_id: str, host_keys: Mapping[str, str]) -> bool:
+def retires(statement: RetirementStatement | Unjudged | None, ledger_id: str, host_keys: Mapping[str, str]) -> bool:
     """The statement test every reader and the recovery gate share (SD-373, SD-375; Phase H HR9): one statement that
     names this ledger, is well formed and is signed by a genesis Admission key. It is matched to no chain."""
 
     try:
         return retirement_verified(statement, ledger_id, host_keys)
-    except (TypeError, ValueError):  # a body canonical JSON cannot encode was signed by nobody
+    except (TypeError, ValueError, RecursionError):  # a body canonical JSON cannot encode was signed by nobody
         return False
 
 
@@ -632,7 +951,8 @@ class Qualification:
     head_digest: str | None = None
     provisional: int | None = None  # the replica's single provisional successor of H*
     critical: tuple[str, ...] = ()  # integrity obligations with CRITICAL attention
-    missing: tuple[str, ...] = ()  # with no chain of this ledger to read, what a reader still lacks (Phase H HR10)
+    #: what a reader lacks: a chain of this ledger, a version it reads, or a statement it can judge (HR10, HR27, H7R3)
+    missing: tuple[str, ...] = ()
 
     @property
     def current(self) -> bool:
@@ -645,12 +965,16 @@ def abandonments(entry: LedgerEntry) -> list[Mapping[str, Any]]:
 
     record = entry.lifecycle or {}
     if record.get("kind") in ("FORK_RESOLUTION", "LEDGER_LOSS"):
-        return [a for a in record["fields"]["abandoned"] if isinstance(a, Mapping)]
+        fields = record.get("fields")
+        named = fields.get("abandoned") if isinstance(fields, Mapping) else None
+        # an entry of a version that is not read may be held, and hold anything here
+        return [a for a in named if isinstance(a, Mapping) and isinstance(a.get("digest"), str)] \
+            if isinstance(named, list) else []
     if record.get("kind") != "WITNESS_SET_REDESIGNATION":
         return []
     try:
         named = json.loads(entry.objects[record["refs"][0]["digest"]])["abandoned"]
-        return [a for a in named if isinstance(a["digest"], str) and type(a["position"]) is int]
+        return [a for a in named if ABANDONED(a)]
     except (IndexError, KeyError, TypeError, ValueError, RecursionError):
         return []
 
@@ -776,6 +1100,16 @@ def segments(chain: Chain) -> list[tuple[int, WitnessModel | None]]:
             continue  # a loss re-establishing the same set starts no segment
         out.append((entry.position, model))
     return out
+
+
+def deployment_shown(chain: Chain, held: Qualification, home: Path) -> dict[str, Any] | None:
+    """The :func:`deployment` of the set in force at the qualified head, so never of a provisional one; None where no
+    head is current (Phase H H3R12)."""
+
+    if not held.current:
+        return None
+    model = next((model for start, model in reversed(segments(chain)) if start <= held.head), None)
+    return None if model is None else deployment(model, home)
 
 
 def noticed(chain: Chain) -> frozenset[int]:
@@ -951,12 +1285,15 @@ def asked(chain: Chain, pin: PinnedGenesis | None) -> list[WitnessSpec]:
 
 
 def currentness(chain: Chain, reports: Mapping[WitnessSpec, Sequence[Checkpoint] | None],
-                statements: Mapping[WitnessSpec, RetirementStatement | None], high_water: HighWaterMark | None = None,
-                authoritative: bool = True, pin: PinnedGenesis | None = None) -> Qualification:
+                statements: Mapping[WitnessSpec, RetirementStatement | Unjudged | None],
+                high_water: HighWaterMark | None = None, authoritative: bool = True,
+                pin: PinnedGenesis | None = None) -> Qualification:
     """The ledger's qualification, composed once for every reader (Phase F step 8a, reading F65; Phase H HR9): from
     what the witnesses of :func:`asked` report and hold, the mark and the pinned genesis. In order: ``INTEGRITY_HALT``
-    for any halt, genesis included; ``RETIRED`` when any response holds a statement that retires this ledger; then the
-    checkpoint rules (:func:`qualify_segments`). Admission, the Interface and the Dispatcher all call it.
+    for any halt, genesis included; ``RETIRED`` when any response holds a statement that retires this ledger;
+    ``UNQUALIFIED``, naming the file, when the statement of any of them cannot be judged (H7R3); then the checkpoint
+    rules (:func:`qualify_segments`), under which no head at or past an entry of an unreadable version is current (HR27).
+    Admission, the Interface and the Dispatcher all call it.
 
     With no chain of this ledger to read (none, no readable genesis, or one that begins with another genesis than the
     pinned one), the statement test runs from the pin alone, and ``UNQUALIFIED`` names what is missing (HR10)."""
@@ -965,11 +1302,18 @@ def currentness(chain: Chain, reports: Mapping[WitnessSpec, Sequence[Checkpoint]
         return Qualification("INTEGRITY_HALT")
     witnesses = set(asked(chain, pin))
     held = [s for w, s in statements.items() if w in witnesses]
+    unjudged = [s.at(w) for w, s in statements.items() if w in witnesses and isinstance(s, Unjudged)]
     if readable_ledger(chain, pin):
         keys = host_keys(chain)
         if any(retires(s, chain.ledger_id, keys) for s in held):
             return Qualification("RETIRED")
-        return qualify_segments(chain, reports, keys, high_water, authoritative)
+        if unjudged:
+            return Qualification("UNQUALIFIED", missing=tuple(unjudged))
+        held = qualify_segments(chain, reports, keys, high_water, authoritative)
+        if held.current and held.head > chain.readable_through:  # §3.6: it ends current assertion at that position
+            return Qualification("UNQUALIFIED", missing=(
+                f"this SSDS does not read the schema version of entry {chain.unreadable}",))
+        return held
     if pin is not None and any(retires(s, chain.ledger_id, pin.keys) for s in held):
         return Qualification("RETIRED")
     missing = ["no genesis is pinned"] if pin is None else list(pin.missing)
@@ -978,7 +1322,7 @@ def currentness(chain: Chain, reports: Mapping[WitnessSpec, Sequence[Checkpoint]
                           f"{pin.digest}")
     elif chain.genesis is None:
         missing.insert(0, "no readable genesis")
-    return Qualification("UNQUALIFIED", missing=tuple(missing))
+    return Qualification("UNQUALIFIED", missing=(*missing, *unjudged))
 
 
 def loss_status(h: int, m: int, f: int, q_a: int) -> str:
@@ -993,18 +1337,23 @@ def loss_status(h: int, m: int, f: int, q_a: int) -> str:
 
 __all__ = [
     "gate_qualification_receipt", "qualify_gate_receipt", "GATE_QUALIFICATION_FORMAT",
+    "ABANDONED",  # the form of a head that a record abandons, for the recovery gate (``ledger.schema`` owns it)
     "Chain", "ChainRejected",  # what a reader of the ledger handles, for the Interface (``ledger.read`` owns them)
-    "Checkpoint", "DEPLOYMENT_CLASSES", "FileWitness", "HighWaterMark", "HighWaterStore", "Home", "HomeRefused",
+    "Checkpoint", "DEPLOYMENT_CLASSES", "FileWitness", "GitWitness", "HighWaterMark", "HighWaterStore", "Home", "HomeRefused",
     "LOCK_WAIT", "SETTLE_ATTEMPTS", "StateRefused", "exclusive",
     "Qualification", "RETIREMENT_DOMAIN", "RETIREMENT_FILE", "RetirementStatement",
     "STATES", "WitnessModel", "WitnessSpec", "checkpoint_body", "checkpoint_message", "loss_status",
+    "deployment", "deployment_shown", "git_place", "witness_object",
     "asked", "currentness", "host_keys", "lineage_witnesses", "publish_private", "qualify", "qualify_segments",
     "PinnedGenesis", "readable_ledger", "retirement_held", "retires", "same_ledger",
     "abandonments", "scope_refs",
     "Notice", "RECOVERY_RECORDS", "SCOPE_FORMAT", "Scope", "Stage", "enclosing_repository", "is_recovery", "named_set",
+    "SCOPE_FORMAT_UNREADABLE", "UNREADABLE",
     "noticed", "scope_of", "segments", "stages", "retirement_message",
     "retirement_verified", "write_all",
+    "NOTICE_BOUND", "Unjudged", "WITNESS_FILE_BOUND", "read_whole",
     "quorum_sound",
+    "HARDENED", "git_environment", "scratch_refusal",  # for every Git runner outside the ledger (H6R1, H6R3)
     # the home's resource limits (Phase G GR57, GR58)
     "APPEND_MARGIN", "OBJECT_MARGIN", "DEFAULT_CEILING_FRACTION", "DEFAULT_DISK_CAP", "DEFAULT_DISK_FLOOR", "DiskGate",
     "ResourceExhausted", "Settings", "blob_budget", "cgroup_limit", "check_disk", "check_memory", "configured_ceiling",
@@ -1075,12 +1424,20 @@ class Home:
         self._file("state", ledger_id, "high-water.lock")
         return HighWaterStore(self._file("state", ledger_id, "high-water.json"))
 
-    def writer(self, ledger_id: str) -> contextlib.AbstractContextManager[int]:
+    @contextlib.contextmanager
+    def writer(self, ledger_id: str) -> Iterator[int]:
         """The writer's lock (Phase H HR6, S-14): held over every write that can admit something. It is taken before
-        the mark's lock, never after, and once, by the outermost operation."""
+        the mark's lock, never after, and once, by the outermost operation. It is the first write of a home, so it makes one
+        that is not there, private from the start; one that is there keeps its mode (H6R6)."""
 
         self.check_ledger_id(ledger_id)
-        return exclusive(self._file("state", ledger_id, "writer.lock"))
+        path = self._file("state", ledger_id, "writer.lock")
+        try:
+            self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        except OSError as exc:
+            raise StateRefused(f"the SSDS home {self.root} cannot be made: {exc.strerror}") from None
+        with exclusive(path) as descriptor:
+            yield descriptor
 
     def _pin(self, ledger_id: str) -> Path:
         self.check_ledger_id(ledger_id)
@@ -1236,6 +1593,58 @@ def _is_repository(directory: Path) -> bool:
     head, objects, refs = (_mode(directory / name) for name in ("HEAD", "objects", "refs"))
     return (head is not None and not stat.S_ISDIR(head)
             and all(m is not None and (stat.S_ISDIR(m) or stat.S_ISLNK(m)) for m in (objects, refs)))
+
+
+def git_place(repo: Path, *args: str) -> Path | None:
+    """The one path that ``git rev-parse`` gives for ``args`` in ``repo``, resolved; None where it gives none. A Git
+    process that cannot run, or does not end, raises ``OSError``."""
+
+    try:
+        found = subprocess.run(["git", *HARDENED, "-C", str(repo), "rev-parse", "--path-format=absolute",  # noqa: S603
+                                *args], capture_output=True, check=False, env=git_environment(), timeout=60)
+    except subprocess.TimeoutExpired as why:
+        raise TimeoutError(str(why)) from None
+    path = os.fsdecode(found.stdout.removesuffix(b"\n"))
+    return Path(path).resolve() if found.returncode == 0 and path else None
+
+
+def scratch_refusal(scratch: Path, governed: Path) -> str | None:
+    """What a writer into the ``scratch`` repository must refuse, or None: a write there could land in the ``governed``
+    product repository (Phase F F70; gate-lift R64, R109; Phase H H6R3).
+
+    The writers write objects, refs under ``refs/`` and their reflogs, all in a repository's common directory: the main
+    worktree's in the folders of those names, a linked worktree's own refs and reflog under ``worktrees``. Those folders may hold no symbolic link, the structural rule of :class:`Home`, and the common directory and every place of
+    the product lie apart. A mount is not seen. A Git process that cannot run raises."""
+
+    common, git_dir = git_place(scratch, "--git-common-dir"), git_place(scratch, "--git-dir")
+    product = git_place(governed, "--git-common-dir")
+    if common is None or git_dir is None or product is None:
+        return f"{governed if product is None else scratch}: no Git repository"
+    written = ("objects", "refs", "logs", "worktrees")
+    for place in (product, git_place(governed, "--show-toplevel"), *((product / name).resolve() for name in written)):
+        if place is not None and (common.is_relative_to(place) or place.is_relative_to(common)):
+            return f"the governed product repository: {common} is not apart from {place}"
+    into = "a scratch repository whose writes could reach the governed product repository"
+    if git_dir != common and git_dir.parent != common / "worktrees":
+        return f"{into}: {git_dir} is no worktree of its common directory {common}"
+    pending = [path for path in (common / name for name in written) if os.path.lexists(path)]
+    for path in pending:
+        if path.is_symlink():
+            return f"{into}: {path} is a symbolic link"
+    while pending:
+        folder = pending.pop()
+        try:
+            with os.scandir(folder) as entries:
+                for entry in entries:
+                    if entry.is_symlink():
+                        return f"{into}: {entry.path} is a symbolic link"
+                    if entry.is_dir(follow_symlinks=False):
+                        pending.append(Path(entry.path))
+        except FileNotFoundError:  # gone since it was listed, as a push's own folder is when it ends
+            continue
+        except OSError as why:
+            return f"{into}: {folder} cannot be listed ({why.strerror})"
+    return None
 
 
 class HomeRefused(ValueError):
