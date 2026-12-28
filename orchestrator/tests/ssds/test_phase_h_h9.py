@@ -1839,6 +1839,23 @@ class ResourceHarness(unittest.TestCase):
         expected = at("seed")
         self.assertEqual([at("repeat-1", "^"), at("repeat-2", "^")], [expected, expected])
 
+    def test_git_length_trial_counts_growth_at_every_witness(self) -> None:
+        path = self.scratch / "git"
+        report, = self.harness.length_trials(path, "TEAM", 2, 1, witnesses="GIT")
+        self.assertEqual(report["witnesses"], "GIT")
+        self.assertEqual(report["calibration"]["result"], "passed")
+        stores = report["witness_stores"]
+        self.assertEqual(set(stores), {"l1-a0", "l1-a1", "l1-a2"})
+        for name, observations in stores.items():
+            for stage, folder, entries in (("before", "seed", 2), ("after", "repeat-1", 3)):
+                repo = path / folder / name
+                counts = dict(line.split(": ") for line in git(repo, "count-objects", "-v").splitlines())
+                self.assertEqual(int(git(repo, "rev-list", "--count", "--all")), entries)
+                self.assertEqual(observations[stage]["loose_objects"], int(counts["count"]))
+                self.assertEqual(observations[stage]["bytes"], sum(p.lstat().st_size for p in repo.rglob("*")))
+            self.assertEqual(observations["after"]["loose_objects"] - observations["before"]["loose_objects"], 3)
+            self.assertGreater(observations["after"]["bytes"], observations["before"]["bytes"])
+
     def test_sampled_peak_counts_exec_children_without_counting_forks_twice(self) -> None:
         h = self.harness
         worker = """
