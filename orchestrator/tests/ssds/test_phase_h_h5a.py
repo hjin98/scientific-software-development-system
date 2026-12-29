@@ -712,8 +712,10 @@ class RulesetRefusal(IncidentFiles, AdoptionFixture):
         signature = sshsig(self.private, lifecycle_message("demo", head.position + 1, head.digest, rec))
         self.put("demo", self.signed_file(chain))
         before = snapshot(self.home, "demo")
-        with self.assertRaisesRegex(EntryInvalid, r"SCHEMA_BOUND in fields\.system"):
+        with mock.patch.object(writer, "_resumed", side_effect=writer._resumed) as resumed, \
+                self.assertRaisesRegex(EntryInvalid, r"SCHEMA_BOUND in fields\.system"):
             writer.admit_lifecycle(rec, signature, self.baseline)
+        resumed.assert_called_once_with()  # the scan may read the chain, so a cut replacement is finished before it
         self.assertEqual(snapshot(self.home, "demo"), before)
 
     def test_opening_at_refused_adoption_commit_leaves_that_attempt_undecided(self):

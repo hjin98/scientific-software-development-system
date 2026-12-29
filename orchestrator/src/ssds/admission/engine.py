@@ -2135,8 +2135,8 @@ class Admission:
 
         The record is scanned before anything else is done with it or its ``source`` (Phase H H7R4)."""
 
-        self._scan(record, lambda: self._continued_from(source))
         self._resumed()
+        self._scan(record, lambda: self._continued_from(source))
         kind = record.get("kind") if isinstance(record, Mapping) else None
         if isinstance(kind, str) and kind not in _INCIDENT_LIFECYCLES \
                 and os.path.lexists(self.home.incident_directory(self.ledger_id)):
