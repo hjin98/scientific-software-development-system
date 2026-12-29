@@ -3554,6 +3554,12 @@ It authorizes the draft of a Manual amendment for the first two answers, whose t
 
 It authorizes no build of H5, no merge, no push and no use of a real ledger.
 
+**229. Step H5 may be built (2026-12-29).** Claude Opus 5.6 put H5's design (Phase H plan revision 100, §3.11) to the stakeholder. It said that every check had asked for repairs, that Codex's last look raised five edge cases, most of them repaired and the rest answered with reasons which Codex has not read, that nobody has read the last small repair again, and that the design rests on reading the code. It named three limits: only hosts with the files halt; an incident file that cannot be read keeps the halt until a good copy is back; an exposed Admission host key is not stopped. A yes would cover the build in three parts on separate local branches, on test ledgers only, each part checked before the next starts, with Codex writing most of the code. It asked: "Build H5 (security incidents), on test ledgers only?" The stakeholder answered "Yes, build it".
+
+- **SD-440:** H5 may be built as parts H5a, H5b and H5c of §3.11, on branches of their own and on fixture ledgers only; each part is checked before the next one starts.
+
+It authorizes no merge, no push and no use of a real ledger.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
