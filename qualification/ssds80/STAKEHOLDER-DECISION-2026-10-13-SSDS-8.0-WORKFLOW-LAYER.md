@@ -3548,6 +3548,12 @@ It authorizes no push, no use of a real ledger, no second internet test, and nei
 
 It authorizes the draft of a Manual amendment for the first two answers, whose text the stakeholder accepts or refuses, and the rewriting of H5's design with its checks. It authorizes no build of H5, no merge, no push and no use of a real ledger.
 
+**228. Amendment A26 is accepted (2026-12-28).** Claude Opus 5.6 put A26 revision 6 (blob `aab96750`) to the stakeholder: the exact text for SD-436 and SD-437. It said that the last same-family check passed, that Codex had refused both versions it read, the second on four narrower points, that these are repaired and Codex has not read the result, and that nothing was built or tried. It named the details that go beyond the answers of item 227, among them one that differs from the question's words: ledger entries do not refer to the private incident file. It asked: "Accept the Manual text on security incidents (A26)?", with one more Codex check as the alternative. The stakeholder answered "Accept the text".
+
+- **SD-439:** A26 revision 6 is accepted and applied to the Manual, the catalogue and the G2 register (revision 25, row S-50) on the branch `claude/h5-decisions`. H5's design is now rewritten to match and checked by both model families.
+
+It authorizes no build of H5, no merge, no push and no use of a real ledger.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

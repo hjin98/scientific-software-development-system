@@ -1,6 +1,6 @@
 # Proposed amendment A26 — the record and the halt of a security incident, and a fresh start where a value must disappear
 
-**Status: proposed, revision 6. Not accepted, not applied, not authority to build.** Governing SSDP 7.2.1.
+**Status: accepted (SD-439, record item 228, 2026-12-28) as revision 6, blob `aab96750`, and applied. Not authority to build.** Only this status line has changed since. Governing SSDP 7.2.1.
 
 - **Revision 0** (`85a26796c`): the first text. The same-family check was NO-PASS on three points of wording: a key declared exposed could still close an incident; a damaged file, or a ledger that lost the named entry, left a halt without an end; and the acceptance case put the purge before the closing. It found the direction faithful to the decisions.
 - **Revision 1**: takes up the three points and the check's notes. E12 and E13 are new (E11 and E12 since revision 3). The same-family confirmation (`7d9af0eb2`) was PASS, with three notes.
