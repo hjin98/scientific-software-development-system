@@ -1,9 +1,10 @@
 # Proposed amendment A26 — the record and the halt of a security incident, and a fresh start where a value must disappear
 
-**Status: proposed, revision 1. Not accepted, not applied, not authority to build.** Governing SSDP 7.2.1.
+**Status: proposed, revision 2. Not accepted, not applied, not authority to build.** Governing SSDP 7.2.1.
 
 - **Revision 0** (`85a26796c`): the first text. The same-family check was NO-PASS on three points of wording: a key declared exposed could still close an incident; a damaged file, or a ledger that lost the named entry, left a halt without an end; and the acceptance case put the purge before the closing. It found the direction faithful to the decisions.
-- **Revision 1**: takes up the three points and the check's notes. E12 and E13 are new.
+- **Revision 1**: takes up the three points and the check's notes. E12 and E13 are new. The same-family confirmation (`7d9af0eb2`) was PASS, with three notes.
+- **Revision 2**: takes up those notes: an exposed human key is declared compromised and not only rotated, a closing cannot be older than what it names, and two loose words are gone.
 
 It carries out two decisions of the stakeholder of 2026-12-28 (record item 227): SD-436 (Q-H5-1) and SD-437 (Q-H5-2). SD-438 (Q-H5-3, the Admission host key) changes no text: Manual §25.2 stays as it is, and that SSDS does not meet it is recorded in the Phase H plan.
 
@@ -91,7 +92,7 @@ What steps 3, 4 and 6 ask of the incident record stands in the closing file, or 
 **The incident halt [D3 decision; SD-436].** *[Amendment A26]*
 
 - *Where and when.* Admission halts for the ledger on every host whose operator state holds an opening file for it without a valid closing file. An incident file there that cannot be read or verified halts it as well, until a good copy replaces it or a valid closing file names it. So a damaged file, or one whose entry a `LEDGER_LOSS` has abandoned, can always be closed.
-- *Whose signature.* An opening signature counts if its key was in force at the entry the file names. A later rotation, retirement or compromise of that key does not undo it, because a halt is the safe side. A closing signature counts only if its key was in force at the entry the closing file names, and no entry of the ledger declares that key compromised, from whatever position (§25.2), because a file does not prove when it was signed. If that is declared later, or the entry is abandoned later, the incident is open again until it is closed anew.
+- *Whose signature.* An opening signature counts if its key was in force at the entry the file names. A later rotation, retirement or compromise of that key does not undo it, because a halt is the safe side. A closing signature counts only if its key was in force at the entry the closing file names, and no entry of the ledger declares that key compromised, from whatever position (§25.2), because a file does not prove when it was signed. An exposed human key is therefore declared compromised, not only rotated. A closing file that names an entry earlier than the notice or retirement it names does not count. If a compromise is declared later, or the entry is abandoned later, the incident is open again until it is closed anew.
 - *What is still appended:* the completion of an entry already appended (§22.4); absorptions that carry no submitted record, fencing ones included, and with them the effects a pending publication still owes (§22.2, §22.3); `KEY_LIFECYCLE` and `REDACTION_NOTICE` records; and the recovery entries of §22.1 under their own rules, `LINEAGE_RETIREMENT` among them.
 - *Everything else waits.* For any other request Admission appends nothing, not even a refusal. The request is not decided and can be presented again after the halt. That holds for never-lost records too (§8.2, §8.3): they are delayed, never discarded.
 - *Reading* is unaffected: the halt is no qualification state (§23.4). A view on a host that holds the opening file says that an incident is open.
@@ -109,7 +110,7 @@ Wherever this document says that Admission decides, answers, appends or does not
 with
 
 ````text
-(C4) and never enter derived workflow state. The record of a security incident is private operator state too (§24.2): it halts Admission, decides nothing and enters no derived state. *[Amendment A26]*
+(C4) and never enter derived workflow state. The record of a security incident is private operator state too (§24.2): it halts Admission and enters no derived state. *[Amendment A26]*
 ````
 
 **E7. C §3.1, a new last sentence of the second paragraph.** Replace
@@ -121,7 +122,7 @@ Execution provenance that matters for audit travels inside submitted records.
 with
 
 ````text
-Execution provenance that matters for audit travels inside submitted records. The record of a security incident is private operator state too (§24.2): it halts Admission, decides nothing and enters no derived state. *[Amendment A26]*
+Execution provenance that matters for audit travels inside submitted records. The record of a security incident is private operator state too (§24.2): it halts Admission and enters no derived state. *[Amendment A26]*
 ````
 
 **E8. M and C §21.1, the row "operator state", its columns Content, Sole writer and Recovery.** Replace
@@ -218,7 +219,7 @@ The stakeholder accepted the direction and the table of the halt. These details 
 3. **A waiting request gets no answer at all**, not even a recorded refusal, because a refusal is an entry. That reaches the records that are otherwise never delayed, such as a challenge.
 4. **The new ledger comes before the retirement of the old one.** A retirement names its successor's first entry, so the successor has to exist (`admission/lifecycle.py`, `retirement_problems`; Phase F runbook for `ssdp-shadow-3`). For a short time both ledgers qualify; E10 says so. The new ledger registers no human key of a live ledger (SD-89, SD-96), so an old key can come in only after the retirement.
 5. **A notice cannot name every place.** The program lets a `REDACTION_NOTICE` name only objects that the ledger stores (Phase F reading F64). Where the value stands in an entry's own fields or in a product commit, the closing file says so instead.
-6. **A closing can lapse.** The accepted table lets no key close that is declared exposed. A file does not prove when it was signed, so a closing falls away when its key is declared compromised later, and the incident is closed again with another key. That costs one more signature for each old incident.
+6. **A closing can lapse.** The accepted table lets no key close that is declared exposed. A file does not prove when it was signed, so a closing falls away when its key is declared compromised later, or when a loss abandons the entry it names, and the incident is closed again. That costs one more signature for each old incident.
 7. **What may name the opening file.** A key change, a notice or the retirement may; the other recovery entries may not. A change of the human authentication mechanism (`TRUST_MECHANISM_CHANGE`) waits like any other request.
 8. **The replacement that keeps the state is kept in the text**, marked as postponed, and not deleted. So the Manual still states what is owed.
 
