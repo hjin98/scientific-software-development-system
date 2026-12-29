@@ -991,7 +991,7 @@ class Admission:
                         self._answers = chain, held, answers
                     return chain, held, HighWaterMark(held.head, held.head_digest) if held.current else seen
             except (HomeRefused, OSError) as why:
-                raise AdmissionHalted(f"the qualified head cannot be kept: {why}") from why
+                raise AdmissionHalted(f"the qualified head cannot be kept: {why}") from None
             chain = None
         raise AdmissionHalted("the ledger kept moving while it was read (§23.4)")
 
@@ -2135,6 +2135,7 @@ class Admission:
 
         The record is scanned before anything else is done with it or its ``source`` (Phase H H7R4)."""
 
+        self._scan(record, lambda: self._continued_from(source))
         self._resumed()
         kind = record.get("kind") if isinstance(record, Mapping) else None
         if isinstance(kind, str) and kind not in _INCIDENT_LIFECYCLES \
@@ -2142,7 +2143,6 @@ class Admission:
             _, held, _ = self._settled()
             if held.current:
                 self._halt_for_incident(held.incident)
-        self._scan(record, lambda: self._continued_from(source))
         if source is not None and (kind not in RECOVERY_RECORDS or guarded_member(record)):
             raise EntryInvalid(f"only a {' or a '.join(sorted(RECOVERY_RECORDS))} is appended after a named entry")
         if not isinstance(kind, str) or kind not in RECOVERY_STATES or guarded_member(record):

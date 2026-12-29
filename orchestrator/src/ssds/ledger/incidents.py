@@ -7,7 +7,7 @@ from typing import Any
 
 from ssds.core.api.v1 import canonical_json
 
-from .qualification import IncidentVerdict, decode_json
+from .qualification import INCIDENT_UNCERTAIN, IncidentVerdict, decode_json
 from .read import LedgerEntry
 from .schema import TIMESTAMP_RE, is_digest, is_int, is_unit, list_of, one_of, optional, shape
 from .signatures import verify_sshsig
@@ -106,19 +106,8 @@ def incident_verdict(files: Iterable[tuple[str | None, bytes | str]], marks: set
         record_ok = (outcome != "RETIRED" if reference is None else
                      kind is not None and record is not None and record.position <= body["entry"]["position"]
                      and (record.lifecycle or {}).get("kind") == kind)
-        accounted = bool(body["account"]) or outcome != "ERROR" and body["document"] is not None
-        if admitted is None or (anchor is not None and record_ok and accounted and body["actor"] not in compromised
+        if admitted is None or (anchor is not None and record_ok and body["actor"] not in compromised
                                 and signed(anchor, body, signature)):
-            if admitted is not None and outcome == "ROTATED":
-                opening = records.get(body["opening"])
-                if opening is not None and opening[0]["incident"] == "OPEN":
-                    exposed = set(opening[0]["exposed"])
-                    stored = {d for e in admitted[: anchor.position + 1] for d in e.objects if d in exposed}
-                    noticed = set(record.lifecycle["fields"]["objects"]) if record is not None else set()
-                    if not stored <= noticed:
-                        reasons[digest] = "closing omits exposed objects from its redaction notice"
-                        lapses.append(digest)
-                        continue
             holding[digest] = body
         else:
             reasons[digest] = "closing does not hold at the admitted head"
@@ -143,7 +132,7 @@ def incident_verdict(files: Iterable[tuple[str | None, bytes | str]], marks: set
     elif open_files:
         message = "an incident is open"
     elif admitted is None and holding:
-        message = "whether an incident is open cannot be told now"
+        message = INCIDENT_UNCERTAIN
     else:
         message = None
     return IncidentVerdict(open_files, tuple(lapses), message)

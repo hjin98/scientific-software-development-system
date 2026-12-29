@@ -5,12 +5,13 @@ from __future__ import annotations
 import errno
 import hashlib
 import json
+import unittest
 from unittest import mock
 
 from typer.testing import CliRunner
 
 from ssds.admission import engine
-from ssds.admission.engine import Admission, IncidentOpen
+from ssds.admission.engine import Admission, EntryInvalid, IncidentOpen
 from ssds.admission.request import request_id
 from ssds.admission.ruleset import LifecycleRefused, digest as policy_digest
 from ssds import cli
@@ -22,12 +23,14 @@ from ssds.interface.operations import Session
 from ssds.ledger import qualification
 from ssds.ledger.append import AppendRefused, retirement_statement, write_retirement
 from ssds.ledger.qualification import HomeRefused, StateRefused, publish_private
-from ssds.ledger.read import human_key_id, ledger_ref
+from ssds.ledger.read import human_key_id, ledger_ref, lifecycle_message
 from ssds.ledger.schema import ENTRY_KINDS, LIFECYCLE_TIER
 
 from ._fixtures import commit, entry, git, human_key, record, sshsig
 from .test_admission_requests import finding
 from .test_gate_lift_l7c import WAIT, Publishing
+from .test_gate_lift_l7f import CLAIMS
+from . import test_gate_lift_l8l_admission
 from .test_gate_lift_l9h_adoption import AdoptionFixture
 from .test_phase_h_h1a import free
 from .test_phase_h_h1b import Fixture, NOWHERE
@@ -109,6 +112,13 @@ class Verdict(IncidentFiles, Fixture):
                 self.assertEqual(self.opened(led), {opening, closer})
                 self.write(led, close=opening, replaces=[closer], outcome="ROTATED")
                 self.assertIsNone(self.view(led))
+
+    def test_copied_closing_account_is_an_intake_check(self):
+        led = self.ledger()
+        opening = self.write(led)
+        closer = self.write(led, close=opening, account=[], document=None)
+        self.assertIsNone(self.view(led))
+        self.assertFalse((self.directory(led.name) / (closer + ".lapsed")).exists())
 
     def test_provisional_anchor_is_outside_verdict_but_held_anchor_can_close(self):
         led = self.ledger()
@@ -587,49 +597,72 @@ class AdmissionPaths(IncidentFiles, Publishing):
             self.assertEqual(active, clean)
         self.assertEqual(replay, History(self.chain(), self.trees).checkpoint(chain.entries[-1].position))
 
-    def test_a_notice_does_not_close_and_copied_closing_must_cover_exposed_objects(self):
+    def test_a_notice_alone_does_not_close_but_a_copied_closing_naming_it_does(self):
         objects = sorted({digest for item in self.entries() for digest in item.objects})
         self.assertGreaterEqual(len(objects), 2)
         opening = self.put("demo", self.signed_file(self.chain(), exposed=[objects[0]]))
         access = HomeAccess(self.home, "demo")
-
-        def notice(digest):
-            rec = record("REDACTION_NOTICE", target=None, actor=self.human(), fields={"objects": [digest]})
-            signature = sshsig(self.private, self.admission.lifecycle_message(rec))
-            return self.admission.admit_lifecycle(rec, signature, self.baseline)
-
-        notice(objects[1])
+        rec = record("REDACTION_NOTICE", target=None, actor=self.human(), fields={"objects": [objects[1]]})
+        signature = sshsig(self.private, self.admission.lifecycle_message(rec))
+        position = self.admission.admit_lifecycle(rec, signature, self.baseline)
         self.assertIsNotNone(Session(access, self.trees).status()["incident"])
-        bad = self.put("demo", self.signed_file(self.chain(), close=opening, outcome="ROTATED",
-                                               record=identity(self.entries()[-1])))
-        shown = Session(access, self.trees).status()["incident"]
-        self.assertIsNotNone(shown)
-        self.assertEqual({item["digest"] for item in shown["files"]}, {opening, bad})
-        notice(objects[0])
-        self.assertIsNotNone(Session(access, self.trees).status()["incident"])
-        self.put("demo", self.signed_file(self.chain(), close=opening, outcome="ROTATED",
-                                          record=identity(self.entries()[-1]), replaces=[bad]))
+        notice = self.entries()[-1]
+        self.assertEqual(notice.position, position)
+        closer = self.put("demo", self.signed_file(self.chain(), close=opening, outcome="ROTATED",
+                                                  record=identity(notice)))
         self.assertIsNone(Session(access, self.trees).status()["incident"])
+        self.assertFalse((self.directory("demo") / (closer + ".lapsed")).exists())
+
+    def cli_call(self, *args):
+        with mock.patch.object(cli, "ssds_home", lambda: self.home.root):
+            return CliRunner().invoke(cli.app, [*args, "--ledger", "demo", "--repository", str(self.product)])
+
+    def test_admission_refusal_has_no_incident_view_or_second_look(self):
+        self.put("demo", self.signed_file(self.chain()))
+        with mock.patch.object(cli, "qualified", side_effect=StateRefused("the ledger kept moving")) as look:
+            refused = self.cli_call("admission", "serve", "--observed-ref", "missing")
+        self.assertEqual(refused.exit_code, 1, refused.output)
+        report = json.loads(refused.stdout)
+        self.assertEqual(set(report), {"refused"})
+        self.assertIn("is not a branch", report["refused"])
+        look.assert_not_called()
+
+    def test_admitted_absorption_is_reported_when_the_incident_look_fails(self):
+        self.put("demo", self.signed_file(self.chain()))
+        position = len(self.entries())
+        moved = commit(self.product, "move the observation")
+        self.set_ref(moved)
+
+        def failed_look(access):
+            entry = access.chain().entries[-1]
+            self.assertEqual((entry.position, entry.entry["entry_kind"], entry.entry["obs"]),
+                             (position, "ABSORPTION", moved))
+            raise StateRefused("the ledger kept moving")
+
+        with mock.patch.object(cli, "qualified", side_effect=failed_look) as look:
+            result = self.cli_call("admission", "serve", "--observed-ref", "integration")
+        look.assert_called_once()
+        self.assertEqual(result.exit_code, 0, result.output)
+        report = json.loads(result.stdout)
+        self.assertNotIn("refused", report)
+        self.assertEqual((report["absorbed"], report["position"], report["obs"]), (True, position, moved))
+        self.assertEqual(report["incident"], {"message": "whether an incident is open cannot be told now", "files": []})
 
     def test_cli_and_mcp_show_the_halt_outside_the_brief(self):
-        def cli_call(*args):
-            with mock.patch.object(cli, "ssds_home", lambda: self.home.root):
-                return CliRunner().invoke(cli.app, [*args, "--ledger", "demo", "--repository", str(self.product)])
-
         obligation = self.obligation()
         commands = [("status",), ("dispatcher", "serve"), ("admission", "serve", "--observed-ref", "integration")]
-        clean = [cli_call(*command) for command in commands]
-        brief = cli_call("open", obligation, "--text")
+        clean = [self.cli_call(*command) for command in commands]
+        brief = self.cli_call("open", obligation, "--text")
         self.put("demo", self.signed_file(self.chain()))
         for old, command in zip(clean, commands, strict=True):
             with self.subTest(command=command):
-                new = cli_call(*command)
+                new = self.cli_call(*command)
                 self.assertEqual((old.exit_code, new.exit_code), (0, 0), new.output)
                 before, after = json.loads(old.stdout), json.loads(new.stdout)
                 self.assertIsNone(before.pop("incident"))
                 self.assertEqual(after.pop("incident")["message"], "an incident is open")
                 self.assertEqual(before, after)
-        shown = cli_call("open", obligation, "--text")
+        shown = self.cli_call("open", obligation, "--text")
         self.assertEqual(shown.exit_code, brief.exit_code)
         self.assertEqual(shown.stdout, brief.stdout)
         self.assertEqual(shown.stderr.strip(), "an incident is open")
@@ -640,7 +673,49 @@ class AdmissionPaths(IncidentFiles, Publishing):
                          "an incident is open")
 
 
+class CollectionRefusal(unittest.TestCase):
+    def test_dispatcher_collection_refusal_has_no_incident_view(self):
+        class Fixture(test_gate_lift_l8l_admission.DispatcherCollection, IncidentFiles):
+            pass
+
+        fixture = Fixture()
+        self.addCleanup(fixture.doCleanups)
+        fixture.setUp()
+        issued, workspace = fixture.issue_workspace(fixture.o, cli=True)
+        request, result, *_ = fixture.principal(
+            fixture.o, files=fixture.contracted(), slots=CLAIMS, decision=None, candidates=True, issued=issued,
+        )
+        self.assertIn(result["id"], fixture.put(request).admitted)
+        for path, contents in fixture.contracted().items():
+            (workspace / path).write_text(contents)
+        (workspace / "leftover.md").write_text("unreported fixture work\n")
+        chain = fixture.composed(set_ref=False).chain()
+        opening = IncidentFiles.put(fixture, "demo", fixture.signed_file(chain))
+
+        before = len(fixture.entries())
+        refused = fixture.dispatcher_cli("--collect-result", result["id"], status=1)
+        self.assertEqual(set(refused), {"refused"})
+        self.assertIn("a security incident is open for demo", refused["refused"])
+        self.assertEqual(len(fixture.entries()), before)
+
+        IncidentFiles.put(fixture, "demo", fixture.signed_file(chain, close=opening))
+        self.assertEqual(fixture.dispatcher_cli("--collect-result", result["id"])["collection"], "ACCEPT")
+        self.assertEqual(len(fixture.entries()), before + 1)
+
+
 class RulesetRefusal(IncidentFiles, AdoptionFixture):
+    def test_lifecycle_scan_refuses_before_looking_at_the_incident(self):
+        writer = self.admission
+        rec = self.adoption(self.policy(), system="x" * 4097)
+        chain = writer.chain()
+        head = chain.entries[-1]
+        signature = sshsig(self.private, lifecycle_message("demo", head.position + 1, head.digest, rec))
+        self.put("demo", self.signed_file(chain))
+        before = snapshot(self.home, "demo")
+        with self.assertRaisesRegex(EntryInvalid, r"SCHEMA_BOUND in fields\.system"):
+            writer.admit_lifecycle(rec, signature, self.baseline)
+        self.assertEqual(snapshot(self.home, "demo"), before)
+
     def test_opening_at_refused_adoption_commit_leaves_that_attempt_undecided(self):
         writer = self.admission
         data = b"schema = 1\nx = ["

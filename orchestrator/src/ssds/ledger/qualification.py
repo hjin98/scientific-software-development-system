@@ -952,6 +952,9 @@ def publish_private(path: Path, data: bytes) -> None:
         os.close(directory)
 
 
+INCIDENT_UNCERTAIN = "whether an incident is open cannot be told now"
+
+
 @dataclass(frozen=True)
 class IncidentVerdict:
     """The open files, the first lapse marks owed, and the line for a reader."""
