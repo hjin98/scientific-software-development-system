@@ -3539,6 +3539,15 @@ It authorizes no merge, no push and no use of a real ledger.
 
 It authorizes no push, no use of a real ledger, no second internet test, and neither H5 nor H9h.
 
+**227. Step H5: security incidents (2026-12-28).** After item 226 Claude Opus 5.6 asked separately whether to push the working branch to GitHub; the stakeholder answered "Push it", and `5c03a09f2..e6d360722` was pushed as a fast-forward. Claude then offered to correct H5's four questions before putting them, and the stakeholder answered "Yes, prepare them". The corrected text recommends another answer to the second question than the draft had: a fresh start, not the simple replacement. The stakeholder was told of that change, of the downside of each recommendation, and that no second model had read the text. The question was: "Accept my recommendation on all three H5 questions?" The stakeholder answered "Accept all three".
+
+- **SD-436 (Q-H5-1, option (a)):** a security incident is recorded in a private file on the operator's machine, signed with a registered human key; a second signed file closes it. While an incident is open, SSDS refuses all ordinary entries. What the stop lets through, who may open and close it and when it ends stand in the table of the question's text, which Phase H plan §7 repeats. The costs were named: it stops only the machines that have the file, and the stop ends without a warning if the file is deleted.
+- **SD-437 (Q-H5-2, option (a)):** when a sensitive value must disappear, the old ledger is retired and a new one is started with nothing carried over, on a new product repository if the value is in the product's history. The replacement that keeps the state, which SD-76 gave to Phase H, is postponed and not dropped: it is decided again before a real ledger may hold agent work. The costs were named: every acceptance is made again after such a leak, and the Manual's promise of an equal replacement stays unmet, which Phase H's exit has to say.
+- **SD-438 (Q-H5-3, option (a)):** that SSDS cannot change the Admission host key by a ledger entry, as Manual §25.2 promises, is recorded as an open nonconformance of Phase H. The way out of an exposed key is a new ledger. The costs were named: the live state is lost, and until the old ledger is retired whoever has the key can sign entries for it. Phase H's exit has to say so.
+- *Q-H5-4 falls away* under SD-437: no migration record is written. It comes back if the postponed replacement is taken up.
+
+It authorizes the draft of a Manual amendment for the first two answers, whose text the stakeholder accepts or refuses, and the rewriting of H5's design with its checks. It authorizes no build of H5, no merge, no push and no use of a real ledger.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.
