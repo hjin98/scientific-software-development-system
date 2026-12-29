@@ -2166,7 +2166,7 @@ class Admission:
                 raise EntryInvalid("--record names an admitted entry position")
             body["record"] = None if record is None else _incident_identity(admitted[record])
             self._incident_closing(body, admitted, entries, prepare=True)
-        self._check_incident(body, entries, admitted, marked)
+        self._check_incident(body, entries, admitted)
         return body, proved is not None
 
     @staticmethod
@@ -2181,7 +2181,7 @@ class Admission:
             raise EntryInvalid("the incident body is not canonical JSON") from None
         raise EntryInvalid("SCHEMA_BOUND in the incident body: it exceeds the JSON bound")
 
-    def _check_incident(self, body: Any, entries: tuple, admitted: tuple | None, marked: int | None):
+    def _check_incident(self, body: Any, entries: tuple, admitted: tuple | None):
         self._scan_incident(body)
         if not incident_body(body):
             raise EntryInvalid("the incident body has the wrong fields or values")
@@ -2190,10 +2190,9 @@ class Admission:
         anchor = incident_entry(entries, body["entry"])
         if anchor is None:
             raise EntryInvalid("the incident entry is not on this readable chain")
-        proved = admitted[-1].position if admitted else marked
         if body["incident"] == "CLOSE" and (not admitted or anchor != admitted[-1]):
             raise EntryInvalid("the closing must name the last admitted entry of a qualified or retired ledger")
-        if proved is not None and anchor.position > proved:
+        if admitted and anchor.position > admitted[-1].position:
             raise EntryInvalid("the incident entry is beyond the admitted prefix")
         humans = trust_roots(entries[:anchor.position + 1]).humans
         if body["actor"] not in humans:
@@ -2270,8 +2269,8 @@ class Admission:
         if not incident_body(body):
             raise EntryInvalid("the incident body has the wrong fields or values")
         with self._writer(), self.home.high_water(self.ledger_id).moving(self._writing):
-            entries, admitted, marked = self._incident_context()
-            humans = self._check_incident(body, entries, admitted, marked)
+            entries, admitted, _ = self._incident_context()
+            humans = self._check_incident(body, entries, admitted)
             if not incident_signature(body, signature, humans):
                 raise EntryInvalid("the incident needs its named human's verifying signature in ssds-incident")
             if body["incident"] == "CLOSE":
@@ -2352,7 +2351,24 @@ class Admission:
             successor, _ = self._lifecycle_successor(chain.entries, fields["successor"]["ledger_id"])
             if fields["successor"] != successor:
                 raise EntryInvalid("the successor no longer has the signed genesis: prepare the retirement again")
-            return self.admit_lifecycle(record, signature, None, _report_retirement=True)
+            try:
+                position = self.admit_lifecycle(record, signature, None)
+            except AdmissionHalted as refused:
+                try:
+                    _, admitted, _ = self._incident_context()
+                except (AdmissionHalted, EntryInvalid, ChainRejected, HomeRefused, OSError):
+                    raise refused from None
+                last = admitted[-1] if admitted else None
+                if (last is None or not _retiring(last)
+                        or record_id({**last.lifecycle, "provenance": None}) != record_id({**record, "provenance": None})):
+                    raise
+                position = admitted[-1].position
+            try:
+                chain = self.chain()
+                held = self._published_at_quorum(chain, retirement_body(self.ledger_id, chain.entries[position]))
+            except (AdmissionHalted, ChainRejected, HomeRefused, OSError):
+                held = None
+            return position, held
 
     def lifecycle_message(self, record: Mapping[str, Any]) -> bytes:
         """The bytes the human gate signs to admit ``record`` as this ledger's next entry (§25.2)."""
@@ -2388,8 +2404,7 @@ class Admission:
 
     def admit_lifecycle(self, record: Mapping[str, Any], signature: str, obs: str | None, *,
                         objects: Mapping[str, bytes] | None = None, showing: Mapping[str, Any] | None = None,
-                        source: Source | None = None, excused: Any = None,
-                        _report_retirement: bool = False) -> int | tuple[int, bool | None]:
+                        source: Source | None = None, excused: Any = None) -> int:
         """Admit a human-gated lifecycle record (§25.2): its actor is a registered human whose signature over the
         record, for this ledger at this position after this head, verifies, and its fields are well formed for its
         kind (:mod:`.lifecycle`). The approval is kept in the record's provenance. Returns the position.
@@ -2425,8 +2440,7 @@ class Admission:
                 try:
                     if source is not None:
                         return self._admit_on_side(record, signature, obs, source, objects, excused)
-                    return self._admit_lifecycle(record, signature, obs, objects, showing, excused,
-                                                 report_retirement=_report_retirement)
+                    return self._admit_lifecycle(record, signature, obs, objects, showing, excused)
                 except _MarkMoved:
                     continue
         raise AdmissionHalted("the high-water mark kept moving under this recovery (§23.4)")
@@ -2459,8 +2473,7 @@ class Admission:
         return chain
 
     def _admit_lifecycle(self, record: Mapping[str, Any], signature: str, obs: str | None,
-                         objects: Mapping[str, bytes] | None, showing: Mapping[str, Any] | None, shown: Any, *,
-                         report_retirement: bool = False) -> int | tuple[int, bool | None]:
+                         objects: Mapping[str, bytes] | None, showing: Mapping[str, Any] | None, shown: Any) -> int:
         submitted_objects = objects
         kind = record.get("kind") if isinstance(record, Mapping) else None
         evidence: Any = _STORED
@@ -2637,21 +2650,7 @@ class Admission:
         appended = self.commit(entry, head, objects=objects, referenced=referenced, evidence=evidence,
                                observed=obs if observing else None, **noted)
         if kind == "LINEAGE_RETIREMENT":
-            try:
-                chain = self.chain()
-                self.publish_retirement(chain)
-            except Exception:
-                if not report_retirement:
-                    raise
-                # The entry already has its checkpoint. A failure to read or publish its statement cannot undo it.
-                try:
-                    chain = self.chain()
-                    held = self._published_at_quorum(chain, retirement_body(self.ledger_id, chain.entries[appended.position]))
-                except Exception:
-                    held = None
-                return appended.position, held
-            if report_retirement:
-                return appended.position, True
+            self.publish_retirement(self.chain())
         return appended.position
 
     def _approved(self, record: Mapping[str, Any], signature: Any, head: LedgerEntry,

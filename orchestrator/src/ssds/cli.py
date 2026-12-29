@@ -612,18 +612,18 @@ class Composition:
         report["incident"] = self.incident()
         return report
 
-    def incident(self, *, show_files: bool = False) -> dict | None:
+    def incident_verdict(self) -> IncidentVerdict | None:
+        if not os.path.lexists(self.access.home.incident_directory(self.access.ledger_id)):
+            return None
+        return qualified(self.access)[-1].incident
+
+    def incident(self) -> dict | None:
         """The incident view for a completed pass, whose result survives an unavailable look."""
 
         try:
-            if not os.path.lexists(self.access.home.incident_directory(self.access.ledger_id)):
-                return None
-            held = qualified(self.access)[-1]
+            verdict = self.incident_verdict()
         except (HomeRefused, ChainRejected, OSError):
             return IncidentVerdict((), (), INCIDENT_UNCERTAIN).view
-        verdict = held.incident
-        if show_files and verdict is not None and verdict.open_files and verdict.message is None:
-            verdict = dataclasses.replace(verdict, message="incident files after retirement")
         return verdict.view if verdict is not None else None
 
     # -- records-only requests (step 10c; reading F121) ---------------------------------------------------------
@@ -760,7 +760,8 @@ class Composition:
     def prepare_incident(self, action: str, actor: str, **fields) -> tuple[Path, str]:
         body, proved = self.admission().prepare_incident(action, actor, **fields)
         message = incident_message(body)
-        summary = f"Review the private body before signing the incident {action.lower()}."
+        summary = (f"Review the private body before signing the incident {action.lower()}.\n"
+                   f"message to sign: {message.decode('utf-8').rstrip()}")
         if not proved:
             summary += "\nThis home cannot prove the entry admitted."
         if action == "CLOSE":
@@ -768,7 +769,7 @@ class Composition:
                         "and redaction, and what yields: continuity, reproducibility, checkpoints and confidentiality "
                         "of other copies (§24.2 steps 3, 4 and 6). Declare any exposed human key compromised. An exposed "
                         "Admission key needs a fresh start.")
-        directory = self._private_preparation("incident", hashlib.sha256(message).hexdigest(),
+        directory = self._private_preparation("incident-preparations", hashlib.sha256(message).hexdigest(),
                                               {"body.json": canonical_json(body), "request-message.txt": message})
         return directory, summary
 
@@ -1176,7 +1177,13 @@ def admission_incident(action: str | None = typer.Argument(None, help="open, clo
         if admit is not None or action == "show":
             if (action is not None and admit is not None) or actor is not None or open_options or close_options:
                 raise Refused("give either show or --admit DIR without preparation options")
-            report = composition.incident(show_files=True) if admit is None else composition.admit_incident(admit)
+            if admit is None:
+                verdict = composition.incident_verdict()
+                if verdict is not None and verdict.open_files and verdict.message is None:
+                    verdict = dataclasses.replace(verdict, message="incident files after retirement")
+                report = verdict.view if verdict is not None else None
+            else:
+                report = composition.admit_incident(admit)
             typer.echo(json.dumps(report, indent=2, sort_keys=True))
             return
         if action not in ("open", "close") or actor is None:

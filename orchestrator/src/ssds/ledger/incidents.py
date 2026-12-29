@@ -16,7 +16,6 @@ INCIDENT_DOMAIN = b"ssds incident v1\n"
 INCIDENT_NAMESPACE = "ssds-incident"
 
 
-
 INCIDENT_UNCERTAIN = "whether an incident is open cannot be told now"
 
 

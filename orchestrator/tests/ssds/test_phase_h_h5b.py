@@ -17,6 +17,7 @@ from ssds.admission import engine
 from ssds.admission.genesis import AdmissionHome
 from ssds.ledger import qualification
 from ssds.ledger.append import retirement_statement, write_retirement
+from ssds.ledger.read import ledger_ref
 
 from ._fixtures import commit, git, human_key, sshsig
 from .test_gate_lift_l7c import Publishing, WAIT
@@ -67,6 +68,9 @@ class Incidents(IncidentFiles, Fixture):
         led = self.ledger()
         label = "fixture service credential"
         directory = prepared(self, self.command(led, "open", "--actor", self.human(), "--exposed", label))
+        message = (directory / "request-message.txt").read_bytes()
+        self.assertEqual(directory, self.home.root / "state" / led.name / "incident-preparations" /
+                         hashlib.sha256(message).hexdigest())
         self.assertEqual(directory.stat().st_mode & 0o777, 0o700)
         self.assertEqual((directory / "body.json").stat().st_mode & 0o777, 0o600)
         self.assertEqual(json.loads((directory / "body.json").read_bytes())["entry"], identity(led.chain().entries[0]))
@@ -95,6 +99,54 @@ class Incidents(IncidentFiles, Fixture):
         self.assertEqual(mirrored.exit_code, 0, mirrored.output or repr(mirrored.exception))
         self.assertEqual(json.loads(mirrored.output)["digest"], expected)
         self.assertIn("incident opening", invoke(mirror, "incident", led.name, "show").output)
+
+    def test_preparation_displays_the_signed_message_and_default_entry(self):
+        led = self.ledger()
+        led.ordinary()
+        result = self.command(led, "open", "--actor", self.human(), "--exposed", "test credential")
+        directory = prepared(self, result)
+        message = (directory / "request-message.txt").read_text()
+        self.assertIn(f"message to sign: {message}\n", result.output)
+        self.assertEqual(json.loads(message.split("\n", 1)[1])["entry"], identity(led.chain().entries[-1]))
+
+    def test_mirror_can_intake_an_opening_beyond_its_mark_when_witnesses_are_silent(self):
+        led = self.ledger()
+        led.ordinary()
+        mirror = AdmissionHome(self.root / "mirror-home")
+        replica = mirror.ledger_repository(led.name)
+        shutil.copytree(led.repository, replica)
+        self.assertEqual(cli.qualified(cli.HomeAccess(mirror, led.name))[-1].head, 1)
+        led.ordinary()
+        led.ordinary()
+        options = ("open", "--actor", self.human(), "--exposed", "test credential")
+        directory = prepared(self, self.command(led, *options))
+        sign(directory, self.private, "ssds-incident")
+        ref = ledger_ref(led.name)
+        git(replica, "fetch", "--quiet", str(led.repository), f"{ref}:{ref}")
+        self.assertEqual(cli.HomeAccess(mirror, led.name).chain().entries[-1].position, 3)
+
+        led.silence("a0")
+        access = cli.HomeAccess(mirror, led.name)
+        self.assertFalse(cli.qualified(access)[-1].current)
+        self.assertEqual(access.high_water().position, 1)
+        refused = invoke(mirror, "incident", led.name, *options, "--at", "3")
+        self.assertEqual(refused.exit_code, 1, refused.output)
+        self.assertIn("choose an entry in the readable admitted prefix", refused.output)
+        result = invoke(mirror, "incident", led.name, "--admit", str(directory))
+        self.assertEqual(result.exit_code, 0, result.output or repr(result.exception))
+        shown = invoke(mirror, "incident", led.name, "show")
+        self.assertEqual(json.loads(shown.output)["files"], [
+            {"digest": json.loads(result.output)["digest"], "reason": "incident opening"}])
+        self.assertEqual(access.high_water().position, 1)
+
+    def test_show_reports_the_actual_refusal_of_the_look(self):
+        led = self.ledger()
+        self.write(led)
+        for error in (qualification.HomeRefused, engine.ChainRejected, OSError):
+            with self.subTest(error=error), mock.patch.object(cli, "qualified", side_effect=error("look unavailable")):
+                result = self.command(led, "show")
+                self.assertEqual(result.exit_code, 1, result.output or repr(result.exception))
+                self.assertEqual(json.loads(result.output), {"refused": "look unavailable"})
 
     def test_unqualified_open_with_explicit_position_and_no_close(self):
         led = self.ledger()
@@ -179,11 +231,13 @@ class Incidents(IncidentFiles, Fixture):
         self.assertEqual(hashlib.sha256(lapsed_body).hexdigest(), lapsed)
         self.put(led.name, lapsed_body, "backup")
         (self.directory(led.name) / (lapsed + ".json")).write_bytes(b"cut closing")
-        directory = prepared(self, self.command(led, "close", "--actor", self.human(), "--opening", opening,
-                                                "--outcome", "ERROR", "--account", "nothing was exposed"))
+        result = self.command(led, "close", "--actor", self.human(), "--opening", opening,
+                              "--outcome", "ERROR", "--account", "nothing was exposed")
+        directory = prepared(self, result)
         body = json.loads((directory / "body.json").read_bytes())
         self.assertEqual(body["opening"], opening)
         self.assertEqual(set(body["replaces"]), {lapsed, damaged, hashlib.sha256(b"cut closing").hexdigest()})
+        self.assertIn(f"message to sign: {(directory / 'request-message.txt').read_text()}\n", result.output)
         sign(directory, self.private, "ssds-incident")
         accepted = self.command(led, "--admit", str(directory))
         self.assertEqual(accepted.exit_code, 0, accepted.output)
@@ -210,7 +264,7 @@ class Incidents(IncidentFiles, Fixture):
                     fields = {"close": opening} if key != "exposed" else {}
                     result = self.refuses(led, self.signed_file(chain, **fields, **{key: value}), code)
                     self.assertNotIn(bad, result.output)
-        self.assertFalse((self.home.root / "state" / led.name / "incident").exists())
+        self.assertFalse((self.home.root / "state" / led.name / "incident-preparations").exists())
 
     def test_publication_failure_is_repeatable(self):
         led = self.ledger()
@@ -317,9 +371,7 @@ class Lifecycle(Fixture):
     def test_successor_qualified_disjoint_and_different(self):
         led = self.ledger()
         same_key = self.ledger()
-        private, public = human_key(self.root, "successor")
-        with mock.patch.multiple(self, private=private, public=public):
-            different = self.ledger()
+        different = self.separately_keyed_successor()
         different.silence("a0")
         for name, reason in ((led.name, "another ledger"), (same_key.name, "already registered"),
                              (different.name, "must qualify")):
@@ -337,17 +389,57 @@ class Lifecycle(Fixture):
         self.assertEqual(self.before_retirement(led), before)
 
         different.answer("a0")
-        with mock.patch.object(engine.Admission, "_published_at_quorum", side_effect=OSError(errno.EIO, "late look")):
+        quorum = engine.Admission._published_at_quorum
+
+        def late_look(admission, chain, body):
+            if look.call_count == 3:
+                raise OSError(errno.EIO, "late look")
+            return quorum(admission, chain, body)
+
+        with mock.patch.object(engine.Admission, "_published_at_quorum", autospec=True, side_effect=late_look) as look:
             report = self.command(led, "--admit", str(directory))
         self.assertEqual(report.exit_code, 0, report.output or repr(report.exception))
         report = json.loads(report.output)
         self.assertEqual(report["position"], 1)
         self.assertIsNone(report["retirement_at_quorum"])
         self.assertEqual(led.chain().entries[-1].lifecycle["kind"], "LINEAGE_RETIREMENT")
-        composition = led.admission()
-        with self.assertRaisesRegex(engine.AdmissionHalted, "RETIRED"):
-            composition.held_head()
         self.assertEqual(led.statements(), ["a0"])
+        self.assertEqual(led.state(), "RETIRED")
+
+    def test_retirement_without_a_statement_at_quorum_is_admitted(self):
+        led = self.ledger()
+        directory = self.signed_retirement(led)
+        with mock.patch.object(engine, "write_retirement", side_effect=OSError(errno.EIO, "statement write failed")):
+            result = self.command(led, "--admit", str(directory))
+        self.assertEqual(result.exit_code, 0, result.output or repr(result.exception))
+        report = json.loads(result.output)
+        self.assertEqual(report["position"], 1)
+        self.assertIs(report["retirement_at_quorum"], False)
+        self.assertEqual(led.holders(1), ["a0"])
+        self.assertEqual(led.statements(), [])
+
+    def test_appended_retirement_without_a_held_checkpoint_is_refused(self):
+        led = self.ledger()
+        directory = self.signed_retirement(led)
+        with mock.patch.object(engine, "write_checkpoint", side_effect=OSError(errno.EIO, "checkpoint write failed")):
+            result = self.command(led, "--admit", str(directory))
+        self.assertEqual(result.exit_code, 1, result.output or repr(result.exception))
+        self.assertIn("appended but not yet held by a witness quorum", json.loads(result.output)["refused"])
+        self.assertEqual(led.chain().entries[-1].lifecycle["kind"], "LINEAGE_RETIREMENT")
+        self.assertEqual(led.holders(1), [])
+        self.assertEqual(led.statements(), [])
+
+    def separately_keyed_successor(self):
+        private, public = human_key(self.root, "successor")
+        with mock.patch.multiple(self, private=private, public=public):
+            return self.ledger()
+
+    def signed_retirement(self, led):
+        successor = self.separately_keyed_successor()
+        directory = prepared(self, self.command(led, "LINEAGE_RETIREMENT", "--actor", self.human(),
+                                               "--successor", successor.name))
+        sign(directory, self.private, "ssds")
+        return directory
 
     def before_retirement(self, led):
         return snapshot(self.home, led.name, *led.folders.values())
