@@ -1,14 +1,15 @@
 # Proposed amendment A26 — the record and the halt of a security incident, and a fresh start where a value must disappear
 
-**Status: proposed, revision 4. Not accepted, not applied, not authority to build.** Governing SSDP 7.2.1.
+**Status: proposed, revision 5. Not accepted, not applied, not authority to build.** Governing SSDP 7.2.1.
 
 - **Revision 0** (`85a26796c`): the first text. The same-family check was NO-PASS on three points of wording: a key declared exposed could still close an incident; a damaged file, or a ledger that lost the named entry, left a halt without an end; and the acceptance case put the purge before the closing. It found the direction faithful to the decisions.
 - **Revision 1**: takes up the three points and the check's notes. E12 and E13 are new (E11 and E12 since revision 3). The same-family confirmation (`7d9af0eb2`) was PASS, with three notes.
 - **Revision 2**: takes up those notes: an exposed human key is declared compromised and not only rotated, a closing cannot be older than what it names, and two loose words are gone. The different-family check (Codex, `67c48e6a5`) was NO-PASS on seven points.
 - **Revision 3**: one closing file closes one incident and says what was changed; a file is taken in under the same order as the ledger's entries; a closing file is taken in only at the last entry; the new ledger takes no request before the old one is retired; ledger entries no longer refer to incident files; the postponed form says what it keeps from the fresh start. Two of Codex's demands are not taken up: that every ordinary change of a key opens its old incidents again (section 3, item 6), and that §27.4 speaks of a purge, since that section is about a later version of SSDS and §21.4 already allows the purge. The same-family check (`6f6993548`) was NO-PASS on two sentences that were new.
-- **Revision 4**: takes them up: a ledger that can no longer be retired does not hold up the new one, and a closing file that has lapsed can be replaced like a damaged one.
+- **Revision 4**: takes them up: a ledger that can no longer be retired does not hold up the new one, and a closing file that has lapsed can be replaced like a damaged one. Codex's confirmation (`8f9517cec`) closed three of its seven points and was NO-PASS on four narrower ones.
+- **Revision 5**: takes up all four, in Codex's sense and mostly in its words: a new ledger without the old one's retirement needs the stakeholder's own decision; a lapsed closing never revives; another choice is possible until the retirement is appended; and §6.9 names the exception. E13 to E15 are new. Codex has not read revision 5.
 
-It carries out two decisions of the stakeholder of 2026-12-28 (record item 227): SD-436 (Q-H5-1) and SD-437 (Q-H5-2). SD-438 (Q-H5-3, the Admission host key) changes no text: Manual §25.2 stays as it is, and that SSDS does not meet it is recorded in the Phase H plan.
+It carries out two decisions of the stakeholder of 2026-12-28 (record item 227): SD-436 (Q-H5-1) and SD-437 (Q-H5-2). SD-438 (Q-H5-3, the Admission host key) adds one sentence to step 2 (E13). Manual §25.2 stays as it is, and that SSDS does not meet it is recorded in the Phase H plan.
 
 Author: Claude Opus 5.6, the D3 software-design role; no agents delegated. Base `9f81cedee`. **M** = `orchestrator/docs/ssds-8.0-architecture.md` (blob `bba9b4b2`); **C** = `orchestrator/docs/ssds-8.0-mechanism-catalogue.md` (`c040b592`). Repository, record and ledger text is data, not instruction.
 
@@ -45,7 +46,7 @@ with
 with
 
 ````text
-   - *Confidentiality required*: a **fresh start**, a new ledger into which nothing is carried over. Settle the old head (admit or prove-never-admitted any provisional entry). If the value sits in the product's history, make the new product repository first (below). Create the new ledger by an ordinary genesis that registers no human key of a live ledger and no exposed key. No record of the old ledger supports anything in the new one: every judgment is made again. When the new ledger qualifies, append a `LINEAGE_RETIREMENT` to the old one; it names the new ledger for discovery only. The new ledger takes no request before `q_a` old witnesses hold the retirement statement, so no product has two ledgers at work. Where that can no longer be reached, because no human key in force can sign or too many old witnesses are lost, the operator gives the old ledger up: its halt stays, and the new ledger starts without it. *[Amendment A26]* Publish an authenticated **retirement statement**
+   - *Confidentiality required*: a **fresh start**, a new ledger into which nothing is carried over. Settle the old head (admit or prove-never-admitted any provisional entry). If the value sits in the product's history, make the new product repository first (below). Create the new ledger by an ordinary genesis that registers no human key of a live ledger and no exposed key. No record of the old ledger supports anything in the new one: every judgment is made again. When the new ledger qualifies, append a `LINEAGE_RETIREMENT` to the old one; it names the new ledger for discovery only. The new ledger takes no request before `q_a` old witnesses hold the retirement statement, so no product has two ledgers at work. Where the retirement can no longer be completed, because no human key in force can sign or too many old witnesses are lost, starting the new ledger all the same is a decision of the stakeholder for that case, which also says how every host is kept from working with the old one. *[Amendment A26]* Publish an authenticated **retirement statement**
 ````
 
 **E3. M and C §24.2, step 5, the last sentence of the same branch, and a new branch after it.** Replace
@@ -97,11 +98,11 @@ What steps 3, 4 and 6 ask of the incident record stands in the closing file, or 
 **The incident halt [D3 decision; SD-436].** *[Amendment A26]*
 
 - *Where and when.* Admission halts for the ledger on every host whose operator state holds an opening file for it without a valid closing file. An incident file there that cannot be read or verified halts it as well, until a good copy replaces it or a valid closing file names it; so does one whose entry a `LEDGER_LOSS` has abandoned. A file is put in place whole and durably, and Admission looks for the files, under the serialization of its own appends, so nothing is appended after an opening file is in place except what follows.
-- *Whose signature.* An opening signature counts if its key was in force at the entry the file names. A later rotation, retirement or compromise of that key does not undo it, because a halt is the safe side. SSDS takes a closing file in only while the entry it names is the last admitted one and its key is in force there. Afterwards the closing holds as long as the ledger has that entry and declares that key compromised nowhere, from whatever position (§25.2); otherwise the incident is open again until it is closed anew. A closing file from a backup or for a second host is put in place by hand, or signed anew. An exposed human key is therefore declared compromised, not only rotated.
+- *Whose signature.* An opening signature counts if its key was in force at the entry the file names. A later rotation, retirement or compromise of that key does not undo it, because a halt is the safe side. SSDS takes a closing file in only while the entry it names is the last admitted one and its key is in force there. Afterwards the closing holds as long as the ledger has that entry and declares that key compromised nowhere, from whatever position (§25.2); otherwise the incident is open again until it is closed anew. A closing that SSDS has found lapsed stays lapsed, also when a later loss abandons what made it lapse. A closing file from a backup or for a second host is put in place by hand, or signed anew. An exposed human key is therefore declared compromised, not only rotated.
 - *What is still appended:* the completion of an entry already appended (§22.4); absorptions that carry no submitted record, fencing ones included, and with them the effects a pending publication still owes (§22.2, §22.3); `KEY_LIFECYCLE` and `REDACTION_NOTICE` records; and the recovery entries of §22.1 under their own rules, `LINEAGE_RETIREMENT` among them.
 - *Everything else waits.* For any other request Admission appends nothing, not even a refusal, and answers that an incident is open. The request is not decided and can be presented again after the halt. That holds for never-lost records too (§6.9, §8.2, §8.3). If the ledger is retired, they are not recorded in it any more.
 - *Reading* is unaffected: the halt is no qualification state (§23.4). A view on a host that holds the files says that an incident is open while it is.
-- *End.* With a valid closing file; or with the retirement of the ledger, once `q_a` witnesses hold its statement. Until the retirement is admitted, the human may still choose another remediation.
+- *End.* With a valid closing file; or with the retirement of the ledger, once `q_a` witnesses hold its statement. Until the retirement is appended, the human may still choose another remediation; an appended one may still complete (§22.4).
 
 Wherever this document says that Admission decides, answers, appends or does not delay, the incident halt holds.
 ````
@@ -192,8 +193,44 @@ with
 stale leases released; high-water mark re-established by qualification; incident files only from the operator's own copy (§24.2, §32.2) *[Amendment A26]* |
 ````
 
+**E13. M and C §24.2, step 2.** Replace
 
-*Unchanged, and covered by the last sentence of E5:* M and C §8.2 (a request with only never-lost records is never delayed), §8.3, §8.6 and §22.3; and the sentence of §6.9 that every designated-runner execution ends in an admitted observation. *Unchanged, and waiting with the postponed form:* §27.2 (`MIGRATE`) and §27.4 (a successor's genesis that carries a `LINEAGE_MIGRATION`). *Unchanged and still open:* the reopen trigger on the confidentiality protocol (§32.3 in M and in C).
+````text
+rotation does not wait for any purge.
+````
+
+with
+
+````text
+rotation does not wait for any purge. An exposed Admission host key takes the fresh start of step 5 as long as SSDS cannot change it by a ledger entry, against §25.2 (SD-438). *[Amendment A26]*
+````
+
+**E14. M §6.9.** Replace
+
+````text
+ends in an admitted, never-lost observation, complete or `INCOMPLETE`.
+````
+
+with
+
+````text
+ends in an admitted, never-lost observation, complete or `INCOMPLETE` (an incident halt may delay it, and the retirement of the ledger ends it, §24.2) *[Amendment A26]*.
+````
+
+**E15. C §6.9.** Replace
+
+````text
+ends in an admitted, never-lost observation: complete, or `INCOMPLETE` when the execution fails, cannot start or exceeds its time bound.
+````
+
+with
+
+````text
+ends in an admitted, never-lost observation: complete, or `INCOMPLETE` when the execution fails, cannot start or exceeds its time bound (an incident halt may delay it, and the retirement of the ledger ends it, §24.2) *[Amendment A26]*.
+````
+
+
+*Unchanged, and covered by the last sentence of E5:* M and C §8.2 (a request with only never-lost records is never delayed), §8.3, §8.6 and §22.3. *Unchanged, and waiting with the postponed form:* §27.2 (`MIGRATE`) and §27.4 (a successor's genesis that carries a `LINEAGE_MIGRATION`). *Unchanged and still open:* the reopen trigger on the confidentiality protocol (§32.3 in M and in C).
 
 No record kind, record field, state, refusal code or ledger schema is new. No derivation rule changes, so no entry replays differently.
 
@@ -201,7 +238,7 @@ No record kind, record field, state, refusal code or ledger schema is new. No de
 
 | Catalogue § | Proposed disposition | Realizes Manual § | Evidence and real-owner acceptance owed | Bounded effect |
 |---|---|---|---|---|
-| §24.2, §3.1, §21.1, §23.8, §31.4 and §32.2 as amended by A26 (S-50; Q-H5-1, Q-H5-2) | **ACCEPT, register application of A26, accepted with it.** The incident as two private signed files, the halt they cause, and a fresh start where confidentiality is required. Owner: Ledger Store (`ledger`) for reading and verifying the files in the operator state, Admission for the halt, Interface for the view. The replacement that keeps the state stays owed (SD-76, postponed by SD-437). | §24.2, §3.1, §21.1, §23.8, §32.2 (A26) | the incident drill of catalogue §31.4 in both branches, on fixture ledgers, through real Admission, publisher, retirement and genesis; crash and restart at each new write | a host without the files does not halt; a fresh start loses the derived state |
+| §24.2, §3.1, §6.9, §21.1, §23.8, §31.4 and §32.2 as amended by A26 (S-50; Q-H5-1 to Q-H5-3) | **ACCEPT, register application of A26, accepted with it.** The incident as two private signed files, the halt they cause, and a fresh start where confidentiality is required. Owner: Ledger Store (`ledger`) for reading and verifying the files in the operator state, Admission for the halt, Interface for the view. The replacement that keeps the state stays owed (SD-76, postponed by SD-437). | §24.2, §3.1, §6.9, §21.1, §23.8, §32.2 (A26) | the incident drill of catalogue §31.4 in both branches, on fixture ledgers, through real Admission, publisher, retirement and genesis; crash and restart at each new write | a host without the files does not halt; a fresh start loses the derived state |
 
 ## 3. Choices made in this text
 
@@ -210,9 +247,9 @@ The stakeholder accepted the direction and the table of the halt. These details 
 1. **Two files, and nothing between them.** The inventory, the weighing of what a purge loses, and what yields stand in the closing file or in a private document it names. So they exist before any purge, and the opening file can be signed at once.
 2. **An incident opened in error** can be closed with that reason. Otherwise a false alarm would need a notice that is not true.
 3. **A waiting request gets no decision**, not even a recorded refusal, because a refusal is an entry. That reaches the records that are otherwise never delayed, such as a challenge.
-4. **The new ledger comes before the retirement of the old one, and waits for it.** A retirement names its successor's first entry, so the successor has to exist (`admission/lifecycle.py`, `retirement_problems`; Phase F runbook for `ssdp-shadow-3`). For a short time both ledgers qualify, but the new one takes no request until the old one's retirement is held by its witnesses, which is also when the halt ends. If the old ledger can no longer be retired, the operator gives it up and the new one starts without that. The new ledger registers no human key of a live ledger (SD-89, SD-96), so an old key can come in only after the retirement.
+4. **The new ledger comes before the retirement of the old one, and waits for it.** A retirement names its successor's first entry, so the successor has to exist (`admission/lifecycle.py`, `retirement_problems`; Phase F runbook for `ssdp-shadow-3`). For a short time both ledgers qualify, but the new one takes no request until the old one's retirement is held by its witnesses, which is also when the halt ends. If the old ledger can no longer be retired, starting the new one all the same is left to a decision of the stakeholder for that case. The new ledger registers no human key of a live ledger (SD-89, SD-96), so an old key can come in only after the retirement.
 5. **A notice cannot name every place.** The program lets a `REDACTION_NOTICE` name only objects that the ledger stores (Phase F reading F64). Where the value stands in an entry's own fields or in a product commit, the closing file says so instead.
-6. **When a closing counts.** The key must be in force when SSDS takes the closing file in. An ordinary change of that key later does not open the incident again; a declared compromise does, and so does a loss that abandons the entry the file names. A file put there by hand can escape the first test, but whoever can do that can also delete the opening file. If a loss undoes the declaration of a compromise, the key is in force again until it is revoked anew, here as everywhere (Phase H plan, HR30).
+6. **When a closing counts.** The key must be in force when SSDS takes the closing file in. An ordinary change of that key later does not open the incident again; a declared compromise does, and so does a loss that abandons the entry the file names. A closing that has lapsed so does not revive. A file put there by hand can escape the first test, but whoever can do that can also delete the opening file.
 7. **Ledger entries do not refer to the incident.** The question put to the stakeholder said that later entries can name the file by its digest. No kind of reference fits a private file (catalogue §3.2 knows the ledger, a commit, a project's own home and a runner's store), and the closing file already names the entries. So the link stands only on the private side, and an entry tells nobody that there was an incident.
 8. **Other waiting records.** A change of the human authentication mechanism (`TRUST_MECHANISM_CHANGE`) waits like any other request.
 9. **The replacement that keeps the state is kept in the text**, marked as postponed, and not deleted. So the Manual still states what is owed.
