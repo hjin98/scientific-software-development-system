@@ -49,7 +49,7 @@ from .test_phase_h_h1b import SHAPE, SUCCESSOR, Killed, Ledger
 from .test_phase_h_h1c import LOSS
 
 SRC = Path(__file__).resolve().parents[2] / "src"
-SCRIPTS = [SRC.parent / "scripts" / name for name in ("shadow_genesis.py", "retire_shadow.py")]  # row B7's
+SCRIPTS = [SRC.parent / "scripts" / name for name in ("shadow_genesis.py",)]  # row B7's
 CLOCK = "2026-12-26T00:00:00Z"
 RETIRED = ("RETIRED", None, None)
 
@@ -821,7 +821,7 @@ class Prepared(Operator):
         def after(done: list[Effect]) -> None:
             here = files if through(done, "os.rename", " > *") else {}
             # where a write is refused the owner takes the folder away
-            gone = here or through(done, "shutil.rmtree", site="prepare_recovery")
+            gone = here or through(done, "shutil.rmtree", site="_private_preparation")
             left = {} if gone else {next(directory.parent.glob(".*")) / n: data for n, data in made.items()
                                     if through(done, "os.link", f" > {n}")}
             self.stood(done, {**here, **left})

@@ -251,17 +251,17 @@ continuity judgment backed by evidence.
 ## Retire the ledger
 
 ```sh
-python3 orchestrator/scripts/retire_shadow.py --repository "$REPO" --ledger-id "$LEDGER" \
-  prepare --public-key "$KEY.pub" --successor "$SUCCESSOR"
+ssds admission lifecycle LINEAGE_RETIREMENT --repository "$REPO" --ledger "$LEDGER" \
+  --actor "$ACTOR" --successor "$SUCCESSOR"
 ```
 
-Use a successor whose genesis is readable in this home. Set `MESSAGE` to the
-printed approval file. Check the ledger, position, and successor before signing.
+Use a qualified successor in this home with no human key from the old ledger.
+Set `DIR` to the printed preparation directory and `MESSAGE` to its
+`request-message.txt`. Check the ledger, position, and successor before signing.
 
 ```sh
 ssh-keygen -Y sign -f "$KEY" -n ssds "$MESSAGE"
-python3 orchestrator/scripts/retire_shadow.py --repository "$REPO" --ledger-id "$LEDGER" \
-  admit --signature "$MESSAGE.sig"
+ssds admission lifecycle --repository "$REPO" --ledger "$LEDGER" --admit "$DIR"
 ```
 
 Check the successor's state separately. If the old head moved, prepare a fresh

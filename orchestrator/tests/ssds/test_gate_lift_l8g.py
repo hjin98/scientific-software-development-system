@@ -332,14 +332,15 @@ class F1(Identities):
     ``shadow_boundary`` installed refuses them ``BoundaryRefused``; ``_BOUNDARY_KINDS`` is Phase F's set."""
 
     def test_the_production_compositions_refuse_both(self) -> None:
-        scripts = Path(__file__).resolve().parents[2] / "scripts"
-        spec = importlib.util.spec_from_file_location("retire_shadow_l8g", scripts / "retire_shadow.py")
-        retire = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(retire)
+        from unittest.mock import patch
+        from ssds import cli
+
+        with patch.object(cli, "ssds_home", return_value=self.home.root):
+            lifecycle = cli.Composition("demo", self.product).admission()
         before = len(self.entries())
         for name, admission in (
                 ("observe_only", observe_only(self.home.root, "demo", self.trees, self.product, None, shadow_boundary)),
-                ("retire_shadow.py", retire.admission(self.home, "demo", self.product)),
+                ("admission lifecycle", lifecycle),
                 ("the fixture default", self.admission)):
             for kind, fields in (("REPOSITORY_IDENTITY", {"repositories": [GIT_B]}),
                                  ("PROJECT_FORK", fork(repositories=[]))):

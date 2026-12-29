@@ -346,7 +346,7 @@ class Workspaces(StorageSweep, h4b1.Workspaces):
 
     test_a_request = None
     test_a_recovery = None
-    owners = ("cli:Composition.prepare",)
+    owners = ("cli:Composition.prepare", "cli:Composition._private_preparation")
     only = frozenset({"write", "fsync"})
 
 

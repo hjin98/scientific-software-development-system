@@ -3,17 +3,37 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from ssds.core.api.v1 import canonical_json
 
-from .qualification import INCIDENT_UNCERTAIN, IncidentVerdict, decode_json
 from .read import LedgerEntry
 from .schema import TIMESTAMP_RE, is_digest, is_int, is_unit, list_of, one_of, optional, shape
 from .signatures import verify_sshsig
 
 INCIDENT_DOMAIN = b"ssds incident v1\n"
 INCIDENT_NAMESPACE = "ssds-incident"
+
+
+
+INCIDENT_UNCERTAIN = "whether an incident is open cannot be told now"
+
+
+@dataclass(frozen=True)
+class IncidentVerdict:
+    """The open files, the first lapse marks owed, and the line for a reader."""
+
+    open_files: tuple[tuple[str | None, str], ...]
+    lapses: tuple[str, ...]
+    message: str | None
+
+    @property
+    def view(self) -> dict[str, Any] | None:
+        if self.message is None:
+            return None
+        return {"message": self.message, "files": [{"digest": digest, "reason": reason}
+                                                   for digest, reason in self.open_files]}
 
 
 def is_file_digest(value: Any) -> bool:
@@ -29,20 +49,55 @@ _OPEN = shape({**_COMMON, "incident": one_of("OPEN"), "exposed": lambda v: _TEXT
 _CLOSE = shape({**_COMMON, "incident": one_of("CLOSE"), "opening": is_file_digest, "replaces": list_of(is_file_digest),
                 "outcome": one_of("ROTATED", "RETIRED", "ERROR"), "record": optional(_ENTRY), "account": _TEXTS,
                 "document": optional(is_digest)})
-_ENVELOPE = shape({"body": lambda v: _OPEN(v) or _CLOSE(v), "signature": lambda v: isinstance(v, str)})
 
 
-def _record(data: bytes) -> tuple[dict, str] | None:
+def incident_body(body: Any) -> bool:
+    """The closed body grammar shared by intake and verdict."""
+
+    return _OPEN(body) or (_CLOSE(body) and len(set(body["replaces"])) == len(body["replaces"]))
+
+
+def incident_message(body: dict) -> bytes:
+    return INCIDENT_DOMAIN + canonical_json(body)
+
+
+def incident_signature(body: dict, signature: str, humans: dict[str, str]) -> bool:
+    key = humans.get(body["actor"])
+    return key is not None and verify_sshsig(key, incident_message(body), signature, namespace=INCIDENT_NAMESPACE)
+
+
+def incident_entry(entries: Sequence[LedgerEntry] | None, identity: dict) -> LedgerEntry | None:
+    p = identity["position"]
+    if entries is not None and p < len(entries) and entries[p].digest == identity["digest"]:
+        return entries[p]
+    return None
+
+
+def closing_record(body: dict, entries: Sequence[LedgerEntry] | None) -> bool:
+    outcome, reference = body["outcome"], body["record"]
+    if reference is None:
+        return outcome != "RETIRED"
+    record = incident_entry(entries, reference)
+    kind = {"ROTATED": "REDACTION_NOTICE", "RETIRED": "LINEAGE_RETIREMENT"}.get(outcome)
+    return (kind is not None and record is not None and record.position <= body["entry"]["position"]
+            and (record.lifecycle or {}).get("kind") == kind)
+
+
+_ENVELOPE = shape({"body": incident_body, "signature": lambda v: isinstance(v, str)})
+
+
+def incident_record(data: bytes | str) -> tuple[dict, str] | None:
+    from .qualification import decode_json
+
+    if isinstance(data, str):
+        return None
     try:
         value = decode_json(data)
         if not _ENVELOPE(value) or canonical_json(value) != data:
             return None
     except (ValueError, RecursionError):
         return None
-    body = value["body"]
-    if body["incident"] == "CLOSE" and len(set(body["replaces"])) != len(body["replaces"]):
-        return None
-    return body, value["signature"]
+    return value["body"], value["signature"]
 
 
 def incident_verdict(files: Iterable[tuple[str | None, bytes | str]], marks: set[str], ledger_id: str,
@@ -51,12 +106,6 @@ def incident_verdict(files: Iterable[tuple[str | None, bytes | str]], marks: set
                      retired: bool = False, retirement_complete: bool = False) -> IncidentVerdict:
     """Judge the bytes and read failures of one look. Without an admitted prefix, a closing can only tentatively hold."""
 
-    def at(identity: dict) -> LedgerEntry | None:
-        p = identity["position"]
-        if admitted is not None and p < len(admitted) and admitted[p].digest == identity["digest"]:
-            return admitted[p]
-        return None
-
     compromised = trust_roots(admitted).compromised_humans if admitted else {}
     humans: dict[int, dict[str, str]] = {}
 
@@ -64,9 +113,7 @@ def incident_verdict(files: Iterable[tuple[str | None, bytes | str]], marks: set
         p = anchor.position
         if p not in humans:
             humans[p] = trust_roots(admitted[: p + 1]).humans
-        key = humans[p].get(body["actor"])
-        return key is not None and verify_sshsig(key, INCIDENT_DOMAIN + canonical_json(body), signature,
-                                                namespace=INCIDENT_NAMESPACE)
+        return incident_signature(body, signature, humans[p])
 
     records, opens, holding, reasons, lapses, unreadable = {}, set(), {}, {}, [], []
     for digest, data in files:
@@ -76,7 +123,7 @@ def incident_verdict(files: Iterable[tuple[str | None, bytes | str]], marks: set
             else:
                 reasons[digest] = data
             continue
-        parsed = _record(data)
+        parsed = incident_record(data)
         if parsed is None:
             reasons[digest] = "damaged incident file"
             continue
@@ -84,7 +131,7 @@ def incident_verdict(files: Iterable[tuple[str | None, bytes | str]], marks: set
         records[digest] = (body, signature)
 
     for digest, (body, signature) in records.items():
-        anchor = at(body["entry"])
+        anchor = incident_entry(admitted, body["entry"])
         local = body["ledger_id"] == ledger_id and body["genesis_digest"] == genesis
         if body["incident"] == "OPEN":
             intact = anchor is None or signed(anchor, body, signature)
@@ -100,14 +147,8 @@ def incident_verdict(files: Iterable[tuple[str | None, bytes | str]], marks: set
             reasons[digest] = "closing has lapsed"
             continue
 
-        outcome, reference = body["outcome"], body["record"]
-        record = at(reference) if reference is not None else None
-        kind = {"ROTATED": "REDACTION_NOTICE", "RETIRED": "LINEAGE_RETIREMENT"}.get(outcome)
-        record_ok = (outcome != "RETIRED" if reference is None else
-                     kind is not None and record is not None and record.position <= body["entry"]["position"]
-                     and (record.lifecycle or {}).get("kind") == kind)
-        if admitted is None or (anchor is not None and record_ok and body["actor"] not in compromised
-                                and signed(anchor, body, signature)):
+        if admitted is None or (anchor is not None and closing_record(body, admitted)
+                                and body["actor"] not in compromised and signed(anchor, body, signature)):
             holding[digest] = body
         else:
             reasons[digest] = "closing does not hold at the admitted head"

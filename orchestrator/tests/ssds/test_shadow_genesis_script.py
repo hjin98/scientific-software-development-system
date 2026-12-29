@@ -18,7 +18,6 @@ from pathlib import Path
 from ._fixtures import commit, git, human_key, init_repo
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "shadow_genesis.py"
-RETIRE = SCRIPT.with_name("retire_shadow.py")
 MANIFEST = '''schema = 1
 
 [[unit]]
@@ -125,21 +124,30 @@ class ShadowGenesisScript(unittest.TestCase):
 
         before = git(self.repo, "for-each-ref"), git(self.repo, "status", "--porcelain", "--ignored")
         self.admitted()
-        prepared = self.run_script("prepare", "--public-key", str(self.public), ledger="demo-2")
+        new_key, _ = human_key(self.private.parent, "successor")
+        prepared = self.run_script("prepare", "--public-key", str(new_key.with_suffix(".pub")), ledger="demo-2")
         message = Path(re.search(r"approval message:\s+(\S+)", prepared.stdout).group(1))
-        subprocess.run(["ssh-keygen", "-q", "-Y", "sign", "-f", str(self.private), "-n", "ssds", str(message)],
+        subprocess.run(["ssh-keygen", "-q", "-Y", "sign", "-f", str(new_key), "-n", "ssds", str(message)],
                        check=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
         self.assertEqual(self.run_script("admit", "--signature", str(message) + ".sig", ledger="demo-2").returncode, 0)
 
-        prepared = self.run_script("prepare", "--public-key", str(self.public), "--successor", "demo-2",
-                                   script=RETIRE)
+        from ssds.ledger.read import human_key_id
+
+        def lifecycle(*args):
+            return subprocess.run([sys.executable, "-c", "from ssds.cli import main; raise SystemExit(main())",
+                                   "admission", "lifecycle", "--ledger", "demo", "--repository", str(self.repo), *args],
+                                  capture_output=True, text=True, env=self.env, timeout=240, check=False)
+
+        prepared = lifecycle("LINEAGE_RETIREMENT", "--actor", human_key_id(self.public.read_text()),
+                             "--successor", "demo-2")
         self.assertEqual(prepared.returncode, 0, prepared.stdout + prepared.stderr)
-        message = Path(re.search(r"approval message:\s+(\S+)", prepared.stdout).group(1))
+        directory = Path(prepared.stdout.split("prepared in ")[1].splitlines()[0])
+        message = directory / "request-message.txt"
         subprocess.run(["ssh-keygen", "-q", "-Y", "sign", "-f", str(self.private), "-n", "ssds", str(message)],
                        check=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
-        retired = self.run_script("admit", "--signature", str(message) + ".sig", script=RETIRE)
+        retired = lifecycle("--admit", str(directory))
         self.assertEqual(retired.returncode, 0, retired.stdout + retired.stderr)
-        self.assertIn("qualification:     RETIRED", retired.stdout)
+        self.assertIs(json.loads(retired.stdout)["retirement_at_quorum"], True)
         chain = read_chain(self.home / "ledgers" / "demo.git", "demo")
         successor = read_chain(self.home / "ledgers" / "demo-2.git", "demo-2").entries[0].digest
         self.assertEqual(chain.entries[-1].lifecycle["fields"]["successor"],
@@ -148,7 +156,7 @@ class ShadowGenesisScript(unittest.TestCase):
         self.assertEqual((statement.body["last_position"], statement.body["successor_ledger_id"]), (1, "demo-2"))
         code, report = self.report()
         self.assertEqual((code, report["qualification"], report["current_assertion"]), (1, "RETIRED", False))
-        again = self.run_script("admit", "--signature", str(message) + ".sig", script=RETIRE)
+        again = lifecycle("--admit", str(directory))
         self.assertEqual(again.returncode, 1, "nothing is appended to a retired ledger")
         self.assertEqual(len(read_chain(self.home / "ledgers" / "demo.git", "demo").entries), 2)
         self.assertEqual((git(self.repo, "for-each-ref"), git(self.repo, "status", "--porcelain", "--ignored")), before,

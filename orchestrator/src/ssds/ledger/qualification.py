@@ -26,6 +26,9 @@ from typing import Any
 
 from ssds.core.api.v1 import canonical_json
 
+from .incidents import (INCIDENT_NAMESPACE, INCIDENT_UNCERTAIN, IncidentVerdict, closing_record, incident_body,
+                        incident_entry, incident_message, incident_record, incident_signature, incident_verdict,
+                        is_file_digest)
 from .read import (HARDENED, WITNESS_HISTORY_BOUND, WITNESS_TIMEOUT, Chain, ChainRejected, LedgerEntry, WitnessDeadline, WitnessGitUnavailable,
                    WitnessMetadata, WitnessUnreachable, _WITNESS_REF, _Objects, entry_digest, git_environment, is_digest,
                    is_unit, ledger_head, witness_cause, witness_git, witness_git_error, witness_preflight, witness_ref,
@@ -952,25 +955,6 @@ def publish_private(path: Path, data: bytes) -> None:
         os.close(directory)
 
 
-INCIDENT_UNCERTAIN = "whether an incident is open cannot be told now"
-
-
-@dataclass(frozen=True)
-class IncidentVerdict:
-    """The open files, the first lapse marks owed, and the line for a reader."""
-
-    open_files: tuple[tuple[str | None, str], ...]
-    lapses: tuple[str, ...]
-    message: str | None
-
-    @property
-    def view(self) -> dict[str, Any] | None:
-        if self.message is None:
-            return None
-        return {"message": self.message, "files": [{"digest": digest, "reason": reason}
-                                                   for digest, reason in self.open_files]}
-
-
 @dataclass(frozen=True)
 class Qualification:
     state: str
@@ -1487,17 +1471,12 @@ class Home:
         self.check_ledger_id(ledger_id)
         return self.root / "state" / ledger_id / "incidents"
 
-    def incident_verdict(self, chain: Chain, held: Qualification, trust_roots: Callable,
-                         reports: Mapping = (), statements: Mapping = (), *, pin: PinnedGenesis | None = None,
-                         directory: Path | None = None) -> IncidentVerdict | None:
-        """The files as seen at this qualification. A qualifying caller reads it under the mark's lock."""
+    def incident_files(self, directory: Path):
+        """The name, byte digest and contents (or read failure) of each incident file, and the lapse marks."""
 
-        from .incidents import incident_verdict, is_file_digest
-
-        directory = directory or self.incident_directory(chain.ledger_id)
         mode = _mode(directory)
         if mode is None:
-            return None
+            return (), set()
         if not stat.S_ISDIR(mode):
             raise HomeRefused(f"{directory} is not an incident directory")
         files, marks = [], set()
@@ -1516,7 +1495,7 @@ class Home:
         def contents():
             for path, reason in files:
                 if path is None:
-                    yield None, reason
+                    yield None, None, reason
                     continue
                 try:
                     data = read_whole(path, JSON_BYTES)
@@ -1527,20 +1506,24 @@ class Home:
                             with os.fdopen(descriptor, "rb") as stream:
                                 if stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
                                     digest = hashlib.file_digest(stream, "sha256").hexdigest()
-                                    yield digest, "incident file exceeds the JSON bound"
+                                    yield path.name, digest, "incident file exceeds the JSON bound"
                                     continue
                         except OSError:
                             pass
-                    yield None, "incident file cannot be read"
+                    yield path.name, None, "incident file cannot be read"
                 else:
-                    yield hashlib.sha256(data).hexdigest(), data
+                    yield path.name, hashlib.sha256(data).hexdigest(), data
 
-        readable = readable_ledger(chain, pin)
-        genesis = chain.entries[0].digest if readable else pin.digest if pin else None
-        head, complete = held.head, False
-        if held.state == "RETIRED" and readable:
+        return contents(), marks
+
+    def incident_prefix(self, chain: Chain, held: Qualification, reports: Mapping, statements: Mapping,
+                        seen: HighWaterMark | None, pin: PinnedGenesis | None) -> tuple:
+        """The admitted entries for an incident, and whether retirement is held at quorum."""
+
+        head, complete = held.head if held.current else None, False
+        if held.state == "RETIRED" and readable_ledger(chain, pin):
             keys = host_keys(chain)
-            beneath = qualify_segments(chain, reports or {}, keys, self.high_water(chain.ledger_id).get())
+            beneath = qualify_segments(chain, reports or {}, keys, seen)
             if beneath.current and beneath.head <= chain.readable_through:
                 head = beneath.head
                 prefix = replace(chain, entries=chain.entries[: head + 1])
@@ -1549,9 +1532,34 @@ class Home:
                     bodies = Counter(canonical_json(s.body) for w, s in dict(statements).items()
                                      if w in model.witnesses and retires(s, chain.ledger_id, keys))
                     complete = max(bodies.values(), default=0) >= model.q_a
-        admitted = chain.entries[: head + 1] if head is not None else None
-        return incident_verdict(contents(), marks, chain.ledger_id, genesis, admitted, trust_roots,
-                                retired=held.state == "RETIRED", retirement_complete=complete)
+        return (chain.entries[: head + 1] if head is not None else None), complete
+
+    def incident_verdict(self, chain: Chain, held: Qualification, trust_roots: Callable,
+                         reports: Mapping = (), statements: Mapping = (), *, pin: PinnedGenesis | None = None,
+                         directory: Path | None = None) -> IncidentVerdict | None:
+        """The files as seen at this qualification. A qualifying caller reads it under the mark's lock."""
+
+        directory = directory or self.incident_directory(chain.ledger_id)
+        if _mode(directory) is None:
+            return None
+        files, marks = self.incident_files(directory)
+        genesis = chain.entries[0].digest if readable_ledger(chain, pin) else pin.digest if pin else None
+        seen = self.high_water(chain.ledger_id).get() if held.state == "RETIRED" else None
+        admitted, complete = self.incident_prefix(chain, held, reports, statements, seen, pin)
+        return incident_verdict(((d, data) for _, d, data in files), marks, chain.ledger_id, genesis,
+                                admitted, trust_roots, retired=held.state == "RETIRED", retirement_complete=complete)
+
+    def publish_incident(self, ledger_id: str, digest: str, data: bytes) -> None:
+        """Publish one signed file. Sync the folder's parent on retry too, in case the first sync failed."""
+
+        directory = self.incident_directory(ledger_id)
+        directory.mkdir(mode=0o700, exist_ok=True)
+        descriptor = os.open(directory.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+        publish_private(directory / (digest + ".json"), data)
 
     def settle(self, ledger_id: str, chain: Chain, seen: HighWaterMark | None, held: Qualification,
                trust_roots: Callable | None = None, reports: Mapping = (), statements: Mapping = (),

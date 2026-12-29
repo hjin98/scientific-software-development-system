@@ -129,23 +129,21 @@ class TheGuard(Guard, _requests()):
     """GR9 amended: refused on every production composition; the opt-in is per kind and passes the entry policy."""
 
     def test_every_production_constructor_refuses_it(self) -> None:
-        import importlib.util
-        from pathlib import Path
-
         from ssds.admission.engine import EntryInvalid
         from ssds.admission.request import observe_only, shadow_boundary
 
-        scripts = Path(__file__).resolve().parents[2] / "scripts"
-        spec = importlib.util.spec_from_file_location("retire_shadow_6b", scripts / "retire_shadow.py")
-        retire = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(retire)
+        from unittest.mock import patch
+        from ssds import cli
+
+        with patch.object(cli, "ssds_home", return_value=self.home.root):
+            lifecycle = cli.Composition("demo", self.product).admission()
         from unittest import mock
 
         from ssds.admission.engine import Admission
 
         before = len(self.entries())
         for name, admission in (
-                ("retire_shadow.py", retire.admission(self.home, "demo", self.product)),
+                ("admission lifecycle", lifecycle),
                 ("observe_only", observe_only(self.home.root, "demo", self.trees, self.product, None, shadow_boundary)),
                 ("the fixture default", self.admission)):
             with self.subTest(name):
