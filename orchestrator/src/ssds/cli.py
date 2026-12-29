@@ -12,6 +12,7 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import json
+import os
 import time
 from collections import OrderedDict
 from collections.abc import Iterable, Iterator
@@ -33,7 +34,7 @@ from ssds.interface.commands import make_commands
 from ssds.interface.operations import Refused, Session, qualified
 from ssds.dispatcher import CollectionRefused, Collector, DispatcherHome, Issuer, Journal, JournalCorrupt, Workspaces, observe
 from ssds.core.api.v1 import canonical_json
-from ssds.ledger.qualification import (JSON_BYTES, UNREADABLE, HighWaterMark, Home, HomeRefused, PinnedGenesis, Qualification,
+from ssds.ledger.qualification import (JSON_BYTES, IncidentVerdict, UNREADABLE, HighWaterMark, Home, HomeRefused, PinnedGenesis, Qualification,
                                        WitnessSpec, decode_json, deployment_shown, read_whole, witness_object)
 from ssds.ledger.read import CONTROL_RE, ChainRejected, read_chain, with_id
 
@@ -325,10 +326,11 @@ class HomeAccess:
     def high_water(self) -> HighWaterMark | None:
         return self.home.high_water(self.ledger_id).get()
 
-    def settle(self, chain, seen: HighWaterMark | None, held: Qualification) -> bool:
+    def settle(self, chain, seen: HighWaterMark | None, held: Qualification, reports=(), statements=(),
+               pin: PinnedGenesis | None = None) -> bool | IncidentVerdict:
         if held.current and (seen != HighWaterMark(held.head, held.head_digest) or self.pinned() is None):
             self.home.check(self.ledger_id)  # the whole home again, before the mark or the pin is written (SD-59)
-        return self.home.settle(self.ledger_id, chain, seen, held)
+        return self.home.settle(self.ledger_id, chain, seen, held, trust_roots, reports, statements, pin)
 
     def ancestry(self):
         """The ledger repository's commit graph: genesis imports its baseline and every absorption its observed
@@ -603,7 +605,14 @@ class Composition:
         report["position"] = position
         if failure is not None:
             report["refused"] = f"{status}; {failure}"
+        report["incident"] = self.incident()
         return report
+
+    def incident(self) -> dict | None:
+        if not os.path.lexists(self.access.home.incident_directory(self.access.ledger_id)):
+            return None
+        held = qualified(self.access)[-1]
+        return held.incident.view if held.incident is not None else None
 
     # -- records-only requests (step 10c; reading F121) ---------------------------------------------------------
 
@@ -958,8 +967,9 @@ def dispatcher_serve(ledger: str = typer.Option(..., "--ledger", help="the ledge
             if (handoff_task is None) == (collect_result is None) or observed_ref is None or governed_repository is None:
                 raise Refused("supply one collection operation, --observed-ref and --governed-repository")
             report = composition.dispatcher_collection(observed_ref, governed_repository, handoff_task, collect_result)
+            report["incident"] = composition.incident()
     except COLLECTION_REFUSALS as exc:
-        typer.echo(json.dumps({"refused": str(exc)}, indent=2, sort_keys=True))
+        typer.echo(json.dumps({"refused": str(exc), "incident": None}, indent=2, sort_keys=True))
         raise typer.Exit(1) from None
     typer.echo(json.dumps(report, indent=2, sort_keys=True))
     raise typer.Exit(1 if "withheld" in report or report.get("collection") == "REJECT" else 0)
@@ -984,10 +994,17 @@ def admission_serve(ledger: str = typer.Option(..., "--ledger", help="the ledger
     descends from the last observation (SD-64). A ledger holding such an absorption would carry a CRITICAL
     LATE_PUBLICATION integrity finding (catalogue §22.2), answered by a human decision (§22.3)."""
 
+    composition = None
     try:
-        report = Composition(ledger, repository).serve(observed_ref, rebind_observed_ref)
+        composition = Composition(ledger, repository)
+        report = composition.serve(observed_ref, rebind_observed_ref)
     except PASS_REFUSALS as exc:
-        typer.echo(json.dumps({"refused": str(exc)}, indent=2, sort_keys=True))
+        incident = None
+        if composition is not None and not isinstance(exc, HomeRefused) \
+                and not isinstance(exc.__cause__, (HomeRefused, OSError)):
+            with contextlib.suppress(*PASS_REFUSALS, ChainRejected):
+                incident = composition.incident()
+        typer.echo(json.dumps({"refused": str(exc), "incident": incident}, indent=2, sort_keys=True))
         raise typer.Exit(1) from None
     typer.echo(json.dumps(report, indent=2, sort_keys=True))
     if "refused" in report:

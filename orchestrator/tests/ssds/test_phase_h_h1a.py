@@ -588,7 +588,7 @@ class Races(DemoLedger):
     def test_the_compare_and_swap_alone_would_append_there(self) -> None:
         """R24-B3's control."""
 
-        with mock.patch.object(Admission, "_still_held"):
+        with mock.patch.object(Admission, "_still_held", return_value=(None, None)):
             before, why = self.moved_back()
         self.assertIn("is appended but", why)
         self.assertNotEqual(self.ref(), before)

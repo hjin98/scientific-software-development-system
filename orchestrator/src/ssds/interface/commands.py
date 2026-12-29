@@ -69,6 +69,8 @@ def make_commands(connect: Connect) -> tuple[CommandInfo, ...]:
         """A derived obligation's brief at the presented head, labeled NOT ISSUED."""
 
         answer = _answer(lambda: connect(ledger, repository.resolve()).open(obligation))
+        if text and answer["incident"] is not None:
+            typer.echo(answer["incident"]["message"], err=True)
         if text and answer["answer"] is not None:
             typer.echo(answer["answer"]["text"])
         else:

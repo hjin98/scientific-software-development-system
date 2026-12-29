@@ -28,12 +28,12 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from ssds import derivation
-from ssds.ledger.qualification import (SETTLE_ATTEMPTS, Chain, ChainRejected, HighWaterMark, Home, PinnedGenesis,
+from ssds.ledger.qualification import (SETTLE_ATTEMPTS, IncidentVerdict, Chain, ChainRejected, HighWaterMark, Home, PinnedGenesis,
                                        Qualification, StateRefused, WitnessSpec, asked, currentness,
                                        deployment_shown, gate_qualification_receipt, qualify_gate_receipt, same_ledger)
 from ssds.core.api.v1 import canonical_json
 
-from .render import Doctrine, Renderer, gate_core_display
+from .render import INCIDENT_OWED, Doctrine, Renderer, gate_core_display
 
 
 class Refused(ValueError):
@@ -82,7 +82,7 @@ def prepare_gate_decision(presented: Any, record: dict) -> tuple[dict, dict[str,
         hits = [row["digest"] for row in gate_core_display(w.s, core) if row.get("check") == "HIT"]
         if hits:
             raise Refused("gate showing refused before retention: retained object " + ", ".join(hits)
-                          + " hits the §24.1 check; a §24.2 human-gated security incident is owed")
+                          + f" hits the §24.1 check; {INCIDENT_OWED}")
     else:
         core = derivation.gate_preview(w, gate, presented.head)
         minimum = derivation.gate_preview_basis(core)
@@ -115,7 +115,8 @@ class LedgerAccess(Protocol):
         """The commit-graph reader over the ledger repository that publication classification reads (§22.2;
         reading F119)."""
 
-    def settle(self, chain: Any, seen: HighWaterMark | None, held: Qualification) -> bool:
+    def settle(self, chain: Any, seen: HighWaterMark | None, held: Qualification, reports: Mapping,
+               statements: Mapping, pin: PinnedGenesis | None) -> bool | IncidentVerdict:
         """Whether ``held``, read from ``chain`` with the mark ``seen``, still stands, a current head being kept as the
         mark and its genesis pinned (``Home.settle``, the Ledger Store's owner of it)."""
 
@@ -150,6 +151,11 @@ class Presented:
         return self.workflow is not None and not self.withheld
 
     @property
+    def incident(self) -> dict[str, Any] | None:
+        verdict = self.qualification.incident if self.qualification is not None else None
+        return verdict.view if verdict is not None else None
+
+    @property
     def head(self) -> dict[str, Any]:
         """The head an answer names (§16.2, §23.4)."""
 
@@ -182,8 +188,12 @@ def qualified(access: LedgerAccess) -> tuple[Any, dict[str, Any], dict[str, Any]
         if rejected is not None:
             if held.state != "RETIRED":
                 raise rejected
-            return chain, reports, statements, mark, held
-        if access.settle(chain, mark, held):
+            incident = access.home.incident_verdict(chain, held, derivation.trust_roots, reports, statements, pin=pin)
+            return chain, reports, statements, mark, dataclasses.replace(held, incident=incident)
+        kept = access.settle(chain, mark, held, reports, statements, pin)
+        if kept:
+            if isinstance(kept, IncidentVerdict):
+                held = dataclasses.replace(held, incident=kept)
             shown = chain if same_ledger(chain, pin) or held.state == "INTEGRITY_HALT" else Chain(access.ledger_id, ())
             return shown, reports, statements, mark, held
     raise StateRefused(f"ledger {access.ledger_id} kept moving while it was read; ask again")
@@ -228,7 +238,7 @@ class Session:
         self.presented = present(access, trees, parents)
 
     def _answer(self, query: str, answer: Any) -> dict[str, Any]:
-        return {"query": query, "head": self.presented.head, "answer": answer}
+        return {"query": query, "head": self.presented.head, "answer": answer, "incident": self.presented.incident}
 
     def status(self) -> dict[str, Any]:
         """The ledger's qualification, the current assertion and the derived subjects and obligations."""
@@ -236,7 +246,7 @@ class Session:
         p = self.presented
         out: dict[str, Any] = {"ledger_id": p.ledger_id, "entries": p.entries, "qualification": p.state, "head": p.head,
                                "current_assertion": p.current, "assertion_withheld": list(p.withheld),
-                               "witness_set": p.witness_set}
+                               "witness_set": p.witness_set, "incident": p.incident}
         if p.qualification is not None:
             out.update(provisional=p.qualification.provisional, critical=list(p.qualification.critical))
         if p.workflow is None:
@@ -317,7 +327,8 @@ class Session:
         brief = Renderer(at, head, self.doctrine, {"task_id": task_id, "route": envelope["route"]}).brief(found)
         if envelope.get("brief") is not None and brief.digest != envelope["brief"]:
             raise Refused(f"{task_id}'s brief renders to {brief.digest}, not the {envelope['brief']} it was issued")
-        return {"query": "open", "task": task_id, "head": head, "answer": brief.to_json()}
+        return {"query": "open", "task": task_id, "head": head, "answer": brief.to_json(),
+                "incident": self.presented.incident}
 
     def read_task(self, task_id: str, ref: str, tasks: TaskAccess) -> dict[str, Any]:
         """Content at the task's basis, the read recorded in its basis (§16.4)."""
@@ -335,7 +346,7 @@ class Session:
         else:
             raise Refused(f"{ref} is neither a unit nor a path at {task_id}'s basis")
         tasks.record_read(task_id, read)
-        return {"query": "read", "task": task_id, "head": head, "answer": answer}
+        return {"query": "read", "task": task_id, "head": head, "answer": answer, "incident": self.presented.incident}
 
     def changed_since_basis(self, task_id: str, tasks: TaskAccess, units: list[str] | None = None) -> dict[str, Any]:
         """``ask(changed)`` for a task: since its basis, over its work's subjects unless ``units`` are named."""

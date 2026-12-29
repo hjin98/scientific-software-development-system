@@ -422,6 +422,8 @@ DURABLE = _lines("""
         test_phase_h_h4b2.Settled, test_phase_h_h2c.Crashes.test_a_restore, test_phase_h_h2c.Crashes.test_a_record
     B4 | ledger.restore:_sync | os.fsync | the folder after each of them, no boundary (H4R6) | -
     B1 | ledger.qualification:Home.settle | publish_private | genesis.json, the pin | GenesisAdmission
+    B1 | ledger.qualification:Home.settle | publish_private, .unlink | first lapse mark and failed publication cleanup | \
+        test_phase_h_h5a.Marks.test_failed_first_mark_refuses_and_does_not_rewrite_an_older_mark
     B2 | ledger.qualification:HighWaterStore.advance | publish_private | high-water.json, the mark | EntryAlone
     B3 | ledger.qualification:publish_private | .mkdir, os.open, write_all, os.fsync x2, os.replace, .unlink | \
         operator state, replaced whole | EntryAlone
