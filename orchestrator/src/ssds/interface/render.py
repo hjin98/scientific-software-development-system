@@ -143,7 +143,8 @@ def _json(value: Any) -> str:
 
 #: C1 addendum §4.3 (SD-285): what a view states for retained bytes it does not show.
 GATE_UNCHECKED = "retained bytes not shown: §24.1 entry check not established"
-GATE_HIT = "retained bytes not shown: §24.1 check hit; a §24.2 human-gated security incident is owed"
+INCIDENT_OWED = "a §24.2 human-gated security incident is owed (ssds admission incident open)"
+GATE_HIT = f"retained bytes not shown: §24.1 check hit; {INCIDENT_OWED}"
 GATE_OVERSIZE = "retained bytes not shown: the object is over the bound of one object of a request (§25.4)"
 GATE_HIT_OVERSIZE = f"{GATE_HIT}; {GATE_OVERSIZE.partition(': ')[2]}"
 #: The label separating displayed bytes from the signed ``ssds-gate-core/1`` (§4.3).

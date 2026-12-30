@@ -6,7 +6,6 @@ The counts describe write attempts at H4R6 boundaries, including the cut at the 
 
 from __future__ import annotations
 
-import contextlib
 import json
 import os
 import re
@@ -17,12 +16,11 @@ import sys
 import tempfile
 import time
 import unittest
-from argparse import Namespace
 from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
-from ssds.admission.engine import Admission, AdmissionHalted
+from ssds.admission.engine import Admission, AdmissionHalted, EntryInvalid
 from ssds.admission.genesis import AdmissionHome, host_key
 from ssds.admission.publish import Publisher
 from ssds.admission.request import PublicationWaiting, request_id
@@ -44,10 +42,10 @@ from ssds.ledger.append import append_entry, write_checkpoint
 from ssds.ledger.qualification import FileWitness, Home, checkpoint_message
 from ssds.ledger.read import ledger_ref, read_chain, transformation_id, with_id
 
-from scripts import retire_shadow
+from ssds import cli
 
 from ._cuts import DURABLE, Effect
-from ._fixtures import approve, entry, git, init_repo, sshsig
+from ._fixtures import approve, entry, git, human_key, init_repo, sshsig
 from . import test_gate_lift_l5d as checks
 from . import test_gate_lift_l3c as plan_fixture
 from . import test_gate_lift_l9e as dispatcher_pass
@@ -285,46 +283,44 @@ class Issue(CollectionFixture):
 
 
 class RetirementWorkspace(LedgerFixture):
-    """B7, fixture retirement script and actual lifecycle admission."""
+    """B8, atomic preparation and actual lifecycle admission."""
 
     def test_old_message_signature_does_not_approve_new_record(self) -> None:
         current = self.ledger(name="demo")
-        self.ledger(name="old-successor")
-        self.ledger(name="new-successor")
-        args = Namespace(repository=self.product, ledger_id=current.name, public_key=self.private.with_suffix(".pub"),
-                         successor="old-successor")
-        record = self.home.workspace_file(current.name, "retirement.json")
-        message = self.home.workspace_file(current.name, "retirement-message.txt")
-        with (open(os.devnull, "w") as sink,
-              mock.patch.object(retire_shadow, "ssds_home", return_value=self.home.root),
-              contextlib.redirect_stdout(sink)):
-            self.assertEqual(retire_shadow.prepare(args), 0)
-            old_message = message.read_bytes()
-            self.assertEqual(json.loads(record.read_bytes())["fields"]["successor"]["ledger_id"], "old-successor")
-            signature = self.root / "retirement.sig"
-            signature.write_text(sshsig(self.private, old_message))
+        private, public = human_key(self.root, "successor")
+        with mock.patch.multiple(self, private=private, public=public):
+            self.ledger(name="old-successor")
+            self.ledger(name="new-successor")
+
+        def prepare(successor):
+            return composition.prepare_lifecycle("LINEAGE_RETIREMENT", self.human(), None, successor, None)[0]
+
+        with mock.patch.object(cli, "ssds_home", return_value=self.home.root):
+            composition = cli.Composition(current.name, self.product)
+            old = prepare("old-successor")
+            old_message = (old / "request-message.txt").read_bytes()
+            self.assertEqual(json.loads((old / "record.json").read_bytes())["fields"]["successor"]["ledger_id"],
+                             "old-successor")
+            old_signature = sshsig(self.private, old_message)
             old_tip = current.ref
-            args.successor = "new-successor"
-            args.signature = signature
-            write = AdmissionHome.write_workspace
-
-            def interrupted(home, ledger_id, name, data):
-                if name == "retirement-message.txt":
-                    raise InterruptedError("between the record and its message")
-                return write(home, ledger_id, name, data)
-
-            with mock.patch.object(AdmissionHome, "write_workspace", interrupted),                     self.assertRaisesRegex(InterruptedError, "between the record"):
-                retire_shadow.prepare(args)
+            with mock.patch("ssds.dispatcher.home.os.rename", side_effect=InterruptedError("before the folder is placed")):
+                with self.assertRaisesRegex(InterruptedError, "before the folder"):
+                    prepare("new-successor")
+            self.assertEqual(list(old.parent.iterdir()), [old])
+            self.assertEqual((old / "request-message.txt").read_bytes(), old_message)
+            new = prepare("new-successor")
+            record, message = new / "record.json", new / "request-message.txt"
             self.assertEqual(json.loads(record.read_bytes())["fields"]["successor"]["ledger_id"], "new-successor")
-            self.assertEqual(message.read_bytes(), old_message)
+            self.assertNotEqual(message.read_bytes(), old_message)
             self.assertEqual([path.stat().st_mode & 0o777 for path in (record, message)], [0o600, 0o600])
-            self.assertEqual(retire_shadow.admit(args), 1)
+            signature = new / "request-message.txt.sig"
+            signature.write_text(old_signature)
+            with self.assertRaisesRegex(EntryInvalid, "verifying approval"):
+                composition.admit_lifecycle(new)
             self.assertEqual(current.ref, old_tip)
             self.assertEqual(current.statements(), [])
-            self.assertEqual(retire_shadow.prepare(args), 0)
-            self.assertNotEqual(message.read_bytes(), old_message)
             signature.write_text(sshsig(self.private, message.read_bytes()))
-            self.assertEqual(retire_shadow.admit(args), 0)
+            self.assertIs(composition.admit_lifecycle(new)["retirement_at_quorum"], True)
             self.assertEqual(current.state(), "RETIRED")
             self.assertEqual(git(current.repository, "rev-parse", current.ref + "^1"), old_tip)
 

@@ -371,7 +371,7 @@ def _lines(text: str) -> tuple[Site, ...]:
     return tuple(out)
 
 
-#: Every call in ``src/ssds`` outside ``core/``, and in the two scripts of row B7, that can write (H4R7). The row ``-`` is
+#: Every call in ``src/ssds`` outside ``core/``, and in the script of row B7, that can write (H4R7). The row ``-`` is
 #: none of the inventory's: what the call does instead of a durable write stands in its place.
 DURABLE = _lines("""
     A1 | ledger.qualification:exclusive | .mkdir, os.open | a lock's file and its folder | EntryAlone
@@ -422,6 +422,8 @@ DURABLE = _lines("""
         test_phase_h_h4b2.Settled, test_phase_h_h2c.Crashes.test_a_restore, test_phase_h_h2c.Crashes.test_a_record
     B4 | ledger.restore:_sync | os.fsync | the folder after each of them, no boundary (H4R6) | -
     B1 | ledger.qualification:Home.settle | publish_private | genesis.json, the pin | GenesisAdmission
+    B1 | ledger.qualification:Home.settle | publish_private, .unlink | first lapse mark and failed publication cleanup | \
+        test_phase_h_h5a.Marks.test_failed_first_mark_refuses_and_does_not_rewrite_an_older_mark
     B2 | ledger.qualification:HighWaterStore.advance | publish_private | high-water.json, the mark | EntryAlone
     B3 | ledger.qualification:publish_private | .mkdir, os.open, write_all, os.fsync x2, os.replace, .unlink | \
         operator state, replaced whole | EntryAlone
@@ -441,10 +443,11 @@ DURABLE = _lines("""
     B7 | admission.genesis:AdmissionHome.write_workspace | publish_private | one of its files | GenesisPreparation
     B7 | scripts.shadow_genesis:write_derivation | write_workspace | derivation.json: one whole file by \
         write_workspace, whose cuts GenesisPreparation has | -
-    B7 | scripts.retire_shadow:prepare | write_workspace x2 | retirement.json, then retirement-message.txt: each one \
-        whole file, as above; a cut between them | test_phase_h_h4c.RetirementWorkspace.test_old_message_signature_does_not_approve_new_record
     B8 | cli:Composition.prepare | create_private x2 | a request's workspace | Workspaces
-    B8 | cli:Composition.prepare_recovery | create_private_directory | a recovery's workspace | Workspaces
+    B8 | cli:Composition._private_preparation | create_private_directory | a recovery or incident workspace | Workspaces, \
+        test_phase_h_h4c.RetirementWorkspace
+    B3 | ledger.qualification:Home.publish_incident | .mkdir, os.fsync, publish_private | the signed file and its folder | \
+        test_phase_h_h5b.Incidents.test_publication_failure_is_repeatable
     B8 | dispatcher.home:DispatcherHome.create_private_directory | _directory x2, create_private, os.rename, \
         os.fsync, shutil.rmtree | a folder that is there whole or not | Workspaces
     B6 B8 D | dispatcher.home:DispatcherHome.create_private | _directory, os.open, write_all, os.fsync x2, os.link, \

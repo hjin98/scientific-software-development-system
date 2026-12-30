@@ -248,25 +248,138 @@ of current history even if found again. A loss can undo changes to controls and
 withhold earlier decisions. Review those decisions again or use an authorized
 continuity judgment backed by evidence.
 
+## A security incident
+
+**Rotate or revoke exposed credentials at once.** Work with the security
+owner. Open the incident with a registered human key. Use a label, place, or
+digest for the exposure and keep the sensitive value out of the file.
+
+```sh
+ssds admission incident --ledger "$LEDGER" open --actor "$ACTOR" --exposed "$EXPOSED"
+ssh-keygen -Y sign -f "$KEY" -n ssds-incident "$DIR/request-message.txt"
+ssds admission incident --ledger "$LEDGER" --admit "$DIR"
+ssds admission incident --ledger "$LEDGER" show
+```
+
+For each signing command, set `DIR` to the printed preparation directory and
+read the message before signing. An opening uses the last admitted entry by
+default. If this copy cannot establish it, use `--at` with a readable entry and
+check the warning about what this host can prove.
+
+Reading continues. Admission can finish an interrupted entry or an owed
+publication, absorb a branch move without a request, and admit a key change,
+redaction notice or recovery under its own rules. Other requests stay undecided
+and can be given again after closing. Dispatcher passes stop at the first
+waiting request and keep it in the journal. Retirement ends work on the old
+ledger. An exposed Admission key can still act outside the halt. Use a fresh
+start for that key.
+
+A human chooses the outcome. Inventory the ledger copies, witnesses that hold
+notices, remotes, mirrors, forks, clones, CI and harness caches, host retention
+and backups. Weigh which records and evidence a purge would lose, what future
+judgments need them, and what can be kept privately. A person attests to the
+credential changes, inventory, weighing and document custody.
+
+- **ROTATED.** Keep history. If a notice can name the exposed objects, prepare
+  it with the `REDACTION_NOTICE` command below and set `POSITION` to the admitted
+  notice's entry position. Use a fields file with an `objects` list of stored
+  digests. A notice alone leaves the halt in place.
+- **RETIRED.** Settle the old head first. Use an ordinary start or the applicable
+  recovery above to admit a provisional entry or establish that it was never
+  admitted. If the value sits in protected `main` history, create a new product
+  repository before the new ledger and archive or restrict the old repository.
+  Keep protected history intact. Follow [Begin a ledger](#begin-a-ledger) for a
+  fresh genesis with new human keys and no exposed keys. Carry over no records,
+  judgments or ledger objects. Make each judgment afresh. Once the new ledger
+  qualifies, follow [Retire the ledger](#retire-the-ledger). Send no request to the
+  new ledger until the old retirement statement is held by `q_a` witnesses.
+  If retirement cannot be completed, the stakeholder decides whether the new
+  ledger can start and how every host will be kept from using the old one.
+  A replacement that preserves the old derived state is postponed.
+- **ERROR.** Explain why nothing was exposed.
+
+For an exposed human key, arrange a replacement before declaring the old key
+compromised, especially when it is the only human key. Prepare the appropriate
+`KEY_LIFECYCLE` fields for registration or rotation, then for compromise. Hold
+the observed branch steady while signing either kind of lifecycle record.
+Prepare and sign again if the branch or ledger moves.
+
+```sh
+ssds admission lifecycle KEY_LIFECYCLE --repository "$REPO" --ledger "$LEDGER" \
+  --observed-ref "$BRANCH" --actor "$ACTOR" --fields "$FIELDS"
+ssds admission lifecycle REDACTION_NOTICE --repository "$REPO" --ledger "$LEDGER" \
+  --observed-ref "$BRANCH" --actor "$ACTOR" --fields "$FIELDS"
+ssh-keygen -Y sign -f "$KEY" -n ssds "$DIR/request-message.txt"
+ssds admission lifecycle --repository "$REPO" --ledger "$LEDGER" --admit "$DIR"
+```
+
+Set `OPENING` to the opening file digest shown by the command. For rotation
+with no notice, leave out `--record "$POSITION"`. For retirement use the admitted
+retirement entry's position. Sign and admit the closing using the same
+`ssds-incident` signing and intake commands as for the opening.
+
+```sh
+ssds admission incident --ledger "$LEDGER" close --actor "$ACTOR" --opening "$OPENING" \
+  --outcome ROTATED --record "$POSITION" --account "$ACCOUNT"
+ssds admission incident --ledger "$LEDGER" close --actor "$ACTOR" --opening "$OPENING" \
+  --outcome RETIRED --record "$POSITION" --document "$DOCUMENT"
+ssds admission incident --ledger "$LEDGER" close --actor "$ACTOR" --opening "$OPENING" \
+  --outcome ERROR --account "$ACCOUNT"
+```
+
+Keep the opening and closing. Put the inventory, retention weighing and what
+yields in the account or a private document named by digest. For a fresh start
+this includes continuity, the old derived state, reproducibility, checkpoints
+and confidentiality of copies outside your control. Keep the new ledger
+private until it validates. Retire the old high-water marks after
+confirming quorum.
+Request a purge only after closing. Carry it out only with explicit
+authorization for that operation. Declare old clones invalid for SSDS use and
+include controlled replicas, host garbage collection and backups in the
+request. A fresh start cannot remove leaked copies.
+
+Take the signed opening in through the command on every host that admits work.
+Sign the closing anew on the second host or put it there by hand. Stop all
+SSDS commands on the host before putting a closing or backup in place by
+hand. An append already under way can finish during a hand copy. Back up the
+whole incident directory, including lapse marks. A host without these files
+has no local halt.
+
+A damaged or unreadable file keeps the halt in place. Restore a good copy if
+the bytes cannot be read at all. If a closing has lapsed because its entry was
+lost or its signer was declared compromised, sign a new closing at the last
+admitted entry with a key still in force. Review the proposed replacements
+and supply `--replaces` for a known damaged or lapsed file if needed. A kept
+lapse survives a later recovery that removes its cause.
+
 ## Retire the ledger
 
 ```sh
-python3 orchestrator/scripts/retire_shadow.py --repository "$REPO" --ledger-id "$LEDGER" \
-  prepare --public-key "$KEY.pub" --successor "$SUCCESSOR"
+ssds admission lifecycle LINEAGE_RETIREMENT --repository "$REPO" --ledger "$LEDGER" \
+  --actor "$ACTOR" --successor "$SUCCESSOR"
 ```
 
-Use a successor whose genesis is readable in this home. Set `MESSAGE` to the
-printed approval file. Check the ledger, position, and successor before signing.
+Use a qualified successor in this home with no human key from the old ledger.
+Set `DIR` to the printed preparation directory and `MESSAGE` to its
+`request-message.txt`. Check the ledger, position, and successor before signing.
 
 ```sh
 ssh-keygen -Y sign -f "$KEY" -n ssds "$MESSAGE"
-python3 orchestrator/scripts/retire_shadow.py --repository "$REPO" --ledger-id "$LEDGER" \
-  admit --signature "$MESSAGE.sig"
+ssds admission lifecycle --repository "$REPO" --ledger "$LEDGER" --admit "$DIR"
 ```
 
 Check the successor's state separately. If the old head moved, prepare a fresh
-approval at a settled head. Retirement ends current assertions and new
-admissions. Keep the history.
+approval at a settled head. An admitted record can report
+`retirement_at_quorum: false`. Leave the successor idle, restore contact with
+the old witnesses and run an [ordinary start](#read-the-ledger) on the old ledger
+to finish publication. Confirm that `q_a` old witnesses hold the statement. A reader may report
+`RETIRED` on less evidence. On the old host, with the opening in place and
+before taking in a closing, check `status` too. If it says the end of the
+incident halt cannot be told, keep the successor idle. If quorum cannot be
+restored, take the decision to the stakeholder.
+
+Retirement keeps the historical views and ends admission on the old ledger.
+For an incident, sign the closing before taking any action to purge the history.
 
 ## Limits
 

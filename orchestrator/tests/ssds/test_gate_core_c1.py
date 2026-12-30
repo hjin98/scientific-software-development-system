@@ -251,7 +251,7 @@ class CredentialGenesis(Showing):
             self.prepare()
         message = str(refused.exception)
         self.assertIn(f"before retention: retained object {policy}", message)
-        self.assertIn("§24.2 human-gated security incident is owed", message)
+        self.assertIn("§24.2 human-gated security incident is owed (ssds admission incident open)", message)
         self.assertNotIn(SYNTHETIC, message)
         self.assertEqual(len(self.entries()), before, "nothing appended")
         # The view of the same showing withholds the bytes and states the hit; it is never presented as clean.
@@ -264,6 +264,7 @@ class CredentialGenesis(Showing):
         self.assertNotIn(SYNTHETIC, json.dumps(display))
         row, = [r for r in display if r["artifact_ref"]["digest"] == policy]
         self.assertEqual((row["display"], row["check"], row["limitation"]), ("WITHHELD", "HIT", GATE_HIT))
+        self.assertIn("ssds admission incident open", row["limitation"])
         self.assertNotIn("bytes", row)
         self.assertFalse([r for r in display if r.get("check") == "NO_HIT" and r["artifact_ref"]["digest"] == policy])
 

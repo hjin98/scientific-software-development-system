@@ -237,6 +237,7 @@ def observe(chain: Any, trees: Any, held: Any, ancestry: Any = None, parents: An
 
     report: dict[str, Any] = {"ledger_id": chain.ledger_id, "qualification": held.state, "head": held.head,
                               "head_digest": held.head_digest, "issued": [],
+                              "incident": held.incident.view if held.incident is not None else None,
                               "mode": "observe-only: nothing is issued and no run ref is written (F8)"}
     try:
         allowed, deferred = issuable(ready(chain, trees, held, ancestry, parents), ())

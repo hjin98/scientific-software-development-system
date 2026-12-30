@@ -785,7 +785,7 @@ class ParentReaderThreaded(Threaded):
         access = SimpleNamespace(ledger_id="demo", chain=lambda: self.chain, witness_reports=lambda w: ({}, {}),
                                  home=SimpleNamespace(root=Path("/nowhere")),
                                  high_water=lambda: None, pinned=lambda: None,
-                                 settle=lambda chain, seen, held: True, ancestry=lambda: None)
+                                 settle=lambda chain, seen, held, reports, statements, pin: True, ancestry=lambda: None)
 
         qualified = SimpleNamespace(current=True, head=self.n, head_digest=self.held.head_digest, state="QUALIFIED",
                                     provisional=None, critical=())

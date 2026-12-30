@@ -18,6 +18,7 @@ import secrets
 import stat
 import subprocess
 import time
+from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -25,6 +26,9 @@ from typing import Any
 
 from ssds.core.api.v1 import canonical_json
 
+from .incidents import (INCIDENT_NAMESPACE, INCIDENT_UNCERTAIN, IncidentVerdict, closing_record, incident_body,
+                        incident_entry, incident_message, incident_record, incident_signature, incident_verdict,
+                        is_file_digest)
 from .read import (HARDENED, WITNESS_HISTORY_BOUND, WITNESS_TIMEOUT, Chain, ChainRejected, LedgerEntry, WitnessDeadline, WitnessGitUnavailable,
                    WitnessMetadata, WitnessUnreachable, _WITNESS_REF, _Objects, entry_digest, git_environment, is_digest,
                    is_unit, ledger_head, witness_cause, witness_git, witness_git_error, witness_preflight, witness_ref,
@@ -828,19 +832,26 @@ class HighWaterStore:
             yield writer, mark
 
     def advance(self, seen: HighWaterMark | None, head: HighWaterMark, unmoved: Callable[[], bool],
-                pin: Callable[[], None] | None = None) -> bool:
+                pin: Callable[[], None] | None = None,
+                incidents: Callable[[], None] | None = None) -> bool:
         """Keep ``head``, qualified with the mark ``seen``. Under the mark's lock it is written only when the stored
         mark is still ``seen`` and ``unmoved()`` says the ledger ref is still where the qualified chain was read;
         otherwise nothing is written and the answer is False: read and qualify again. It may lower the mark, where an
         admitted loss abandoned the old one. A mark already at ``head`` is kept without a write. ``pin`` writes the
         genesis of the chain that qualified, where none is pinned yet: under the same lock, before the mark, and also
-        where the mark does not move (Phase H HR10)."""
+        where the mark does not move (Phase H HR10). Incident lapses require the exact mark and ref read,
+        even where the mark does not move (§24.2)."""
 
-        if pin is None and self.get() == head:
+        if pin is None and incidents is None and self.get() == head:
             return True
         with exclusive(self.lock):
             stored = self.get()
-            if stored != head and stored != seen or (stored != head or pin is not None) and not unmoved():
+            if incidents is not None:
+                if stored != seen or not unmoved():
+                    return False
+                incidents()
+            elif (stored != head and stored != seen
+                  or (stored != head or pin is not None) and not unmoved()):
                 return False
             if pin is not None:
                 pin()
@@ -953,6 +964,7 @@ class Qualification:
     critical: tuple[str, ...] = ()  # integrity obligations with CRITICAL attention
     #: what a reader lacks: a chain of this ledger, a version it reads, or a statement it can judge (HR10, HR27, H7R3)
     missing: tuple[str, ...] = ()
+    incident: IncidentVerdict | None = field(default=None, compare=False, repr=False)
 
     @property
     def current(self) -> bool:
@@ -1455,21 +1467,137 @@ class Home:
         except OSError as exc:
             raise StateRefused(f"the pinned genesis {path} cannot be read: {exc.strerror}") from None
 
-    def settle(self, ledger_id: str, chain: Chain, seen: HighWaterMark | None, held: "Qualification") -> bool:
-        """Whether ``held``, read from ``chain`` with the mark ``seen``, still stands: a current head is kept as the
-        mark (:meth:`HighWaterStore.advance`), and its genesis pinned where none is; any other state writes nothing
-        and stands while the ref and the mark are the ones it was read from. False: read and qualify again."""
+    def incident_directory(self, ledger_id: str) -> Path:
+        self.check_ledger_id(ledger_id)
+        return self.root / "state" / ledger_id / "incidents"
+
+    def incident_files(self, directory: Path):
+        """The name, byte digest and contents (or read failure) of each incident file, and the lapse marks."""
+
+        mode = _mode(directory)
+        if mode is None:
+            return (), set()
+        if not stat.S_ISDIR(mode):
+            raise HomeRefused(f"{directory} is not an incident directory")
+        files, marks = [], set()
+        for path in _listing(directory):
+            mode = _mode(path)
+            if mode is not None and stat.S_ISDIR(mode):
+                files.append((None, "subfolder in the incident directory"))
+                continue
+            if mode is not None and not stat.S_ISREG(mode):
+                raise HomeRefused(f"{path} is not a regular incident file")
+            if path.name.endswith(".lapsed") and is_file_digest(path.stem):
+                marks.add(path.stem)
+            elif not (path.name.startswith(".") and path.name.endswith(".tmp")):
+                files.append((path, None))
+
+        def contents():
+            for path, reason in files:
+                if path is None:
+                    yield None, None, reason
+                    continue
+                try:
+                    data = read_whole(path, JSON_BYTES)
+                except OSError as why:
+                    if why.errno == errno.EFBIG:
+                        try:
+                            descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+                            with os.fdopen(descriptor, "rb") as stream:
+                                if stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                                    digest = hashlib.file_digest(stream, "sha256").hexdigest()
+                                    yield path.name, digest, "incident file exceeds the JSON bound"
+                                    continue
+                        except OSError:
+                            pass
+                    yield path.name, None, "incident file cannot be read"
+                else:
+                    yield path.name, hashlib.sha256(data).hexdigest(), data
+
+        return contents(), marks
+
+    def incident_prefix(self, chain: Chain, held: Qualification, reports: Mapping, statements: Mapping,
+                        seen: HighWaterMark | None, pin: PinnedGenesis | None) -> tuple:
+        """The admitted entries for an incident, and whether retirement is held at quorum."""
+
+        head, complete = held.head if held.current else None, False
+        if held.state == "RETIRED" and readable_ledger(chain, pin):
+            keys = host_keys(chain)
+            beneath = qualify_segments(chain, reports or {}, keys, seen)
+            if beneath.current and beneath.head <= chain.readable_through:
+                head = beneath.head
+                prefix = replace(chain, entries=chain.entries[: head + 1])
+                model = segments(prefix)[-1][1]
+                if model is not None:
+                    bodies = Counter(canonical_json(s.body) for w, s in dict(statements).items()
+                                     if w in model.witnesses and retires(s, chain.ledger_id, keys))
+                    complete = max(bodies.values(), default=0) >= model.q_a
+        return (chain.entries[: head + 1] if head is not None else None), complete
+
+    def incident_verdict(self, chain: Chain, held: Qualification, trust_roots: Callable,
+                         reports: Mapping = (), statements: Mapping = (), *, pin: PinnedGenesis | None = None,
+                         directory: Path | None = None) -> IncidentVerdict | None:
+        """The files as seen at this qualification. A qualifying caller reads it under the mark's lock."""
+
+        directory = directory or self.incident_directory(chain.ledger_id)
+        if _mode(directory) is None:
+            return None
+        files, marks = self.incident_files(directory)
+        genesis = chain.entries[0].digest if readable_ledger(chain, pin) else pin.digest if pin else None
+        seen = self.high_water(chain.ledger_id).get() if held.state == "RETIRED" else None
+        admitted, complete = self.incident_prefix(chain, held, reports, statements, seen, pin)
+        return incident_verdict(((d, data) for _, d, data in files), marks, chain.ledger_id, genesis,
+                                admitted, trust_roots, retired=held.state == "RETIRED", retirement_complete=complete)
+
+    def publish_incident(self, ledger_id: str, digest: str, data: bytes) -> None:
+        """Publish one signed file. Sync the folder's parent on retry too, in case the first sync failed."""
+
+        directory = self.incident_directory(ledger_id)
+        directory.mkdir(mode=0o700, exist_ok=True)
+        descriptor = os.open(directory.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+        publish_private(directory / (digest + ".json"), data)
+
+    def settle(self, ledger_id: str, chain: Chain, seen: HighWaterMark | None, held: Qualification,
+               trust_roots: Callable | None = None, reports: Mapping = (), statements: Mapping = (),
+               pin: PinnedGenesis | None = None) -> bool | IncidentVerdict:
+        """Keep a current head and any newly lapsed closings before presenting it. False asks for another look.
+        With incident files the successful result includes their verdict; otherwise it is True."""
 
         repository, store = self.ledger_repository(ledger_id), self.high_water(ledger_id)
         end = chain.entries[-1].commit if chain.entries else None
+        directory = self.incident_directory(ledger_id)
+        present = _mode(directory) is not None
+        verdict = None
 
         def unmoved() -> bool:
             return ledger_head(repository, ledger_id) == end
 
+        def incidents() -> None:
+            nonlocal verdict
+            if trust_roots is None:
+                raise StateRefused("incident files require the ledger's trust roots")
+            verdict = self.incident_verdict(chain, held, trust_roots, reports, statements, pin=pin, directory=directory)
+            if not held.current or verdict is None:
+                return
+            for digest in verdict.lapses:  # marks were read under this lock
+                mark = directory / (digest + ".lapsed")
+                try:
+                    publish_private(mark, b"")
+                except OSError as exc:
+                    try:
+                        mark.unlink(missing_ok=True)
+                    except OSError as cleanup:
+                        raise StateRefused(f"the failed lapse mark {mark} cannot be removed: {cleanup.strerror}") from None
+                    raise StateRefused(f"the lapse mark {mark} cannot be written: {exc.strerror}") from None
+
         if held.current and held.head is not None and held.head_digest is not None:
             path = self._pin(ledger_id)
 
-            def pin() -> None:  # written once and never replaced: under the mark's lock, asked again there
+            def keep_pin() -> None:  # written once and never replaced: under the mark's lock, asked again there
                 if os.path.lexists(path):
                     return
                 try:
@@ -1477,9 +1605,12 @@ class Home:
                 except OSError as exc:
                     raise StateRefused(f"the genesis {path} cannot be pinned: {exc.strerror}") from None
 
-            return store.advance(seen, HighWaterMark(held.head, held.head_digest), unmoved,
-                                 None if os.path.lexists(path) else pin)
-        return store.get() == seen and unmoved()
+            kept = store.advance(seen, HighWaterMark(held.head, held.head_digest), unmoved,
+                                 None if os.path.lexists(path) else keep_pin, incidents if present else None)
+            return (verdict or True) if kept else False
+        if present:
+            incidents()
+        return (verdict or True) if store.get() == seen and unmoved() else False
 
     def operator_tree(self, ledger_id: str) -> tuple[Path, ...]:
         """Every directory tree this ledger's operator data lives in."""

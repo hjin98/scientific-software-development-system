@@ -418,13 +418,13 @@ class Replaying(Admission):
         self.prefix, self.inputs = prefix, inputs
         return self
 
-    def held_head(self):
+    def held_head(self, *, request=None):
         return self.prefix
 
-    def absorb(self, entries, obs):
+    def absorb(self, entries, obs, *, for_request=False):
         raise ReplayDiverged(f"replay would absorb {obs} before the entry: the recorded obs is not accepted there")
 
-    def _fence(self, entries, pending):
+    def _fence(self, entries, pending, *, for_request=False):
         raise ReplayDiverged(f"replay would fence the effect at {pending.position} before the entry")
 
     def _retain(self, commits):

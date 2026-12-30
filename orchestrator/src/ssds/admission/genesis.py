@@ -32,6 +32,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from ssds.derivation import trust_roots
 from ssds.ledger import qualification as resources  # the home's resource limits (GR57, GR58)
 from ssds.core.api.v1 import canonical_json
 from ssds.derivation import Policy, baseline_structure, genesis_structure_problems, pem_root_problems
@@ -1186,7 +1187,7 @@ def _settle_genesis(home: "AdmissionHome", ledger_id: str, record: Mapping[str, 
                               f"({qualification.state}): {'; '.join(causes)}. Once that is resolved, repeat this command with "
                               "the same signature: it looks first at what is there."])
     try:
-        settled = home.settle(ledger_id, chain, None, qualification)
+        settled = home.settle(ledger_id, chain, None, qualification, trust_roots)
     except HomeRefused as why:
         raise GenesisRefused([f"the genesis of {ledger_id} is admitted, but its high-water mark is not kept yet: {why}; "
                               "once that is resolved, the next command that reads the ledger keeps it"]) from None

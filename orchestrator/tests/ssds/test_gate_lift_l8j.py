@@ -139,9 +139,9 @@ class SignedReconstruction(adoption.Adopting, genesis.GenesisFixture):
                 raise AppendRefused("competing writer won")
             return original.commit(entry, *args, **kwargs)
 
-        def reconcile_at_current_head(chain, entries, support, obs):
+        def reconcile_at_current_head(chain, entries, support, obs, **kwargs):
             state = self.chain_state().s
-            return reconcile(chain, entries, support, state.h.head(state.n))
+            return reconcile(chain, entries, support, state.h.head(state.n), **kwargs)
 
         reconcile = writer._reconcile
         with patch.object(writer, "commit", side_effect=intervening_commit), \

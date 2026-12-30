@@ -346,7 +346,7 @@ _NAMES = frozenset(name for spec in KINDS.values() for name in spec.fields) | fr
     fields system policy analyzers mode protocol key role public_key retires class N q_a r f location repository ref
     trust_roots admission_keys dispatcher_keys runner_keys human_keys human_mechanism witnesses controls successor
     predecessor ledger_id genesis_digest last_position last_entry_digest units governed ignore scope path prefix file heading
-    symbol anchor head lost
+    symbol anchor head lost incident entry position digest exposed opening replaces record account document
     """.split())
 _LOST_SET, _KEY_LINE = ("fields", "controls", "witnesses"), ("fields", "key", "public_key")
 _Place = tuple[str | int, ...]
@@ -480,6 +480,13 @@ def genesis_refusal(record: Any, own: Any) -> str | None:
 
     fault = next(_faults(record, own, lambda at: True, False), None)
     return None if fault is None else _refusal(*fault, genesis=True)
+
+
+def incident_refusal(body: Any) -> str | None:
+    """Scan incident bodies with the same text rules as genesis, including every displayed field."""
+
+    fault = next(_faults(body, body, lambda at: True, False), None)
+    return None if fault is None else _refusal(*fault)
 
 
 def referenced_records(record: Mapping[str, Any]) -> set[str]:

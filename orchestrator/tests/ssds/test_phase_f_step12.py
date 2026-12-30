@@ -45,8 +45,8 @@ class PostAbsorption(RequestFixture):
         seen: dict = {}
         absorb, commit = a.absorb, a.commit
 
-        def absorb_then(entries, observed):
-            absorb(entries, observed)
+        def absorb_then(entries, observed, **kwargs):
+            absorb(entries, observed, **kwargs)
             between(observed)
 
         def commit_seeing(entry, head, *args, **kwargs):
@@ -133,7 +133,7 @@ class PostAbsorption(RequestFixture):
             first["decision"] = b.admit(req, observed)
 
         absorb = a.absorb
-        with mock.patch.object(a, "absorb", side_effect=lambda e, o: (absorb(e, o), admit_same(o))):
+        with mock.patch.object(a, "absorb", side_effect=lambda e, o, **kwargs: (absorb(e, o, **kwargs), admit_same(o))):
             decision = a.admit(req, obs)
         self.assertEqual((decision.position, decision.appended), (first["decision"].position, False))
         self.assertEqual(len(self.entries()), first["decision"].position + 1)

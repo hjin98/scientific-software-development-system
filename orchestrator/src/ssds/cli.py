@@ -11,7 +11,11 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import hashlib
 import json
+import os
+import shlex
+import stat
 import time
 from collections import OrderedDict
 from collections.abc import Iterable, Iterator
@@ -33,9 +37,10 @@ from ssds.interface.commands import make_commands
 from ssds.interface.operations import Refused, Session, qualified
 from ssds.dispatcher import CollectionRefused, Collector, DispatcherHome, Issuer, Journal, JournalCorrupt, Workspaces, observe
 from ssds.core.api.v1 import canonical_json
-from ssds.ledger.qualification import (JSON_BYTES, UNREADABLE, HighWaterMark, Home, HomeRefused, PinnedGenesis, Qualification,
-                                       WitnessSpec, decode_json, deployment_shown, read_whole, witness_object)
-from ssds.ledger.read import CONTROL_RE, ChainRejected, read_chain, with_id
+from ssds.ledger.qualification import (INCIDENT_NAMESPACE, INCIDENT_UNCERTAIN, JSON_BYTES, UNREADABLE, HighWaterMark, Home,
+                                       HomeRefused, IncidentVerdict, PinnedGenesis, Qualification, WitnessSpec,
+                                       decode_json, deployment_shown, incident_message, read_whole, witness_object)
+from ssds.ledger.read import CONTROL_RE, ChainRejected, is_commit, read_chain, with_id
 
 #: What a pass, or a request admitted through one, refuses with: reported as JSON and exit 1, never a traceback
 #: (review of 6de6cf0d, N3).
@@ -325,10 +330,11 @@ class HomeAccess:
     def high_water(self) -> HighWaterMark | None:
         return self.home.high_water(self.ledger_id).get()
 
-    def settle(self, chain, seen: HighWaterMark | None, held: Qualification) -> bool:
+    def settle(self, chain, seen: HighWaterMark | None, held: Qualification, reports=(), statements=(),
+               pin: PinnedGenesis | None = None) -> bool | IncidentVerdict:
         if held.current and (seen != HighWaterMark(held.head, held.head_digest) or self.pinned() is None):
             self.home.check(self.ledger_id)  # the whole home again, before the mark or the pin is written (SD-59)
-        return self.home.settle(self.ledger_id, chain, seen, held)
+        return self.home.settle(self.ledger_id, chain, seen, held, trust_roots, reports, statements, pin)
 
     def ancestry(self):
         """The ledger repository's commit graph: genesis imports its baseline and every absorption its observed
@@ -603,7 +609,22 @@ class Composition:
         report["position"] = position
         if failure is not None:
             report["refused"] = f"{status}; {failure}"
+        report["incident"] = self.incident()
         return report
+
+    def incident_verdict(self) -> IncidentVerdict | None:
+        if not os.path.lexists(self.access.home.incident_directory(self.access.ledger_id)):
+            return None
+        return qualified(self.access)[-1].incident
+
+    def incident(self) -> dict | None:
+        """The incident view for a completed pass, whose result survives an unavailable look."""
+
+        try:
+            verdict = self.incident_verdict()
+        except (HomeRefused, ChainRejected, OSError):
+            return IncidentVerdict((), (), INCIDENT_UNCERTAIN).view
+        return verdict.view if verdict is not None else None
 
     # -- records-only requests (step 10c; reading F121) ---------------------------------------------------------
 
@@ -723,10 +744,93 @@ class Composition:
     def restore(self, source: Path | None, head: str | None, genesis: str | None = None) -> dict:
         return self.admission().restore(recovery_source(source, head, genesis))
 
-    def _recovery_parts(self, record_id: str, name: str) -> tuple[str, ...]:
-        """A file of the private workspace ``state/<ledger>/recovery/<record digest>/``."""
+    def _private_preparation(self, group: str, identity: str, files: dict[str, bytes],
+                             *, optional: Iterable[str] = ()) -> Path:
+        parts = ("state", self.access.ledger_id, group, identity.removeprefix("sha256:"))
+        state = self.state()
+        directory = state.path((*parts, next(iter(files)))).parent
+        state.create_private_directory(parts, files)
+        for name in (*files, *optional):
+            path = directory / name
+            if (path.read_bytes() if path.exists() else None) != files.get(name):
+                raise Refused(f"{directory} holds another preparation of this record, and nothing is added to it: prepare "
+                              "the record again")
+        return directory
 
-        return ("state", self.access.ledger_id, "recovery", record_id.removeprefix("sha256:"), name)
+    def prepare_incident(self, action: str, actor: str, **fields) -> tuple[Path, str]:
+        body, proved = self.admission().prepare_incident(action, actor, **fields)
+        message = incident_message(body)
+        summary = (f"Review the private body before signing the incident {action.lower()}.\n"
+                   f"message to sign: {message.decode('utf-8').rstrip()}")
+        if not proved:
+            summary += "\nThis home cannot prove the entry admitted."
+        if action == "CLOSE":
+            summary += ("\nAccount for the inventory of affected records and objects, the scope and weighing of retention "
+                        "and redaction, and what yields: continuity, reproducibility, checkpoints and confidentiality "
+                        "of other copies (§24.2 steps 3, 4 and 6). Declare any exposed human key compromised. An exposed "
+                        "Admission key needs a fresh start.")
+        directory = self._private_preparation("incident-preparations", hashlib.sha256(message).hexdigest(),
+                                              {"body.json": canonical_json(body), "request-message.txt": message})
+        return directory, summary
+
+    def admit_incident(self, directory: Path) -> dict:
+        try:
+            body, signature = _read_signed(directory, "body.json")
+        except Refused:
+            raise Refused("cannot read the prepared incident body or signature") from None
+        digest = self.admission().admit_incident(body, signature)
+        return {"ledger_id": self.access.ledger_id, "admitted": body["incident"], "digest": digest,
+                "incident": self.incident()}
+
+    def prepare_lifecycle(self, kind: str, actor: str, fields: Any, successor: str | None,
+                          name: str | None) -> tuple[Path, str]:
+        if name is None:
+            admission, obs, observation, ref_problem = self.admission(), None, {}, None
+        else:
+            admission, _, expected, obs, line = self._pass(name, False)
+            admission.observed_head = partial(branch_head, self.repository, name)
+            obs, ref_problem = self._taking_effect(expected, obs, line, lambda: admission.reconcile(obs))
+            observation = {"observed.json": canonical_json({"ref": name, "head": obs})}
+        record, message, count, only_human = admission.prepare_operator_lifecycle(kind, actor, fields, successor, obs)
+        summary = (f"Review the record and message before signing {kind}.\n"
+                   f"message to sign: {message.decode('utf-8').rstrip()}")
+        if count is not None:
+            summary += (f"\nThe qualified successor has {count} admitted entries and is named for discovery only. "
+                        "It must take no request until q_a old witnesses hold the retirement statement.")
+        if only_human:
+            summary += "\nThis declares the only human key compromised. Rotate it first or the ledger cannot be retired."
+        if ref_problem is not None:
+            summary += f"\n{ref_problem}"
+        return self._private_preparation("lifecycle", hashlib.sha256(message).hexdigest(), {
+            "record.json": canonical_json(record), "request-message.txt": message, **observation}), summary
+
+    def admit_lifecycle(self, directory: Path) -> dict:
+        record, signature = _read_signed(directory, "record.json")
+        kind = record.get("kind") if isinstance(record, dict) else None
+        if kind not in OPERATOR_LIFECYCLES:
+            raise Refused("the prepared record is no supported lifecycle kind")
+        if kind == "LINEAGE_RETIREMENT":
+            admission = self.admission()
+            position, retired = admission.admit_operator_retirement(record, signature)
+        else:
+            try:
+                observed = _read_json(directory / "observed.json")
+                name, signed_on = observed["ref"], observed["head"]
+                if not isinstance(name, str) or not is_commit(signed_on):
+                    raise ValueError
+            except (OSError, ValueError, KeyError, TypeError):
+                raise Refused("the prepared lifecycle has no readable observed branch and head") from None
+            obs, _ = self.observed(name)
+            if obs != signed_on:
+                raise Refused("the observed branch moved after preparation: prepare the lifecycle record again")
+            admission = self.admission()
+            admission.observed_head = partial(branch_head, self.repository, name)
+            position = admission.admit_lifecycle(record, signature, obs)
+        report = {"ledger_id": self.access.ledger_id, "admitted": kind, "position": position, "record": record["id"]}
+        if kind == "LINEAGE_RETIREMENT":
+            report["retirement_at_quorum"] = retired
+        report["incident"] = self.incident()
+        return report
 
     def prepare_recovery(self, kind: str, actor: str, source: Path | None, head: str | None,
                          witnesses: Path | None = None, lost: Iterable[str] = (),
@@ -754,14 +858,7 @@ class Composition:
             files["scope.json"] = prepared.scope
         if prepared.showing["excused"]:
             files["approver.json"] = json.dumps(prepared.showing["excused"], indent=2, sort_keys=True).encode() + b"\n"
-        state, identity = self.state(), prepared.record["id"]
-        directory = state.path(self._recovery_parts(identity, "record.json")).parent
-        state.create_private_directory(self._recovery_parts(identity, "record.json")[:-1], files)
-        for name in (*files, "approver.json"):
-            path = directory / name
-            if (path.read_bytes() if path.exists() else None) != files.get(name):
-                raise Refused(f"{directory} holds another preparation of this record, and nothing is added to it: prepare "
-                              "the record again")
+        directory = self._private_preparation("recovery", prepared.record["id"], files, optional=("approver.json",))
         return directory, summary
 
     def admit_recovery(self, directory: Path, genesis: str | None = None) -> dict:
@@ -958,6 +1055,7 @@ def dispatcher_serve(ledger: str = typer.Option(..., "--ledger", help="the ledge
             if (handoff_task is None) == (collect_result is None) or observed_ref is None or governed_repository is None:
                 raise Refused("supply one collection operation, --observed-ref and --governed-repository")
             report = composition.dispatcher_collection(observed_ref, governed_repository, handoff_task, collect_result)
+            report["incident"] = composition.incident()
     except COLLECTION_REFUSALS as exc:
         typer.echo(json.dumps({"refused": str(exc)}, indent=2, sort_keys=True))
         raise typer.Exit(1) from None
@@ -1035,6 +1133,120 @@ def admission_restore(ledger: str = typer.Option(..., "--ledger", help="the ledg
     typer.echo(json.dumps(report, indent=2, sort_keys=True))
 
 
+def _print_preparation(command: str, ledger: str, directory: Path, summary: str, *,
+                       namespace: str = "ssds", options: str = "") -> None:
+    message = shlex.quote(str(directory / "request-message.txt"))
+    typer.echo(f"{summary}\nprepared in {directory}\nsign it with your own key:\n"
+               f"  ssh-keygen -Y sign -f <your key> -n {namespace} {message}\n"
+               f"then admit it:\n  ssds admission {command} --ledger {shlex.quote(ledger)} "
+               f"--admit {shlex.quote(str(directory))}{options}")
+
+
+def _document_digest(path: Path) -> str:
+    try:
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(descriptor, "rb") as stream:
+            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                raise OSError
+            return "sha256:" + hashlib.file_digest(stream, "sha256").hexdigest()
+    except OSError:
+        raise Refused("cannot read --document as a private document file") from None
+
+
+@admission_app.command("incident")
+def admission_incident(action: str | None = typer.Argument(None, help="open, close or show"),
+                       ledger: str = typer.Option(..., "--ledger", help="the ledger id in the SSDS home"),
+                       actor: str | None = typer.Option(None, "--actor", help="the human (human:SHA256:...) who signs"),
+                       exposed: list[str] | None = typer.Option(None, "--exposed", help="credential label, place or digest; "
+                           "repeatable. A bare fingerprint looks like a secret: use a label or human:SHA256:…"),
+                       at: int | None = typer.Option(None, "--at", help="the opening's entry position"),
+                       outcome: str | None = typer.Option(None, "--outcome", help="ROTATED, RETIRED or ERROR"),
+                       opening: str | None = typer.Option(None, "--opening", help="the opening's file digest"),
+                       replaces: list[str] | None = typer.Option(None, "--replaces", help="a file digest; may be repeated"),
+                       record: int | None = typer.Option(None, "--record", help="the notice or retirement entry position"),
+                       account: list[str] | None = typer.Option(None, "--account", help="a line of the account; repeatable"),
+                       document: Path | None = typer.Option(None, "--document", help="private document to name by digest"),
+                       admit: Path | None = typer.Option(None, "--admit", help="the prepared incident's directory, signed")
+                       ) -> None:
+    """Prepare a private incident opening or closing for a human signature, take it in, or show open files."""
+
+    try:
+        composition = Composition.recovering(ledger)
+        open_options = bool(exposed) or at is not None
+        close_options = any(given is not None for given in (outcome, opening, record, document)) or replaces or account
+        if admit is not None or action == "show":
+            if (action is not None and admit is not None) or actor is not None or open_options or close_options:
+                raise Refused("give either show or --admit DIR without preparation options")
+            if admit is None:
+                verdict = composition.incident_verdict()
+                if verdict is not None and verdict.open_files and verdict.message is None:
+                    verdict = dataclasses.replace(verdict, message="incident files after retirement")
+                report = verdict.view if verdict is not None else None
+            else:
+                report = composition.admit_incident(admit)
+            typer.echo(json.dumps(report, indent=2, sort_keys=True))
+            return
+        if action not in ("open", "close") or actor is None:
+            raise Refused("give open or close with --actor, show, or --admit DIR")
+        if action == "open" and (not exposed or close_options):
+            raise Refused("open needs --exposed and takes no closing options")
+        if action == "close" and (open_options or outcome not in ("ROTATED", "RETIRED", "ERROR")):
+            raise Refused("close needs --outcome ROTATED, RETIRED or ERROR and takes no opening options")
+        directory, summary = composition.prepare_incident(
+            action.upper(), actor, exposed=exposed or (), at=at, outcome=outcome, opening=opening,
+            replaces=replaces or (), account=account or (), record=record,
+            document=None if document is None else _document_digest(document))
+    except RECOVERY_REFUSALS + (OSError,) as exc:
+        typer.echo(_source_refusal(exc))
+        raise typer.Exit(1) from None
+    _print_preparation("incident", ledger, directory, summary, namespace=INCIDENT_NAMESPACE)
+
+
+OPERATOR_LIFECYCLES = ("KEY_LIFECYCLE", "REDACTION_NOTICE", "LINEAGE_RETIREMENT")
+
+
+@admission_app.command("lifecycle")
+def admission_lifecycle(kind: str | None = typer.Argument(None, help=" or ".join(OPERATOR_LIFECYCLES)),
+                        ledger: str = typer.Option(..., "--ledger", help="the ledger id in the SSDS home"),
+                        repository: Path = typer.Option(Path("."), "--repository", help="the observed product repository"),
+                        observed_ref: str | None = typer.Option(None, "--observed-ref", help="the observed product branch"),
+                        fields: Path | None = typer.Option(None, "--fields", help="the lifecycle fields as JSON"),
+                        successor: str | None = typer.Option(None, "--successor", help="the qualified successor ledger id"),
+                        actor: str | None = typer.Option(None, "--actor", help="the human (human:SHA256:...) who signs"),
+                        admit: Path | None = typer.Option(None, "--admit", help="the prepared lifecycle's directory, signed")
+                        ) -> None:
+    """Prepare a key change, redaction notice or lineage retirement for a human to sign, or take the signed one in."""
+
+    try:
+        if (kind is None) == (admit is None):
+            raise Refused("give exactly one of KIND, to prepare a record, and --admit DIR")
+        composition = Composition(ledger, repository)
+        if admit is not None:
+            if any(given is not None for given in (observed_ref, fields, successor, actor)):
+                raise Refused("--admit takes the record and observation from the prepared directory")
+            typer.echo(json.dumps(composition.admit_lifecycle(admit), indent=2, sort_keys=True))
+            return
+        if kind not in OPERATOR_LIFECYCLES or actor is None:
+            raise Refused("give a supported lifecycle kind and --actor, the human who will sign")
+        if kind == "LINEAGE_RETIREMENT":
+            if successor is None or fields is not None or observed_ref is not None:
+                raise Refused("a retirement takes --successor and no --fields or --observed-ref")
+            values = None
+        else:
+            if fields is None or observed_ref is None or successor is not None:
+                raise Refused("a key change or notice needs --fields and --observed-ref")
+            try:
+                values = _read_json(fields)
+            except (OSError, ValueError):
+                raise Refused("cannot read --fields as a JSON file") from None
+        directory, summary = composition.prepare_lifecycle(kind, actor, values, successor, observed_ref)
+    except RECOVERY_REFUSALS + (OSError,) as exc:
+        typer.echo(_source_refusal(exc))
+        raise typer.Exit(1) from None
+    _print_preparation("lifecycle", ledger, directory, summary,
+                       options=f" --repository {shlex.quote(str(composition.repository))}")
+
+
 @admission_app.command("recover")
 def admission_recover(kind: str | None = typer.Argument(None, help=" or ".join(RECOVERY_KINDS)),
                       ledger: str = typer.Option(..., "--ledger", help="the ledger id in the SSDS home"),
@@ -1082,10 +1294,8 @@ def admission_recover(kind: str | None = typer.Argument(None, help=" or ".join(R
     except RECOVERY_REFUSALS as exc:
         typer.echo(_source_refusal(exc))
         raise typer.Exit(1) from None
-    typer.echo(summary + f"\nprepared in {directory}\nsign it with your own key:\n"
-               f"  ssh-keygen -Y sign -f <your key> -n ssds {directory / 'request-message.txt'}\n"
-               f"then admit it:\n  ssds admission recover --ledger {ledger} --admit {directory}"
-               + ("" if genesis is None else f" --genesis {genesis}"))
+    _print_preparation("recover", ledger, directory, summary,
+                       options="" if genesis is None else f" --genesis {genesis}")
 
 
 #: The MCP transport (Phase F step 8f, reading F70): JSON-RPC 2.0 over stdio, the CLI's operations through ``connect``.

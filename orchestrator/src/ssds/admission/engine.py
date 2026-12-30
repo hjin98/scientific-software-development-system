@@ -22,6 +22,7 @@ every candidate and ``TASK_RESULT`` (F1, ``shadow_boundary``).
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import os
 import secrets
@@ -59,19 +60,21 @@ from ssds.ledger.append import (AppendFailed, AppendRefused, AppendUnavailable, 
                                 retirement_body, retirement_statement, seal, write_checkpoint, write_retirement)
 from ssds.ledger.restore import (append_on_side, borrowing, discard_rebuilt, rebuild, replace_repository, replacing,
                                  restore_head, settle_replacement, source_view)
-from ssds.ledger.qualification import (NOTICE_BOUND, RECOVERY_RECORDS, SETTLE_ATTEMPTS, Checkpoint, FileWitness,
+from ssds.ledger.qualification import (JSON_BYTES, NOTICE_BOUND, IncidentVerdict, RECOVERY_RECORDS, SETTLE_ATTEMPTS, Checkpoint, FileWitness,
                                        GitWitness, HighWaterMark, HomeRefused, Notice, PinnedGenesis, Qualification,
                                        Scope, StateRefused, WitnessModel, WitnessSpec, asked, checkpoint_body,
-                                       checkpoint_message, currentness, deployment, host_keys, is_recovery, lineage_witnesses,
+                                       checkpoint_message, closing_record, currentness, deployment, host_keys,
+                                       incident_body, incident_entry, incident_record, incident_signature,
+                                       incident_verdict, is_file_digest, is_recovery, lineage_witnesses,
                                        noticed, publish_private, qualify, qualify_segments, readable_ledger, retires,
                                        same_ledger, scope_of, segments, stages, witness_object)
-from ssds.ledger.read import (ChainRejected, CUTOVER_RULESET, JOINT_FIXTURE_SYSTEMS, TARGET_TYPES, is_rollback, is_subject_cutover, is_unit_cutover, rollback_form_refusal, MODE_INHERITANCE_SYSTEMS, LedgerEntry, Remnant, entry_violations, is_commit, newer_version, reachable, read_chain, record_id, record_violations, remnants,
+from ssds.ledger.read import (ChainRejected, CUTOVER_RULESET, JOINT_FIXTURE_SYSTEMS, TARGET_TYPES, is_rollback, is_subject_cutover, is_unit_cutover, rollback_form_refusal, MODE_INHERITANCE_SYSTEMS, LedgerEntry, Remnant, entry_violations, is_unit, is_commit, newer_version, reachable, read_chain, record_id, record_violations, remnants,
                               stored_files, stored_ref, submits, transformation_id, torn_packs, unusable_packs, verify_sshsig, with_id,
                               witness_ref)
 
 from .authenticate import authenticate, reissued_tasks, retained, retained_attestations, stored_attestations
 from .authorize import authorize
-from .checks import (changes_content, content_identity, gate_reference_diagnostics, guarded_member, is_reattestation, lifecycle_refusal, on_merits, over_bounds, producing_context, record_problems,
+from .checks import (changes_content, content_identity, gate_reference_diagnostics, guarded_member, incident_refusal, is_reattestation, lifecycle_refusal, on_merits, over_bounds, producing_context, record_problems,
                      referenced_objects, referenced_records, referenced_revisions, request_problems, target_references,
                      transformation_named, unread_core, verified_objects)
 from .genesis import NOTHING_SIGNED, AdmissionHome, KeyUnusable, kept_for_ledger, reaching, signing_key, unfit
@@ -109,6 +112,14 @@ _UNREAD = ("a file or folder at a witness cannot be read, and it may forbid this
            "it is then silent")
 #: ``qualification``'s default: the mark is read there.
 _STORED: Any = object()
+
+
+class IncidentOpen(AdmissionHalted):
+    """An open security incident leaves this request undecided (§24.2)."""
+
+
+_INCIDENT_LIFECYCLES = frozenset({"KEY_LIFECYCLE", "REDACTION_NOTICE", "LEDGER_LOSS", "FORK_RESOLUTION",
+                                  "WITNESS_SET_REDESIGNATION", "LINEAGE_RETIREMENT"})
 
 
 class _ObservationMoved(AdmissionHalted):
@@ -375,6 +386,8 @@ class Admission:
     #: (R101); its scratch repository is then the product repository Admission imports from, and a graph reader
     #: (``ancestry``) is required
     publisher: Any = None
+    #: H5R7's observed branch, only on the lifecycle command. It cannot publish or choose a different observation.
+    observed_head: Callable[[], str | None] | None = field(default=None, kw_only=True)
     #: the ledger repository's own tree reader the composition root supplies (L7c's checks, K1): what R116's check on a
     #: null-``obs`` recovery entry reads, so recovery needs only the replica and the witnesses (§22.1, §22.4); unset,
     #: that check reads ``trees`` where a tree is needed at all (an equivalence or a readback; a records-only ledger
@@ -522,7 +535,7 @@ class Admission:
 
         return self.expected_head(entries, self.trees, self.ancestry)
 
-    def absorb(self, entries: list[LedgerEntry], obs: str) -> None:
+    def absorb(self, entries: list[LedgerEntry], obs: str, *, for_request: bool = False) -> None:
         """Append an absorption of the observed head ``obs`` (catalogue §8.6, §8.3 step 9), its commits imported so
         the entry keeps them reachable, for a composition with no publisher (the observe-only pass included). Halts
         instead when there is no product repository to read, while the ledger holds a corrupt entry (§5.7; gate-lift
@@ -541,9 +554,9 @@ class Admission:
             raise AdmissionHalted(f"the observed head {obs} is not the expected head and no product repository is read")
         support = derive(self.chain(), self.trees, ancestry=self.ancestry, parents=self.parents)
         self._halt_if_corrupt(support.s.h)
-        self._absorb(entries, obs, support)
+        self._absorb(entries, obs, support, for_request=for_request)
 
-    def _absorb(self, entries: list[LedgerEntry], obs: str, support: Any) -> Any:
+    def _absorb(self, entries: list[LedgerEntry], obs: str, support: Any, *, for_request: bool = False) -> Any:
         """``absorb`` once the ledger's derivation ``support`` is known not corrupt."""
 
         pending = pending_effect(support.s.h)
@@ -559,7 +572,7 @@ class Admission:
         problems = entry_violations(entry)
         if problems:
             raise EntryInvalid(f"the absorption of {obs} would not verify: {problems}")
-        self.commit(entry, head, referenced=[obs], observed=obs)  # an absorption is an entry: 6b's commit point (plan check N1)
+        self.commit(entry, head, referenced=[obs], observed=obs, for_request=for_request)
         return None
 
     # -- the publisher's procedure (catalogue §22.3-§22.4; the integration design I9; gate-lift plan §4.9, L7c) ----
@@ -568,7 +581,12 @@ class Admission:
         """``L``, the live integration ref (R93). A ref that cannot be read halts Admission (§22.4: appends stop)."""
 
         try:
-            return self.publisher.read_ref()
+            if self.publisher is not None:
+                return self.publisher.read_ref()
+            live = self.observed_head()
+            if live is None:
+                raise AdmissionHalted("the observed branch no longer resolves to a commit")
+            return live
         except (PublicationFailed, PublishRefused) as why:
             raise AdmissionHalted(f"the integration ref cannot be read (§22.4; R101): {why}") from None
 
@@ -764,7 +782,7 @@ class Admission:
             raise AdmissionHalted(f"INTEGRITY_HALT from position {corrupt}: a corrupt entry (§5.7; gate-lift plan "
                                   f"R116): Admission appends nothing")
 
-    def _reconcile(self, chain, entries: list[LedgerEntry], support: Any, obs: Any) -> Any:
+    def _reconcile(self, chain, entries: list[LedgerEntry], support: Any, obs: Any, *, for_request: bool = False) -> Any:
         """I6 (1) and §8.3 step 9, the reconcile at the start of an attempt: ``obs`` (with a publisher, ``L`` read now,
         R93) is accepted when it is ``E`` or an accepted equivalent publication (R100), and returned; otherwise an
         entry is appended (``None``) and the attempt starts again, as it does when nothing is (``_ObservationMoved``).
@@ -802,15 +820,46 @@ class Admission:
                 if not self.publisher.takeover_due(pending.position, s.policy.takeover_wait_seconds):
                     raise PublicationWaiting(f"the publication effect at {pending.position} is pending at B_n; this "
                                              f"incarnation fences it after the takeover wait (§22.3; R102)")
-                return self._fence(entries, pending)
+                return self._fence(entries, pending, for_request=for_request)
             if self._observation(s.h, obs):
                 return obs
             if self.publisher is None:
-                self.absorb(entries, obs)  # step 9's absorption, as built (step 6a)
+                self.absorb(entries, obs, for_request=for_request)
                 return None
-            return self._absorb(entries, obs, support)  # the procedure's, with R93's second read
+            return self._absorb(entries, obs, support, for_request=for_request)
 
-    def _fence(self, entries: list[LedgerEntry], pending: PendingEffect) -> Any:
+    def reconcile(self, obs: str | None = None) -> str:
+        """Accept the observed head through §22.3 without serving a request (H5R7)."""
+
+        if self.publisher is not None and obs is not None:
+            raise ValueError("composed with a publisher, Admission reads the live integration ref itself (R93)")
+        lost = absorbed = moved = 0
+        while lost < _CAS_ATTEMPTS and absorbed < _CAS_ATTEMPTS and moved < _CAS_ATTEMPTS:
+            try:
+                if self.observed_head is not None and self._observe() != obs:
+                    raise AdmissionHalted("the observed branch moved: run preparation again")
+                chain = self.held_head()
+                support = derive(chain, self.trees, ancestry=self.ancestry, parents=self.parents)
+                self._halt_if_corrupt(support.s.h)
+                found = self._reconcile(chain, chain.entries, support, obs)
+            except AppendRefused as why:
+                lost += 1
+                if lost == _CAS_ATTEMPTS:
+                    raise AdmissionHalted(f"the head was not reconciled after {lost} attempts: {why}") from None
+                continue
+            except _ObservationMoved:
+                if self.publisher is None:
+                    raise
+                moved += 1
+                continue
+            if isinstance(found, str):
+                if self.observed_head is not None and self._observe() != found:
+                    raise AdmissionHalted("the observed branch moved: run preparation again")
+                return found
+            absorbed += 1
+        raise AdmissionHalted("the ledger kept moving while the head was reconciled (§21.3)")
+
+    def _fence(self, entries: list[LedgerEntry], pending: PendingEffect, *, for_request: bool = False) -> Any:
         """§22.3's fencing absorption ``k`` of ``n`` (the integration design I10): ``obs = B_n`` and the fence section
         ``{base: B_n, fence_commit: F_k}``, ``F_k = fence_spec(ledger_id, n, k, B_n)`` materialized behind
         ``refs/ssds/fence/<hex>`` and imported into the ledger repository before ``k`` is appended (R95). A fence of a
@@ -836,7 +885,7 @@ class Admission:
         problems = entry_violations(entry)
         if problems:
             raise EntryInvalid(f"the fencing absorption of {pending.base} would not verify: {problems}")
-        appended = self.commit(entry, head, referenced=referenced, observed=pending.base)
+        appended = self.commit(entry, head, referenced=referenced, observed=pending.base, for_request=for_request)
         self._published(appended.position, (pending.base, fence))
         return None
 
@@ -947,14 +996,15 @@ class Admission:
     def _moving(self, seen: Any, observed: str | None, fresh: WitnessModel | None = None,
                 source: Source | None = None) -> Iterator[tuple[int, int]]:
         """Both locks while the ledger ref moves, for the process that moves it. After the last wait, and before the
-        move: a mark ``seen`` must still be the stored one, and with a publisher composed the live integration ref is
-        read again and must still be ``observed`` (R93's second read, §22.1)."""
+        move: a mark ``seen`` must still be the stored one. A publisher or H5R7's observing command reads the live
+        integration ref again, and it must still be ``observed`` (R93's second read, §22.1)."""
 
         assert self._writing is not None
         with self.home.high_water(self.ledger_id).moving(self._writing) as locks:
             if seen is not _STORED and self._mark() != seen:
                 raise _MarkMoved("the high-water mark moved after the evidence was read")
-            if observed is not None and self.publisher is not None and (live := self._observe()) != observed:
+            if (observed is not None and (self.publisher is not None or self.observed_head is not None)
+                    and (live := self._observe()) != observed):
                 raise _ObservationMoved("the live integration ref moved before the append (R93): nothing is appended",
                                         live)
             problems = self._unfit(fresh, source)
@@ -972,9 +1022,17 @@ class Admission:
             chain = chain or self.chain()
             held = self.qualification(chain, seen=seen)
             try:
-                if self.home.settle(self.ledger_id, chain, seen, held):
+                read, verdict, answers = self._answers
+                if read is not chain or verdict is not held:
+                    answers = {}, {}, seen, None
+                reports, statements, _, pin = answers
+                kept = self.home.settle(self.ledger_id, chain, seen, held, trust_roots, reports, statements, pin)
+                if kept:
+                    if isinstance(kept, IncidentVerdict):
+                        held = replace(held, incident=kept)
+                        self._answers = chain, held, answers
                     return chain, held, HighWaterMark(held.head, held.head_digest) if held.current else seen
-            except (StateRefused, OSError) as why:
+            except (HomeRefused, OSError) as why:
                 raise AdmissionHalted(f"the qualified head cannot be kept: {why}") from None
             chain = None
         raise AdmissionHalted("the ledger kept moving while it was read (§23.4)")
@@ -1340,7 +1398,7 @@ class Admission:
     def host_keys(chain) -> dict[str, str]:
         return host_keys(chain)
 
-    def held_head(self):
+    def held_head(self, *, request: str | None = None):
         """The chain at a qualified head with no provisional entry: Admission appends nothing when the ledger is
         ``UNQUALIFIED``, ``ROLLBACK`` or ``FORK`` (§23.4). What a crash of this host interrupted is completed first
         (:meth:`_completed`); a request a completed entry decided is then found by its identity."""
@@ -1358,6 +1416,8 @@ class Admission:
                                   + _lacking(held) + self._unsigned(chain, held) + self._stopped(chain))
         if any(_retiring(e) for e in chain.entries[: held.head + 1]):
             raise AdmissionHalted(f"the ledger is retired at {held.head} (§24.2): Admission appends nothing")
+        if request is not None and self.recorded(chain.entries, request) is None:
+            self._halt_for_incident(held.incident)
         return chain
 
     def _unsigned(self, chain, held: Qualification) -> str:
@@ -1740,7 +1800,7 @@ class Admission:
                referenced: Iterable[str] = (), *, observed: str | None = None, evidence: Any = _STORED,
                judged: Mapping[str, Any] | None = None, replaced: str | None = None,
                fresh: WitnessModel | None = None, source: Source | None = None, notices: int = 0,
-               placing: Callable[[Callable[[], Any]], Any] | None = None) -> Any:
+               placing: Callable[[Callable[[], Any]], Any] | None = None, for_request: bool = False) -> Any:
         """Append ``entry`` by the ledger's single-ref compare-and-swap (§21.3; a loss raises ``AppendRefused``),
         distribute its checkpoint, and report it only once a witness quorum holds it, raising the high-water mark
         (§22.4: "only then is the request reported admitted"). An entry not yet held stays provisional: Admission
@@ -1774,8 +1834,14 @@ class Admission:
         resources.check_memory(self.home.root)
         self._appending(entry, objects, notices)
         with self._writer():
+            kind = entry["entry_kind"]
+            passes = (kind == "ABSORPTION" and not for_request
+                      or kind == "LIFECYCLE" and (entry.get("lifecycle") or {}).get("kind") in _INCIDENT_LIFECYCLES)
+            assert passes or evidence is _STORED, "only incident-halt exceptions take recovery paths"
             if evidence is _STORED:
-                self._still_held(head)
+                _, verdict = self._still_held(head)
+                if not passes:
+                    self._halt_for_incident(verdict)
             with self._signing(), resources.suppressed():
                 if entry["host_key_id"] != self.key.key_id:
                     raise KeyUnusable(f"The entry was made for key {entry['host_key_id']}, and the file of the Admission "
@@ -1850,7 +1916,7 @@ class Admission:
         except (OSError, HomeRefused) as why:
             raise AdmissionHalted(f"nothing is appended: the judged resolution cannot be noted: {why}") from None
 
-    def _still_held(self, head: LedgerEntry) -> None:
+    def _still_held(self, head: LedgerEntry) -> tuple[Any, IncidentVerdict | None]:
         """Under the writer's lock, before an ordinary append: the ledger still qualifies at ``head``. The
         compare-and-swap alone would miss a ref that moved and was moved back (Phase H R24-B3)."""
 
@@ -1860,6 +1926,13 @@ class Admission:
         if not held.current or held.provisional is not None or held.head_digest != head.digest:
             raise AdmissionHalted(f"the ledger is {held.state} at {held.head}, provisional {held.provisional} (§23.4): "
                                   f"nothing is appended after {head.entry['position']}" + _lacking(held))
+
+        return chain, held.incident
+
+    def _halt_for_incident(self, verdict: IncidentVerdict | None) -> None:
+        if verdict is not None and verdict.open_files:
+            raise IncidentOpen(f"a security incident is open for {self.ledger_id}: this request is not decided; "
+                               "give it again when the incident is closed")
 
     # -- one request --------------------------------------------------------------------------------------------
 
@@ -1894,12 +1967,12 @@ class Admission:
         raise AdmissionHalted("the ledger kept moving under this writer (§21.3)")
 
     def _admit_once(self, request: Any, obs: Any) -> Any:
-        chain = self.held_head()
+        rid = request_id(request)
+        chain = self.held_head(request=rid)
         entries = chain.entries[: chain.readable_through + 1]
         support = derive(chain, self.trees, ancestry=self.ancestry, parents=self.parents)
         self._held_history = (chain, support.s.h)
         self._halt_if_corrupt(support.s.h)  # R116: before validation and before the procedure appends anything
-        rid = request_id(request)
         found = self.recorded(entries, rid)
         if found is not None and (self.publisher is None or pending_effect(support.s.h) is None):
             return self._recorded_decision(rid, found)
@@ -1909,7 +1982,7 @@ class Admission:
         # §8.3 step 9, I6 (1): reconcile the integration head; with a publisher composed, the procedure first (R101),
         # including for a retried, already-recorded request (§22.4: "an admitted entry carries it -> proceed to
         # publication") and after a completed provisional entry (``held_head``)
-        reconciled = self._reconcile(chain, entries, support, obs)
+        reconciled = self._reconcile(chain, entries, support, obs, for_request=found is None)
         if not isinstance(reconciled, str):
             # an absorption or a fence was appended: from the held head again, since another writer may
             # have appended, retired the ledger or left a provisional entry since (§22.4, §24.2; review XR-C1)
@@ -2053,6 +2126,250 @@ class Admission:
                         tuple((x["record_id"], tuple(x["reasons"])) for x in section["refused"]),
                         found.entry["position"], appended=False)
 
+    def _incident_context(self):
+        chain = self.chain()
+        held = self.qualification(chain)
+        reports, statements, seen, pin = self._answers[2]
+        if not readable_ledger(chain, pin):
+            raise EntryInvalid("this ledger's genesis cannot be read")
+        admitted, _ = self.home.incident_prefix(chain, held, reports, statements, seen, pin)
+        entries = chain.entries[:chain.readable_through + 1]
+        marked = seen.position if (seen is not None and seen.position < len(entries)
+                                   and entries[seen.position].digest == seen.entry_digest) else None
+        return entries, admitted, marked
+
+    def prepare_incident(self, action: str, actor: str, *, at: int | None = None, exposed: Iterable[str] = (),
+                         outcome: str | None = None, opening: str | None = None, replaces: Iterable[str] = (),
+                         record: int | None = None, account: Iterable[str] = (), document: str | None = None) -> tuple:
+        """Build the body on the readable prefix. A close uses only the last admitted entry."""
+
+        body = {"incident": action, "ledger_id": self.ledger_id, "actor": actor,
+                "recorded_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+        if action == "OPEN":
+            body["exposed"] = list(exposed)
+        else:
+            body.update(outcome=outcome, opening=opening, replaces=list(replaces), account=list(account),
+                        document=document)
+        self._scan_incident(body)
+        entries, admitted, marked = self._incident_context()
+        proved = admitted[-1].position if admitted else marked
+        if action == "CLOSE" and not admitted:
+            raise EntryInvalid("a closing needs the last admitted entry of a qualified or retired ledger")
+        position = proved if at is None else at
+        if position is None:
+            raise EntryInvalid("this home cannot prove an entry admitted: give --at POSITION")
+        if not 0 <= position < len(entries) or proved is not None and position > proved:
+            raise EntryInvalid("choose an entry in the readable admitted prefix")
+        body.update(genesis_digest=entries[0].digest, entry=_incident_identity(entries[position]))
+        if action == "CLOSE":
+            if record is not None and not 0 <= record < len(admitted):
+                raise EntryInvalid("--record names an admitted entry position")
+            body["record"] = None if record is None else _incident_identity(admitted[record])
+            self._incident_closing(body, admitted, entries, prepare=True)
+        self._check_incident(body, entries, admitted)
+        return body, proved is not None
+
+    @staticmethod
+    def _scan_incident(body: Any) -> None:
+        problem = incident_refusal(body)
+        if problem is not None:
+            raise EntryInvalid(problem)
+        try:
+            if len(canonical_json(body)) <= JSON_BYTES:
+                return
+        except (ValueError, TypeError, RecursionError):
+            raise EntryInvalid("the incident body is not canonical JSON") from None
+        raise EntryInvalid("SCHEMA_BOUND in the incident body: it exceeds the JSON bound")
+
+    def _check_incident(self, body: Any, entries: tuple, admitted: tuple | None):
+        self._scan_incident(body)
+        if not incident_body(body):
+            raise EntryInvalid("the incident body has the wrong fields or values")
+        if (body["ledger_id"], body["genesis_digest"]) != (self.ledger_id, entries[0].digest):
+            raise EntryInvalid("the incident is for another ledger or genesis")
+        anchor = incident_entry(entries, body["entry"])
+        if anchor is None:
+            raise EntryInvalid("the incident entry is not on this readable chain")
+        if body["incident"] == "CLOSE" and (not admitted or anchor != admitted[-1]):
+            raise EntryInvalid("the closing must name the last admitted entry of a qualified or retired ledger")
+        if admitted and anchor.position > admitted[-1].position:
+            raise EntryInvalid("the incident entry is beyond the admitted prefix")
+        humans = trust_roots(entries[:anchor.position + 1]).humans
+        if body["actor"] not in humans:
+            raise EntryInvalid("the incident needs a human key in force at its entry")
+        return humans
+
+    def _incident_closing(self, body: dict, admitted: tuple, readable: tuple, *, prepare: bool = False) -> None:
+        if not closing_record(body, admitted):
+            raise EntryInvalid("the outcome needs an admitted record of the required kind, or none where allowed")
+        outcome, account, document = body["outcome"], body["account"], body["document"]
+        if not any(text.strip() for text in account) and (outcome == "ERROR" or document is None):
+            raise EntryInvalid("a closing needs an account, or for rotation and retirement a private document")
+
+        directory = self.home.incident_directory(self.ledger_id)
+        files, marks = self.home.incident_files(directory)
+        files = tuple(files)
+        genesis = admitted[0].digest
+        verdict = incident_verdict(((digest, data) for _, digest, data in files), marks, self.ledger_id,
+                                   genesis, admitted, trust_roots)
+        reasons = dict(verdict.open_files)
+        parsed = {digest: incident_record(data) for _, digest, data in files if digest is not None}
+        lapsed = marks | set(verdict.lapses)
+        opening = body["opening"]
+        if prepare and opening is None:
+            if len(verdict.open_files) != 1 or verdict.open_files[0][0] is None:
+                raise EntryInvalid("name the opening with --opening DIGEST")
+            opening = verdict.open_files[0][0]
+            found = parsed[opening]
+            if found is not None and found[0]["incident"] == "CLOSE" and opening in lapsed:
+                opening = found[0]["opening"]
+        if not is_file_digest(opening):
+            raise EntryInvalid("the opening needs an incident file digest")
+
+        def damaged(digest):
+            return parsed[digest] is None or reasons.get(digest) == "opening signature does not verify"
+
+        def name_digest(name):
+            return name.removesuffix(".json")
+
+        if prepare and opening in parsed and damaged(opening):
+            opening = next((name_digest(name) for name, digest, _ in files
+                            if digest == opening and is_file_digest(name_digest(name))), opening)
+        named_damage = {digest for name, digest, _ in files if digest is not None and damaged(digest)
+                        and name_digest(name) == opening}
+        old = {digest for digest in lapsed if (found := parsed.get(digest)) is not None
+               and found[0]["incident"] == "CLOSE" and found[0]["opening"] == opening
+               and (found[0]["ledger_id"], found[0]["genesis_digest"]) == (self.ledger_id, genesis)}
+        if prepare:
+            damaged_old = {digest for name, digest, _ in files if digest is not None and damaged(digest)
+                           and name_digest(name) in old}
+            body["opening"] = opening
+            body["replaces"] = list(dict.fromkeys([*body["replaces"], *sorted((old | named_damage | damaged_old)
+                                                                            - {opening})]))
+        replacements = set(body["replaces"])
+        if opening not in parsed and not replacements.intersection(named_damage):
+            raise EntryInvalid("the named opening is absent")
+        found = parsed.get(opening)
+        if found is not None and found[0]["incident"] == "CLOSE":
+            raise EntryInvalid("name the incident's opening, not a closing")
+        if opening in replacements or any(d not in parsed or not (d in old or damaged(d)) for d in replacements):
+            raise EntryInvalid("each replacement must name a present damaged file or a lapsed closing of this opening")
+        if outcome == "ROTATED" and found is not None and found[0]["incident"] == "OPEN":
+            exposed = set(found[0]["exposed"])
+            stored = {d for e in readable for d in e.objects if d in exposed}
+            reference = body["record"]
+            noticed = () if reference is None else admitted[reference["position"]].lifecycle["fields"]["objects"]
+            if stored.difference(noticed):
+                raise EntryInvalid("the redaction notice must include every exposed digest the ledger stores")
+
+    def admit_incident(self, body: Any, signature: str) -> str:
+        """Take a signed incident file without appending. A refused intake leaves no incident data."""
+
+        self._scan_incident(body)
+        if not incident_body(body):
+            raise EntryInvalid("the incident body has the wrong fields or values")
+        with self._writer(), self.home.high_water(self.ledger_id).moving(self._writing):
+            entries, admitted, _ = self._incident_context()
+            humans = self._check_incident(body, entries, admitted)
+            if not incident_signature(body, signature, humans):
+                raise EntryInvalid("the incident needs its named human's verifying signature in ssds-incident")
+            if body["incident"] == "CLOSE":
+                self._incident_closing(body, admitted, entries)
+            data = canonical_json({"body": body, "signature": signature})
+            if len(data) > JSON_BYTES:
+                raise EntryInvalid("SCHEMA_BOUND in the signed incident file: it exceeds the JSON bound")
+            digest = hashlib.sha256(data).hexdigest()
+            try:
+                self.home.publish_incident(self.ledger_id, digest, data)
+            except OSError as why:
+                raise AdmissionHalted("the incident file could not be published durably and may already be there: "
+                                      f"repeat the signed intake ({why.strerror})") from None
+        return digest
+
+    def _lifecycle_successor(self, entries: tuple, successor: str | None) -> tuple[dict, int]:
+        """A qualified successor in this home, disjoint from every human key of the old chain (H5R9)."""
+
+        if not is_unit(successor) or successor == self.ledger_id:
+            raise EntryInvalid("the successor must name another ledger")
+        other = Admission(self.home, successor, self.trees)
+        chain = other.chain()
+        held = other.qualification(chain)
+        if not held.current:
+            raise EntryInvalid("the successor must qualify in this home")
+        old = trust_roots(entries)
+        new = trust_roots(chain.entries[:held.head + 1])
+        if (old.humans.keys() | old.former_humans) & (new.humans.keys() | new.former_humans):
+            raise EntryInvalid("the successor registers a human key already registered on the old ledger")
+        return {"ledger_id": successor, "genesis_digest": chain.entries[0].digest}, held.head + 1
+
+    def prepare_operator_lifecycle(self, kind: str, actor: str, fields: Any, successor: str | None,
+                                   obs: str | None = None) -> tuple:
+        """The checked unsigned record and its head-bound message at the reconciled observation."""
+
+        chain = self.held_head()
+        entries = chain.entries
+        head = entries[-1]
+        history = self._history(chain)
+        if obs is not None and (self._observe() != obs or not self._observation(history, obs)):
+            raise AdmissionHalted("the observed branch or the ledger head moved: run preparation again")
+        roots = trust_roots(entries)
+        if actor not in roots.humans:
+            raise EntryInvalid("preparing a lifecycle record needs a human key in force at the held head")
+        count = None
+        if kind == "LINEAGE_RETIREMENT":
+            successor_fields, count = self._lifecycle_successor(entries, successor)
+            fields = {"successor": successor_fields}
+        record = with_id({
+            "kind": kind, "schema": active_schema(entries), "actor": actor,
+            "ruleset": record_ruleset(history.ruleset(head.position)),
+            "actor_class": "HUMAN", "frame": "ADMITTED", "target": None, "basis": [], "outcome": None, "reason": [],
+            "supersedes": [], "binding": None, "governs": chain.genesis["governs"], "provenance": None, "refs": [],
+            "recorded_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "fields": fields})
+        self._scan(record, lambda: chain)
+        problems = record_violations(record)
+        if not problems:
+            if kind == "REDACTION_NOTICE":
+                problems = redaction_problems(fields, {d for e in entries for d in e.objects})
+            else:
+                problems = _content_problems(kind, fields, roots, head.position + 1, self.ledger_id)
+        if problems:
+            raise EntryInvalid(f"the {kind} cannot be prepared: {problems}")
+        only_human = (kind == "KEY_LIFECYCLE" and fields["action"] == "COMPROMISED"
+                      and fields["key"]["role"] == "HUMAN" and set(roots.humans) == {fields["key"]["id"]})
+        return record, lifecycle_message(self.ledger_id, head.position + 1, head.digest, record), count, only_human
+
+    def admit_operator_retirement(self, record: dict, signature: str) -> tuple[int, bool | None]:
+        """After the same successor check at intake, use the existing retirement gate and completion."""
+
+        with self._writer():
+            chain = self.held_head()
+            fields = record.get("fields")
+            self._scan(record, lambda: chain)
+            problems = retirement_problems(fields, self.ledger_id)
+            if problems:
+                raise EntryInvalid(f"the retirement cannot be admitted: {problems}")
+            successor, _ = self._lifecycle_successor(chain.entries, fields["successor"]["ledger_id"])
+            if fields["successor"] != successor:
+                raise EntryInvalid("the successor no longer has the signed genesis: prepare the retirement again")
+            try:
+                position = self.admit_lifecycle(record, signature, None)
+            except AdmissionHalted as refused:
+                try:
+                    _, admitted, _ = self._incident_context()
+                except (AdmissionHalted, EntryInvalid, ChainRejected, HomeRefused, OSError):
+                    raise refused from None
+                last = admitted[-1] if admitted else None
+                if (last is None or not _retiring(last)
+                        or record_id({**last.lifecycle, "provenance": None}) != record_id({**record, "provenance": None})):
+                    raise
+                position = admitted[-1].position
+            try:
+                chain = self.chain()
+                held = self._published_at_quorum(chain, retirement_body(self.ledger_id, chain.entries[position]))
+            except (AdmissionHalted, ChainRejected, HomeRefused, OSError):
+                held = None
+            return position, held
+
     def lifecycle_message(self, record: Mapping[str, Any]) -> bytes:
         """The bytes the human gate signs to admit ``record`` as this ledger's next entry (§25.2)."""
 
@@ -2107,6 +2424,11 @@ class Admission:
         self._resumed()
         self._scan(record, lambda: self._continued_from(source))
         kind = record.get("kind") if isinstance(record, Mapping) else None
+        if isinstance(kind, str) and kind not in _INCIDENT_LIFECYCLES \
+                and os.path.lexists(self.home.incident_directory(self.ledger_id)):
+            _, held, _ = self._settled()
+            if held.current:
+                self._halt_for_incident(held.incident)
         if source is not None and (kind not in RECOVERY_RECORDS or guarded_member(record)):
             raise EntryInvalid(f"only a {' or a '.join(sorted(RECOVERY_RECORDS))} is appended after a named entry")
         if not isinstance(kind, str) or kind not in RECOVERY_STATES or guarded_member(record):
@@ -3914,6 +4236,10 @@ def admissible(kind: str, held: Qualification) -> bool:
 
     state = held.state + ("+PROVISIONAL" if held.current and held.provisional is not None else "")
     return state in RECOVERY_STATES.get(kind, frozenset())
+
+
+def _incident_identity(entry: LedgerEntry) -> dict:
+    return {"position": entry.position, "digest": entry.digest}
 
 
 def _content_problems(kind: str, fields: Any, roots: Any, position: int, ledger_id: str) -> list[str]:
