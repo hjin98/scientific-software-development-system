@@ -331,7 +331,8 @@ Keep the opening and closing. Put the inventory, retention weighing and what
 yields in the account or a private document named by digest. For a fresh start
 this includes continuity, the old derived state, reproducibility, checkpoints
 and confidentiality of copies outside your control. Keep the new ledger
-private until it validates. Retire the old marks after confirming quorum.
+private until it validates. Retire the old high-water marks after
+confirming quorum.
 Request a purge only after closing. Carry it out only with explicit
 authorization for that operation. Declare old clones invalid for SSDS use and
 include controlled replicas, host garbage collection and backups in the

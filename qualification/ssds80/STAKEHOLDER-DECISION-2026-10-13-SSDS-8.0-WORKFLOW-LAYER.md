@@ -3560,6 +3560,11 @@ It authorizes no build of H5, no merge, no push and no use of a real ledger.
 
 It authorizes no merge, no push and no use of a real ledger.
 
+**230. Merging and pushing step H5 (2026-12-30).** Claude Opus 5.6 reported that H5, the security-incident step, is built by Codex and checked by Claude (`9e9bbd573`), what was run and what was not (two mount cases and the live sandbox module), and two known limits: the pause works only on a host that holds the incident file, and it cannot stop someone who holds a leaked Admission key. It said that the merge also moves the local `codex/l8-next`, corrects one phrase of the operator guide and records the decision, and that "Merge and push" pushes the working branch to the public GitHub repository. It asked: "Merge H5 into the local working branch?" The stakeholder answered "Merge and push".
+- **SD-441:** step H5 is merged into the local `ssds-8.0-graph-native-architecture`, the local `codex/l8-next` is moved to the same commit, and the working branch is pushed to `origin`.
+
+It authorizes no use of a real ledger, no further push, and not H9h.
+
 ## Not covered
 
 - The 2026-10-12 instruction that adopted 7.2.1 as the governing version and directed the rebase (workplan §0.4) was given in an earlier session and is not reproduced here. It remains recorded only as the workplan's paraphrase until the stakeholder restates it.

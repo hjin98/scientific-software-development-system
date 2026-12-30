@@ -3,7 +3,7 @@ kind: ssds-shadow-phase-plan
 workplan_id: SSDS-8.0-G2-PHASE-H-PLAN
 protocol_version: 7.2.1
 target_system_version: 8.0.0
-status: accepted # Revision 105 records H5c. The accepted plan and its review history are in §9.
+status: accepted # Revision 106 records the merge of H5 (SD-441). The accepted plan and its review history are in §9.
 created_date: 2026-12-21
 governing_workplan: workplans/active/SSDS-8.0-G2-SHADOW-D4-WORKPLAN.md (revision 21; Stage D, §5.1 rules, §5.2 Phase H row, §5.3 group 8, §5.5 exit to G3)
 governing_architecture: orchestrator/docs/ssds-8.0-architecture.md (accepted at G1, SD-50, with its accepted amendments)
@@ -45,9 +45,9 @@ STATUS: ACCEPTED at revision 14 (SD-379, record item 192, 2026-12-21); revision 
 START:  Phase G's exit and the gate-lift's L10 exit were accepted (SD-362, SD-363). Under G2 workplan §5.2,
         phases run in order and each starts after the previous phase's Review, so Phase H may now be planned.
         Nothing in it starts before the stakeholder authorizes the step.
-NEXT:   H5 is built under SD-440 on codex/h5c-build (revision 105). Claude's independent check is pending.
-        The stakeholder's decisions on the merge and the push are open.
-        H1d is detailed at revision 54 (§3.3, SD-398) against amendment A23. Its same-family check was NO-PASS on four points, repaired at revision 55, and the recheck on two others, repaired at revision 56. The second recheck was NO-PASS with a SERIOUS CHALLENGE to the Manual (F-H-10); amendment A24 is drafted for it (SD-399), and revision 57 is written against it. The check of both was NO-PASS on three clauses, repaired at revision 58, and the recheck on one, repaired at revision 59; the second recheck passed. The different-family check of revision 60 was NO-PASS, repaired at revisions 61 to 63; its confirmation passed A24 and was NO-PASS on one phrase of HR22, repaired at revision 64, whose same-family recheck passed. The stakeholder accepted A24 with its Part B (SD-400). Part H1d-1 is built and checked (SD-402, revisions 68 to 72) and integrated (SD-403). Part H1d-2 is authorized (SD-404) and built (revision 74); its same-family review is answered at revisions 75 and 76 and its Codex review at revision 77, and its checks are complete at revision 78. It is integrated (SD-405), so all of H1 is. H2 is detailed at revision 79 and repaired at revisions 80 to 89 (§3.4, SD-406); H2k, H2a, H2b, H2d and H2e are built, and H2c is being built. H6 and H8 are detailed at revision 85 (§3.5, §3.6); H6a, H6b, H6c, H8a and H8b are built, and Q-H6-1 and Q-H8-1 are answered (SD-410, SD-411). H3, H4, H7 and H9 are detailed at revisions 92 and 93 (§§3.7 to 3.10), where each table of parts says what is built. None of these is integrated (§9, revisions 91 to 93).
+NEXT:   H5 is built, checked and integrated (SD-440, SD-441; §9, revision 106). Next are H7's cases at H5's
+        paths, then H10, on authorization.
+        H1d is detailed at revision 54 (§3.3, SD-398) against amendment A23. Its same-family check was NO-PASS on four points, repaired at revision 55, and the recheck on two others, repaired at revision 56. The second recheck was NO-PASS with a SERIOUS CHALLENGE to the Manual (F-H-10); amendment A24 is drafted for it (SD-399), and revision 57 is written against it. The check of both was NO-PASS on three clauses, repaired at revision 58, and the recheck on one, repaired at revision 59; the second recheck passed. The different-family check of revision 60 was NO-PASS, repaired at revisions 61 to 63; its confirmation passed A24 and was NO-PASS on one phrase of HR22, repaired at revision 64, whose same-family recheck passed. The stakeholder accepted A24 with its Part B (SD-400). Part H1d-1 is built and checked (SD-402, revisions 68 to 72) and integrated (SD-403). Part H1d-2 is authorized (SD-404) and built (revision 74); its same-family review is answered at revisions 75 and 76 and its Codex review at revision 77, and its checks are complete at revision 78. It is integrated (SD-405), so all of H1 is. H2 is detailed at revision 79 and repaired at revisions 80 to 89 (§3.4, SD-406); H2k, H2a, H2b, H2d and H2e are built, and H2c is being built. H6 and H8 are detailed at revision 85 (§3.5, §3.6); H6a, H6b, H6c, H8a and H8b are built, and Q-H6-1 and Q-H8-1 are answered (SD-410, SD-411). H3, H4, H7 and H9 are detailed at revisions 92 and 93 (§§3.7 to 3.10), where each table of parts says what is built. All of these are integrated (SD-435).
 ```
 
 ## 1. Scope and authority
@@ -2270,7 +2270,7 @@ H9b's and H9e's results are run again after a step changes a writer they cover, 
 - A sampler can miss a short peak, so an observed maximum is a lower estimate. One machine, one filesystem, Git 2.34.1, small entries.
 - *Of H9b's and H9d's tests:* failures were injected, or made with `RLIMIT_FSIZE`; `HARDENED` was not swept; a full temporary folder is not covered. "Nothing is appended" can be false if another process admits the same request at that moment.
 
-### 3.11 Step H5: security incidents, built (revision 105; SD-436 to SD-440; H5c's independent check is open)
+### 3.11 Step H5: security incidents, built (revision 106; SD-436 to SD-441; checked and integrated)
 
 Base `099b1e937`. It concretizes Manual §24.2 as amended by A26 (SD-436 to SD-439). Paths are relative to `orchestrator/src/ssds/`. Facts about today's code were **read** at the base, not run. The author is Claude Opus 5.6; design 1 (Codex), its check, Codex's check of design 2 a Claude check of design 3 and Codex's check of design 4 are the input; the section *Not taken up* says where this design does not follow them.
 
@@ -3442,9 +3442,13 @@ The known limits were put to the stakeholder with the question. Among them are t
 
 **Revision 105 (2026-12-29).** Codex built H5c at `3d4dda6fb` on `codex/h5c-build`. The fixture drills cover the signed operator commands and retirement at the admission quorum in the three deployment classes. They exercise a new product repository when the value sat in `main` history. The five callers keep their undecided work and retry by identity. The fault harness checks the state left by the writes before retrying. The operator guide explains the procedure and where a person must act. H5c changes tests and the guide. Self-review tightened the signed-request preservation checks and the guide's copy and purge instructions. All 21 broken builds failed their target checks. The full fixture run reported OK for 340 modules and 7280 cases, with 10 skips. Two push cases, two mount cases and the live-only sandbox module were left out. The root run reported 121 units OK and 435 cases with 3 skips. Phase G 11d initially failed two Git controls. Both failed the same way at e6d360722. All 26 cases passed when rerun with network transports disabled by name, keeping the fixture's local protocol controls effective. The build remains on the review branch. The companion report is in the Phase H scratch folder.
 
-*Open.* Claude's independent check of H5c and the stakeholder's decisions on the merge and the push. H9h remains a known limit (SD-429).
+*Open at revision 105.* Claude's independent check of H5c and the stakeholder's decisions on the merge and the push. H9h remains a known limit (SD-429).
 
-## 10. Survey record (revisions 1-105, read-only; code at `dabe4a6b2`; S-6 rewritten and S-7 added at revision 2, S-7 revised at revisions 4 and 5)
+**Revision 106 (2026-12-30).** Claude's check of H5c passed. Claude read the guide, revision 105 and both new test files, compared the guide with Manual §24.2, counted the suite's logs again with the same totals, and ran the three H5 modules, the crash module, fitness and program (143 cases), Phase G 11d in the normal test setup (26 cases, no failure), and the `GitEnvelope` and `ReplaceRefs` cases that Codex had left out. The two `Mounts` cases of H6 were skipped there too, because no mount namespace can be made; they show an accepted limit (Q-H1). The live-only sandbox module was not run. The check asked one correction: the guide says "high-water marks" where "marks" could be read as the lapse marks. The stakeholder has H5 merged and pushed (SD-441, record item 230). This revision changes documents only.
+
+*Open.* H7's cases at H5's paths, then H10. H9h is not built and is a known limit (SD-429).
+
+## 10. Survey record (revisions 1-106, read-only; code at `dabe4a6b2`; S-6 rewritten and S-7 added at revision 2, S-7 revised at revisions 4 and 5)
 
 Sources read: G2 workplan §5.1-§5.6 and the `phase_h_handoff` front matter; SD-59, SD-75, SD-76; Phase D plan §9's Phase H items; Phase F plan F47, F49-F53, F64, §6; Phase F exit evidence group 4 and §5; Manual §5.7, §23, §24, §25, §26.2, §26.3, §31.1, §31.2; catalogue §31.4 and §31.8; the L10/Phase G readiness report's disclosure rows; the code owners listed below.
 
